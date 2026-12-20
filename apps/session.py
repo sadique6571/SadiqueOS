@@ -75,6 +75,16 @@ int main(){
         for suffix in ('','/base','/base/resources'):
             directory(dest+suffix)
         manifest=folder/'manifest.json'
-        manifest.write_text(json.dumps({'image':{'src':'sadique.jpeg'}}))
+        manifest.write_text(json.dumps({'type':'image','image':{'src':'sadique.jpeg'}}))
         install(manifest,dest+'/manifest.json')
         install(folder/resource,dest+'/base/resources/sadique.jpeg')
+
+    # Keyguard can use the bundled fallback before wallpaper_service is ready.
+    # Theme its media through the resource manager, keeping SceneBoard signed.
+    for root in ('/skin','/app/skin'):
+        dest=active+root
+        directory(dest)
+        for part in ('com.ohos.sceneboard','phone_sceneboard','base','media'):
+            dest+='/'+part
+            directory(dest)
+        install(folder/'wallpaperlockdefault.jpeg',dest+'/wallpaperdefault.jpeg')

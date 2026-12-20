@@ -72,6 +72,9 @@ try:
     shell("power-shell wakeup")
     time.sleep(7)
     capture("Keyguard")
+    shell("hilog -x | grep -iE 'WallpaperManager|ThemePack|wallpaperdefault|themeflag|theme config' | head -70")
+    shell("ls -lR /data/service/el1/public/themes/100/a/skin")
+
     def focus():
         shell('hidumper -s WindowManagerService -a "-a" | head -35; aa dump -l | head -20')
     focus()
@@ -80,8 +83,6 @@ try:
     shell("power-shell wakeup")
     time.sleep(3)
     focus()
-    shell("ps -ef | grep sadique; ls -lR /data/service/el1/public/themes/100/a | head -60")
-    shell("hilog -x | grep -iE 'manifest.json|wallpaper|themeflag' | tail -20")
     capture("Welcome")
     automatic=tap_text("Enter desktop")
     if not automatic:
@@ -95,7 +96,9 @@ try:
     shell("uinput -K -d 1 -u 1")
     time.sleep(3)
     capture("HomeKey")
-    assert "org.sadique.desktop" in shell("aa dump -a | grep org.sadique.desktop"), "Home missing"
+    with Image.open(out/"HomeKey.png") as shot:
+        r,g,b=shot.getpixel((530,668))
+        assert b>150 and r<95 and g<155, "Sadique dock missing after Home"
     focus()
     shell("param get init.svc.sadique_desktop; param get persist.time.timezone; aa dump -a | grep org.sadique.desktop")
     shell("bm dump -n org.sadique.store | grep -i -E 'ability|mainElement' | head -30")
