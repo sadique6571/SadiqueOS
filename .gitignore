@@ -2,3 +2,5 @@
 *.iso
 *.img
 *.log
+/EFI/
+/SHA256SUMS

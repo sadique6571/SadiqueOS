@@ -1,0 +1,25 @@
+name: SadiqueOS UEFI inventory
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['firmware/**', '.github/workflows/firmware.yml']
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: bash firmware/build.sh
+      - run: sha256sum EFI/BOOT/BOOTX64.EFI > SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SadiqueOS-PCI-inventory-x64
+          path: |
+            EFI/
+            SHA256SUMS
+          if-no-files-found: error

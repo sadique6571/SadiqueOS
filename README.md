@@ -33,12 +33,15 @@ The boot command attaches no host disk. Exit the serial console with Ctrl-A X.
 
 Keep the default 6.6 kernel for the VM baseline. Compare Deepin 6.18
 configuration and OpenHarmony HDF changes separately after stable startup.
-From a configured Linux source tree with OpenHarmony patches, use:
+From this repository, supply a clean patched Linux source tree
+and the x86-64 OpenHarmony kernel configuration:
 
-    scripts/kconfig/merge_config.sh -m .config /absolute/path/to/haswell.config
-    make ARCH=x86_64 olddefconfig
+    bash kernel/configure.sh /path/to/linux /path/to/openharmony.config
 
-Check the final .config for rejected options. The fragment is for physical
+The script keeps the input unchanged, writes work/haswell/.config and
+reports any requested hardware options dropped by Kconfig in work/haswell/missing.
+Resolve those dependencies before adopting the result in the PC target.
+The fragment is for physical
 hardware only. It does not supply firmware, graphics userspace, audio services
 or an installer. Identify network adapters by PCI/USB ID before adding drivers.
 
@@ -55,3 +58,8 @@ Secure Boot may reject unsigned applications. Leave security settings intact.
 
 Run ./sadique doctor before the full OS sync for common build tools and
 free space. It is a preliminary check, not a complete dependency installer.
+
+
+GitHub Actions builds the unsigned inventory tool and its SHA-256 checksum
+on firmware pushes or manual dispatch. Its artifact is separate from the
+OpenHarmony ISO and requires no checkout of external OS sources.
