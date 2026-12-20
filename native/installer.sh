@@ -22,7 +22,7 @@ cp /usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf "$root/bold.ttf"
 python3 "$src/targets.py" >"$root/offsets"
 test "$(wc -l <"$root/offsets")" -eq 8
 cp -L /lib64/ld-linux-x86-64.so.2 "$root/lib64/"
-for driver in ahci sd_mod sr_mod isofs xhci_pci ehci_pci usbhid hid_generic uas usb_storage i915 bochs psmouse; do
+for driver in ahci sd_mod sr_mod isofs xhci_pci ehci_pci usbhid hid_generic uas usb_storage i915 psmouse; do
   modprobe -d "$(realpath "$tmp/deepin")" -S "$k" --show-depends "$driver"
 done | awk '/^insmod/ && !seen[$2]++ {print $2}' | while read -r mod; do
   name=/lib/$(basename "$mod" .zst)
@@ -33,7 +33,7 @@ done >"$root/drivers"
 cp "$tmp/deepin/boot/vmlinuz-$k" "$tmp/iso/linux"
 cat >"$tmp/config" <<'CFG'
 search --file --set=root /setup.img
-linux /linux quiet console=tty0
+linux /linux quiet fbcon=nodefer console=tty0
 initrd /setup.img
 boot
 CFG

@@ -15,7 +15,9 @@ for disk in /dev/sr* /dev/sd?; do
 done
 cd /media
 test -f SadiqueOS.raw.gz
-exec >/dev/ttyS0 2>&1
+echo "Starting SadiqueOS setup" >/dev/tty1
+if (echo "Setup log" >/dev/ttyS0) 2>/dev/null; then exec >/dev/ttyS0 2>&1; fi
+cat /sys/class/graphics/fb0/name || true
 ls /dev/fb* /dev/input/event* || true
 rc=0
 /bin/setup || rc=$?

@@ -53,6 +53,9 @@ try:
         if hold<6: continue
         key=steps[step][1]
         print(n,page,key,flush=True)
+        with Image.open(out/f"setup-{n:04}.jpg") as shot:
+            pixels=list(shot.resize((64,36)).getdata())
+            assert sum(b>55 and b>r+25 for r,g,b in pixels)>500, "Graphical installer not visible"
         if key=="click":
             send("mouse_button 1")
             time.sleep(.15)
