@@ -1,7 +1,7 @@
 name: Native UEFI disk
 on:
   workflow_run:
-    workflows: ["Native PC kernel"]
+    workflows: ["Native PC kernel", "Sadique desktop apps"]
     types: [completed]
     branches: [main]
   workflow_dispatch:
@@ -10,7 +10,7 @@ on:
         description: Successful PC kernel workflow run ID
         required: false
   push:
-    paths: [harmony/visual/theme.txt, harmony/visual/art.cpp, native/brand.sh, native/map.c, native/setup.c, native/paint.h, native/events.h, native/targets.py, native/lite.py, native/disk.sh, native/pc-init, native/layout.py, native/test.py, native/installer.sh, native/install-init, native/test-installer.py, .github/workflows/native.yml]
+    paths: [native/test-sign.sh, native/test-sign.sha256, harmony/visual/theme.txt, harmony/visual/art.cpp, native/brand.sh, native/map.c, native/setup.c, native/paint.h, native/events.h, native/targets.py, native/lite.py, native/disk.sh, native/pc-init, native/layout.py, native/test.py, native/installer.sh, native/install-init, native/test-installer.py, .github/workflows/native.yml]
 permissions:
   contents: read
   actions: read
@@ -18,7 +18,7 @@ jobs:
   disk:
     if: github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_repository.full_name == github.repository)
     env:
-      KERNEL_RUN: ${{ inputs.kernel_run || github.event.workflow_run.id }}
+      KERNEL_RUN: ${{ inputs.kernel_run || (github.event.workflow_run.name == 'Native PC kernel' && github.event.workflow_run.id) || '' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -26,13 +26,26 @@ jobs:
         with:
           persist-credentials: false
       - name: Select latest tested PC kernel on main
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        if: env.KERNEL_RUN == ''
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           run=$(gh run list -w pc-kernel.yml -b main -s success --limit 1 --json databaseId --jq '.[0].databaseId')
           test -n "$run" && test "$run" != null
           echo "KERNEL_RUN=$run" >>"$GITHUB_ENV"
+      - name: Find the tested desktop on main
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          run=$(gh run list -w apps.yml -b main -s success --limit 1 --json databaseId --jq '.[0].databaseId')
+          test -n "$run" && test "$run" != null
+          echo "DESKTOP_RUN=$run" >>"$GITHUB_ENV"
+      - uses: actions/download-artifact@v4
+        with:
+          name: sadique-apps
+          run-id: ${{ env.DESKTOP_RUN }}
+          path: preload
+          github-token: ${{ github.token }}
       - uses: actions/download-artifact@v4
         if: env.KERNEL_RUN
         with:
@@ -44,6 +57,8 @@ jobs:
           sudo apt-get install -y --no-install-recommends dosfstools mtools grub-common grub-efi-amd64-bin gdisk busybox-static cpio e2fsprogs xorriso zstd kmod fdisk libcairo2-dev libfreetype-dev zlib1g-dev pkg-config fonts-dejavu-core
           sed '/^mksquashfs/,$d' harmony/guest.sh | bash
           if test -f pc-kernel; then export PC_KERNEL=pc-kernel; fi
+          cp native/test-sign.sha256 preload/
+          (cd preload && bash ../native/test-sign.sh)
           bash native/disk.sh
           gzip -3 -k SadiqueOS.raw
           bash native/installer.sh

@@ -15,7 +15,7 @@ GitHub Actions uses QEMU to test the resulting disk.
 
 ### Graphical setup
 
-Use **Get started**, select an internal SATA drive by model, device name
+Use **Get started**, select an internal SATA or NVMe drive by model, device name
 and size, then choose **Check drive**. Setup reads the entire disk. Any
 nonzero byte or read error blocks the installation. USB, removable,
 partitioned and read-only drives are excluded. Review the GPT plan and
@@ -23,23 +23,40 @@ tick the confirmation before choosing **Install now**. You can use the
 mouse or the arrow keys, Space, Enter and Esc. Wait for verification,
 power off, remove the ISO and boot the selected disk using UEFI.
 
-This experimental build requires x86-64 UEFI, Secure Boot off, a 32-bit
-RGB framebuffer and a dedicated zero-filled SATA disk of at least 8 GiB
-with 512-byte logical sectors. It writes an 8 GiB image with 5.625 GiB
-for user data. Additional capacity remains unallocated. Dual boot,
-partition editing, NVMe and migration are unsupported. The selected
-Linux device name must stay the same across boots. Changing drive
-order or removing a USB drive that enumerated first can break boot.
-Keep this build away from personal disks. The engineering image exposes
-a privileged serial console and has no production update path.
+The x64-only installer requires UEFI with Secure Boot off, an RGB framebuffer
+with four bytes per pixel and a dedicated zero-filled disk of at least 8 GiB
+with 512-byte logical sectors. Data starts at 5.625 GiB. Use the arrow
+keys to adjust capacity in 1 GiB steps or End to use the remaining space.
+Any change resets confirmation. The other four partitions stay fixed.
+This installer cannot resize an existing Windows volume or share its disk.
 
-The workflow creates two disposable SATA disks. It checks that setup
-refuses the first disk containing data, installs to the second, compares
-the first disk's SHA-256 before and after, detaches the ISO and boots
-twice to check persistence. The installer uses Deepin drivers. The installed
-OS uses the OpenHarmony kernel. Browser and Video have a separate
-[application test](.github/workflows/apps.yml). The new lock screen design
-is separate from the prebuilt system UI.
+GRUB uses the SadiqueOS boot artwork. If GRUB detects the standard Windows
+EFI path on another drive, it offers Windows Boot Manager. Menu detection
+was checked with a test EFI path. Starting a real Windows installation
+has not been validated. The initramfs checks unique GPT labels and uses
+linear device-mapper targets, so changing SATA enumeration is supported.
+Keep this experimental image away from personal disks. The engineering
+build exposes a privileged serial console and has no production update path.
+
+The [disk workflow](.github/workflows/native.yml) tests the same ISO on
+two disposable setups. It rejects a drive containing data, verifies its
+SHA-256 after installation and boots the target twice without the ISO.
+One job changes the target from sdb to sda. The other expands user data
+on a 10 GiB NVMe disk. Both verify a saved file across boots.
+
+### Desktop applications
+
+Packages in the ISO use public OpenHarmony sample signing credentials for
+testing only. Their 30-day test profiles are unsuitable for distribution.
+
+The [application workflow](.github/workflows/apps.yml) builds three ArkUI
+applications for the development image. Sadique Desktop runs as an app.
+The stock SceneBoard launcher and system lock screen remain installed.
+Open Files from the centered dock to view local storage, create folders,
+search the current folder and import a document using the system picker.
+The Files view is limited to the app sandbox. Brightness is window-specific.
+The [login prototype](desktop/SadiqueOS-Login.html) is a visual preview
+with sample text. It cannot authenticate users.
 
 The [PC kernel workflow](.github/workflows/pc-kernel.yml) builds the
 OpenHarmony kernel with Haswell i915, USB, HDA and Ethernet options.

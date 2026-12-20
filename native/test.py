@@ -53,12 +53,12 @@ for boot in (1,2):
                 if tick%6: continue
                 if boot==2 and n>=40:
                     commands={
-                        40:"uinput -T -c 877 151",
-                        45:"uinput -K -d 1 -u 1",
-                        49:"uinput -T -c 400 151",
-                        54:"uinput -T -m 920 580 920 210 500",
-                        59:"uinput -T -m 640 710 640 200 300",
-                        63:"power-shell wakeup",
+                        40:"bm dump -a | grep org.sadique\nls /system/app | grep sadique",
+                        42:"aa start -a EntryAbility -b org.sadique.desktop",
+                        50:"uinput -T -c 532 666",
+                        55:"uinput -T -c 747 666",
+                        60:"uinput -T -c 718 67",
+                        63:"aa dump -a | grep org.sadique.desktop",
                     }
                     if n in commands:
                         p.stdin.write((commands[n]+"\n").encode())
