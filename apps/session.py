@@ -20,10 +20,10 @@ with tempfile.TemporaryDirectory(dir='.') as tmp:
 int main(){
  Canvas scene; sky(scene); scene.save("wallpaperdefault.png");
  ink(0x050C27,.22); cairo_paint(c);
- box(403,94,474,356,48); grad(405,95,860,448,0x263F88,0x382767,0x09204B,.49); cairo_fill(c);
- box(403,94,474,356,48); ink(0xA3CCFF,.48); stroke(1.4);
- brand(640,362,.62);
- label("SadiqueOS",640,421,22,0xEFF5FF,true);
+ box(371,116,538,459,48); grad(372,117,908,573,0x263F88,0x382767,0x09204B,.49); cairo_fill(c);
+ box(371,116,538,459,48); ink(0xA3CCFF,.48); stroke(1.4);
+ brand(640,462,.72);
+ label("SadiqueOS",640,531,24,0xEFF5FF,true);
  scene.save("wallpaperlockdefault.png");
 }
 """)
@@ -33,11 +33,13 @@ int main(){
         output=folder/(name+'.jpeg')
         sp.run(['ffmpeg','-loglevel','error','-i',folder/(name+'.png'),'-q:v','2',output],check=True)
         install(output,'/system/etc/'+output.name)
+        layer = 'lock' if 'lock' in name else 'home'
+        theme = '/system/resource/themes/theme/default/'+layer
+        manifest = json.loads(debug('cat '+theme+'/manifest.json'))
+        if manifest['image']['src'] != 'oniro_wallpaper.jpeg':
+            raise ValueError('Unexpected wallpaper manifest')
+        install(output,theme+'/base/resources/oniro_wallpaper.jpeg')
     install(Path('apps/home.sh'),'/system/etc/sadique-home.sh')
-    for path in ['/system/etc','/system/etc/param','/system/app','/system/priv-app','/system/etc/wallpaper','/system/etc/wallpaper_service','/system/etc/theme','/system/product/etc','/system/etc/global']:
-        for line in debug('ls -p '+path).decode().splitlines():
-            if any(word in line.lower() for word in ('wall','theme','lock','scene','background')):
-                print(path,line,flush=True)
     name='sadique_desktop'
     trigger='bootevent.boot.completed=true'
     service={'name':name,'path':['/system/bin/sh','/system/etc/sadique-home.sh'],
