@@ -1,0 +1,33 @@
+title-text: ""
+desktop-image: "menu.png"
+desktop-image-scale-method: "stretch"
+desktop-color: "#080d2a"
+terminal-font: "Unifont Regular 16"
++ boot_menu {
+  left = 50%-240
+  top = 50%-16
+  width = 480
+  height = 148
+  item_font = "Sadique Regular 20"
+  item_color = "#c1c7e0"
+  selected_item_color = "#ffffff"
+  icon_width = 52
+  icon_height = 26
+  item_icon_space = 18
+  item_height = 64
+  item_padding = 0
+  item_spacing = 14
+  item_pixmap_style = "idle_*.png"
+  selected_item_pixmap_style = "active_*.png"
+  scrollbar = false
+}
++ label {
+  id = "__timeout__"
+  left = 25%
+  top = 50%+162
+  width = 50%
+  height = 26
+  align = "center"
+  color = "#95e8fc"
+  text = "Starting in %d s"
+}

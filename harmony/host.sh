@@ -4,12 +4,16 @@ sudo apt-get update -qq
 sudo apt-get install -y debootstrap squashfs-tools debian-archive-keyring
 mkdir -p bundle
 bash ci/parts.sh kernel
-sudo debootstrap --keyring=/usr/share/keyrings/debian-archive-keyring.gpg --variant=minbase --include=systemd-sysv,udev,kmod,live-boot,initramfs-tools,busybox,xserver-xorg-core,xserver-xorg-input-libinput,xserver-xorg-video-fbdev,xinit,xauth,xkb-data,qemu-system-x86,qemu-system-gui,libgl1-mesa-dri,fonts-dejavu-core,dbus-x11,adwaita-icon-theme,util-linux,zstd bookworm host https://deb.debian.org/debian
+sudo debootstrap --keyring=/usr/share/keyrings/debian-archive-keyring.gpg --variant=minbase --include=systemd-sysv,udev,kmod,live-boot,initramfs-tools,busybox,plymouth,plymouth-themes,xserver-xorg-core,xserver-xorg-input-libinput,xserver-xorg-video-fbdev,xinit,xauth,xkb-data,qemu-system-x86,qemu-system-gui,libgl1-mesa-dri,fonts-dejavu-core,dbus-x11,adwaita-icon-theme,util-linux,zstd bookworm host https://deb.debian.org/debian
 sudo mkdir -p host/lib/modules
 sudo cp -aL kernel/lib/modules/. host/lib/modules/
 sudo cp kernel/boot/config-* kernel/boot/vmlinuz-* host/boot/
 version=$(basename kernel/boot/vmlinuz-*)
 version=${version#vmlinuz-}
+bash harmony/visual/render.sh
+theme=host/usr/share/plymouth/themes/sadique
+sudo install -d "$theme"
+sudo install -m644 harmony/visual/sadique.* visual/splash.png visual/w*.png "$theme/"
 sudo install -d host/opt/oniro
 sudo install -m755 harmony/{session,start} host/usr/local/bin/
 sudo unshare --mount --propagation private bash -ec '
@@ -21,8 +25,9 @@ sudo unshare --mount --propagation private bash -ec '
 groupadd -f kvm
 useradd -m -U -G kvm,video,audio sadique
 depmod "$1"
+plymouth-set-default-theme sadique
 echo 'COMPRESS=zstd' > /etc/initramfs-tools/conf.d/compression
-printf '%s\n' squashfs overlay loop isofs sr_mod usb_storage uas xhci_pci > /etc/initramfs-tools/modules
+printf '%s\n' i915 squashfs overlay loop isofs sr_mod usb_storage uas xhci_pci > /etc/initramfs-tools/modules
 mkinitramfs -o /boot/live-initrd "$1"
 apt-get clean
 : > /etc/machine-id

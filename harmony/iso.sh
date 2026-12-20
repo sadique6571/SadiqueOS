@@ -7,17 +7,15 @@ mkdir -p disc/boot/grub disc/live output
 mv bundle/oniro.sfs disc/
 mv bundle/{filesystem.squashfs,vmlinuz,initrd.img} disc/live/
 cp harmony/NOTES.md disc/
-cat > disc/boot/grub/grub.cfg <<'GRUB'
-set timeout=5
-menuentry "SadiqueOS | OpenHarmony Live (virtual session)" {
- linux /live/vmlinuz boot=live components nopersistence quiet
- initrd /live/initrd.img
-}
-menuentry "SadiqueOS | Live session with boot messages" {
- linux /live/vmlinuz boot=live nopersistence
- initrd /live/initrd.img
-}
-GRUB
+bash harmony/visual/render.sh
+theme=disc/boot/grub/sadique
+mkdir -p "$theme/icons"
+cp visual/{normal,debug}.png "$theme/icons/"
+cp visual/menu.png harmony/visual/theme.txt "$theme/"
+cp visual/active.png "$theme/active_c.png"
+cp visual/idle.png "$theme/idle_c.png"
+grub-mkfont -s 20 -n Sadique -o "$theme/sadique.pf2" /usr/share/fonts/truetype/dejavu/DejaVuSans.ttf
+cp harmony/visual/grub.cfg disc/boot/grub/grub.cfg
 grub-mkrescue -o SadiqueOS-Live.iso disc
 sha256sum SadiqueOS-Live.iso > output/SHA256SUMS
 size=$(stat -c %s SadiqueOS-Live.iso)
