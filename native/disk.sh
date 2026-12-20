@@ -4,6 +4,7 @@ src=$(dirname "$(realpath "$0")")
 out=${1:-SadiqueOS.raw}
 [[ ! -e "$out" && ! -L "$out" ]] || { echo "Use a new image filename"; exit 1; }
 python3 "$src/layout.py"
+if [[ ${SDQ_FULL:-0} != 1 ]]; then python3 "$src/lite.py"; fi
 tmp=$(mktemp -d ./.sdq.XXXXXXXX)
 trap 'rm -rf "$tmp"' EXIT
 mkdir -p "$tmp/pc" "$tmp/esp/EFI/BOOT"
