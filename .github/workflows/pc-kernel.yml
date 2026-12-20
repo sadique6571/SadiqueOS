@@ -1,0 +1,27 @@
+name: Native PC kernel
+on:
+  workflow_dispatch:
+  push:
+    paths: [native/kernel.sh, haswell.config, .github/workflows/pc-kernel.yml]
+permissions:
+  contents: read
+jobs:
+  kernel:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends flex bison libssl-dev libelf-dev bc clang llvm lld dwarves
+          bash native/kernel.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pc-kernel
+          path: |
+            kernel-revision
+            pc-kernel
+            pc.config
+          retention-days: 3
