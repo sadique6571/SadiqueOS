@@ -1,11 +1,11 @@
-"""Create two independent stage-model OpenHarmony projects from shared metadata."""
+"""Create independent stage-model OpenHarmony projects from shared metadata."""
 import json, pathlib, shutil
 from pathlib import Path
 def write(path,obj):
     f=root/path
     f.parent.mkdir(parents=True,exist_ok=True)
     f.write_text(obj if isinstance(obj,str) else json.dumps(obj,indent=2))
-for app in ['Browser','Video']:
+for app in ['Browser','Video','Desktop']:
     root=Path(app)
     bundle='org.sadique.'+app.lower()
     entry='entry/src/main/'
@@ -35,4 +35,10 @@ export default class EntryAbility extends UIAbility {
   }
 }
 """)
-    write(entry+'ets/pages/Index.ets',Path('Glass.ets').read_text()+'\n'+Path(app+'.ets').read_text())
+    page=Path(app+'.ets').read_text()
+    if app=='Desktop':
+        write(entry+'ets/EntryAbility.ets',(root/(entry+'ets/EntryAbility.ets')).read_text().replace("    stage.loadContent", """    stage.getMainWindow().then((w: window.Window) => {
+      w.setWindowLayoutFullScreen(true).then(() => w.setWindowSystemBarEnable([])).catch(() => {})
+    }).catch(() => {})
+    stage.loadContent"""))
+    write(entry+'ets/pages/Index.ets',Path('Glass.ets').read_text()+'\n'+page)

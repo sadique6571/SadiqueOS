@@ -34,11 +34,12 @@ jobs:
           echo "{}" > package.json
           npm install --no-audit --no-fund --legacy-peer-deps @ohos/hvigor@5.15.2 @ohos/hvigor-ohos-plugin@5.15.2
           sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends ffmpeg fonts-dejavu-core
+          sudo apt-get install -y --no-install-recommends ffmpeg fonts-dejavu-core libcairo2
           python3 project.py
+          python3 media.py
           bash sample.sh
           failed=0
-          for app in Browser Video; do
+          for app in Desktop Browser Video; do
             (cd "$app"
              echo "sdk.dir=$OHOS_SDK_HOME" >local.properties
              node ../node_modules/@ohos/hvigor/bin/hvigor.js assembleHap --mode module -p module=entry@default -p product=default --no-daemon || exit 1
@@ -50,7 +51,7 @@ jobs:
           name: sadique-apps
           path: apps/*.hap
           retention-days: 3
-      - name: Launch both apps on the disposable OpenHarmony disk
+      - name: Launch the desktop and apps on the disposable OpenHarmony disk
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends dosfstools mtools grub-common grub-efi-amd64-bin gdisk busybox-static cpio e2fsprogs qemu-system-x86 ovmf acl python3-pil

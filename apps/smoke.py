@@ -54,7 +54,7 @@ try:
     time.sleep(5)
     capture("home")
     results=[]
-    for name in ("Browser","Video"):
+    for name in ("Browser","Video","Desktop"):
         hdc("-t",target,"install",str(Path("apps",name+".hap").resolve()))
         shell("power-shell wakeup")
         time.sleep(1)
@@ -65,6 +65,11 @@ try:
         time.sleep(9)
         capture(name)
         results.append(bundle in shell("aa dump -a | grep "+bundle))
+        if name=="Desktop":
+            for label,x,y in [('Files',532,666),('Control',747,666),('NewFolder',718,67)]:
+                shell(f"uinput -T -c {x} {y}")
+                time.sleep(2)
+                capture(label)
         if name=="Video":
             shell("uinput -T -c 640 392")
             time.sleep(4)
