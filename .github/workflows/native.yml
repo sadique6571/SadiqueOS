@@ -1,5 +1,9 @@
 name: Native UEFI disk
 on:
+  workflow_run:
+    workflows: ["Native PC kernel"]
+    types: [completed]
+    branches: [main]
   workflow_dispatch:
     inputs:
       kernel_run:
@@ -12,6 +16,9 @@ permissions:
   actions: read
 jobs:
   disk:
+    if: github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_repository.full_name == github.repository)
+    env:
+      KERNEL_RUN: ${{ inputs.kernel_run || github.event.workflow_run.id }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -19,10 +26,10 @@ jobs:
         with:
           persist-credentials: false
       - uses: actions/download-artifact@v4
-        if: inputs.kernel_run
+        if: env.KERNEL_RUN
         with:
           name: pc-kernel
-          run-id: ${{ inputs.kernel_run }}
+          run-id: ${{ env.KERNEL_RUN }}
           github-token: ${{ github.token }}
       - run: |
           sudo apt-get update -qq
@@ -30,11 +37,15 @@ jobs:
           sed '/^mksquashfs/,$d' harmony/guest.sh | bash
           if test -f pc-kernel; then export PC_KERNEL=pc-kernel; fi
           bash native/disk.sh
-          gzip -1 SadiqueOS.raw
-          bash native/installer.sh
+          if [[ -n "$KERNEL_RUN" || "${{ github.event_name }}" != push || "${{ contains(github.event.head_commit.message, '[disk-only]') }}" != true ]]; then
+            gzip -1 SadiqueOS.raw
+            bash native/installer.sh
+            python3 native/test-installer.py
+          else
+            mv SadiqueOS.raw test.raw
+          fi
           mkfifo mon.in mon.out
           cat mon.out >/dev/null &
-          python3 native/test-installer.py
           python3 native/test.py
       - uses: actions/upload-artifact@v4
         if: always()
@@ -43,7 +54,7 @@ jobs:
           path: proof/
           retention-days: 3
       - uses: actions/upload-artifact@v4
-        if: inputs.kernel_run
+        if: env.KERNEL_RUN
         with:
           name: native-experimental
           compression-level: 0

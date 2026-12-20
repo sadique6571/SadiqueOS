@@ -1,6 +1,6 @@
 """Boot a disposable copy twice through UEFI. No host filesystem sharing."""
 from pathlib import Path
-import secrets, shutil, subprocess, time
+import re, secrets, shutil, subprocess, time
 from PIL import Image
 out=Path("proof")
 out.mkdir(exist_ok=True)
@@ -18,9 +18,28 @@ for boot in (1,2):
             -drive if=pflash,format=raw,file=vars.fd -drive file=test.raw,format=raw,if=ide,index=0""".split(),
             stdin=subprocess.PIPE,stdout=stream)
         try:
-            for n in range(1,151):
-                time.sleep(1)
+            start=time.monotonic()
+            for tick in range(1,301):
+                time.sleep(max(0,start+tick/2-time.monotonic()))
+                n=tick//2
                 assert p.poll() is None, "UEFI boot stopped"
+                if boot==2 or tick%30==0:
+                    frame=Path("frame.ppm")
+                    frame.unlink(missing_ok=True)
+                    with open("mon.in","w") as monitor:
+                        monitor.write("screendump frame.ppm\n")
+                    for _ in range(40):
+                        try:
+                            with Image.open(frame) as im:
+                                im.load()
+                                if tick%30==0:
+                                    im.save(out/f"boot{boot}-{n}.png")
+                                if boot==2:
+                                    im.resize((1280,720)).save(out/f"frame-{tick:03}.jpg",quality=88)
+                            break
+                        except OSError:
+                            time.sleep(.01)
+                if tick%2: continue
                 if n%15==5 and n>=20:
                     cmd="power-shell wakeup\ncat /proc/mounts | grep sda\nparam get bootevent.boot.completed\n"
                     if boot==1:
@@ -32,13 +51,9 @@ for boot in (1,2):
                     p.stdin.write(b"uinput -T -m 640 694 640 120 350\n")
                     p.stdin.flush()
                 if n%15: continue
-                with open("mon.in","w") as monitor:
-                    monitor.write("screendump frame.ppm\n")
-                time.sleep(.5)
-                with Image.open("frame.ppm") as im:
-                    im.save(out/f"boot{boot}-{n}.png")
                 s=log.read_text(errors="ignore")
-                if n>=45 and "SAD_NATIVE:" in s and "sda5 /data ext4 rw" in s and "CHECK-"+token in s:
+                if (n>=45 and "SAD_NATIVE:" in s and "sda5 /data ext4 rw" in s
+                        and "CHECK-"+token in s and re.search(r"(?m)^true\s*$",s)):
                     print("Writable SATA data verified on boot",boot,flush=True)
                     break
             else:
