@@ -121,7 +121,7 @@ static void draw(void){
             label(1026,y+34,line,16,1,CYAN,1);
         }
         label(430,481,"USB, read-only and partitioned disks are excluded.",15,0,PALE,0);
-        label(430,504,count>3?"Use ↑ / ↓ for more drives. Each disk is checked before use.":"Existing data blocks installation. No dual boot.",15,0,PALE,0);
+        label(430,504,count>3?"Use ↑ / ↓ for more drives. Each disk is checked before use.":"Existing data is protected. Install on a separate empty disk.",15,0,PALE,0);
         btn(430,"Back",0);btn(918,count?"Check drive  →":"Rescan",1);
     }else if(page==REVIEW){
         Disk *d=&drives[choice];

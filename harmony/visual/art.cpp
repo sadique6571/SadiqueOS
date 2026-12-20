@@ -102,7 +102,16 @@ void icon(bool start){
  else{box(2,4,22,18,3);stroke(1.7);M(6,9);L(10,13);L(6,17);M(13,17);L(19,17);stroke(1.6);}
 }
 int main(int argc,char**){
- if(argc==3){Canvas logo(192,192);brand(96,96,1.94);logo.save("brand.png"); Canvas skybg;sky(skybg);brand(640,278,1.4);label("SadiqueOS",640,422,64,0xffffff,true);label("O P E N H A R M O N Y     /     x 6 4",640,476,17,0x94edff,true);skybg.save("sadique.png");return 0;}
+ if(argc==3){Canvas logo(192,192);brand(96,96,1.94);logo.save("brand.png"); Canvas skybg;sky(skybg);brand(640,278,1.4);label("SadiqueOS",640,422,64,0xffffff,true);label("O P E N H A R M O N Y     /     x 6 4",640,476,17,0x94edff,true);skybg.save("sadique.png");
+ Canvas pc;sky(pc);brand(640,144,.88);label("SadiqueOS",640,244,49,0xffffff,true);
+ label("O P E N H A R M O N Y     /     x 6 4",640,281,14,0x98eaff,true);
+ label("↑  ↓   Select         Enter   Start",640,619,16,0xb5bee3);
+ pc.save("menu.png");
+ for(int i=0;i<2;i++){
+   Canvas row(480,64);card(!i);row.save(i?"idle_c.png":"active_c.png");
+   Canvas ic(52,26);cairo_translate(c,26,0);icon(!i);ic.save(i?"tools.png":"normal.png");
+ }
+ return 0;}
  Canvas base;sky(base);
  {Canvas desk;paste(base);brand(640,180,1.15);desk.save("desktop.png");}
  Canvas menu;paste(base);brand(640,144,.82);label("SadiqueOS",640,244,49,0xffffff,true);
