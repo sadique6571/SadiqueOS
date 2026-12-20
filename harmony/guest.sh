@@ -15,5 +15,7 @@ with zipfile.ZipFile('guest.zip') as z:
                 else: out.write(block)
             out.truncate()
 PY
+bash harmony/font.sh
+python3 harmony/locales.py
 mksquashfs images bundle/oniro.sfs -comp zstd -Xcompression-level 5 -b 1M -noappend -no-progress
 (cd bundle && sha256sum oniro.sfs > guest.sha256)

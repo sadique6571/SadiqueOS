@@ -106,14 +106,14 @@ int main(int argc,char**){
  Canvas menu;paste(base);brand(640,144,.82);label("SadiqueOS",640,244,49,0xffffff,true);
  label("O P E N H A R M O N Y    /    L I V E",640,281,13,0xa6baff,true);
  label("↑  ↓   Select         Enter   Start",640,619,16,0xb5bee3);
- {Canvas bg;paste(menu);Canvas idle(480,64);card(false);bg.use();paste(idle,400,344);paste(idle,400,422);bg.save("menu.png");}
- for(int i=0;i<2;i++){
+ {Canvas bg;paste(menu);Canvas idle(480,64);card(false);bg.use();paste(idle,400,316);paste(idle,400,394);paste(idle,400,472);bg.save("menu.png");}
+ for(int i=0;i<3;i++){
  Canvas line(480,64);card(!i);line.save(i?"idle.png":"active.png");
- Canvas ic(52,26);cairo_translate(c,26,0);icon(!i);ic.save(i?"debug.png":"normal.png");
- menu.use();paste(line,400,344+i*78);paste(ic,400,363+i*78);
- label(i?"Boot with messages":"Start SadiqueOS",470,384+i*78,20,i?0xc1c7e0:0xffffff,false,false);
+ Canvas ic(52,26);cairo_translate(c,26,0);if(i==1){ink(0xb9d9ff);box(4,2,18,22,2);stroke(1.5);for(int y:{8,13,18}){M(8,y);L(18,y);stroke(1.5);}}else icon(!i);ic.save(i==1?"office.png":i?"debug.png":"normal.png");
+ menu.use();paste(line,400,316+i*78);paste(ic,400,335+i*78);
+ label(i==1?"Office  -  Writer and Calc":i?"Boot with messages":"Start SadiqueOS",470,356+i*78,20,i?0xc1c7e0:0xffffff,false,false);
  }
- menu.use();label("Starting in 5 s",640,539,15,0x95e8fc);menu.save("grub.png");
+ menu.use();label("Starting in 5 s",640,577,15,0x95e8fc);menu.save("grub.png");
  Canvas boot;paste(base);brand(640,282,1.18);label("SadiqueOS",640,419,66,0xffffff,true);
  boot.save("splash.png");
  for(int f=0;f<60;f++){

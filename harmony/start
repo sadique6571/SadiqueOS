@@ -10,4 +10,6 @@ export HOME=/home/sadique
 export XAUTHORITY=$HOME/.Xauthority
 touch "$XAUTHORITY"
 chown sadique:sadique "$XAUTHORITY"
-exec xinit /usr/bin/setpriv --reuid=sadique --regid=sadique --init-groups /usr/local/bin/session -- /usr/lib/xorg/Xorg :0 vt1 -keeptty -nolisten tcp -noreset
+client=session
+if grep -qw sadique.office /proc/cmdline; then client=office; fi
+exec xinit /usr/bin/setpriv --reuid=sadique --regid=sadique --init-groups /usr/bin/dbus-run-session /usr/local/bin/"$client" -- /usr/lib/xorg/Xorg :0 vt1 -keeptty -nolisten tcp -noreset
