@@ -1,0 +1,74 @@
+#!/usr/bin/env bash
+set -euo pipefail
+project=$(cd "$(dirname "$0")" && pwd)
+work=${SADIQUE_WORK:-"$project/work"}
+mkdir -p "$work"
+cd "$work"
+work=$PWD
+src=$work/source
+port=$work/OPHM
+manifest=https://gitcode.com/openharmony/manifest.git
+branch=OpenHarmony-7.0-Release
+case ${1:-help} in
+  inventory)
+    exec bash "$project/firmware/build.sh"
+    ;;
+  doctor)
+    result=0
+    for tool in git repo ccache python3 gcc g++ make xorriso grub-mkrescue qemu-system-x86_64; do
+      command -v "$tool" || { echo "Missing: $tool"; result=1; }
+    done
+    free_kb=$(df -Pk "$work" | awk 'END {print $4}')
+    echo "Available: $((free_kb / 1048576)) GiB in $work"
+    if ((free_kb < 150 * 1048576)); then
+      echo "Below the recommended 150 GiB for a fresh build."
+    fi
+    exit "$result"
+    ;;
+  sync)
+    free_kb=$(df -Pk "$work" | awk 'END {print $4}')
+    if [[ ! -d "$src/.repo" ]] && ((free_kb < 50000000)); then
+      echo 'Insufficient space for a fresh sync. Set SADIQUE_WORK to a larger disk.' >&2
+      exit 1
+    fi
+    command -v repo >/dev/null || { echo 'Install Google repo first' >&2; exit 1; }
+    if [[ ! -d "$port/.git" ]]; then
+      git clone https://gitcode.com/auroraos/OPHM.git "$port"
+    fi
+    git -C "$port" rev-parse HEAD > port.commit
+    mkdir -p "$src"
+    cd "$src"
+    [[ ! -f ../patched ]] || { echo 'Use a fresh SADIQUE_WORK for a new sync'; exit 1; }
+    repo init -u "$manifest" -b "$branch"
+    repo sync -c --no-tags -j"${JOBS:-4}"
+    repo manifest -r -o "$work/sources.xml"
+    ;;
+  build)
+    cd "$src"
+    [[ -s ../sources.xml ]] || { echo 'Run sync first'; exit 1; }
+    if [[ ! -f ../patched ]]; then
+      for folder in scripts patches; do
+        [[ ! -e $folder ]] || { echo "Refusing to overwrite $folder"; exit 1; }
+      done
+      cp -a "$port/scripts" "$port/patches" .
+      bash scripts/apply-patches.sh
+      touch ../patched
+    fi
+    bash build/prebuilts_download.sh
+    bash build.sh --product-name x86_64_virt --ccache 2>&1 | tee ../build.log
+    ;;
+  iso)
+    cd "$src"
+    bash scripts/make-iso.sh
+    find . -type f -iname '*.iso' -exec sha256sum {} + > ../images.sha256
+    [[ -s ../images.sha256 ]] || { echo 'No ISO found'; exit 1; }
+    cat ../images.sha256
+    ;;
+  boot)
+    cd "$project"
+    iso=$(realpath "${2:?provide an ISO path}")
+    qemu-system-x86_64 -cpu max -m 8192 -smp 4 -boot d -cdrom "$iso" \
+      -nic none -no-reboot -nographic 2>&1 | tee "$work/serial.log"
+    ;;
+  *) echo 'Usage: ./sadique doctor | inventory | sync | build | iso | boot /absolute/path.iso'; exit 2 ;;
+esac
