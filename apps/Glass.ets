@@ -1,3 +1,6 @@
+import common from '@ohos.app.ability.common'
+import statvfs from '@ohos.file.statvfs'
+import win from '@ohos.window'
 import webview from '@ohos.web.webview'
 import picker from '@ohos.file.picker'
 import fs from '@ohos.file.fs'

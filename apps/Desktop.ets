@@ -1,6 +1,3 @@
-import common from '@ohos.app.ability.common'
-import statvfs from '@ohos.file.statvfs'
-import win from '@ohos.window'
 
 @Entry
 @Component
@@ -169,7 +166,7 @@ struct SadiqueDesktop {
     Stack({alignContent:Alignment.Bottom}) {
       Image($r('app.media.sky')).width('100%').height('100%').objectFit(ImageFit.Cover)
       Column({space:4}) {
-        Text(this.clock).fontSize(76).fontWeight(FontWeight.Light).fontColor(ink)
+        Text(this.clock).fontSize(76).fontWeight(FontWeight.Lighter).fontColor(ink)
         Text(this.today).fontSize(19).fontColor(ink)
         Text('Pakistan   ·   PKT').fontSize(14).fontColor(cyan).margin({top:10})
       }.position({x:'71%',y:'6%'}).width('26%')

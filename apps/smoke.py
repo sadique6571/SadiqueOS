@@ -55,7 +55,12 @@ try:
     capture("home")
     results=[]
     for name in ("Browser","Video","Desktop"):
-        hdc("-t",target,"install",str(Path("apps",name+".hap").resolve()))
+        bundle="org.sadique."+name.lower()
+        if bundle not in shell("bm dump -a | grep "+bundle):
+            print("Package missing on first boot",bundle,flush=True)
+            hdc("-t",target,"install",str(Path("apps",name+".hap").resolve()))
+        else:
+            print("Preinstalled",bundle,flush=True)
         shell("power-shell wakeup")
         time.sleep(1)
         shell("uinput -T -m 640 694 640 120 350")
