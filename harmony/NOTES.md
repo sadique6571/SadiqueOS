@@ -25,6 +25,6 @@ The Roman Urdu prompt at /etc/sadique/ai-language.txt is for a future AI
 integration. No AI inference service is bundled.
 
 The live desktop runs on the Linux host. OpenHarmony starts in the background
-on KVM hosts. Select OpenHarmony to launch it manually on other systems.
-The first graphical frame may be the lock screen. Swipe up from the bottom.
+on KVM hosts with more than 6 GiB of memory. Select OpenHarmony to launch it manually on other systems.
+Select OpenHarmony to wake the guest and swipe up on first open. If the lock screen remains, drag up from the bottom.
 An idle or slow guest may go dark. The desktop remains available via Alt+Tab.

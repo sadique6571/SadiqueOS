@@ -16,6 +16,6 @@ gl=off; gpu=virtio-gpu-pci
 if [[ ${1:-} == gl ]]; then gl=on; gpu=virtio-gpu-gl-pci; fi
 exec qemu-system-x86_64 -name Oniro -machine q35 "${cpu[@]}" -m 4096 -smp 2 \
   -k en-us -no-reboot -display gtk,gl=$gl,zoom-to-fit=on -vga none -device "$gpu,xres=1280,yres=720,max_outputs=1,addr=08.0" \
-  -device virtio-tablet-pci -device virtio-keyboard-pci -serial file:/tmp/oniro-serial.log -monitor stdio \
+  -device virtio-tablet-pci -device virtio-keyboard-pci -serial "${ONIRO_SERIAL:-file:/tmp/oniro-serial.log}" -monitor stdio \
   -nic none -kernel bzImage -initrd ramdisk.img "${disks[@]}" \
   -append "loglevel=4 video=Virtual-1:1280x720 console=ttyS0,115200 panic=5 init=init root=/dev/ram0 rw ohos.boot.hardware=emulator ohos.boot.timeout_ratio=$ratio ohos.boot.appfreeze_ratio=${ratio}000 vivid.node_types=0x1 vivid.num_inputs=1 ohos.required_mount.system=/dev/block/vdb@/usr@ext4@ro,barrier=1@wait,required ohos.required_mount.vendor=/dev/block/vdc@/vendor@ext4@ro,barrier=1@wait,required ohos.required_mount.misc=/dev/block/vda@/misc@none@none=@wait,required"

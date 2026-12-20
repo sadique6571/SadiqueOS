@@ -63,47 +63,108 @@ dock.set_halign(Gtk.Align.CENTER)
 dock.set_margin_bottom(32)
 vm=None
 ready=False
+requested=False
+opened=False
 frame=run/'frame.ppm'
-def launch(mode):
-    global vm,started,ready,backend
+serial=run/'console.in'
+output=run/'console.out'
+for pipe in (serial,output):
+    pipe.unlink(missing_ok=True)
+    os.mkfifo(pipe,0o600)
+
+def guest(command):
+    # Only fixed commands for this fresh, nonpersistent emulator.
+    try:
+        fd=os.open(serial,os.O_WRONLY|os.O_NONBLOCK)
+        try: os.write(fd,(command+'\n').encode())
+        finally: os.close(fd)
+        return True
+    except OSError:
+        return False
+
+def launch():
+    global vm,started,ready,opened
     frame.unlink(missing_ok=True)
-    ready=False
+    ready=opened=False
     started=time.monotonic()
-    backend=mode
+    env=dict(os.environ,ONIRO_SERIAL='pipe:'+str(run/'console'))
+    def drain():
+        while vm is process and process.poll() is None:
+            try:
+                if not os.read(reader,65536): break
+            except BlockingIOError: break
+        if vm is process and process.poll() is None: return True
+        os.close(reader)
+        return False
+    reader=os.open(output,os.O_RDONLY|os.O_NONBLOCK)
     with (run/'oniro.log').open('ab') as log:
-        vm=sp.Popen(['/usr/local/bin/session',mode],stdin=sp.PIPE,stdout=sp.DEVNULL,stderr=log)
+        vm=sp.Popen(['/usr/local/bin/session','software'],env=env,stdin=sp.PIPE,
+                    stdout=sp.DEVNULL,stderr=log)
+    process=vm
+    GLib.timeout_add(100,drain)
     status.set_text('Starting OpenHarmony…   You can keep working here.')
+
+def show():
+    global requested,opened
+    if not vm or vm.poll() is not None: return
+    guest('power-shell wakeup')
+    if sp.run(['wmctrl','-a','Oniro']).returncode:
+        status.set_text('OpenHarmony is running   ·   Use Alt + Tab')
+        return
+    requested=False
+    if not opened:
+        opened=True
+        def swipe():
+            if vm is process and process.poll() is None:
+                guest('uinput -T -m 640 694 640 120 350')
+            return False
+        process=vm
+        GLib.timeout_add(1400,swipe)
+
 def harmony():
+    global requested
+    requested=True
     if not vm or vm.poll() is not None:
-        launch('gl')
+        launch()
     elif ready:
-        sp.run(['wmctrl','-a','Oniro'])
+        show()
     else:
-        status.set_text('Waiting for the first OpenHarmony frame…')
+        guest('power-shell wakeup')
+
+def visible_image(path):
+    # QEMU emits a raw PPM. Ignore incomplete writes and the firmware display.
+    with path.open('rb') as f:
+        if f.readline().strip()!=b'P6' or f.readline().split()!=[b'1280',b'720']:
+            return False
+        if f.readline().strip()!=b'255': return False
+        data=f.read()
+    if len(data)!=1280*720*3: return False
+    sample=data[::397]
+    return max(sample)-min(sample)>32 and sum(v>40 for v in sample)>len(sample)//15
+
 def tick():
-    global ready,vm
+    global ready,vm,requested
     clock.set_text(time.strftime('%H:%M'))
     date.set_text(time.strftime('%A, %d %B %Y'))
     if not vm: return True
     if vm.poll() is not None:
-        if not ready and backend=='gl': launch('software')
-        else:
-            vm=None
-            status.set_text('OpenHarmony stopped   ·   Select it to retry')
+        vm=None
+        requested=False
+        status.set_text('OpenHarmony stopped   ·   Select it to retry')
     elif not ready:
+        elapsed=int(time.monotonic()-started)
+        if elapsed>=20 and elapsed%10<2:
+            guest('power-shell wakeup')
         try:
-            if frame.exists():
-                pix=GdkPixbuf.Pixbuf.new_from_file_at_scale(str(frame),64,36,False)
-                pixels=pix.get_pixels()
-                if max(pixels)-min(pixels)>32 and sum(v>40 for v in pixels)>100:
-                    ready=True
-                    status.set_text('OpenHarmony display ready   ·   Select OpenHarmony to open')
-                    return True
+            if elapsed>=20 and frame.exists() and visible_image(frame):
+                ready=True
+                status.set_text('OpenHarmony display ready   ·   Select OpenHarmony to open')
+                if requested: show()
+                return True
             vm.stdin.write(('screendump '+str(frame)+'\n').encode())
             vm.stdin.flush()
-            elapsed=int(time.monotonic()-started)
-            status.set_text(('Waiting for OpenHarmony display' if elapsed<120 else 'OpenHarmony has no picture yet')+'   ·   '+str(elapsed)+' s')
-        except (OSError,GLib.Error): pass
+            status.set_text('Waiting for OpenHarmony display   ·   '+str(elapsed)+' s')
+        except OSError: pass
     return True
 def shutdown(*args):
     dialog=Gtk.MessageDialog(transient_for=win,modal=True,buttons=Gtk.ButtonsType.OK_CANCEL,text='Shut down the live session?')
@@ -126,7 +187,7 @@ app('Terminal','utilities-terminal',lambda:sp.Popen(['xterm','-fa','DejaVu Sans 
 tick()
 GLib.timeout_add_seconds(2,tick)
 win.show_all()
-if os.access('/dev/kvm',os.R_OK|os.W_OK) and os.sysconf('SC_PHYS_PAGES')*os.sysconf('SC_PAGE_SIZE') > 6*1024**3: launch('gl')
+if os.access('/dev/kvm',os.R_OK|os.W_OK) and os.sysconf('SC_PHYS_PAGES')*os.sysconf('SC_PAGE_SIZE') > 6*1024**3: launch()
 try: Gtk.main()
 finally:
     if vm and vm.poll() is None: vm.terminate()
