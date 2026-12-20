@@ -1,0 +1,43 @@
+name: Sadique desktop apps
+on:
+  push:
+    paths: ['apps/**', '.github/workflows/apps.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - uses: openharmony-rs/setup-ohos-sdk@v1.0.0
+        id: sdk
+        with:
+          version: '5.0.0'
+          components: 'ets;js;toolchains;previewer;native'
+      - name: Build ArkUI applications
+        working-directory: apps
+        run: |
+          export OHOS_SDK_HOME=$(dirname "$(dirname "${{ steps.sdk.outputs.ohos_sdk_native }}")")
+          ls "$OHOS_SDK_HOME/12"
+          ls "$OHOS_SDK_HOME/12/toolchains/lib"
+          echo '@ohos:registry=https://repo.harmonyos.com/npm/' > .npmrc
+          npm install --no-audit --no-fund --legacy-peer-deps @ohos/hvigor@5.15.2 @ohos/hvigor-ohos-plugin@5.15.2
+          python3 project.py
+          for app in Browser Video; do
+            (cd "$app"
+             echo "sdk.dir=$OHOS_SDK_HOME" >local.properties
+             node ../node_modules/@ohos/hvigor/bin/hvigor.js assembleHap --mode module -p module=entry@default -p product=default --no-daemon
+             cp entry/build/default/outputs/default/*unsigned.hap "../$app.hap")
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sadique-apps
+          path: apps/*.hap
+          retention-days: 3
