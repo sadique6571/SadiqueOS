@@ -61,5 +61,5 @@ free space. It is a preliminary check, not a complete dependency installer.
 
 
 GitHub Actions builds the unsigned inventory tool and its SHA-256 checksum
-on firmware pushes or manual dispatch. Its artifact is separate from the
+on firmware pushes or manual dispatch. The run summary contains a Base64 ZIP and checksum to avoid consuming artifact storage. This utility is separate from the
 OpenHarmony ISO and requires no checkout of external OS sources.
