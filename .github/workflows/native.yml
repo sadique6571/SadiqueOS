@@ -1,0 +1,56 @@
+name: Native UEFI disk
+on:
+  workflow_dispatch:
+    inputs:
+      kernel_run:
+        description: Successful PC kernel workflow run ID
+        required: false
+  push:
+    paths: [native/disk.sh, native/pc-init, native/layout.py, native/test.py, .github/workflows/native.yml]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  disk:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        if: inputs.kernel_run
+        with:
+          name: pc-kernel
+          run-id: ${{ inputs.kernel_run }}
+          github-token: ${{ github.token }}
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends dosfstools mtools grub-common grub-efi-amd64-bin gdisk busybox-static cpio e2fsprogs qemu-system-x86 ovmf acl python3-pil xz-utils
+          sudo setfacl -m "u:$(id -un):rw" /dev/kvm
+          sed '/^mksquashfs/,$d' harmony/guest.sh | bash
+          if test -f pc-kernel; then export PC_KERNEL=pc-kernel; fi
+          bash native/disk.sh
+          cp --sparse=always SadiqueOS.raw test.raw
+          mkfifo mon.in mon.out
+          cat mon.out >/dev/null &
+          python3 native/test.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: boot-proof
+          path: proof/
+          retention-days: 3
+      - if: inputs.kernel_run
+        run: |
+          xz -T2 -2 SadiqueOS.raw
+          sha256sum SadiqueOS.raw.xz > SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        if: inputs.kernel_run
+        with:
+          name: native-experimental
+          compression-level: 0
+          path: |
+            SadiqueOS.raw.xz
+            SHA256SUMS
+          retention-days: 1
