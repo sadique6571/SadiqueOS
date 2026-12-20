@@ -4,7 +4,7 @@ sudo apt-get update -qq
 sudo apt-get install -y debootstrap squashfs-tools debian-archive-keyring
 mkdir -p bundle
 bash ci/parts.sh kernel
-sudo debootstrap --keyring=/usr/share/keyrings/debian-archive-keyring.gpg --variant=minbase --include=systemd-sysv,locales,tzdata,openbox,zenity,x11-xkb-utils,x11-xserver-utils,libreoffice-writer,libreoffice-calc,dbus-x11,udev,kmod,live-boot,initramfs-tools,busybox,plymouth,plymouth-themes,xserver-xorg-core,xserver-xorg-input-libinput,xserver-xorg-video-fbdev,xinit,xauth,xkb-data,qemu-system-x86,qemu-system-gui,libgl1-mesa-dri,fonts-dejavu-core,dbus-x11,adwaita-icon-theme,util-linux,zstd bookworm host https://deb.debian.org/debian
+sudo debootstrap --keyring=/usr/share/keyrings/debian-archive-keyring.gpg --variant=minbase --include=systemd-sysv,ca-certificates,udev,kmod,live-boot,initramfs-tools,busybox,plymouth,plymouth-themes,xserver-xorg-core,xserver-xorg-input-libinput,xserver-xorg-video-fbdev,xinit,xauth,xkb-data,qemu-system-x86,qemu-system-gui,libgl1-mesa-dri,fonts-dejavu-core,dbus-x11,adwaita-icon-theme,util-linux,zstd bookworm host https://deb.debian.org/debian
 sudo mkdir -p host/lib/modules
 sudo cp -aL kernel/lib/modules/. host/lib/modules/
 sudo cp kernel/boot/config-* kernel/boot/vmlinuz-* host/boot/
@@ -27,6 +27,13 @@ sudo unshare --mount --propagation private bash -ec '
   mount --bind /dev host/dev
   chroot host /bin/bash -se -- "$1"
 ' _ "$version" <<'ROOT'
+export DEBIAN_FRONTEND=noninteractive
+printf '#!/bin/sh\nexit 101\n' >/usr/sbin/policy-rc.d
+chmod 755 /usr/sbin/policy-rc.d
+echo "deb https://deb.debian.org/debian bookworm main" >/etc/apt/sources.list
+apt-get -o Acquire::Retries=3 update
+apt-get -o Acquire::Retries=3 install -y --no-install-recommends locales tzdata openbox zenity x11-xkb-utils x11-xserver-utils libreoffice-writer libreoffice-calc libreoffice-gtk3 fontconfig
+rm /usr/sbin/policy-rc.d
 echo 'en_US.UTF-8 UTF-8' > /etc/locale.gen
 if grep -q '^en_PK.UTF-8 ' /usr/share/i18n/SUPPORTED; then
   echo 'en_PK.UTF-8 UTF-8' >> /etc/locale.gen
@@ -78,5 +85,5 @@ SuccessAction=poweroff
 WantedBy=multi-user.target
 UNIT
 sudo chroot host systemctl enable sadique.service
-sudo mksquashfs host bundle/filesystem.squashfs -noappend -comp zstd -no-progress -e boot var/lib/apt/lists
+sudo mksquashfs host bundle/filesystem.squashfs -noappend -comp zstd -Xcompression-level 6 -no-progress -e boot var/lib/apt/lists
 (cd bundle && sha256sum initrd.img vmlinuz filesystem.squashfs > host.sha256)
