@@ -18,6 +18,8 @@ for app in ['Browser','Video','Desktop']:
         write(d+'hvigorfile.ts',"import { "+task+" } from '@ohos/hvigor-ohos-plugin';\nexport default {system: "+task+", plugins: []};\n")
         write(d+'oh-package.json5',dict(modelVersion='5.0.0',name='entry' if d else app.lower(),version='1.0.0',dependencies={}))
     module=dict(name='entry',type='entry',mainElement='EntryAbility',deviceTypes=['default'],deliveryWithInstall=True,installationFree=False,pages='$profile:main_pages',abilities=[dict(name='EntryAbility',srcEntry='./ets/EntryAbility.ets',label='$string:title',icon='$media:icon',startWindowIcon='$media:icon',startWindowBackground='$color:navy',exported=True,skills=[dict(entities=['entity.system.home'],actions=['action.system.home'])])])
+    if app=='Desktop':
+        module['requestPermissions']=[dict(name='ohos.permission.'+perm) for perm in ('GET_NETWORK_INFO','GET_WIFI_INFO')]
     if app=='Browser': module['requestPermissions']=[dict(name='ohos.permission.INTERNET')]
     write(entry+'module.json5',dict(module=module))
     if app=="Browser": write(entry+"resources/rawfile/start.html",Path("start.html").read_text())
@@ -37,8 +39,11 @@ export default class EntryAbility extends UIAbility {
 """)
     page=Path(app+'.ets').read_text()
     if app=='Desktop':
+        parts=['Files','Controls','Office','Reader']
+        page=Path('Csv.ets').read_text()+'\n'+page.replace('  // DESKTOP_COMPONENTS','\n'.join(Path(part+'.ets').read_text() for part in parts))
         write(entry+'ets/EntryAbility.ets',(root/(entry+'ets/EntryAbility.ets')).read_text().replace("    stage.loadContent", """    stage.getMainWindow().then((w: window.Window) => {
       w.setWindowLayoutFullScreen(true).then(() => w.setWindowSystemBarEnable([])).catch(() => {})
     }).catch(() => {})
     stage.loadContent"""))
-    write(entry+'ets/pages/Index.ets',Path('Glass.ets').read_text()+'\n'+page)
+    extra="import audio from '@ohos.multimedia.audio'\nimport wifi from '@ohos.wifiManager'\nimport net from '@ohos.net.connection'\nimport util from '@ohos.util'\n" if app=='Desktop' else ''
+    write(entry+'ets/pages/Index.ets',extra+Path('Glass.ets').read_text()+'\n'+page)
