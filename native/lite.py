@@ -45,7 +45,7 @@ for name in ('install_list','install_list_capability','install_list_permissions'
     rows=obj if isinstance(obj,list) else obj['install_list']
     rows[:]=[r for r in rows if r.get('bundleName',r.get('app_dir','').split('/')[-1]) not in remove]
     if name=='install_list' and Path('preload').is_dir():
-        for title in ('Browser','Video','Desktop'):
+        for title in ('Browser','Video','Desktop','Store'):
             source=Path('preload')/(title+'.hap')
             folder='/system/app/org.sadique.'+title.lower()
             dest=folder+'/'+source.name
@@ -55,7 +55,7 @@ for name in ('install_list','install_list_capability','install_list_permissions'
             update('write '+str(source)+' '+dest)
             update('set_inode_field '+dest+' mode 0100644')
             if inspect('cat '+dest)!=source.read_bytes(): raise ValueError(dest)
-            rows.append(dict(app_dir=folder,removable=True))
+            rows.append(dict(app_dir=folder,removable=title not in ('Desktop','Store')))
     replace(path,json.dumps(obj,separators=(',',':')).encode())
 total=0
 files=['/system/etc/demo.wav','/system/etc/dynamic.wav']

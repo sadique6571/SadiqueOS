@@ -61,7 +61,7 @@ for boot in (1,2):
                 if boot==2 and n>=40:
                     commands={
                         40:"bm dump -a | grep org.sadique\nls /system/app | grep sadique",
-                        42:"uinput -T -c 400 465",
+                        42:"uinput -T -c 640 483",
                         50:"uinput -T -c 532 666",
                         55:"uinput -T -c 747 666",
                         60:"uinput -T -c 628 67",

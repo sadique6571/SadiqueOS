@@ -70,8 +70,7 @@ try:
         if 'true' in shell("param get bootevent.boot.completed"): break
         time.sleep(3)
     shell("power-shell wakeup")
-    time.sleep(3)
-    time.sleep(4)
+    time.sleep(7)
     capture("Keyguard")
     def focus():
         shell('hidumper -s WindowManagerService -a "-a" | head -35; aa dump -l | head -20')
@@ -81,6 +80,8 @@ try:
     shell("power-shell wakeup")
     shell("uinput -T -m 640 694 640 120 350")
     time.sleep(2)
+    capture("Welcome")
+    assert tap_text('Enter desktop'), 'Desktop did not start after unlock'
     capture("home")
     focus()
     shell("hilog -x | grep -iE 'sadique_desktop|sadique.desktop' | tail -15")
@@ -89,11 +90,14 @@ try:
     capture("HomeKey")
     focus()
     shell("param get init.svc.sadique_desktop; param get persist.time.timezone; aa dump -a | grep org.sadique.desktop")
-    shell("bm dump -n org.oniroproject.oniro_appstore | grep -i -E 'ability|mainElement' | head -30")
-    shell("aa start -a EntryAbility -b org.oniroproject.oniro_appstore")
+    shell("bm dump -n org.sadique.store | grep -i -E 'ability|mainElement' | head -30")
+    shell("uinput -T -c 456 666")
+    time.sleep(1)
+    capture("AppsMenu")
+    assert tap_text("App Store"), "Store missing from Desktop menu"
     time.sleep(7)
     capture("Store")
-    shell("aa dump -a | grep oniro_appstore")
+    assert "org.sadique.store" in shell("aa dump -a | grep org.sadique.store"), "Glass Store missing"
     # Only try the official catalog's verified Oniro Browser on this throwaway image.
     def packages():
         return set(shell('bm dump -a').splitlines())
@@ -112,8 +116,7 @@ try:
     for name in ("Browser","Video","Desktop"):
         bundle="org.sadique."+name.lower()
         if bundle not in shell("bm dump -a | grep "+bundle):
-            print("Package missing on first boot",bundle,flush=True)
-            hdc("-t",target,"install",str(Path("apps",name+".hap").resolve()))
+            raise RuntimeError("Package missing on first boot: "+bundle)
         else:
             print("Preinstalled",bundle,flush=True)
         shell("power-shell wakeup")

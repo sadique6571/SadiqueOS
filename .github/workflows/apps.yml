@@ -2,17 +2,41 @@ name: Sadique desktop apps
 on:
   push:
     paths: ['apps/**', '.github/workflows/apps.yml']
+  workflow_run:
+    workflows: ["Glass store"]
+    types: [completed]
+    branches: [main]
   workflow_dispatch:
 permissions:
   contents: read
+  actions: read
 jobs:
   build:
+    if: github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_repository.full_name == github.repository)
     runs-on: ubuntu-24.04
     timeout-minutes: 18
     steps:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
+      - name: Select matching glass Store build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          run=$(gh run list -w store.yml -b main -s success --limit 1 --json databaseId,headSha)
+          rev=$(jq -er '.[0].headSha' <<<"$run")
+          gh api "repos/$GITHUB_REPOSITORY/compare/$rev...$GITHUB_SHA" --jq '.files[].filename' > changed
+          if grep -E '^store/|^harmony/visual/art.cpp$|^.github/workflows/store.yml$' changed; then
+            echo "Rebuild the glass Store first"
+            exit 1
+          fi
+          echo "STORE_RUN=$(jq -er '.[0].databaseId' <<<"$run")" >>"$GITHUB_ENV"
+      - uses: actions/download-artifact@v4
+        with:
+          name: sadique-store
+          run-id: ${{ env.STORE_RUN }}
+          github-token: ${{ github.token }}
+          path: apps
       - uses: actions/setup-node@v4
         with:
           node-version: 20
@@ -51,7 +75,9 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: sadique-apps
-          path: apps/*.hap
+          path: |
+            apps/*.hap
+            apps/Store-source.tar.gz
           retention-days: 3
       - name: Launch the desktop and apps on the disposable OpenHarmony disk
         run: |

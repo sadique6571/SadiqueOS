@@ -53,11 +53,25 @@ Packages in the ISO use public OpenHarmony sample signing credentials for
 testing only. Their 30-day test profiles are unsuitable for distribution.
 
 The [application workflow](.github/workflows/apps.yml) builds three ArkUI
-applications for the development image. Sadique Desktop runs as an app.
-The stock SceneBoard launcher and system lock screen remain installed.
-The S button on the centered dock opens the application menu. App Store
-opens the bundled Oniro client. Catalog availability depends on connectivity
-and the provider. Only install packages compatible with this system.
+applications and includes the signed [Sadique Store](.github/workflows/store.yml).
+The boot session starts Sadique Desktop after SceneBoard starts. OpenHarmony
+Keyguard retains control of account authentication. Its default wallpaper
+comes from the same artwork as the desktop. After unlock, choose **Enter
+desktop** on the glass welcome panel. This panel does not handle passwords.
+The stock SceneBoard shell remains installed for system functions and recovery.
+
+The S button on the centered dock opens the application menu. **App Store**
+launches org.sadique.store, a modified build of the Eclipse Oniro F-OH client
+with the SadiqueOS palette, wallpaper and window design. The upstream store
+is kept as a fallback. Catalog availability depends on the network and provider.
+Only install compatible packages. The Store has system installation privileges
+on this experimental image.
+
+Rebuild Glass store before the app workflow if its artifact expires or the
+Store sources change. The Store workflow triggers the app test, which triggers
+the native image build on success. Store-source.tar.gz alongside the ISO
+contains the modified GPL client and build scripts. The Store license is
+included in the source archive.
 
 - Files works inside the Desktop sandbox. Use the system picker for import
   and export. The storage gauge measures the user data filesystem.

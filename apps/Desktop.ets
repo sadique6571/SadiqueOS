@@ -48,7 +48,7 @@ struct SadiqueDesktop {
   aboutToDisappear(): void { clearInterval(this.timer);this.stopFile() }
   async launch(name: string): Promise<void> {
     this.appsOpen=false
-    try { await this.ctx.startAbility({bundleName:name==='store'?'org.oniroproject.oniro_appstore':'org.sadique.'+name,abilityName:'EntryAbility'}) }
+    try { await this.ctx.startAbility({bundleName:'org.sadique.'+name,abilityName:'EntryAbility'}) }
     catch (e) { this.message='Unable to open '+name }
   }
   @Builder
@@ -73,6 +73,7 @@ struct SadiqueDesktop {
   }
   // DESKTOP_COMPONENTS
   onBackPress():boolean {
+    if(this.welcoming)return true
     if(this.hiddenPane){this.restorePane();return true}
     if(this.message){this.message='';return true}
     if(this.reading){this.reading=false;this.pdfData='';return true}
@@ -87,70 +88,74 @@ struct SadiqueDesktop {
   }
   build() {
     Stack({alignContent:Alignment.Bottom}) {
-      Image($r('app.media.sky')).width('100%').height('100%').objectFit(ImageFit.Cover).opacity(this.dark?0.42:1)
-      Column({space:4}) {
-        Text(this.clock).fontSize(58).fontWeight(FontWeight.Lighter).fontColor(ink)
-        Text(this.today).fontSize(19).fontColor(ink)
-        Text('Pakistan   ·   PKT').fontSize(14).fontColor(cyan).margin({top:4})
-      }.position({x:'71%',y:'1%'}).width('26%')
-      if (this.explorer) { this.filesWindow() }
-      if (this.controls) { this.centerPanel() }
-      if (this.appsOpen) {
+      if(this.welcoming) {
+        this.welcome()
+      } else {
+        Image($r('app.media.sky')).width('100%').height('100%').objectFit(ImageFit.Cover).opacity(this.dark?0.42:1)
+        Column({space:4}) {
+          Text(this.clock).fontSize(58).fontWeight(FontWeight.Lighter).fontColor(ink)
+          Text(this.today).fontSize(19).fontColor(ink)
+          Text('Pakistan   ·   PKT').fontSize(14).fontColor(cyan).margin({top:4})
+        }.position({x:'71%',y:'1%'}).width('26%')
+        if (this.explorer) { this.filesWindow() }
+        if (this.controls) { this.centerPanel() }
+        if (this.appsOpen) {
+          Row({space:14}) {
+            glassKey('Files',()=>{this.explorer=true;this.appsOpen=false;this.refresh('')})
+            glassKey('Browser',()=>{this.launch('browser')})
+            glassKey('Video',()=>{this.launch('video')})
+            glassKey('Writer',()=>{this.newDoc(false)})
+            glassKey('Sheets',()=>{this.newDoc(true)})
+            glassKey('PDF guide',()=>{this.guide()})
+            glassKey('App Store',()=>{this.launch('store')})
+            glassKey('Settings',()=>{this.settings('')})
+          }.padding(18).margin({bottom:115}).borderRadius(20).backgroundColor(panel)
+        }
         Row({space:14}) {
-          glassKey('Files',()=>{this.explorer=true;this.appsOpen=false;this.refresh('')})
-          glassKey('Browser',()=>{this.launch('browser')})
-          glassKey('Video',()=>{this.launch('video')})
-          glassKey('Writer',()=>{this.newDoc(false)})
-          glassKey('Sheets',()=>{this.newDoc(true)})
-          glassKey('PDF guide',()=>{this.guide()})
-          glassKey('App Store',()=>{this.launch('store')})
-          glassKey('Settings',()=>{this.settings('')})
-        }.padding(18).margin({bottom:115}).borderRadius(20).backgroundColor(panel)
-      }
-      Row({space:14}) {
-        this.icon($r('app.media.mark'),'Applications',()=>{if(this.hiddenPane)this.restorePane();else{this.controls=false;this.appsOpen=!this.appsOpen}})
-        this.icon($r('app.media.folder'),'Files',()=>{if(this.hiddenPane)this.restorePane();else{this.explorer=!this.explorer;this.refresh(this.folder)}})
-        this.icon($r('app.media.browser'),'Browser',()=>{this.launch('browser')})
-        this.icon($r('app.media.video'),'Video',()=>{this.launch('video')})
-        this.icon($r('app.media.switches'),'Control Center',()=>{this.appsOpen=false;this.controls=!this.controls;if(this.controls)this.wide=false;if(this.controls)this.updateControls()})
-        Text(this.clock).fontSize(17).fontColor(ink).margin({right:10})
-      }.padding(10).borderRadius(28).backgroundColor('#BA0A1547').backdropBlur(28)
-        .border({width:1,color:'#7C75C4FF'}).margin({bottom:14})
-      if(this.hiddenPane){
-        Row(){glassKey('Restore   ·   '+(this.editor||this.photo&&this.pictureName||this.reading&&this.pdfName||'Player'),()=>{this.restorePane()},true)}.margin({bottom:110})
-      }
-      if(this.chosen){this.itemMenu()}
-      if(this.editor){this.office()}
-      if(this.photo){
-        Stack({alignContent:Alignment.Bottom}){
-          Image(this.photo).width('100%').height('100%').objectFit(ImageFit.Contain)
-            .scale({x:this.zoom,y:this.zoom}).rotate({angle:this.angle})
-          Row({space:10}){
-            Text(this.pictureName).fontColor(ink).layoutWeight(1).maxLines(1)
-            glassKey('‹',()=>{this.nextImage(-1)})
-            glassKey('›',()=>{this.nextImage(1)})
-            glassKey('−',()=>{this.zoom=Math.max(0.25,this.zoom-0.25)})
-            glassKey('Fit',()=>{this.zoom=1;this.angle=0})
-            glassKey('+',()=>{this.zoom=Math.min(5,this.zoom+0.25)})
-            glassKey('Rotate',()=>{this.angle=(this.angle+90)%360})
-            if(this.paneWide){frameButtons(true,()=>{this.hidePane()},()=>{this.paneWide=!this.paneWide},()=>{this.photo=''})}
-            else{frameButtons(false,()=>{this.hidePane()},()=>{this.paneWide=!this.paneWide},()=>{this.photo=''})}
-          }.padding(18).width('88%').borderRadius(24).backgroundColor(panel).margin({bottom:20})
-        }.width(this.paneWide?'100%':'94%').height(this.paneWide?'100%':'92%').margin({bottom:this.paneWide?0:22}).backgroundColor('#FA101941').borderRadius(this.paneWide?0:24).clip(true).visibility(this.hiddenPane?Visibility.None:Visibility.Visible)
-      }
-      if(this.playerPath){
-        Column(){
-          if(this.paneWide){frameButtons(true,()=>{this.hidePane()},()=>{this.paneWide=!this.paneWide},()=>{this.stopFile()})}
-          else{frameButtons(false,()=>{this.hidePane()},()=>{this.paneWide=!this.paneWide},()=>{this.stopFile()})}
-          Video({src:this.playerPath}).controls(true).autoPlay(true).width('100%').layoutWeight(1)
-            .onError(()=>{this.message='Media format unavailable'})
-        }.padding(16).width(this.paneWide?'100%':'94%').height(this.paneWide?'100%':'92%').margin({bottom:this.paneWide?0:22}).backgroundColor('#FA101941').borderRadius(this.paneWide?0:24).clip(true).visibility(this.hiddenPane?Visibility.None:Visibility.Visible)
-      }
-      if(this.reading){this.pdfView()}
-      if(this.busy){Text('Transferring files…').fontColor(ink).padding(18).backgroundColor(panel).margin({bottom:124})}
-      if(this.message){
-        Text(this.message+'   ×').fontColor(ink).padding(16).backgroundColor('#FF233771')
-          .borderRadius(15).margin({bottom:108}).onClick(()=>{this.message=''})
+          this.icon($r('app.media.mark'),'Applications',()=>{if(this.hiddenPane)this.restorePane();else{this.controls=false;this.appsOpen=!this.appsOpen}})
+          this.icon($r('app.media.folder'),'Files',()=>{if(this.hiddenPane)this.restorePane();else{this.explorer=!this.explorer;this.refresh(this.folder)}})
+          this.icon($r('app.media.browser'),'Browser',()=>{this.launch('browser')})
+          this.icon($r('app.media.video'),'Video',()=>{this.launch('video')})
+          this.icon($r('app.media.switches'),'Control Center',()=>{this.appsOpen=false;this.controls=!this.controls;if(this.controls)this.wide=false;if(this.controls)this.updateControls()})
+          Text(this.clock).fontSize(17).fontColor(ink).margin({right:10})
+        }.padding(10).borderRadius(28).backgroundColor('#BA0A1547').backdropBlur(28)
+          .border({width:1,color:'#7C75C4FF'}).margin({bottom:14})
+        if(this.hiddenPane){
+          Row(){glassKey('Restore   ·   '+(this.editor||this.photo&&this.pictureName||this.reading&&this.pdfName||'Player'),()=>{this.restorePane()},true)}.margin({bottom:110})
+        }
+        if(this.chosen){this.itemMenu()}
+        if(this.editor){this.office()}
+        if(this.photo){
+          Stack({alignContent:Alignment.Bottom}){
+            Image(this.photo).width('100%').height('100%').objectFit(ImageFit.Contain)
+              .scale({x:this.zoom,y:this.zoom}).rotate({angle:this.angle})
+            Row({space:10}){
+              Text(this.pictureName).fontColor(ink).layoutWeight(1).maxLines(1)
+              glassKey('‹',()=>{this.nextImage(-1)})
+              glassKey('›',()=>{this.nextImage(1)})
+              glassKey('−',()=>{this.zoom=Math.max(0.25,this.zoom-0.25)})
+              glassKey('Fit',()=>{this.zoom=1;this.angle=0})
+              glassKey('+',()=>{this.zoom=Math.min(5,this.zoom+0.25)})
+              glassKey('Rotate',()=>{this.angle=(this.angle+90)%360})
+              if(this.paneWide){frameButtons(true,()=>{this.hidePane()},()=>{this.paneWide=!this.paneWide},()=>{this.photo=''})}
+              else{frameButtons(false,()=>{this.hidePane()},()=>{this.paneWide=!this.paneWide},()=>{this.photo=''})}
+            }.padding(18).width('88%').borderRadius(24).backgroundColor(panel).margin({bottom:20})
+          }.width(this.paneWide?'100%':'94%').height(this.paneWide?'100%':'92%').margin({bottom:this.paneWide?0:22}).backgroundColor('#FA101941').borderRadius(this.paneWide?0:24).clip(true).visibility(this.hiddenPane?Visibility.None:Visibility.Visible)
+        }
+        if(this.playerPath){
+          Column(){
+            if(this.paneWide){frameButtons(true,()=>{this.hidePane()},()=>{this.paneWide=!this.paneWide},()=>{this.stopFile()})}
+            else{frameButtons(false,()=>{this.hidePane()},()=>{this.paneWide=!this.paneWide},()=>{this.stopFile()})}
+            Video({src:this.playerPath}).controls(true).autoPlay(true).width('100%').layoutWeight(1)
+              .onError(()=>{this.message='Media format unavailable'})
+          }.padding(16).width(this.paneWide?'100%':'94%').height(this.paneWide?'100%':'92%').margin({bottom:this.paneWide?0:22}).backgroundColor('#FA101941').borderRadius(this.paneWide?0:24).clip(true).visibility(this.hiddenPane?Visibility.None:Visibility.Visible)
+        }
+        if(this.reading){this.pdfView()}
+        if(this.busy){Text('Transferring files…').fontColor(ink).padding(18).backgroundColor(panel).margin({bottom:124})}
+        if(this.message){
+          Text(this.message+'   ×').fontColor(ink).padding(16).backgroundColor('#FF233771')
+            .borderRadius(15).margin({bottom:108}).onClick(()=>{this.message=''})
+        }
       }
     }.width('100%').height('100%').backgroundColor('#091231')
   }

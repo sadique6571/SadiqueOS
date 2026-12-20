@@ -17,6 +17,7 @@ permissions:
 jobs:
   disk:
     if: |
+      !contains(github.event.head_commit.message, '[apps first]') &&
       !contains(github.event.head_commit.message, '[retest ISO]') &&
       (github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_repository.full_name == github.repository))
     env:
@@ -41,6 +42,9 @@ jobs:
         run: |
           run=$(gh run list -w apps.yml -b main -s success --limit 1 --json databaseId --jq '.[0].databaseId')
           test -n "$run" && test "$run" != null
+          if [[ "${{ github.event.workflow_run.name }}" == 'Sadique desktop apps' ]]; then
+            run="${{ github.event.workflow_run.id }}"
+          fi
           echo "DESKTOP_RUN=$run" >>"$GITHUB_ENV"
       - uses: actions/download-artifact@v4
         with:
@@ -56,11 +60,12 @@ jobs:
           github-token: ${{ github.token }}
       - run: |
           sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends dosfstools mtools grub-common grub-efi-amd64-bin gdisk busybox-static cpio e2fsprogs xorriso zstd kmod fdisk libcairo2-dev libfreetype-dev zlib1g-dev pkg-config fonts-dejavu-core
+          sudo apt-get install -y --no-install-recommends dosfstools mtools grub-common grub-efi-amd64-bin gdisk busybox-static cpio e2fsprogs xorriso zstd kmod fdisk ffmpeg libcairo2-dev libfreetype-dev zlib1g-dev pkg-config fonts-dejavu-core
           sed '/^mksquashfs/,$d' harmony/guest.sh | bash
           if test -f pc-kernel; then export PC_KERNEL=pc-kernel; fi
           cp native/test-sign.sha256 preload/
           (cd preload && bash ../native/test-sign.sh)
+          python3 apps/session.py
           bash native/disk.sh
           gzip -3 -k SadiqueOS.raw
           bash native/installer.sh
@@ -71,6 +76,7 @@ jobs:
           path: |
             SadiqueOS.iso
             SHA256SUMS
+            preload/Store-source.tar.gz
           retention-days: 1
   test:
     needs: disk
