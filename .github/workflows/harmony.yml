@@ -11,6 +11,9 @@ jobs:
   layer:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    outputs:
+      host: ${{ steps.keys.outputs.host }}
+      guest: ${{ steps.keys.outputs.guest }}
     strategy:
       fail-fast: false
       matrix:
@@ -19,24 +22,42 @@ jobs:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
+      - id: keys
+        env:
+          HOST_KEY: live-host-${{ hashFiles('harmony/host.sh', 'harmony/visual/**', 'harmony/start', 'harmony/session', 'ci/parts.sh', 'ci/modules.sh', 'harmony/font.sh', 'harmony/profile.xcu', 'harmony/desktop', 'harmony/office', 'harmony/ai-language.txt') }}
+          GUEST_KEY: live-guest-${{ hashFiles('harmony/guest.sh', 'harmony/locales.py', 'harmony/font.sh') }}
+        run: |
+          echo "host=$HOST_KEY" >> "$GITHUB_OUTPUT"
+          echo "guest=$GUEST_KEY" >> "$GITHUB_OUTPUT"
+          df -h . && free -h
       - uses: actions/cache@v5
         id: cached
         with:
-          key: live-${{ matrix.part }}-${{ hashFiles(format('harmony/{0}.sh', matrix.part), matrix.part == 'host' && 'harmony/visual/**' || 'harmony/locales.py', 'harmony/start', 'harmony/session', 'ci/parts.sh', 'ci/modules.sh', 'harmony/font.sh', 'harmony/profile.xcu', 'harmony/desktop', 'harmony/office', 'harmony/ai-language.txt') }}
+          key: ${{ steps.keys.outputs[matrix.part] }}
           path: bundle
       - if: steps.cached.outputs.cache-hit != 'true'
-        run: bash harmony/${{ matrix.part }}.sh
+        run: |
+          bash harmony/${{ matrix.part }}.sh
+          if [[ "${{ matrix.part }}" == guest ]]; then
+            (cd bundle && sha256sum -c guest.sha256)
+            rm -f -- guest.zip
+          fi
+          df -h .
       - name: Inspect the OpenHarmony display with KVM
         if: matrix.part == 'guest'
         run: |
-          sudo apt-get update -qq
+          if [ ! -d images ]; then sudo apt-get update -qq; fi
           sudo apt-get install -y --no-install-recommends qemu-system-x86 squashfs-tools python3-pil acl
           test -c /dev/kvm
           sudo setfacl -m "u:$(id -un):rw" /dev/kvm
-          if [ ! -d images ]; then unsquashfs -d images bundle/oniro.sfs; fi
+          if [ ! -d images ]; then
+            (cd bundle && sha256sum -c guest.sha256)
+            unsquashfs -no-progress -d images bundle/oniro.sfs bzImage ramdisk.img system.img vendor.img userdata.img updater.img
+          fi
           mkfifo console.in console.out
           cat console.out >serial.log &
           /usr/bin/python3 harmony/probe.py
+          grep -aE "bootevent.boot.completed|^true|^false|WindowName|[Ss]cene[Bb]oard|[Ll]auncher|[Kk]eyguard|[Ll]ock[Ss]creen|startX:" serial.log | tail -80 >display.log || true
       - uses: actions/upload-artifact@v4
         continue-on-error: true
         if: always() && matrix.part == 'guest'
@@ -44,9 +65,9 @@ jobs:
           name: guest-display
           path: |
             probe/*.jpg
-            serial.log
+            display.log
           retention-days: 1
-          compression-level: 0
+          compression-level: 6
   live:
     needs: layer
     runs-on: ubuntu-24.04
@@ -59,12 +80,12 @@ jobs:
           persist-credentials: false
       - uses: actions/cache/restore@v5
         with:
-          key: live-guest-${{ hashFiles('harmony/guest.sh', 'harmony/locales.py', 'harmony/start', 'harmony/session', 'ci/parts.sh', 'ci/modules.sh', 'harmony/font.sh', 'harmony/profile.xcu', 'harmony/desktop', 'harmony/office', 'harmony/ai-language.txt') }}
+          key: ${{ needs.layer.outputs.guest }}
           path: bundle
           fail-on-cache-miss: true
       - uses: actions/cache/restore@v5
         with:
-          key: live-host-${{ hashFiles('harmony/host.sh', 'harmony/visual/**', 'harmony/start', 'harmony/session', 'ci/parts.sh', 'ci/modules.sh', 'harmony/font.sh', 'harmony/profile.xcu', 'harmony/desktop', 'harmony/office', 'harmony/ai-language.txt') }}
+          key: ${{ needs.layer.outputs.host }}
           path: bundle
           fail-on-cache-miss: true
       - run: bash harmony/iso.sh
