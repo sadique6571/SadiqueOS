@@ -62,7 +62,7 @@ jobs:
           chmod +x "$OHOS_BASE_SDK_HOME/toolchains/hdc"
           "$OHOS_BASE_SDK_HOME/toolchains/hdc" -v
           mkdir -p "$HOME/.harmony"
-          if [ ! -d /dev/bus/usb ]; then sudo mkdir -p /dev/bus/usb; fi
+          sudo modprobe dummy_hcd || sudo modprobe vhci_hcd || sudo mkdir -p /dev/bus/usb/001
           python3 apps/smoke.py
       - uses: actions/upload-artifact@v4
         if: always()
