@@ -4,6 +4,7 @@ import shutil, subprocess, time
 out=Path("proof")
 out.mkdir(exist_ok=True)
 for empty in (False,True):
+    subprocess.run(["sudo","setfacl","-m","u:"+subprocess.check_output(["id","-un"],text=True).strip()+":rw","/dev/kvm"],check=True)
     disk=Path("test.raw" if empty else "nonempty.raw")
     with disk.open("xb") as f:
         f.truncate(8589934592)

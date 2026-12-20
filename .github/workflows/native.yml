@@ -34,7 +34,6 @@ jobs:
           bash native/installer.sh
           mkfifo mon.in mon.out
           cat mon.out >/dev/null &
-          sudo setfacl -m "u:$(id -un):rw" /dev/kvm
           python3 native/test-installer.py
           python3 native/test.py
       - uses: actions/upload-artifact@v4

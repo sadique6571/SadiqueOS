@@ -7,6 +7,7 @@ out.mkdir(exist_ok=True)
 token=secrets.token_hex(16)
 marker="/data/local/tmp/sadique-check"
 for boot in (1,2):
+    subprocess.run(["sudo","setfacl","-m","u:"+subprocess.check_output(["id","-un"],text=True).strip()+":rw","/dev/kvm"],check=True)
     shutil.copyfile("/usr/share/OVMF/OVMF_VARS_4M.fd","vars.fd")
     log=out/f"boot{boot}.log"
     with log.open("wb") as stream:

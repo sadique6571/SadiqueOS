@@ -28,7 +28,7 @@ test "$size" -ge 8589934592
 test ! -e /sys/block/sda/sda1
 test -z "$(ls /sys/block/sda/holders)"
 echo "Only an empty SATA disk is supported. Checking every byte of $target ($size bytes)."
-cmp -s -n "$size" /dev/zero "$target" || { if [ -c /dev/ttyS0 ]; then echo SDQ_REFUSED >/dev/ttyS0; fi; echo "Nonempty or unreadable disk. Installation refused."; exit 1; }
+/lib/cmp -s -n "$size" /dev/zero "$target" || { if [ -c /dev/ttyS0 ]; then echo SDQ_REFUSED >/dev/ttyS0; fi; echo "Nonempty or unreadable disk. Installation refused."; exit 1; }
 cat /sys/block/sda/device/model
 echo "Experimental OpenHarmony image. This writes $target. No dual boot."
 if [ -c /dev/ttyS0 ]; then echo SDQ_CONFIRM >/dev/ttyS0; fi
@@ -38,7 +38,7 @@ test "$confirmation" = "INSTALL sda"
 echo "Writing image..."
 gzip -dc SadiqueOS.raw.gz >"$target"
 sync
-gzip -dc SadiqueOS.raw.gz | cmp -n 8589934592 - "$target"
+gzip -dc SadiqueOS.raw.gz | /lib/cmp -n 8589934592 - "$target"
 sgdisk -e "$target"
 sgdisk -v "$target"
 sync

@@ -15,6 +15,7 @@ mkdir -p "$root"/{dev,sys,proc,bin,lib,lib64,media} "$tmp/iso" "$tmp/EFI/BOOT"
 install -m755 "$src/install-init" "$root/init"
 cp "$(command -v busybox)" "$(command -v sgdisk)" "$root/bin/"
 ldd "$root/bin/sgdisk" | awk '/=> \// {print $3}' | xargs -I{} cp -L '{}' "$root/lib/"
+cp /usr/bin/cmp "$root/lib/cmp"
 cp -L /lib64/ld-linux-x86-64.so.2 "$root/lib64/"
 for driver in ahci sd_mod sr_mod isofs xhci_pci ehci_pci usbhid hid_generic uas usb_storage i915 bochs; do
   modprobe -d "$(realpath "$tmp/deepin")" -S "$k" --show-depends "$driver"
