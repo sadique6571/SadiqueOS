@@ -10,7 +10,7 @@ on:
         description: Successful PC kernel workflow run ID
         required: false
   push:
-    paths: [native/lite.py, native/disk.sh, native/pc-init, native/layout.py, native/test.py, native/installer.sh, native/install-init, native/test-installer.py, .github/workflows/native.yml]
+    paths: [native/setup.c, native/paint.h, native/events.h, native/targets.py, native/lite.py, native/disk.sh, native/pc-init, native/layout.py, native/test.py, native/installer.sh, native/install-init, native/test-installer.py, .github/workflows/native.yml]
 permissions:
   contents: read
   actions: read
@@ -41,13 +41,14 @@ jobs:
           github-token: ${{ github.token }}
       - run: |
           sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends dosfstools mtools grub-common grub-efi-amd64-bin gdisk busybox-static cpio e2fsprogs qemu-system-x86 ovmf acl python3-pil xorriso zstd kmod
+          sudo apt-get install -y --no-install-recommends dosfstools mtools grub-common grub-efi-amd64-bin gdisk busybox-static cpio e2fsprogs qemu-system-x86 ovmf acl python3-pil xorriso zstd kmod libcairo2-dev libfreetype-dev zlib1g-dev pkg-config fonts-dejavu-core
           sed '/^mksquashfs/,$d' harmony/guest.sh | bash
           if test -f pc-kernel; then export PC_KERNEL=pc-kernel; fi
           bash native/disk.sh
           if [[ -n "$KERNEL_RUN" || "${{ github.event_name }}" != push || "${{ contains(github.event.head_commit.message, '[disk-only]') }}" != true ]]; then
-            gzip -5 SadiqueOS.raw
+            gzip -3 -k SadiqueOS.raw
             bash native/installer.sh
+            rm SadiqueOS.raw
             python3 native/test-installer.py
           else
             mv SadiqueOS.raw test.raw

@@ -5,45 +5,19 @@ export PATH=/bin
 mount -t devtmpfs devtmpfs /dev
 mount -t proc proc /proc
 mount -t sysfs sysfs /sys
-trap 'echo "Installer stopped. Powering off."; sleep 8; poweroff -f' EXIT
+trap 'echo "SadiqueOS setup stopped"; sleep 4; poweroff -f' EXIT
 while read -r module; do insmod "$module" || echo "Driver unavailable: $module"; done </drivers
 sleep 4
-echo "SadiqueOS experimental setup | Deepin $(uname -r)"
 for disk in /dev/sr* /dev/sd?; do
     mount -t iso9660 -o ro "$disk" /media 2>/dev/null || continue
     if [ -f /media/SadiqueOS.raw.gz ]; then break; fi
     umount /media
 done
 cd /media
-echo "Checking the installation image..."
-sha256sum -c SHA256SUMS
-echo "Testing compressed data..."
-gzip -t SadiqueOS.raw.gz
-target=/dev/sda
-test -b "$target"
-test "$(cat /sys/block/sda/removable)" = 0
-test "$(readlink -f /sys/block/sda/device | grep /ata)" != ""
-test "$(blockdev --getss "$target")" = 512
-test "$(blockdev --getro "$target")" = 0
-size=$(blockdev --getsize64 "$target")
-test "$size" -ge 8589934592
-test ! -e /sys/block/sda/sda1
-test -z "$(ls /sys/block/sda/holders)"
-echo "Only an empty SATA disk is supported. Checking every byte of $target ($size bytes)."
-/lib/cmp -s -n "$size" /dev/zero "$target" || { if [ -c /dev/ttyS0 ]; then echo SDQ_REFUSED >/dev/ttyS0; fi; echo "Nonempty or unreadable disk. Installation refused."; exit 1; }
-cat /sys/block/sda/device/model
-echo "Experimental OpenHarmony image. This writes $target. No dual boot."
-if [ -c /dev/ttyS0 ]; then echo SDQ_CONFIRM >/dev/ttyS0; fi
-echo "Type INSTALL sda to confirm, or press Enter to cancel."
-read -r confirmation
-test "$confirmation" = "INSTALL sda"
-echo "Writing image..."
-gzip -dc SadiqueOS.raw.gz >"$target"
-sync
-echo "Verifying installation against original image..."
-gzip -dc SadiqueOS.raw.gz | /lib/cmp -n 8589934592 - "$target"
-sgdisk -e "$target"
-sgdisk -v "$target"
-sync
-if [ -c /dev/ttyS0 ]; then echo SDQ_VERIFIED >/dev/ttyS0; fi
-echo "Installation verified. Remove installation media after shutdown."
+test -f SadiqueOS.raw.gz
+exec >/dev/ttyS0 2>&1
+ls /dev/fb* /dev/input/event* || true
+rc=0
+/bin/setup || rc=$?
+echo "Setup exited $rc"
+exit "$rc"

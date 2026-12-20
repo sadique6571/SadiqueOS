@@ -1,21 +1,30 @@
 #!/pc/busybox sh
 set -eu
 export PATH=/pc
-/pc/busybox mount -t sysfs sysfs /sys
-for t in $(/pc/busybox seq 1 20); do
-    [ -e /sys/class/block/sda5/uevent ] && break
-    /pc/busybox sleep 1
+bb=/pc/busybox
+stop() {
+    echo 'SadiqueOS: unexpected disk layout. Refusing to start.'
+    $bb poweroff -f
+    exit 1
+}
+$bb mount -t sysfs sysfs /sys
+$bb mount -t proc proc /proc
+disk=''
+for arg in $($bb cat /proc/cmdline); do
+    case "$arg" in sdq.disk=sd[a-z]) disk=${arg#*=};; esac
+done
+$bb umount /proc
+[ -n "$disk" ] || stop
+for t in $($bb seq 1 20); do
+    [ -e "/sys/class/block/${disk}5/uevent" ] && break
+    $bb sleep 1
 done
 i=1
-for part in SDQ_ESP sda2 sda3 sda4 userdata; do
-    if ! /pc/busybox grep -qx "PARTNAME=$part" "/sys/class/block/sda$i/uevent"; then
-        echo "SadiqueOS: unexpected disk layout. Refusing to start."
-        /pc/busybox poweroff -f
-        exit 1
-    fi
+for part in SDQ_ESP "${disk}2" "${disk}3" "${disk}4" userdata; do
+    $bb grep -qx "PARTNAME=$part" "/sys/class/block/$disk$i/uevent" || stop
     i=$((i+1))
 done
-echo 'SAD_NATIVE: SATA partition labels verified'
-/pc/busybox umount /sys
+echo "SAD_NATIVE: SATA partition labels verified $disk"
+$bb umount /sys
 unset PATH
 exec /init

@@ -15,9 +15,14 @@ mkdir -p "$root"/{dev,sys,proc,bin,lib,lib64,media} "$tmp/iso" "$tmp/EFI/BOOT"
 install -m755 "$src/install-init" "$root/init"
 cp "$(command -v busybox)" "$(command -v sgdisk)" "$root/bin/"
 ldd "$root/bin/sgdisk" | awk '/=> \// {print $3}' | xargs -I{} cp -L '{}' "$root/lib/"
-cp /usr/bin/cmp "$root/lib/cmp"
+gcc -O2 -Wall -Wextra "$src/setup.c" -o "$root/bin/setup" $(pkg-config --cflags --libs cairo freetype2) -lz -lm
+ldd "$root/bin/setup" | awk '/=> \// {print $3}' | xargs -I{} cp -L '{}' "$root/lib/"
+cp /usr/share/fonts/truetype/dejavu/DejaVuSans.ttf "$root/regular.ttf"
+cp /usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf "$root/bold.ttf"
+python3 "$src/targets.py" >"$root/offsets"
+test "$(wc -l <"$root/offsets")" -eq 8
 cp -L /lib64/ld-linux-x86-64.so.2 "$root/lib64/"
-for driver in ahci sd_mod sr_mod isofs xhci_pci ehci_pci usbhid hid_generic uas usb_storage i915 bochs; do
+for driver in ahci sd_mod sr_mod isofs xhci_pci ehci_pci usbhid hid_generic uas usb_storage i915 bochs psmouse; do
   modprobe -d "$(realpath "$tmp/deepin")" -S "$k" --show-depends "$driver"
 done | awk '/^insmod/ && !seen[$2]++ {print $2}' | while read -r mod; do
   name=/lib/$(basename "$mod" .zst)

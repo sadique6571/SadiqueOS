@@ -1,59 +1,72 @@
-"""Exercise the real ISO against disposable SATA files only."""
+"""Exercise the real ISO against two disposable SATA files only."""
 from pathlib import Path
 from PIL import Image
-import shutil, subprocess, time
+import re, shutil, subprocess, time, hashlib
 out=Path("proof")
 out.mkdir(exist_ok=True)
-for empty in (False,True):
-    subprocess.run(["sudo","setfacl","-m","u:"+subprocess.check_output(["id","-un"],text=True).strip()+":rw","/dev/kvm"],check=True)
-    disk=Path("test.raw" if empty else "nonempty.raw")
-    with disk.open("xb") as f:
+subprocess.run(["sudo","setfacl","-m","u:"+subprocess.check_output(["id","-un"],text=True).strip()+":rw","/dev/kvm"],check=True)
+for name in ("other.raw","test.raw"):
+    with open(name,"xb") as f:
         f.truncate(8589934592)
-        if not empty:
+        if name=="other.raw":
             f.seek(2097152)
             f.write(b"KEEP")
-    shutil.copyfile("/usr/share/OVMF/OVMF_VARS_4M.fd","vars.fd")
-    log=out/(disk.stem+".log")
-    p=subprocess.Popen(f"""qemu-system-x86_64 -machine q35 -cpu host -accel kvm -smp 2 -m 3072
-        -display none -vga std -serial file:{log} -monitor stdio -nic none -no-reboot
-        -drive if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.fd
-        -drive if=pflash,format=raw,file=vars.fd -drive file={disk},format=raw,if=ide,index=0
-        -cdrom SadiqueOS.iso -boot d""".split(),stdin=subprocess.PIPE,stdout=subprocess.DEVNULL)
-    sent=False
-    try:
-        for n in range(600):
-            time.sleep(1)
-            if p.poll() is not None: break
-            frame=Path("setup.ppm")
-            frame.unlink(missing_ok=True)
-            p.stdin.write(b"screendump setup.ppm\n")
-            p.stdin.flush()
-            for _ in range(40):
-                try:
-                    with Image.open(frame) as im:
-                        im.load()
-                        im.save(out/f"{disk.stem}-{n:03}.png")
-                    break
-                except OSError:
-                    time.sleep(.01)
-            if empty and not sent and "SDQ_CONFIRM" in log.read_text(errors="ignore"):
-                sent=True
-                time.sleep(1)
-                for key in ["shift-"+x for x in "install"]+["spc","s","d","a","ret"]:
-                    p.stdin.write(f"sendkey {key} 70\n".encode())
-                    p.stdin.flush()
-                    time.sleep(.25)
-        assert p.poll()==0, "Setup timed out or crashed"
-        s=log.read_text(errors="ignore")
-        if empty:
-            assert sent and "SDQ_VERIFIED" in s
+def digest():
+    with open("other.raw","rb") as f:
+        return hashlib.file_digest(f,"sha256").digest()
+before=digest()
+shutil.copyfile("/usr/share/OVMF/OVMF_VARS_4M.fd","vars.fd")
+log=out/"setup.log"
+p=subprocess.Popen(f"""qemu-system-x86_64 -machine q35 -cpu host -accel kvm -smp 2 -m 3072
+    -display none -vga std -serial file:{log} -monitor stdio -nic none -no-reboot
+    -drive if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.fd
+    -drive if=pflash,format=raw,file=vars.fd -drive file=other.raw,format=raw,if=ide,index=0
+    -drive file=test.raw,format=raw,if=ide,index=1 -cdrom SadiqueOS.iso -boot d""".split(),
+    stdin=subprocess.PIPE,stdout=subprocess.DEVNULL)
+def send(s):
+    p.stdin.write((s+"\n").encode())
+    p.stdin.flush()
+steps=[("0 0","click"),("1 0","ret"),("7 0","ret"),("1 0","down"),("1 0","ret"),
+       ("3 1","spc"),("3 1","ret"),("6 1","ret")]
+step=hold=0
+last=0
+try:
+    for n in range(1200):
+        time.sleep(.48)
+        if p.poll() is not None: break
+        frame=Path("setup.ppm")
+        frame.unlink(missing_ok=True)
+        send("screendump setup.ppm")
+        for _ in range(40):
+            try:
+                with Image.open(frame) as im:
+                    im.load()
+                    im.save(out/f"setup-{n:04}.jpg",quality=94)
+                break
+            except OSError:
+                time.sleep(.01)
+        pages=re.findall(r"SDQ_PAGE (\d+ \d+)",log.read_text(errors="ignore"))
+        page=pages[-1] if pages else ""
+        if n-last>400 or page.startswith("8 "): break
+        if step>=len(steps) or page!=steps[step][0]: continue
+        hold+=1
+        if hold<6: continue
+        key=steps[step][1]
+        print(n,page,key,flush=True)
+        if key=="click":
+            send("mouse_button 1")
+            time.sleep(.15)
+            send("mouse_button 0")
         else:
-            assert "SDQ_REFUSED" in s and "SDQ_CONFIRM" not in s
-            with disk.open("rb") as f:
-                f.seek(2097152)
-                assert f.read(4)==b"KEEP"
-        print("Passed",disk,flush=True)
-    finally:
-        if p.poll() is None:
-            p.terminate()
-            p.wait(timeout=15)
+            send("sendkey "+key)
+        step+=1
+        last=n
+        hold=0
+    assert p.poll()==0 and step==len(steps), "Setup timed out or crashed"
+    assert before==digest(), "First drive changed"
+    print("Verified installation on second drive and unchanged first drive")
+finally:
+    if p.poll() is None:
+        p.terminate()
+        p.wait(timeout=15)
+    print(log.read_text(errors="ignore")[-1800:])

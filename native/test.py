@@ -6,16 +6,21 @@ out=Path("proof")
 out.mkdir(exist_ok=True)
 token=secrets.token_hex(16)
 marker="/data/local/tmp/sadique-check"
+second=Path("other.raw").exists()
+disk="sdb" if second else "sda"
+devices="-drive file=test.raw,format=raw,if=ide,index=0"
+if second:
+    devices="-drive file=other.raw,format=raw,if=ide,index=0 -drive file=test.raw,format=raw,if=ide,index=1"
 for boot in (1,2):
     subprocess.run(["sudo","setfacl","-m","u:"+subprocess.check_output(["id","-un"],text=True).strip()+":rw","/dev/kvm"],check=True)
     shutil.copyfile("/usr/share/OVMF/OVMF_VARS_4M.fd","vars.fd")
     log=out/f"boot{boot}.log"
     with log.open("wb") as stream:
-        p=subprocess.Popen("""qemu-system-x86_64 -machine q35 -cpu host -accel kvm -smp 2 -m 4096
+        p=subprocess.Popen(f"""qemu-system-x86_64 -machine q35 -cpu host -accel kvm -smp 2 -m 4096
             -display none -vga none -device virtio-gpu-pci,xres=1280,yres=720,addr=08.0,max_outputs=1
             -device virtio-tablet-pci -device virtio-keyboard-pci -serial stdio -monitor pipe:mon
             -nic none -no-reboot -drive if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.fd
-            -drive if=pflash,format=raw,file=vars.fd -drive file=test.raw,format=raw,if=ide,index=0""".split(),
+            -drive if=pflash,format=raw,file=vars.fd {devices}""".split(),
             stdin=subprocess.PIPE,stdout=stream)
         try:
             start=time.monotonic()
@@ -34,7 +39,7 @@ for boot in (1,2):
                                 im.load()
                                 if tick%90==0:
                                     im.save(out/f"boot{boot}-{n}.png")
-                                im.save(out/f"run{boot}-{tick:03}.png")
+                                im.save(out/f"run{boot}-{tick:03}.jpg",quality=92)
                             break
                         except OSError:
                             time.sleep(.01)
@@ -52,7 +57,7 @@ for boot in (1,2):
                         p.stdin.write((commands[n]+"\n").encode())
                         p.stdin.flush()
                 if n in (20,35,65,80,95,110,125,140):
-                    cmd="power-shell wakeup\ncat /proc/mounts | grep sda\nparam get bootevent.boot.completed\n"
+                    cmd="power-shell wakeup\ncat /proc/mounts | grep ' /data '\nparam get bootevent.boot.completed\n"
                     if boot==1:
                         cmd+=f"echo {token} > {marker}; sync\n"
                     cmd+=f'echo CHECK-$(cat {marker})\n'
@@ -63,7 +68,7 @@ for boot in (1,2):
                     p.stdin.flush()
                 if n%15: continue
                 s=log.read_text(errors="ignore")
-                if (n>=(75 if boot==2 else 45) and "SAD_NATIVE:" in s and "sda5 /data ext4 rw" in s
+                if (n>=(75 if boot==2 else 45) and f"SAD_NATIVE: SATA partition labels verified {disk}" in s and f"{disk}5 /data ext4 rw" in s
                         and "CHECK-"+token in s and re.search(r"(?m)^true\s*$",s)):
                     print("Writable SATA data verified on boot",boot,flush=True)
                     break

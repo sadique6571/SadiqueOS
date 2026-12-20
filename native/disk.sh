@@ -21,7 +21,7 @@ cat > "$tmp/esp/EFI/BOOT/sadique.cfg" <<'CFG'
 set timeout=3
 set default=0
 menuentry "SadiqueOS   /   OpenHarmony x86-64" {
- linux /linux rdinit=/pc-init loglevel=5 console=tty0 console=ttyS0,115200 panic=10 root=/dev/ram0 rw video=Virtual-1:1280x720 ohos.boot.hardware=emulator ohos.boot.timeout_ratio=20 ohos.boot.appfreeze_ratio=20000 vivid.node_types=0x1 vivid.num_inputs=1 ohos.required_mount.system=/dev/block/sda3@/usr@ext4@ro,barrier=1@wait,required ohos.required_mount.vendor=/dev/block/sda4@/vendor@ext4@ro,barrier=1@wait,required ohos.required_mount.misc=/dev/block/sda2@/misc@none@none=@wait,required
+ linux /linux rdinit=/pc-init sdq.disk=sda loglevel=5 console=tty0 console=ttyS0,115200 panic=10 root=/dev/ram0 rw video=Virtual-1:1280x720 ohos.boot.hardware=emulator ohos.boot.timeout_ratio=20 ohos.boot.appfreeze_ratio=20000 vivid.node_types=0x1 vivid.num_inputs=1 ohos.required_mount.system=/dev/block/sda3@/usr@ext4@ro,barrier=1@wait,required ohos.required_mount.vendor=/dev/block/sda4@/vendor@ext4@ro,barrier=1@wait,required ohos.required_mount.misc=/dev/block/sda2@/misc@none@none=@wait,required
  initrd /pc.img
 }
 CFG
