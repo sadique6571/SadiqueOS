@@ -2,11 +2,14 @@
   @State observation:number=Date.now()
   @State weatherStatus: string = 'Updating…'
   private weatherTimer: number = -1
+  private retryTimer:number=-1
+  private failures:number=0
   private fetching: boolean = false
   private hours: number[] = [1,2,3,4,5,6]
 
   async updateWeather(): Promise<void> {
     if(this.fetching)return
+    clearTimeout(this.retryTimer)
     this.fetching=true
     this.weatherStatus='Updating…'
     const client=http.createHttp()
@@ -19,10 +22,17 @@
       const end=Number(data.current.time.slice(11,13))+6
       if(!Number.isFinite(end)||!Number.isFinite(data.current.temperature_2m)||data.hourly.time.length<=end||
         data.hourly.temperature_2m.length<=end||data.hourly.weather_code.length<=end||data.hourly.is_day.length<=end)throw new Error('Incomplete')
+      this.failures=0
       this.observation=Date.now()
       this.forecast=data
       this.weatherStatus='Open-Meteo  ·  '+data.current.time.slice(11,16)
-    }catch(e){this.weatherStatus=this.forecast?'Previous forecast  ·  Retry':'Weather unavailable  ·  Retry'}
+    }catch(e){
+      this.weatherStatus=this.forecast?'Previous forecast  ·  Retry':'Weather unavailable  ·  Retry'
+      if(this.failures<3){
+        this.retryTimer=setTimeout(()=>{this.updateWeather()},15000*Math.pow(3,this.failures))
+        this.failures++
+      }
+    }
     finally{client.destroy();this.fetching=false}
   }
 
