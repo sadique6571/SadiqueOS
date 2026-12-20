@@ -6,7 +6,7 @@ on:
         description: Successful PC kernel workflow run ID
         required: false
   push:
-    paths: [native/disk.sh, native/pc-init, native/layout.py, native/test.py, .github/workflows/native.yml]
+    paths: [native/disk.sh, native/pc-init, native/layout.py, native/test.py, native/installer.sh, native/install-init, native/test-installer.py, .github/workflows/native.yml]
 permissions:
   contents: read
   actions: read
@@ -26,14 +26,16 @@ jobs:
           github-token: ${{ github.token }}
       - run: |
           sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends dosfstools mtools grub-common grub-efi-amd64-bin gdisk busybox-static cpio e2fsprogs qemu-system-x86 ovmf acl python3-pil xz-utils
+          sudo apt-get install -y --no-install-recommends dosfstools mtools grub-common grub-efi-amd64-bin gdisk busybox-static cpio e2fsprogs qemu-system-x86 ovmf acl python3-pil xorriso zstd kmod
           sed '/^mksquashfs/,$d' harmony/guest.sh | bash
           if test -f pc-kernel; then export PC_KERNEL=pc-kernel; fi
           bash native/disk.sh
-          cp --sparse=always SadiqueOS.raw test.raw
+          gzip -1 SadiqueOS.raw
+          bash native/installer.sh
           mkfifo mon.in mon.out
           cat mon.out >/dev/null &
           sudo setfacl -m "u:$(id -un):rw" /dev/kvm
+          python3 native/test-installer.py
           python3 native/test.py
       - uses: actions/upload-artifact@v4
         if: always()
@@ -41,16 +43,12 @@ jobs:
           name: boot-proof
           path: proof/
           retention-days: 3
-      - if: inputs.kernel_run
-        run: |
-          xz -T2 -2 SadiqueOS.raw
-          sha256sum SadiqueOS.raw.xz > SHA256SUMS
       - uses: actions/upload-artifact@v4
         if: inputs.kernel_run
         with:
           name: native-experimental
           compression-level: 0
           path: |
-            SadiqueOS.raw.xz
+            SadiqueOS.iso
             SHA256SUMS
           retention-days: 1
