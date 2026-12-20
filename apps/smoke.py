@@ -36,6 +36,12 @@ try:
         send("aa start -a EntryAbility -b org.sadique."+name.lower())
         time.sleep(10)
         capture(name)
+        if name=="Video":
+            send("uinput -T -c 640 392")
+            time.sleep(4)
+            capture("playing")
+            time.sleep(4)
+            capture("progress")
         send("aa dump -a | grep org.sadique")
         time.sleep(2)
     send("hilog -x -z 100 | tail -60")

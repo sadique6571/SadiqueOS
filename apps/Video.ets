@@ -4,6 +4,7 @@ struct Player {
   private controller: VideoController = new VideoController()
   private handle: fs.File | undefined = undefined
   @State source: string = ''
+  @State full: boolean = false
   @State name: string = 'Sadique Video'
   @State playing: boolean = false
   @State muted: boolean = false
@@ -59,8 +60,9 @@ struct Player {
       }.width('100%')
       Stack() {
         if (this.source) {
-          Video({ src: this.source, controller: this.controller })
-            .width('100%').height('100%').controls(false).autoPlay(true)
+          Video({ src: this.source === 'sample' ? $rawfile('demo.mp4') : this.source, controller: this.controller })
+            .width('100%').height('100%').controls(this.full)
+            .onFullscreenChange((event) => { if (event) this.full = event.fullscreen }).autoPlay(true)
             .muted(this.muted).loop(this.repeat).objectFit(ImageFit.Contain)
             .onPrepared((event) => { if (event) this.length = event.duration })
             .onUpdate((event) => { if (event && !this.seeking) this.elapsed = event.time })
@@ -70,8 +72,13 @@ struct Player {
             .onError(() => { this.playing = false; this.message = 'Cannot play this file. Try another format.' })
         } else {
           Column({ space: 20 }) {
-            Text('▶').fontColor(cyan).fontSize(58)
-            Text('Open a video from your device').fontColor(ink).fontSize(22)
+            Text('Sadique Video').fontSize(38).fontWeight(FontWeight.Bold).fontColor(ink)
+            glassKey('▶   Play sample', () => {
+              this.message = ''
+              this.name = 'Sadique Video  /  Aurora.mp4'
+              this.source = 'sample'
+            }, true)
+            Text('Or choose Open video to play a local file').fontColor(ink).fontSize(22)
           }
         }
       }.layoutWeight(1).width('100%').backgroundColor(this.source ? '#000000' : panel)

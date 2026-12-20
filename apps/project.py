@@ -17,10 +17,11 @@ for app in ['Browser','Video']:
     for d,task in [('', 'appTasks'),('entry/','hapTasks')]:
         write(d+'hvigorfile.ts',"import { "+task+" } from '@ohos/hvigor-ohos-plugin';\nexport default {system: "+task+", plugins: []};\n")
         write(d+'oh-package.json5',dict(modelVersion='5.0.0',name='entry' if d else app.lower(),version='1.0.0',dependencies={}))
-    module=dict(name='entry',type='entry',mainElement='EntryAbility',deviceTypes=['default','tablet','2in1'],deliveryWithInstall=True,installationFree=False,pages='$profile:main_pages',abilities=[dict(name='EntryAbility',srcEntry='./ets/EntryAbility.ets',label='$string:title',icon='$media:icon',exported=True,skills=[dict(entities=['entity.system.home'],actions=['action.system.home'])])])
+    module=dict(name='entry',type='entry',mainElement='EntryAbility',deviceTypes=['default','tablet','2in1'],deliveryWithInstall=True,installationFree=False,pages='$profile:main_pages',abilities=[dict(name='EntryAbility',srcEntry='./ets/EntryAbility.ets',label='$string:title',icon='$media:icon',startWindowIcon='$media:icon',startWindowBackground='$color:navy',exported=True,skills=[dict(entities=['entity.system.home'],actions=['action.system.home'])])])
     if app=='Browser': module['requestPermissions']=[dict(name='ohos.permission.INTERNET')]
     write(entry+'module.json5',dict(module=module))
     if app=="Browser": write(entry+"resources/rawfile/start.html",Path("start.html").read_text())
+    write(res+'element/color.json',dict(color=[dict(name='navy',value='#081330')]))
     write(res+'profile/main_pages.json',dict(src=['pages/Index']))
     for r in ('AppScope/resources/base/',res):
         write(r+'element/string.json',dict(string=[dict(name='title',value='Sadique '+app)]))

@@ -33,7 +33,10 @@ jobs:
           echo "@baize:registry=https://repo.harmonyos.com/npm/" >> .npmrc
           echo "{}" > package.json
           npm install --no-audit --no-fund --legacy-peer-deps @ohos/hvigor@5.15.2 @ohos/hvigor-ohos-plugin@5.15.2
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends ffmpeg fonts-dejavu-core
           python3 project.py
+          bash sample.sh
           for app in Browser Video; do
             (cd "$app"
              echo "sdk.dir=$OHOS_SDK_HOME" >local.properties
