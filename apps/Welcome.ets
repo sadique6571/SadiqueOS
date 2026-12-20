@@ -14,7 +14,7 @@
         Button('Enter desktop',{type:ButtonType.Normal})
           .width(246).height(48).borderRadius(16).fontColor(Color.White).fontSize(18)
           .linearGradient({angle:112,colors:[['#047BA9',0],['#4547DD',0.55],['#792DD7',1]]})
-          .border({width:1,color:'#977AD9FF'}).defaultFocus(true)
+          .border({width:1,radius:16,color:'#977AD9FF'}).defaultFocus(true)
           .margin({top:18}).onClick(()=>{this.welcoming=false})
       }.padding(36).width(380).backgroundColor('#8C101B4D').backdropBlur(36)
         .borderRadius(34).border({width:1,color:'#8692CBFF'})

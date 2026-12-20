@@ -57,7 +57,7 @@
       const max=group.getMaxVolumeSync(media)
       if(max<=0)throw new Error('Audio unavailable')
       const level=Math.round(value*max/100)
-      await manager.setVolume(media,level)
+      if(group.getVolumeSync(media)!==level)await manager.setVolume(media,level)
       if(group.getVolumeSync(media)!==level)throw new Error('Rejected')
     }catch(e){
       this.message='Media volume unavailable here. Open Sound settings.'
@@ -78,7 +78,7 @@
         Image($r('app.media.line_forward')).width(13).height(13)
       }.padding(8).width('100%')
     }.layoutWeight(1).height(58).padding(0).borderRadius(15).backgroundColor('#32253D92')
-      .border({width:1,color:edge}).onClick(()=>{this.settings(wireless?'wifi_entry':'bluetooth_entry')})
+      .border({width:1,radius:15,color:edge}).onClick(()=>{this.settings(wireless?'wifi_entry':'bluetooth_entry')})
   }
 
   @Builder
@@ -94,14 +94,14 @@
       Row({space:7}){
         frameKey($r('app.media.line_sunlight'),'System brightness',()=>{this.light(-1)})
         Slider({value:this.bright,min:10,max:100}).layoutWeight(1).selectedColor('#00E5FF')
-          .trackThickness(7).trackColor('#485E73BE').blockColor(ink).accessibilityText('Window brightness')
+          .blockSize({width:20,height:20}).trackThickness(8).trackColor('#485E73BE').blockColor(ink).accessibilityText('Window brightness')
           .onChange((v:number,m:SliderChangeMode)=>{this.bright=v;this.autoLight=false;if(m===SliderChangeMode.End||m===SliderChangeMode.Click)this.light(v)})
         Text(this.autoLight?'Auto':this.bright+'%').fontColor(ink).fontSize(14).width(40)
       }.width('100%')
       Row({space:7}){
         frameKey($r('app.media.line_volume'),'Sound settings',()=>{this.settings('volume_settings')})
         Slider({value:this.volume,min:0,max:100}).layoutWeight(1).selectedColor('#AA78FF')
-          .trackThickness(7).trackColor('#485E73BE').blockColor(ink).accessibilityText('Media volume')
+          .blockSize({width:20,height:20}).trackThickness(8).trackColor('#485E73BE').blockColor(ink).accessibilityText('Media volume')
           .onChange((v:number,m:SliderChangeMode)=>{this.volume=v;this.soundLevel=Math.round(v)+'%';if(m===SliderChangeMode.End||m===SliderChangeMode.Click)this.changeVolume(v)})
         Text(this.soundLevel).fontColor(ink).fontSize(14).width(40)
       }.width('100%')

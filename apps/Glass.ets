@@ -17,7 +17,7 @@ function frameKey(icon:Resource, label:string, action:()=>void, raised:boolean=f
   Button({type:ButtonType.Normal}){
     Image(icon).width(19).height(19)
   }.width(40).height(36).padding(0).borderRadius(11).hoverEffect(HoverEffect.Highlight)
-    .backgroundColor(raised?'#294F71B4':Color.Transparent).border({width:raised?1:0,color:edge})
+    .backgroundColor(raised?'#294F71B4':Color.Transparent).border({width:raised?1:0,radius:11,color:edge})
     .stateEffect(true).accessibilityText(label).onClick(action)
 }
 
@@ -31,7 +31,7 @@ function glassKey(label: string, action: () => void, selected: boolean = false) 
     Button(label, {type:ButtonType.Normal}).height(36).fontSize(15).fontColor(ink)
       .borderRadius(11).backgroundColor(Color.Transparent)
       .linearGradient({angle:110,colors:[[selected?'#9B3347EA':'#365779A9',0],[selected?'#B1801EDC':'#213D468B',1]]})
-      .border({width:1,color:selected?'#A3A17CFF':'#436685BC'}).hoverEffect(HoverEffect.Highlight).onClick(action)
+      .border({width:1,radius:11,color:selected?'#A3A17CFF':'#436685BC'}).hoverEffect(HoverEffect.Highlight).onClick(action)
   }
 }
 

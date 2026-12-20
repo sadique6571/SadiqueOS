@@ -76,7 +76,7 @@ try:
     capture("LockReady")
     shell("hilog -x | grep -iE 'wallpaperdefault|GetThemeMedia|image decode|load image fail|ScreenLockWallpaper' | head -50")
     shell("hilog -x | grep -iE 'WallpaperManager|ThemePack|wallpaperdefault|themeflag|theme config' | head -70")
-    shell("ls -lR /data/service/el1/public/themes/100/a/skin")
+
 
     def focus():
         shell('hidumper -s WindowManagerService -a "-a" | head -35; aa dump -l | head -20')
@@ -103,7 +103,7 @@ try:
         r,g,b=shot.getpixel((386,668))
         assert b>150 and r<95 and g<155, "Sadique dock missing after Home"
     focus()
-    shell("param get init.svc.sadique_desktop; param get persist.time.timezone; aa dump -a | grep org.sadique.desktop")
+    shell("param get persist.time.timezone; aa dump -a | grep org.sadique.desktop")
     shell("bm dump -n org.sadique.store | grep -i -E 'ability|mainElement' | head -30")
     shell("uinput -T -c 312 666")
     time.sleep(1)
@@ -153,7 +153,11 @@ try:
                     capture('Volume')
                     shell("hilog -x | grep -iE 'setvolume|api.open-meteo|setstreamvolume' | tail -10")
             for title in ['List','Grid','Stay awake','Dim desktop','New document','Save','Close','New sheet','Save','Close']:
-                if not tap_text(title):
+                if title=='Close':
+                    # The active document is above the Files and Control Center buttons.
+                    shell('uinput -T -c 1197 78')
+                    time.sleep(1)
+                elif not tap_text(title):
                     print('No matching control',title,flush=True)
                     continue
                 capture('Action-'+title.replace(' ','-'))

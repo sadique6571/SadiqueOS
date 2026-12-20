@@ -41,24 +41,11 @@ for name,path in glyphs.items():
         icon=Path(app)/'entry/src/main/resources/base/media'/('line_'+name+'.svg')
         icon.write_text(f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24"><path d="{path}" fill="none" stroke="white" stroke-width="1.65" stroke-linejoin="round" stroke-linecap="round"/></svg>')
 
-# Layer a warm sun or cool crescent with shaded clouds and precipitation.
-for name in ('clear','moon','partly','night','overcast','rain','snow','storm','mist'):
-    layers=''
-    if name in ('clear','partly'):
-        layers+='<circle cx="65" cy="44" r="43" fill="url(#halo)"/><circle cx="65" cy="44" r="26" fill="url(#sun)"/>'
-    if name in ('moon','night'):
-        layers+='<path d="M73 14A30 30 0 1 0 94 59A34 34 0 0 1 73 14" fill="url(#moon)"/><path d="M89 15L91 23L98 25L91 27L89 34L87 27L80 25L87 23Z" fill="white"/>'
-    if name not in ('clear','moon'):
-        layers+='<path d="M34 77C10 76 11 48 31 47C38 21 72 21 80 44C94 35 112 48 110 60C132 62 129 82 106 82Z" fill="url(#cloud)"/><path d="M35 82C13 82 17 62 34 61C37 46 62 42 69 64C90 61 99 81 74 83Z" fill="url(#cloud)"/>'
-    if name in ('rain','storm','snow','mist'):
-        line={'snow':'M37 91h1M65 95h1M91 90h1','rain':'M42 86l-5 11M67 86l-5 11M92 86l-5 11','storm':'M72 71L58 87H69L61 98','mist':'M29 88H106M46 96H91'}[name]
-        layers+=f'<path d="{line}" stroke="#BBEEFF" stroke-width="5" stroke-linecap="round" fill="none"/>'
-    (res/('wx_'+name+'.svg')).write_text('''<svg xmlns="http://www.w3.org/2000/svg" width="140" height="102" viewBox="0 0 140 102"><defs>
-    <radialGradient id="halo"><stop stop-color="#FFF987"/><stop offset="1" stop-color="#FF9224" stop-opacity="0"/></radialGradient>
-    <linearGradient id="sun" x2="0" y2="1"><stop stop-color="#FFFEAB"/><stop offset="1" stop-color="#FF9600"/></linearGradient>
-    <linearGradient id="moon" x2="0" y2="1"><stop stop-color="#FFFDE1"/><stop offset="1" stop-color="#98C7FF"/></linearGradient>
-    <linearGradient id="cloud" x2="0" y2="1"><stop stop-color="#FFFFFF"/><stop offset=".48" stop-color="#D4E6FF"/><stop offset="1" stop-color="#667DAC"/></linearGradient>
-    </defs>'''+layers+'</svg>')
+Path('weather-art.cpp').write_text(source.split('int main(')[0]+Path('weather.cpp').read_text())
+sp.run(['g++','-O2','weather-art.cpp','-l:libcairo.so.2','-o','weather-art'],check=True)
+sp.run(['./weather-art'],check=True)
+for icon in Path('.').glob('wx_*.png'):
+    shutil.copyfile(icon,res/icon.name)
 
 # Dock documents and library shortcuts
 for name,top,bottom,shape in [
