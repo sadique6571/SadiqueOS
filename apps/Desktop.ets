@@ -108,11 +108,11 @@ struct SadiqueDesktop {
         }.padding(18).margin({bottom:115}).borderRadius(20).backgroundColor(panel)
       }
       Row({space:14}) {
-        this.icon($r('app.media.mark'),'Applications',()=>{if(this.hiddenPane)this.restorePane();else this.appsOpen=!this.appsOpen})
+        this.icon($r('app.media.mark'),'Applications',()=>{if(this.hiddenPane)this.restorePane();else{this.controls=false;this.appsOpen=!this.appsOpen}})
         this.icon($r('app.media.folder'),'Files',()=>{if(this.hiddenPane)this.restorePane();else{this.explorer=!this.explorer;this.refresh(this.folder)}})
         this.icon($r('app.media.browser'),'Browser',()=>{this.launch('browser')})
         this.icon($r('app.media.video'),'Video',()=>{this.launch('video')})
-        this.icon($r('app.media.switches'),'Control Center',()=>{this.controls=!this.controls;if(this.controls)this.wide=false;if(this.controls)this.updateControls()})
+        this.icon($r('app.media.switches'),'Control Center',()=>{this.appsOpen=false;this.controls=!this.controls;if(this.controls)this.wide=false;if(this.controls)this.updateControls()})
         Text(this.clock).fontSize(17).fontColor(ink).margin({right:10})
       }.padding(10).borderRadius(28).backgroundColor('#BA0A1547').backdropBlur(28)
         .border({width:1,color:'#7C75C4FF'}).margin({bottom:14})
@@ -133,13 +133,15 @@ struct SadiqueDesktop {
             glassKey('Fit',()=>{this.zoom=1;this.angle=0})
             glassKey('+',()=>{this.zoom=Math.min(5,this.zoom+0.25)})
             glassKey('Rotate',()=>{this.angle=(this.angle+90)%360})
-            frameButtons(this.paneWide,()=>{this.hidePane()},()=>{this.paneWide=!this.paneWide},()=>{this.photo=''})
+            if(this.paneWide){frameButtons(true,()=>{this.hidePane()},()=>{this.paneWide=!this.paneWide},()=>{this.photo=''})}
+            else{frameButtons(false,()=>{this.hidePane()},()=>{this.paneWide=!this.paneWide},()=>{this.photo=''})}
           }.padding(18).width('88%').borderRadius(24).backgroundColor(panel).margin({bottom:20})
         }.width(this.paneWide?'100%':'94%').height(this.paneWide?'100%':'92%').margin({bottom:this.paneWide?0:22}).backgroundColor('#FA101941').borderRadius(this.paneWide?0:24).clip(true).visibility(this.hiddenPane?Visibility.None:Visibility.Visible)
       }
       if(this.playerPath){
         Column(){
-          frameButtons(this.paneWide,()=>{this.hidePane()},()=>{this.paneWide=!this.paneWide},()=>{this.stopFile()})
+          if(this.paneWide){frameButtons(true,()=>{this.hidePane()},()=>{this.paneWide=!this.paneWide},()=>{this.stopFile()})}
+          else{frameButtons(false,()=>{this.hidePane()},()=>{this.paneWide=!this.paneWide},()=>{this.stopFile()})}
           Video({src:this.playerPath}).controls(true).autoPlay(true).width('100%').layoutWeight(1)
             .onError(()=>{this.message='Media format unavailable'})
         }.padding(16).width(this.paneWide?'100%':'94%').height(this.paneWide?'100%':'92%').margin({bottom:this.paneWide?0:22}).backgroundColor('#FA101941').borderRadius(this.paneWide?0:24).clip(true).visibility(this.hiddenPane?Visibility.None:Visibility.Visible)

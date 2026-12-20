@@ -123,7 +123,8 @@
         Text(this.editor+(this.dirty?'  •':'')).fontColor(ink).fontSize(17).layoutWeight(1).maxLines(1)
         Text(this.saveInfo).fontColor(cyan)
         glassKey('Save',()=>{this.saveDoc()},true)
-        frameButtons(this.paneWide,()=>{this.hidePane()},()=>{this.paneWide=!this.paneWide},()=>{if(this.dirty)this.discard=true;else this.editor=''})
+        if(this.paneWide){frameButtons(true,()=>{this.hidePane()},()=>{this.paneWide=!this.paneWide},()=>{if(this.dirty)this.discard=true;else this.editor=''})}
+        else{frameButtons(false,()=>{this.hidePane()},()=>{this.paneWide=!this.paneWide},()=>{if(this.dirty)this.discard=true;else this.editor=''})}
       }.width('100%')
       if(this.discard){
         Row({space:15}){
@@ -137,7 +138,8 @@
         Row({space:12}){
           glassKey('A−',()=>{this.docSize=Math.max(14,this.docSize-2)})
           glassKey('A+',()=>{this.docSize=Math.min(42,this.docSize+2)})
-          glassKey(this.alignRight?'Align left':'Align right',()=>{this.alignRight=!this.alignRight})
+          if(this.alignRight){glassKey('Align left',()=>{this.alignRight=!this.alignRight})}
+          else{glassKey('Align right',()=>{this.alignRight=!this.alignRight})}
           Text(this.bodyText.length+' characters').fontColor(cyan).fontSize(15)
         }.width('100%')
         TextArea({text:this.bodyText,placeholder:'Start writing…'}).layoutWeight(1).width('100%')

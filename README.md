@@ -9,8 +9,11 @@ The [disk workflow](.github/workflows/native.yml) builds a Deepin 6.18.27
 installer and an 8 GiB GPT disk with OpenHarmony system, vendor and writable
 data partitions. The installed boot path is UEFI → GRUB → Linux 6.6 with
 OpenHarmony extensions → OpenHarmony init. No VM or Debian host is installed.
-The current userspace and default test kernel come from the pinned Oniro
-v7.0.6 emulator release. The build still uses the emulator hardware profile.
+The installed disk workflow selects the latest successful PC kernel build.
+The application smoke test uses the stock Oniro kernel. Both use the
+prebuilt Oniro v7.0.6 x86-64 userspace and emulator hardware profile.
+Ubuntu packages on the build runners provide host utilities. The installer
+extracts a Deepin kernel from a Debian package.
 GitHub Actions uses QEMU to test the resulting disk.
 
 ### Graphical setup
@@ -52,9 +55,24 @@ testing only. Their 30-day test profiles are unsuitable for distribution.
 The [application workflow](.github/workflows/apps.yml) builds three ArkUI
 applications for the development image. Sadique Desktop runs as an app.
 The stock SceneBoard launcher and system lock screen remain installed.
-Open Files from the centered dock to view local storage, create folders,
-search the current folder and import a document using the system picker.
-The Files view is limited to the app sandbox. Brightness is window-specific.
+The S button on the centered dock opens the application menu. App Store
+opens the bundled Oniro client. Catalog availability depends on connectivity
+and the provider. Only install packages compatible with this system.
+
+- Files works inside the Desktop sandbox. Use the system picker for import
+  and export. The storage gauge measures the user data filesystem.
+  Use the item menu to rename, copy, move or trash an item. Restore puts
+  the item in Home and rejects name collisions.
+- Writer edits plain text and Sheets edits CSV (200 rows by 26 columns,
+  1 MiB maximum). Neither supports Office document formats or formulas.
+- The local PDF reader uses bundled PDF.js with a 12 MiB file limit.
+  Open PDF guide from the application menu for an offline example.
+- Control Center reads network and media volume status. Sound, Wi-Fi and
+  Bluetooth configuration open system settings. Brightness and stay-awake
+  apply to the current window.
+- Files and the document viewers use in-app panels. Browser and Video are
+  separate abilities with an in-app size toggle on fullscreen-only profiles.
+
 The [login prototype](desktop/SadiqueOS-Login.html) is a visual preview
 with sample text. It cannot authenticate users.
 

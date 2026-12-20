@@ -40,7 +40,8 @@
       Row({space:12}){
         Text('PDF   /   '+this.pdfName).layoutWeight(1).fontColor(ink).maxLines(1)
         Text(this.readerStatus).fontColor(cyan)
-        frameButtons(this.paneWide,()=>{this.hidePane()},()=>{this.paneWide=!this.paneWide},()=>{this.reading=false;this.pdfData=''})
+        if(this.paneWide){frameButtons(true,()=>{this.hidePane()},()=>{this.paneWide=!this.paneWide},()=>{this.reading=false;this.pdfData=''})}
+        else{frameButtons(false,()=>{this.hidePane()},()=>{this.paneWide=!this.paneWide},()=>{this.reading=false;this.pdfData=''})}
       }.width('100%').padding(12)
       Web({src:$rawfile('reader.html'),controller:this.reader}).width('100%').layoutWeight(1)
         .fileAccess(false).javaScriptAccess(true).domStorageAccess(false)

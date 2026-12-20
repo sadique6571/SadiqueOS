@@ -74,8 +74,10 @@ struct Player {
         Text(this.name).fontSize(19).fontWeight(FontWeight.Bold).fontColor(ink)
           .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis }).layoutWeight(1)
         glassKey('Open video', () => { this.choose() }, true)
-        glassKey('Repeat', () => { this.repeat = !this.repeat }, this.repeat)
-        frameButtons(this.wide,()=>{this.minimizeApp()},()=>{this.resizeApp()},()=>{this.ctx.terminateSelf()})
+        if(this.repeat){glassKey('Repeat on',()=>{this.repeat=false},true)}
+        else{glassKey('Repeat',()=>{this.repeat=true})}
+        if(this.wide){frameButtons(true,()=>{this.minimizeApp()},()=>{this.resizeApp()},()=>{this.ctx.terminateSelf()})}
+        else{frameButtons(false,()=>{this.minimizeApp()},()=>{this.resizeApp()},()=>{this.ctx.terminateSelf()})}
       }.width('100%')
       Stack() {
         if (this.source) {
@@ -119,15 +121,14 @@ struct Player {
         }.width('100%')
         Row({ space: 9 }) {
           glassKey('-10s', () => this.jump(-10))
-          glassKey(this.playing ? 'Pause' : 'Play', () => {
-            if (this.playing) this.controller.pause()
-            else {
+          if(this.playing){glassKey('Pause',()=>{this.controller.pause()},true)}
+          else{glassKey('Play',()=>{
               if (this.elapsed >= this.length) this.controller.setCurrentTime(0)
               this.controller.start()
-            }
-          }, true)
+          },true)}
           glassKey('+10s', () => this.jump(10))
-          glassKey(this.muted ? 'Unmute' : 'Mute', () => { this.muted = !this.muted })
+          if(this.muted){glassKey('Unmute', () => { this.muted = !this.muted })}
+          else{glassKey('Mute', () => { this.muted = !this.muted })}
           glassKey('Full screen', (): void => { this.controller.requestFullscreen(true) })
         }.padding(9).backgroundColor(panel).borderRadius(18)
       }

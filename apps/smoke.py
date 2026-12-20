@@ -73,12 +73,22 @@ try:
     time.sleep(3)
     shell("uinput -T -m 640 694 640 120 350")
     time.sleep(5)
+    shell("power-shell wakeup")
+    shell("uinput -T -m 640 694 640 120 350")
+    time.sleep(2)
     capture("home")
     shell("bm dump -n org.oniroproject.oniro_appstore | grep -i -E 'ability|mainElement' | head -30")
-    shell("uinput -T -c 718 307")
-    time.sleep(12)
+    shell("aa start -a EntryAbility -b org.oniroproject.oniro_appstore")
+    time.sleep(7)
     capture("Store")
     shell("aa dump -a | grep oniro_appstore")
+    if tap_text("Calculator"):
+        time.sleep(2)
+        capture("Calculator")
+        if tap_text("Install"):
+            time.sleep(15)
+            capture("InstallResult")
+            shell("bm dump -a | grep -i calcul")
     results=[]
     for name in ("Browser","Video","Desktop"):
         bundle="org.sadique."+name.lower()
@@ -104,7 +114,7 @@ try:
             for title in ['List','Grid','Stay awake','Dim desktop','New document','Save','Close','New sheet','Save','Close']:
                 if not tap_text('×' if title=='Close' else title):
                     print('No matching control',title,flush=True)
-                    break
+                    continue
                 capture('Action-'+title.replace(' ','-'))
             shell('uinput -T -c 456 666')
             time.sleep(1)
@@ -113,7 +123,10 @@ try:
                 time.sleep(5)
                 capture('Reader')
             shell('uname -a; cat /proc/1/comm; cat /proc/mounts | grep /dev/block/dm-; param get const.ohos.fullname')
-            shell('uinput -T -c 1204 30')
+            shell('uinput -T -c 1162 77')
+            time.sleep(2)
+            shell('uinput -T -c 456 666')
+            time.sleep(1)
             if tap_text('App Store'):
                 time.sleep(4)
                 capture('MenuStore')
@@ -124,6 +137,9 @@ try:
             shell("uinput -T -c 1180 35")
             time.sleep(1)
             capture("Restored")
+            shell("uinput -T -c 1089 71")
+            time.sleep(2)
+            capture("Minimized")
         if name=="Video":
             if not tap_text("▶   Play sample"):shell("uinput -T -c 640 361")
             time.sleep(4)

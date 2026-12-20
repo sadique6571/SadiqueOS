@@ -187,11 +187,14 @@
       Row({space:9}) {
         Image($r('app.media.folder')).width(35).height(35)
         Text('Files').fontSize(22).fontWeight(FontWeight.Bold).fontColor(ink).layoutWeight(1)
-        glassKey(this.rows?'Grid':'List',()=>{this.rows=!this.rows})
-        glassKey(this.reverse?'Z–A':'A–Z',()=>{this.reverse=!this.reverse;this.refresh(this.folder)})
+        if(this.rows){glassKey('Grid',()=>{this.rows=!this.rows})}
+        else{glassKey('List',()=>{this.rows=!this.rows})}
+        if(this.reverse){glassKey('Z–A',()=>{this.reverse=!this.reverse;this.refresh(this.folder)})}
+        else{glassKey('A–Z',()=>{this.reverse=!this.reverse;this.refresh(this.folder)})}
         glassKey('Import',()=>{this.pick()})
         glassKey('New folder',()=>{this.add()})
-        frameButtons(this.wide,()=>{this.explorer=false},()=>{this.wide=!this.wide;this.controls=false},()=>{this.explorer=false;this.chosen='';this.refresh('');this.wide=false})
+        if(this.wide){frameButtons(true,()=>{this.explorer=false},()=>{this.wide=!this.wide;this.controls=false},()=>{this.explorer=false;this.chosen='';this.refresh('');this.wide=false})}
+        else{frameButtons(false,()=>{this.explorer=false},()=>{this.wide=!this.wide;this.controls=false},()=>{this.explorer=false;this.chosen='';this.refresh('');this.wide=false})}
       }.width('100%')
       Row({space:10}) {
         glassKey('‹',()=>{this.refresh(this.folder.split('/').slice(0,-1).join('/'))})

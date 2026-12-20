@@ -49,16 +49,14 @@ struct Browser {
         Text('Sadique Browser').fontSize(20).fontWeight(FontWeight.Bold).fontColor(ink)
         Text(this.home ? 'Start' : this.title).layoutWeight(1).maxLines(1).fontColor(cyan)
         if(!this.home){glassKey('Home', () => { this.home = true; this.address = ''; this.error = '' })}
-        frameButtons(this.wide,()=>{this.minimizeApp()},()=>{this.resizeApp()},()=>{this.ctx.terminateSelf()})
+        if(this.wide){frameButtons(true,()=>{this.minimizeApp()},()=>{this.resizeApp()},()=>{this.ctx.terminateSelf()})}
+        else{frameButtons(false,()=>{this.minimizeApp()},()=>{this.resizeApp()},()=>{this.ctx.terminateSelf()})}
       }.width('100%')
       if(!this.home){Row({ space: 8 }) {
         glassKey('‹', () => { if (!this.home && this.engine.accessBackward()) this.engine.backward() })
         glassKey('›', () => { if (!this.home && this.engine.accessForward()) this.engine.forward() })
-        glassKey(this.home ? 'Clear' : this.progress < 100 ? 'Stop' : 'Reload', () => {
-          if (this.home) { this.address = ''; this.error = '' }
-          else if (this.progress < 100) this.engine.stop()
-          else this.engine.refresh()
-        })
+        if(this.progress<100){glassKey('Stop',()=>{this.engine.stop()})}
+        else{glassKey('Reload',()=>{this.engine.refresh()})}
         TextInput({ text: this.address, placeholder: 'Search or enter an HTTPS address' })
           .backgroundColor(panel).fontColor(ink).placeholderColor('#B8BEDF')
           .border({ width: 1, color: edge }).borderRadius(12).layoutWeight(1)

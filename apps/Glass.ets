@@ -32,7 +32,7 @@ function frameKey(symbol:string, label:string, action:()=>void) {
 function frameButtons(wide:boolean, hide:()=>void, resize:()=>void, end:()=>void){
   Row({space:6}){
     frameKey('−','Minimize',hide)
-    frameKey(wide?'❐':'□',wide?'Restore':'Maximize',resize)
+    if(wide){frameKey('❐','Restore',resize)}else{frameKey('□','Maximize',resize)}
     frameKey('×','Close',end)
   }
 }

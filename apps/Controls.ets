@@ -52,9 +52,9 @@
     Button({type:ButtonType.Normal}){
       Column({space:3}){
         Text(title).width('100%').fontSize(16).fontWeight(FontWeight.Medium).fontColor(ink)
-        Text(subtitle).fontSize(13).fontColor(active?cyan:'#CED6F9').width('100%')
+        Text(title==='Stay awake'?(this.keepOn?'On':'Off'):title==='Dim desktop'?(this.dark?'On':'Off'):title.startsWith('Sound')?this.soundLevel:title.startsWith('Wi-Fi')?this.wifiState:subtitle).fontSize(13).fontColor(active?cyan:'#CED6F9').width('100%')
       }.padding({left:12})
-    }.layoutWeight(1).height(60).borderRadius(16).backgroundColor(active?'#773C47D8':'#55162B62')
+    }.layoutWeight(1).height(60).borderRadius(16).backgroundColor((title==='Stay awake'?this.keepOn:title==='Dim desktop'?this.dark:title==='Brightness'?this.autoLight:active)?'#773C47D8':'#55162B62')
        .border({width:1,color:active?'#9046E8FF':edge}).onClick(action)
   }
   @Builder
