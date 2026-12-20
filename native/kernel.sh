@@ -9,6 +9,7 @@ fetch(){
 }
 git clone --depth 1 --single-branch -b OpenHarmony-7.0-Release https://gitcode.com/openharmony/kernel_linux_6.6.git kernel/linux/linux-6.6
 git -C kernel/linux/linux-6.6 rev-parse HEAD | tee ../kernel-revision
+patch -d kernel/linux/linux-6.6 -p1 < "$project/native/pat.patch"
 fetch eclipse-oniro4openharmony/device_board_oniro device/board/oniro refs/tags/v7.0.6
 fetch eclipse-oniro4openharmony/vendor_oniro vendor/oniro 16f45785ace0e424f710e2b207bb0c4c84c66bc1
 fetch eclipse-oniro-mirrors/drivers_hdf_core drivers/hdf_core 38afe8f4fa3d11c039173006ac2a820c127b03ba

@@ -2,7 +2,7 @@ name: Native PC kernel
 on:
   workflow_dispatch:
   push:
-    paths: [native/kernel.sh, haswell.config, .github/workflows/pc-kernel.yml]
+    paths: [native/kernel.sh, native/pat.patch, haswell.config, .github/workflows/pc-kernel.yml]
 permissions:
   contents: read
 jobs:

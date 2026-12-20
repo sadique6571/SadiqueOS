@@ -27,13 +27,13 @@ jobs:
       - run: |
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends dosfstools mtools grub-common grub-efi-amd64-bin gdisk busybox-static cpio e2fsprogs qemu-system-x86 ovmf acl python3-pil xz-utils
-          sudo setfacl -m "u:$(id -un):rw" /dev/kvm
           sed '/^mksquashfs/,$d' harmony/guest.sh | bash
           if test -f pc-kernel; then export PC_KERNEL=pc-kernel; fi
           bash native/disk.sh
           cp --sparse=always SadiqueOS.raw test.raw
           mkfifo mon.in mon.out
           cat mon.out >/dev/null &
+          sudo setfacl -m "u:$(id -un):rw" /dev/kvm
           python3 native/test.py
       - uses: actions/upload-artifact@v4
         if: always()
