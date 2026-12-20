@@ -13,12 +13,33 @@ The current userspace and default test kernel come from the pinned Oniro
 v7.0.6 emulator release. The build still uses the emulator hardware profile.
 GitHub Actions uses QEMU to test the resulting disk.
 
-The installer supports a dedicated, fully zeroed SATA disk enumerated as
-`sda` with 512-byte logical sectors, at least 8 GiB, UEFI x86-64 and Secure
-Boot off. It checks the entire target before prompting. It writes a fixed
-partition layout and leaves extra space unused. No dual boot or migration.
-Keep this development image away from personal disks. The engineering
-build exposes a privileged serial console and has no production update path.
+### Graphical setup
+
+Use **Get started**, select an internal SATA drive by model, device name
+and size, then choose **Check drive**. Setup reads the entire disk. Any
+nonzero byte or read error blocks the installation. USB, removable,
+partitioned and read-only drives are excluded. Review the GPT plan and
+tick the confirmation before choosing **Install now**. You can use the
+mouse or the arrow keys, Space, Enter and Esc. Wait for verification,
+power off, remove the ISO and boot the selected disk using UEFI.
+
+This experimental build requires x86-64 UEFI, Secure Boot off, a 32-bit
+RGB framebuffer and a dedicated zero-filled SATA disk of at least 8 GiB
+with 512-byte logical sectors. It writes an 8 GiB image with 5.625 GiB
+for user data. Additional capacity remains unallocated. Dual boot,
+partition editing, NVMe and migration are unsupported. The selected
+Linux device name must stay the same across boots. Changing drive
+order or removing a USB drive that enumerated first can break boot.
+Keep this build away from personal disks. The engineering image exposes
+a privileged serial console and has no production update path.
+
+The workflow creates two disposable SATA disks. It checks that setup
+refuses the first disk containing data, installs to the second, compares
+the first disk's SHA-256 before and after, detaches the ISO and boots
+twice to check persistence. The installer uses Deepin drivers. The installed
+OS uses the OpenHarmony kernel. Browser and Video have a separate
+[application test](.github/workflows/apps.yml). The new lock screen design
+is separate from the prebuilt system UI.
 
 The [PC kernel workflow](.github/workflows/pc-kernel.yml) builds the
 OpenHarmony kernel with Haswell i915, USB, HDA and Ethernet options.
