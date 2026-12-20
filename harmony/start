@@ -1,0 +1,13 @@
+#!/bin/bash
+set -eu
+echo 'SadiqueOS | OpenHarmony virtual session'
+modprobe kvm_intel || modprobe kvm_amd || echo 'Software emulation will be slower.'
+modprobe i915 || true
+udevadm settle --timeout=12 || true
+mount -t squashfs -o loop,ro /run/live/medium/oniro.sfs /opt/oniro
+if [[ -c /dev/kvm ]]; then chgrp kvm /dev/kvm && chmod 660 /dev/kvm; fi
+export HOME=/home/sadique
+export XAUTHORITY=$HOME/.Xauthority
+touch "$XAUTHORITY"
+chown sadique:sadique "$XAUTHORITY"
+exec xinit /usr/bin/setpriv --reuid=sadique --regid=sadique --init-groups /usr/local/bin/session -- /usr/lib/xorg/Xorg :0 vt1 -keeptty -nolisten tcp -noreset

@@ -1,0 +1,54 @@
+name: SadiqueOS OpenHarmony Live
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['harmony/**', '.github/workflows/harmony.yml']
+permissions:
+  contents: read
+concurrency: sadiqueos-live
+jobs:
+  layer:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [guest, host]
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/cache@v5
+        id: cached
+        with:
+          key: live-${{ matrix.part }}-${{ hashFiles(format('harmony/{0}.sh', matrix.part), 'harmony/start', 'harmony/session', 'ci/parts.sh', 'ci/modules.sh') }}
+          path: bundle
+      - if: steps.cached.outputs.cache-hit != 'true'
+        run: bash harmony/${{ matrix.part }}.sh
+  live:
+    needs: layer
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/cache/restore@v5
+        with:
+          key: live-guest-${{ hashFiles('harmony/guest.sh', 'harmony/start', 'harmony/session', 'ci/parts.sh', 'ci/modules.sh') }}
+          path: bundle
+          fail-on-cache-miss: true
+      - uses: actions/cache/restore@v5
+        with:
+          key: live-host-${{ hashFiles('harmony/host.sh', 'harmony/start', 'harmony/session', 'ci/parts.sh', 'ci/modules.sh') }}
+          path: bundle
+          fail-on-cache-miss: true
+      - run: bash harmony/iso.sh
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "oniro-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" --draft --prerelease --target "$GITHUB_SHA" \
+            --title "SadiqueOS OpenHarmony Live #$GITHUB_RUN_NUMBER" --notes-file harmony/NOTES.md output/*

@@ -1,0 +1,44 @@
+#!/bin/bash
+set -euo pipefail
+sudo apt-get update -qq
+sudo apt-get install -y debootstrap squashfs-tools
+mkdir -p bundle
+bash ci/parts.sh kernel
+sudo debootstrap --variant=minbase --include=systemd-sysv,udev,kmod,live-boot,initramfs-tools,busybox,xserver-xorg-core,xserver-xorg-input-libinput,xserver-xorg-video-fbdev,xinit,xauth,xkb-data,qemu-system-x86,qemu-system-gui,libgl1-mesa-dri,fonts-dejavu-core,dbus-x11,adwaita-icon-theme,util-linux,zstd bookworm host https://deb.debian.org/debian
+sudo dpkg-deb -x kernel.deb host
+version=$(basename kernel/boot/vmlinuz-*)
+version=${version#vmlinuz-}
+sudo install -d host/opt/oniro
+sudo install -m755 harmony/{session,start} host/usr/local/bin/
+sudo chroot host /bin/bash -se -- "$version" <<'ROOT'
+groupadd -f kvm
+useradd -m -U -G kvm,video,audio sadique
+depmod "$1"
+echo 'COMPRESS=zstd' > /etc/initramfs-tools/conf.d/compression
+printf '%s\n' squashfs overlay loop isofs sr_mod usb_storage uas xhci_pci > /etc/initramfs-tools/modules
+mkinitramfs -o /boot/live-initrd "$1"
+apt-get clean
+: > /etc/machine-id
+systemctl mask getty@tty1.service
+ROOT
+sudo cp host/boot/live-initrd bundle/initrd.img
+sudo cp parts/vmlinuz bundle/vmlinuz
+cat <<'UNIT' | sudo tee host/etc/systemd/system/sadique.service
+[Unit]
+Description=SadiqueOS OpenHarmony session
+After=systemd-user-sessions.service systemd-udev-trigger.service
+Conflicts=getty@tty1.service
+[Service]
+ExecStart=/usr/local/bin/start
+StandardInput=tty-force
+StandardOutput=journal+console
+StandardError=journal+console
+TTYPath=/dev/tty1
+WorkingDirectory=/home/sadique
+Environment=USER=sadique LOGNAME=sadique
+[Install]
+WantedBy=multi-user.target
+UNIT
+sudo chroot host systemctl enable sadique.service
+sudo mksquashfs host bundle/filesystem.squashfs -noappend -comp zstd -no-progress -e boot var/lib/apt/lists
+(cd bundle && sha256sum initrd.img vmlinuz filesystem.squashfs > host.sha256)
