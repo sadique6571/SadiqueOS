@@ -1,0 +1,80 @@
+name: Full OpenHarmony x86-64 ISO
+on:
+  workflow_dispatch:
+    inputs:
+      runner:
+        description: GitHub-hosted Ubuntu 24.04 x64 larger runner label (300 GB)
+        required: true
+        type: string
+      draft:
+        description: Store ISO parts in a private draft release
+        type: boolean
+        default: true
+permissions:
+  contents: write
+concurrency: sadiqueos-full
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main' && github.event.repository.owner.type == 'Organization'
+    runs-on: ${{ inputs.runner }}
+    timeout-minutes: 355
+    env:
+      SADIQUE_WORK: ${{ github.workspace }}/work
+      GIT_TERMINAL_PROMPT: 0
+      CCACHE_MAXSIZE: 4G
+      JOBS: 6
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Require usable build capacity
+        run: |
+          mkdir -p "$SADIQUE_WORK"
+          df -h "$SADIQUE_WORK"
+          free -h
+          [[ $(uname -m) == x86_64 ]]
+          if (( $(df -Pk "$SADIQUE_WORK" | awk 'END {print $4}') < 150*1024*1024 )); then
+            echo "::error::Need at least 150 GiB free on the build volume"
+            exit 1
+          fi
+      - name: Install host tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y repo ccache git-lfs libelf-dev libssl-dev libncurses-dev \
+            build-essential bison flex gperf gcc-multilib g++-multilib python3-pip \
+            python3-venv python3-yaml python3-requests libxml2-utils xsltproc \
+            genext2fs e2fsprogs dosfstools mtools xorriso grub-common grub-pc-bin \
+            grub-efi-amd64-bin cpio lz4 zstd cmake ninja-build device-tree-compiler \
+            dwarves liblz4-tool bc rsync zip unzip jq
+          git config --global user.name SadiqueOS
+          git config --global user.email sadiqueos@users.noreply.github.com
+      - name: Fetch pinned port and release manifest
+        run: ./sadique sync
+      - name: Build OpenHarmony x86_64_virt
+        run: ./sadique build
+      - name: Create ISO
+        run: |
+          ./sadique iso
+          cd "$SADIQUE_WORK/source"
+          sha256sum out/SadiqueOS-x86_64.iso | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Save split image without Actions artifact storage
+        if: inputs.draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd "$SADIQUE_WORK"
+          mkdir parts
+          cd parts
+          image=SadiqueOS-x86_64.iso
+          ln ../source/out/"$image" "$image"
+          sha256sum "$image" > ISO.sha256
+          split -b 1800M -d -a 3 "$image" "$image.part-"
+          sha256sum *.part-* > PARTS.sha256
+          gh release create "candidate-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --draft --prerelease \
+            --title "SadiqueOS x86-64 candidate $GITHUB_RUN_NUMBER" \
+            --notes 'Experimental OpenHarmony virtual target. Boot unverified. See README for reassembly.' \
+            *.part-* *.sha256 ../sources.xml ../port.commit
+      - name: Report remaining disk
+        if: always()
+        run: df -h "$RUNNER_TEMP"

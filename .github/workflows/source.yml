@@ -29,3 +29,8 @@ jobs:
           } | tee -a "$GITHUB_STEP_SUMMARY"
           test -s manifest/default.xml
           test -s port/scripts/make-iso.sh
+      - name: Compile the x86-64 ISO startup program
+        run: |
+          gcc -static -Os -s -o iso-init port/scripts/iso_init.c
+          file iso-init | tee -a "$GITHUB_STEP_SUMMARY"
+          sha256sum iso-init | tee -a "$GITHUB_STEP_SUMMARY"

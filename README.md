@@ -63,3 +63,28 @@ free space. It is a preliminary check, not a complete dependency installer.
 GitHub Actions builds the unsigned inventory tool and its SHA-256 checksum
 on firmware pushes or manual dispatch. The run summary contains a Base64 ZIP and checksum to avoid consuming artifact storage. This utility is separate from the
 OpenHarmony ISO and requires no checkout of external OS sources.
+
+## GitHub-hosted builds
+
+The capacity workflow reports actual disk, CPU, RAM and source access.
+Prepare OpenHarmony sources fetches the manifest and port, then compiles
+the ISO init executable. Neither job produces a full OS.
+
+For the full candidate use a private organization repository with access
+to a GitHub-hosted Ubuntu 24.04 x64 larger runner (8 cores, 300 GB).
+In Actions choose Full OpenHarmony x86-64 ISO, Run workflow, main, and
+enter its configured label. This is a metered job. Personal repositories
+skip it. No self-hosted runner is needed. The build requires 150 GiB free
+and must finish within the GitHub-hosted job time limit. The manifest
+and OPHM revisions are pinned. Individual component revisions resolve at
+sync and are recorded in sources.xml. Full compilation is still unverified.
+
+By default the job creates a draft prerelease with 1800 MiB parts and
+checksums. No Actions artifact storage is used. Download the parts and
+both checksum files into an empty folder. On Linux:
+
+    sha256sum -c PARTS.sha256
+    cat SadiqueOS-x86_64.iso.part-* > SadiqueOS-x86_64.iso
+    sha256sum -c ISO.sha256
+
+If draft storage is disabled, the runner discards the ISO after the job.

@@ -8,7 +8,8 @@ work=$PWD
 src=$work/source
 port=$work/OPHM
 manifest=https://gitcode.com/openharmony/manifest.git
-branch=OpenHarmony-7.0-Release
+manifest_commit=ca70fa3495e8a49966906e9e179b4bd485b37a61
+port_commit=35cebf991feedf9e37488219dd82ad2cf37a0689
 case ${1:-help} in
   inventory)
     exec bash "$project/firmware/build.sh"
@@ -35,11 +36,12 @@ case ${1:-help} in
     if [[ ! -d "$port/.git" ]]; then
       git clone https://gitcode.com/auroraos/OPHM.git "$port"
     fi
+    git -C "$port" checkout --detach "$port_commit"
     git -C "$port" rev-parse HEAD > port.commit
     mkdir -p "$src"
     cd "$src"
     [[ ! -f ../patched ]] || { echo 'Use a fresh SADIQUE_WORK for a new sync'; exit 1; }
-    repo init -u "$manifest" -b "$branch"
+    repo init -u "$manifest" -b "$manifest_commit" --depth=1
     repo sync -c --no-tags -j"${JOBS:-4}"
     repo manifest -r -o "$work/sources.xml"
     ;;
@@ -51,7 +53,7 @@ case ${1:-help} in
         [[ ! -e $folder ]] || { echo "Refusing to overwrite $folder"; exit 1; }
       done
       cp -a "$port/scripts" "$port/patches" .
-      bash scripts/apply-patches.sh
+      bash scripts/apply-patches.sh "$src"
       touch ../patched
     fi
     bash build/prebuilts_download.sh
@@ -59,7 +61,7 @@ case ${1:-help} in
     ;;
   iso)
     cd "$src"
-    bash scripts/make-iso.sh
+    bash scripts/make-iso.sh "$src/out/x86_64_virt/packages/phone/images" "$src/out/SadiqueOS-x86_64.iso"
     find . -type f -iname '*.iso' -exec sha256sum {} + > ../images.sha256
     [[ -s ../images.sha256 ]] || { echo 'No ISO found'; exit 1; }
     cat ../images.sha256
