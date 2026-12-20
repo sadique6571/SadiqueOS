@@ -19,3 +19,20 @@ function glassKey(label: string, action: () => void, selected: boolean = false) 
     .borderRadius(11).backgroundColor(selected ? accent : tile)
     .border({ width: 1, color: edge }).onClick(action)
 }
+
+@Builder
+function frameKey(symbol:string, label:string, action:()=>void) {
+  Button(symbol,{type:ButtonType.Normal}).width(40).height(36).padding(0)
+    .fontSize(21).fontColor(ink).borderRadius(12).hoverEffect(HoverEffect.Highlight)
+    .backgroundColor(label==='Close'?'#AAAD365D':'#50486CA9')
+    .border({width:1,color:edge}).accessibilityText(label).onClick(action)
+}
+
+@Builder
+function frameButtons(wide:boolean, hide:()=>void, resize:()=>void, end:()=>void){
+  Row({space:6}){
+    frameKey('−','Minimize',hide)
+    frameKey(wide?'❐':'□',wide?'Restore':'Maximize',resize)
+    frameKey('×','Close',end)
+  }
+}

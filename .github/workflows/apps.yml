@@ -38,6 +38,7 @@ jobs:
           python3 project.py
           python3 media.py
           python3 reader.py
+          python3 guide.py
           bash sample.sh
           failed=0
           for app in Desktop Browser Video; do

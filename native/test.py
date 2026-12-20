@@ -64,7 +64,7 @@ for boot in (1,2):
                         42:"uinput -T -c 400 465",
                         50:"uinput -T -c 532 666",
                         55:"uinput -T -c 747 666",
-                        60:"uinput -T -c 718 67",
+                        60:"uinput -T -c 628 67",
                         63:"aa dump -a | grep org.sadique.desktop",
                     }
                     if n in commands:
@@ -72,6 +72,11 @@ for boot in (1,2):
                         p.stdin.flush()
                 if n in (20,35,65,80,95,110,125,140):
                     cmd="power-shell wakeup\ncat /proc/mounts | grep ' /data '\ndf -k /data\nparam get bootevent.boot.completed\n"
+                    if n==35:
+                        cmd+=("uname -a\ncat /proc/1/comm\ncat /proc/mounts | grep /dev/block/dm-\n"
+                              "param get const.ohos.fullname\n"
+                              "param get const.product.model\n"
+                              "if [ -e /etc/debian_version ] || [ -e /usr/bin/dpkg ]; then echo FOUND-debian; else echo SDQ-no-debian-files; fi\n")
                     if boot==1:
                         cmd+=f"echo {token} > {marker}; sync\n"
                     cmd+=f'echo CHECK-$(cat {marker})\n'
@@ -84,6 +89,11 @@ for boot in (1,2):
                 s=log.read_text(errors="ignore")
                 if (n>=(75 if boot==2 else 45) and f"SAD_NATIVE: GPT partition labels verified {disk}" in s and f"SAD_MAP: {disk}5 mapped to dm-3" in s and "dm-3 /data ext4 rw" in s
                         and "CHECK-"+token in s and re.search(r"(?m)^true\s*$",s)):
+                    for mount in ('dm-1 / ext4 ro','dm-2 /vendor ext4 ro','dm-3 /data ext4 rw'):
+                        assert mount in s, mount
+                    assert re.search(r"(?m)^SDQ-no-debian-files\s*$",s)
+                    evidence=[line for line in s.splitlines() if line.startswith(('Linux ','OpenHarmony','SAD_MAP:', 'SAD_NATIVE:', '/dev/block/dm-', 'SDQ-no-debian-files')) and '/mnt/' not in line]
+                    (out/f'identity-{boot}.txt').write_text('\n'.join(dict.fromkeys(evidence))+'\n')
                     print("Writable data verified on boot",boot,disk,flush=True)
                     break
             else:

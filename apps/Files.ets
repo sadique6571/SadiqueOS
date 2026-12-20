@@ -191,7 +191,7 @@
         glassKey(this.reverse?'Z–A':'A–Z',()=>{this.reverse=!this.reverse;this.refresh(this.folder)})
         glassKey('Import',()=>{this.pick()})
         glassKey('New folder',()=>{this.add()})
-        glassKey('×',()=>{this.explorer=false;this.chosen=''})
+        frameButtons(this.wide,()=>{this.explorer=false},()=>{this.wide=!this.wide;this.controls=false},()=>{this.explorer=false;this.chosen='';this.refresh('');this.wide=false})
       }.width('100%')
       Row({space:10}) {
         glassKey('‹',()=>{this.refresh(this.folder.split('/').slice(0,-1).join('/'))})
@@ -247,6 +247,6 @@
           glassKey('New sheet',()=>{this.newDoc(true)})
         }
       }.width('100%')
-    }.width('65%').height('81%').padding(18).backgroundColor('#D80D1845').backdropBlur(30)
+    }.width(this.wide?'93%':'65%').height('81%').padding(18).backgroundColor('#D80D1845').backdropBlur(30)
      .borderRadius(26).border({width:1,color:'#8377CFFF'}).position({x:'4%',y:'3%'})
   }

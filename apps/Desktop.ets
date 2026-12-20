@@ -3,6 +3,11 @@
 @Component
 struct SadiqueDesktop {
   private ctx: common.UIAbilityContext = getContext(this) as common.UIAbilityContext
+  @State wide:boolean=false
+  @State paneWide:boolean=false
+  @State hiddenPane:boolean=false
+  hidePane():void{this.hiddenPane=true;this.explorer=false;this.appsOpen=false;this.controls=false}
+  restorePane():void{this.explorer=true;this.hiddenPane=false}
   private timer: number = -1
   private categories: string[] = ['Documents','Pictures','Downloads','Music','Videos','Projects']
   @State clock: string = ''
@@ -43,7 +48,7 @@ struct SadiqueDesktop {
   aboutToDisappear(): void { clearInterval(this.timer);this.stopFile() }
   async launch(name: string): Promise<void> {
     this.appsOpen=false
-    try { await this.ctx.startAbility({bundleName:'org.sadique.'+name,abilityName:'EntryAbility'}) }
+    try { await this.ctx.startAbility({bundleName:name==='store'?'org.oniroproject.oniro_appstore':'org.sadique.'+name,abilityName:'EntryAbility'}) }
     catch (e) { this.message='Unable to open '+name }
   }
   @Builder
@@ -68,6 +73,7 @@ struct SadiqueDesktop {
   }
   // DESKTOP_COMPONENTS
   onBackPress():boolean {
+    if(this.hiddenPane){this.restorePane();return true}
     if(this.message){this.message='';return true}
     if(this.reading){this.reading=false;this.pdfData='';return true}
     if(this.playerPath){this.stopFile();return true}
@@ -96,18 +102,23 @@ struct SadiqueDesktop {
           glassKey('Video',()=>{this.launch('video')})
           glassKey('Writer',()=>{this.newDoc(false)})
           glassKey('Sheets',()=>{this.newDoc(true)})
+          glassKey('PDF guide',()=>{this.guide()})
+          glassKey('App Store',()=>{this.launch('store')})
           glassKey('Settings',()=>{this.settings('')})
         }.padding(18).margin({bottom:115}).borderRadius(20).backgroundColor(panel)
       }
       Row({space:14}) {
-        this.icon($r('app.media.mark'),'Applications',()=>{this.appsOpen=!this.appsOpen})
-        this.icon($r('app.media.folder'),'Files',()=>{this.explorer=!this.explorer;this.refresh('')})
+        this.icon($r('app.media.mark'),'Applications',()=>{if(this.hiddenPane)this.restorePane();else this.appsOpen=!this.appsOpen})
+        this.icon($r('app.media.folder'),'Files',()=>{if(this.hiddenPane)this.restorePane();else{this.explorer=!this.explorer;this.refresh(this.folder)}})
         this.icon($r('app.media.browser'),'Browser',()=>{this.launch('browser')})
         this.icon($r('app.media.video'),'Video',()=>{this.launch('video')})
-        this.icon($r('app.media.switches'),'Control Center',()=>{this.controls=!this.controls;if(this.controls)this.updateControls()})
+        this.icon($r('app.media.switches'),'Control Center',()=>{this.controls=!this.controls;if(this.controls)this.wide=false;if(this.controls)this.updateControls()})
         Text(this.clock).fontSize(17).fontColor(ink).margin({right:10})
       }.padding(10).borderRadius(28).backgroundColor('#BA0A1547').backdropBlur(28)
         .border({width:1,color:'#7C75C4FF'}).margin({bottom:14})
+      if(this.hiddenPane){
+        Row(){glassKey('Restore   ·   '+(this.editor||this.photo&&this.pictureName||this.reading&&this.pdfName||'Player'),()=>{this.restorePane()},true)}.margin({bottom:110})
+      }
       if(this.chosen){this.itemMenu()}
       if(this.editor){this.office()}
       if(this.photo){
@@ -122,16 +133,16 @@ struct SadiqueDesktop {
             glassKey('Fit',()=>{this.zoom=1;this.angle=0})
             glassKey('+',()=>{this.zoom=Math.min(5,this.zoom+0.25)})
             glassKey('Rotate',()=>{this.angle=(this.angle+90)%360})
-            glassKey('Close',()=>{this.photo=''})
+            frameButtons(this.paneWide,()=>{this.hidePane()},()=>{this.paneWide=!this.paneWide},()=>{this.photo=''})
           }.padding(18).width('88%').borderRadius(24).backgroundColor(panel).margin({bottom:20})
-        }.width('100%').height('100%').backgroundColor('#FF080D24')
+        }.width(this.paneWide?'100%':'94%').height(this.paneWide?'100%':'92%').margin({bottom:this.paneWide?0:22}).backgroundColor('#FA101941').borderRadius(this.paneWide?0:24).clip(true).visibility(this.hiddenPane?Visibility.None:Visibility.Visible)
       }
       if(this.playerPath){
         Column(){
-          glassKey('Close',()=>{this.stopFile()})
+          frameButtons(this.paneWide,()=>{this.hidePane()},()=>{this.paneWide=!this.paneWide},()=>{this.stopFile()})
           Video({src:this.playerPath}).controls(true).autoPlay(true).width('100%').layoutWeight(1)
             .onError(()=>{this.message='Media format unavailable'})
-        }.padding(16).width('100%').height('100%').backgroundColor('#FF080D24')
+        }.padding(16).width(this.paneWide?'100%':'94%').height(this.paneWide?'100%':'92%').margin({bottom:this.paneWide?0:22}).backgroundColor('#FA101941').borderRadius(this.paneWide?0:24).clip(true).visibility(this.hiddenPane?Visibility.None:Visibility.Visible)
       }
       if(this.reading){this.pdfView()}
       if(this.busy){Text('Transferring files…').fontColor(ink).padding(18).backgroundColor(panel).margin({bottom:124})}

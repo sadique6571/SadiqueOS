@@ -50,13 +50,32 @@ struct Player {
     this.controller.setCurrentTime(Math.max(0, Math.min(this.length, this.elapsed + delta)), SeekMode.Accurate)
   }
 
+  @State wide:boolean=false
+  private ctx:common.UIAbilityContext=getContext(this) as common.UIAbilityContext
+  async minimizeApp():Promise<void>{
+    try{await (await win.getLastWindow(this.ctx)).minimize()}
+    catch(e){try{await this.ctx.moveAbilityToBackground()}catch(err){this.message='Minimize unavailable'}}
+  }
+  async resizeApp():Promise<void>{
+    try{
+      const w=await win.getLastWindow(this.ctx)
+      if(w.getWindowStatus()===win.WindowStatusType.FLOATING)await w.maximize()
+      else if(this.wide)await w.recover()
+    }catch(e){}
+    this.wide=!this.wide
+  }
   build() {
+    Stack(){
+      Image($r('app.media.sky')).width('100%').height('100%').objectFit(ImageFit.Cover)
+
     Column({ space: 12 }) {
       Row({ space: 12 }) {
+        Image($r('app.media.mark')).width(34).height(34)
         Text(this.name).fontSize(19).fontWeight(FontWeight.Bold).fontColor(ink)
           .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis }).layoutWeight(1)
         glassKey('Open video', () => { this.choose() }, true)
         glassKey('Repeat', () => { this.repeat = !this.repeat }, this.repeat)
+        frameButtons(this.wide,()=>{this.minimizeApp()},()=>{this.resizeApp()},()=>{this.ctx.terminateSelf()})
       }.width('100%')
       Stack() {
         if (this.source) {
@@ -112,7 +131,9 @@ struct Player {
           glassKey('Full screen', (): void => { this.controller.requestFullscreen(true) })
         }.padding(9).backgroundColor(panel).borderRadius(18)
       }
-    }.width('100%').height('100%').padding(15)
-    .linearGradient({ angle: 125, colors: [['#081330', 0], ['#322070', 0.55], ['#074B68', 1]] })
+    }.width(this.wide?'100%':'92%').height(this.wide?'100%':'90%').padding(17)
+      .linearGradient({angle:145,colors:[['#DB0C1948',0],['#98402483',0.58],['#B3093058',1]]})
+      .backdropBlur(30).borderRadius(this.wide?0:26).border({width:1,color:edge}).clip(true)
+    }.width('100%').height('100%').backgroundColor('#081330')
   }
 }

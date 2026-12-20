@@ -19,3 +19,6 @@ for name,(paths,a,b) in symbols.items():
     (res/(name+'.svg')).write_text(f'<svg xmlns="http://www.w3.org/2000/svg" width="108" height="108" viewBox="0 0 108 108"><defs><linearGradient id="g" x2="0.35" y2="1"><stop stop-color="{a}"/><stop offset="1" stop-color="{b}"/></linearGradient></defs>{paths}</svg>')
 for app in ['Browser','Video']:
     shutil.copyfile(app+'/AppScope/resources/base/media/icon.svg',res/(app.lower()+'.svg'))
+    target=Path(app+'/entry/src/main/resources/base/media')
+    shutil.copyfile('sky.png',target/'sky.png')
+    shutil.copyfile('brand.png',target/'mark.png')

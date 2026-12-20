@@ -123,7 +123,7 @@
         Text(this.editor+(this.dirty?'  •':'')).fontColor(ink).fontSize(17).layoutWeight(1).maxLines(1)
         Text(this.saveInfo).fontColor(cyan)
         glassKey('Save',()=>{this.saveDoc()},true)
-        glassKey('Close',()=>{if(this.dirty)this.discard=true;else this.editor=''})
+        frameButtons(this.paneWide,()=>{this.hidePane()},()=>{this.paneWide=!this.paneWide},()=>{if(this.dirty)this.discard=true;else this.editor=''})
       }.width('100%')
       if(this.discard){
         Row({space:15}){
@@ -145,5 +145,5 @@
           .textAlign(this.alignRight?TextAlign.End:TextAlign.Start)
           .onChange((v:string)=>{this.bodyText=v;this.dirty=true;this.saveInfo=''})
       }
-    }.padding(24).width('94%').height('92%').margin({bottom:'2%'}).backgroundColor('#F7111948').borderRadius(24).border({width:1,color:edge})
+    }.padding(24).width(this.paneWide?'100%':'94%').height(this.paneWide?'100%':'92%').margin({bottom:this.paneWide?0:22}).backgroundColor('#FA101941').borderRadius(this.paneWide?0:24).clip(true).visibility(this.hiddenPane?Visibility.None:Visibility.Visible).border({width:1,color:edge})
   }

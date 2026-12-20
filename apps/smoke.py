@@ -1,14 +1,14 @@
-"""Offline desktop test on a fresh virtual SATA disk."""
+"""Desktop and online catalog test on a fresh virtual SATA disk."""
 from pathlib import Path
 from PIL import Image
-import shutil,subprocess,time,os
+import shutil,subprocess,time,os,re,json
 out=Path("screens")
 out.mkdir(exist_ok=True)
 shutil.copyfile("/usr/share/OVMF/OVMF_VARS_4M.fd","vars.fd")
 p=subprocess.Popen("""qemu-system-x86_64 -machine q35 -cpu host -accel kvm -smp 2 -m 4096
  -display none -vga none -device virtio-gpu-pci,xres=1280,yres=720,addr=08.0,max_outputs=1
  -device virtio-tablet-pci -device virtio-keyboard-pci -serial stdio -monitor pipe:mon
- -netdev user,id=n0,restrict=on,hostfwd=tcp:127.0.0.1:55555-:55555 -device virtio-net-pci,netdev=n0,romfile= -no-reboot -drive if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.fd
+ -netdev user,id=n0,hostfwd=tcp:127.0.0.1:55555-:55555 -device virtio-net-pci,netdev=n0,romfile= -no-reboot -drive if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.fd
  -drive if=pflash,format=raw,file=vars.fd -drive file=test.raw,format=raw,if=ide,index=0""".split(),
  stdin=subprocess.PIPE,stdout=(out/"serial.log").open('wb'))
 def send(cmd):
@@ -34,6 +34,27 @@ def hdc(*args):
     return text
 def shell(cmd):
     return hdc("-t",target,"shell",cmd)
+def tap_text(label):
+    path='/data/local/tmp/sadique-ui.json'
+    shell("rm -f "+path+"; uitest dumpLayout -p "+path)
+    res=subprocess.run([*base,"-t",target,"shell","cat "+path],capture_output=True,text=True,timeout=20)
+    try:
+        tree=json.loads(res.stdout)
+    except ValueError:
+        return False
+    stack=[tree]
+    while stack:
+        node=stack.pop()
+        attrs=node.get('attributes',{})
+        if attrs.get('text')==label or attrs.get('description')==label:
+            points=list(map(int,re.findall(r'\d+',attrs['bounds'])))
+            if len(points)!=4:continue
+            x1,y1,x2,y2=points
+            shell(f"uinput -T -c {(x1+x2)//2} {(y1+y2)//2}")
+            time.sleep(1)
+            return True
+        stack.extend(node.get('children',[]))
+    return False
 try:
     time.sleep(22)
     capture("boot")
@@ -53,6 +74,11 @@ try:
     shell("uinput -T -m 640 694 640 120 350")
     time.sleep(5)
     capture("home")
+    shell("bm dump -n org.oniroproject.oniro_appstore | grep -i -E 'ability|mainElement' | head -30")
+    shell("uinput -T -c 718 307")
+    time.sleep(12)
+    capture("Store")
+    shell("aa dump -a | grep oniro_appstore")
     results=[]
     for name in ("Browser","Video","Desktop"):
         bundle="org.sadique."+name.lower()
@@ -71,12 +97,35 @@ try:
         capture(name)
         results.append(bundle in shell("aa dump -a | grep "+bundle))
         if name=="Desktop":
-            for label,x,y in [('Files',532,666),('Control',747,666),('NewFolder',718,67)]:
-                shell(f"uinput -T -c {x} {y}")
+            for label,x,y in [('Files',532,666),('Control',747,666),('NewFolder',628,67)]:
+                if label!='NewFolder' or not tap_text('New folder'):shell(f"uinput -T -c {x} {y}")
                 time.sleep(2)
                 capture(label)
+            for title in ['List','Grid','Stay awake','Dim desktop','New document','Save','Close','New sheet','Save','Close']:
+                if not tap_text('×' if title=='Close' else title):
+                    print('No matching control',title,flush=True)
+                    break
+                capture('Action-'+title.replace(' ','-'))
+            shell('uinput -T -c 456 666')
+            time.sleep(1)
+            capture('Launcher')
+            if tap_text('PDF guide'):
+                time.sleep(5)
+                capture('Reader')
+            shell('uname -a; cat /proc/1/comm; cat /proc/mounts | grep /dev/block/dm-; param get const.ohos.fullname')
+            shell('uinput -T -c 1204 30')
+            if tap_text('App Store'):
+                time.sleep(4)
+                capture('MenuStore')
+        if name=="Browser":
+            shell("uinput -T -c 1138 71")
+            time.sleep(1)
+            capture("Maximized")
+            shell("uinput -T -c 1180 35")
+            time.sleep(1)
+            capture("Restored")
         if name=="Video":
-            shell("uinput -T -c 640 392")
+            if not tap_text("▶   Play sample"):shell("uinput -T -c 640 361")
             time.sleep(4)
             capture("playing")
             time.sleep(4)
