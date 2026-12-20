@@ -41,7 +41,7 @@ jobs:
           for app in Browser Video; do
             (cd "$app"
              echo "sdk.dir=$OHOS_SDK_HOME" >local.properties
-             node ../node_modules/@ohos/hvigor/bin/hvigor.js assembleHap --mode module -p module=entry@default -p product=default --no-daemon
+             node ../node_modules/@ohos/hvigor/bin/hvigor.js assembleHap --mode module -p module=entry@default -p product=default --no-daemon || exit 1
              cp entry/build/default/outputs/default/*unsigned.hap "../$app.hap") || failed=1
           done
           exit "$failed"

@@ -109,7 +109,7 @@ struct Player {
           }, true)
           glassKey('+10s', () => this.jump(10))
           glassKey(this.muted ? 'Unmute' : 'Mute', () => { this.muted = !this.muted })
-          glassKey('Full screen', () => this.controller.requestFullscreen(true))
+          glassKey('Full screen', (): void => { this.controller.requestFullscreen(true) })
         }.padding(9).backgroundColor(panel).borderRadius(18)
       }
     }.width('100%').height('100%').padding(15)
