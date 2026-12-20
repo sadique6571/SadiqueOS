@@ -16,7 +16,7 @@ for app in ['Browser','Video']:
     write('hvigor/hvigor-config.json5',dict(modelVersion='5.0.0',dependencies={}))
     for d,task in [('', 'appTasks'),('entry/','hapTasks')]:
         write(d+'hvigorfile.ts',"import { "+task+" } from '@ohos/hvigor-ohos-plugin';\nexport default {system: "+task+", plugins: []};\n")
-        write(d+'oh-package.json5',dict(name='entry' if d else app.lower(),version='1.0.0',dependencies={}))
+        write(d+'oh-package.json5',dict(modelVersion='5.0.0',name='entry' if d else app.lower(),version='1.0.0',dependencies={}))
     module=dict(name='entry',type='entry',mainElement='EntryAbility',deviceTypes=['default','tablet','2in1'],deliveryWithInstall=True,installationFree=False,pages='$profile:main_pages',abilities=[dict(name='EntryAbility',srcEntry='./ets/EntryAbility.ets',label='$string:title',icon='$media:icon',exported=True,skills=[dict(entities=['entity.system.home'],actions=['action.system.home'])])])
     if app=='Browser': module['requestPermissions']=[dict(name='ohos.permission.INTERNET')]
     write(entry+'module.json5',dict(module=module))
