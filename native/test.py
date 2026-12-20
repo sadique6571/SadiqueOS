@@ -50,11 +50,18 @@ for boot in (1,2):
                             break
                         except OSError:
                             time.sleep(.01)
+                if boot==2 and tick in (49*6,54*6,59*6,62*6):
+                    with Image.open(out/f"run2-{tick:03}.jpg") as shot:
+                        r,g,b=shot.getpixel((530,668))
+                        assert b>150 and r<95 and g<155, "Sadique dock missing"
+                        if tick>=54*6:
+                            assert max(shot.getpixel((60,120)))<145, "Files window missing"
+                        print("Desktop capture verified",tick,flush=True)
                 if tick%6: continue
                 if boot==2 and n>=40:
                     commands={
                         40:"bm dump -a | grep org.sadique\nls /system/app | grep sadique",
-                        42:"aa start -a EntryAbility -b org.sadique.desktop",
+                        42:"uinput -T -c 400 465",
                         50:"uinput -T -c 532 666",
                         55:"uinput -T -c 747 666",
                         60:"uinput -T -c 718 67",
