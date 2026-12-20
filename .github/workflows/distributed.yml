@@ -20,7 +20,7 @@ jobs:
         with:
           persist-credentials: false
       - run: bash ci/parts.sh ${{ matrix.part }}
-      - uses: actions/cache/save@v4
+      - uses: actions/cache/save@v5
         with:
           key: sd-${{ github.run_id }}-${{ matrix.part }}
           path: parts
@@ -34,17 +34,17 @@ jobs:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - uses: actions/cache/restore@v4
+      - uses: actions/cache/restore@v5
         with:
           key: sd-${{ github.run_id }}-kernel
           path: parts
           fail-on-cache-miss: true
-      - uses: actions/cache/restore@v4
+      - uses: actions/cache/restore@v5
         with:
           key: sd-${{ github.run_id }}-init
           path: parts
           fail-on-cache-miss: true
-      - uses: actions/cache/restore@v4
+      - uses: actions/cache/restore@v5
         with:
           key: sd-${{ github.run_id }}-firmware
           path: parts
@@ -56,5 +56,5 @@ jobs:
         run: |
           gh release create "preview-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" --draft --prerelease \
             --target "$GITHUB_SHA" --title "SadiqueOS hardware preview #$GITHUB_RUN_NUMBER" \
-            --notes 'RAM-only PCI inventory, Ubuntu generic kernel and BusyBox. Includes a staged OpenHarmony init executable. No OpenHarmony system partitions, installer or desktop. Boot not verified.' \
-            SadiqueOS-preview.iso SHA256SUMS
+            --notes 'RAM-only PCI inventory, Deepin 6.18.27 kernel and BusyBox. Includes a staged OpenHarmony init executable. No OpenHarmony system partitions, installer or desktop. Boot not verified.' \
+            SadiqueOS-Deepin-preview.iso SHA256SUMS

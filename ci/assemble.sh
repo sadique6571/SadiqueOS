@@ -7,7 +7,7 @@ mkdir -p root/{bin,dev,proc,sys} disc/boot/grub
 install -m755 parts/busybox root/bin/
 install -m755 ci/init root/init
 install -m755 parts/oh-init root/bin/oh-init
-cp parts/{vmlinuz,inventory.efi,kernel.version} disc/boot/
+cp parts/{vmlinuz,inventory.efi,kernel.version,kernel.config} disc/boot/
 (cd root && find . -print0 | cpio --null -o --format=newc --owner=0:0) | gzip -1 > disc/boot/initrd.gz
 cat > disc/boot/grub/grub.cfg <<'GRUB'
 set timeout=6
@@ -22,6 +22,6 @@ if [ "$grub_platform" = efi ]; then
  }
 fi
 GRUB
-grub-mkrescue -o SadiqueOS-preview.iso disc
-sha256sum SadiqueOS-preview.iso > SHA256SUMS
-stat -c '%n %s bytes' SadiqueOS-preview.iso >> "$GITHUB_STEP_SUMMARY"
+grub-mkrescue -o SadiqueOS-Deepin-preview.iso disc
+sha256sum SadiqueOS-Deepin-preview.iso > SHA256SUMS
+stat -c '%n %s bytes' SadiqueOS-Deepin-preview.iso >> "$GITHUB_STEP_SUMMARY"

@@ -3,14 +3,21 @@ set -euo pipefail
 mkdir -p parts
 case "$1" in
  kernel)
-    # Use the signed generic Ubuntu kernel for bring-up only.
-    sudo apt-get update -qq
-    pkg=$(apt-cache depends linux-image-virtual | awk '/Depends: linux-image-[0-9].*-generic$/ {print $2; exit}')
-    test -n "$pkg"
-    apt-get download "$pkg"
-    dpkg-deb -x linux-image-*.deb kernel
+    tag=v25.01.01.24-v6.18.27
+    curl -fsSL --retry 3 "https://api.github.com/repos/deepin-community/kernel/releases/tags/$tag" -o release.json
+    jq -r '.assets[].name' release.json | tee -a "$GITHUB_STEP_SUMMARY"
+    asset=$(jq -er '[.assets[] | select(.name|test("^linux-image-.*amd64[.]deb$")) | select(.name|contains("dbg")|not)][0].browser_download_url' release.json)
+    curl -fsSL --retry 3 "$asset" -o kernel.deb
+    digest=$(jq -r --arg url "$asset" '.assets[]|select(.browser_download_url==$url)|.digest // ""' release.json)
+    if [[ "$digest" = sha256:* ]]; then
+      echo "${digest#sha256:}  kernel.deb" | sha256sum -c -
+    fi
+    dpkg-deb -x kernel.deb kernel
     cp kernel/boot/vmlinuz-* parts/vmlinuz
-    echo "$pkg" > parts/kernel.version
+    dpkg-deb -f kernel.deb Package Version Architecture | tee parts/kernel.version
+    cat parts/kernel.version >> "$GITHUB_STEP_SUMMARY"
+    cp kernel/boot/config-* parts/kernel.config
+    grep -E '^CONFIG_(DRM_I915|USB_XHCI_PCI|SATA_AHCI|BLK_DEV_NVME|ANDROID_BINDER_IPC|HDF|HID_GENERIC|USB_HID)=' parts/kernel.config >> "$GITHUB_STEP_SUMMARY" || true
     ;;
  init)
     git clone -q https://gitcode.com/auroraos/OPHM.git port
