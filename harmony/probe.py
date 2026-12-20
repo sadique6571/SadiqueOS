@@ -15,7 +15,7 @@ def send(command):
     p.stdin.flush()
 try:
     start=time.monotonic()
-    for n in range(360):
+    for n in range(90):
         time.sleep(max(0, start+n+1-time.monotonic()))
         if p.poll() is not None:
             raise RuntimeError('QEMU stopped')
@@ -24,24 +24,23 @@ try:
         for _ in range(60):
             if frame.exists() and frame.stat().st_size>2764800: break
             time.sleep(.02)
-        if not frame.exists(): continue
+        if not frame.exists() or frame.stat().st_size<2764800: continue
         with Image.open(frame) as im:
             thumb=im.resize((480,270))
             stat=ImageStat.Stat(thumb)
             if n%5==0: print(n, 'mean RGB',tuple(round(x) for x in stat.mean),flush=True)
-            if n % 15 == 0:
+            if n % 2 == 0:
                 thumb.save(frame.with_suffix('.jpg'),quality=87)
         frame.unlink()
-        if n == 25 or (n > 25 and n % 30 == 0):
+        if n in (20,35,50,65,80):
             with open('console.in','w') as serial:
-                serial.write('power-shell wakeup\npower-shell setmode 602\npower-shell dump -a\n')
-        if n in (30,60,90):
-            send('mouse_move 16384 30800')
-            send('mouse_button 1')
-            for y in range(30500,2500,-1000):
-                send('mouse_move 16384 '+str(y))
-                time.sleep(.018)
-            send('mouse_button 0')
+                serial.write('power-shell wakeup\nparam get bootevent.boot.completed\n')
+        if n in (28,44,60):
+            with open('console.in','w') as serial:
+                serial.write('uinput -T -m 640 694 640 120 350\n')
+        if n in (40,72,86):
+            with open('console.in','w') as serial:
+                serial.write('hidumper -s WindowManagerService -a "-a" | head -35\n')
 finally:
     p.terminate()
     p.wait(timeout=10)
