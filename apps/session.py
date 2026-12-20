@@ -48,3 +48,33 @@ int main(){
     cfg=folder/'sadique.cfg'
     cfg.write_text(json.dumps({'jobs':[{'name':'param:'+trigger,'condition':trigger,'cmds':['start '+name]}],'services':[service]}))
     install(cfg,'/system/etc/init/sadique.cfg','0500')
+
+    # SceneBoard bind-mounts the active user's theme into /data/themes/a.
+    # Provision only the pristine image, leaving subsequent theme changes alone.
+    image=Path('images/userdata.img')
+    if image.is_symlink() or not image.is_file() or image.stat().st_size!=4096*1048576:
+        raise ValueError('Expected the stock userdata image')
+    if debug('stat /service'):
+        raise ValueError('Refusing to modify initialized user data')
+    def directory(path, mode='0755', owner=3817):
+        debug('mkdir '+path,True)
+        debug('set_inode_field '+path+' mode 040'+mode[-3:],True)
+        for field in ('uid','gid'):
+            debug(f'set_inode_field {path} {field} {owner}',True)
+    for path in ('/service','/service/el1','/service/el1/public'):
+        directory(path,'0711',0)
+    base='/service/el1/public/themes'
+    for suffix in ('','/100','/100/a','/100/a/app','/100/a/system'):
+        directory(base+suffix)
+    active=base+'/100/a'
+    flag=folder/'flag'
+    flag.write_text('1')
+    install(flag,active+'/app/flag')
+    for layer,resource in [('lock','wallpaperlockdefault.jpeg'),('home','wallpaperdefault.jpeg')]:
+        dest=active+'/system/'+layer
+        for suffix in ('','/base','/base/resources'):
+            directory(dest+suffix)
+        manifest=folder/'manifest.json'
+        manifest.write_text(json.dumps({'image':{'src':'sadique.jpeg'}}))
+        install(manifest,dest+'/manifest.json')
+        install(folder/resource,dest+'/base/resources/sadique.jpeg')

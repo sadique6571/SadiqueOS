@@ -80,8 +80,8 @@ try:
     shell("power-shell wakeup")
     time.sleep(3)
     focus()
-    shell("ps -ef | grep sadique; find /system /vendor /data/service -iname '*wallpaper*' 2>/dev/null | head -100")
-    shell("hilog -x | grep -iE 'wallpaperdefault|wallpaperlock|sadique-home|permission.*hidumper' | tail -20")
+    shell("ps -ef | grep sadique; ls -lR /data/service/el1/public/themes/100/a | head -60")
+    shell("hilog -x | grep -iE 'manifest.json|wallpaper|themeflag' | tail -20")
     capture("Welcome")
     automatic=tap_text("Enter desktop")
     if not automatic:
