@@ -24,10 +24,14 @@ jobs:
       - name: Build ArkUI applications
         working-directory: apps
         run: |
-          export OHOS_SDK_HOME=$(dirname "$(dirname "${{ steps.sdk.outputs.ohos_sdk_native }}")")
+          export OHOS_SDK_HOME="$RUNNER_TEMP/sdk"
+          mkdir -p "$OHOS_SDK_HOME"
+          ln -s "$OHOS_BASE_SDK_HOME" "$OHOS_SDK_HOME/12"
           ls "$OHOS_SDK_HOME/12"
           ls "$OHOS_SDK_HOME/12/toolchains/lib"
           echo '@ohos:registry=https://repo.harmonyos.com/npm/' > .npmrc
+          echo "@baize:registry=https://repo.harmonyos.com/npm/" >> .npmrc
+          echo "{}" > package.json
           npm install --no-audit --no-fund --legacy-peer-deps @ohos/hvigor@5.15.2 @ohos/hvigor-ohos-plugin@5.15.2
           python3 project.py
           for app in Browser Video; do
@@ -40,4 +44,21 @@ jobs:
         with:
           name: sadique-apps
           path: apps/*.hap
+          retention-days: 3
+      - name: Launch both apps on the disposable OpenHarmony disk
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends dosfstools mtools grub-common grub-efi-amd64-bin gdisk busybox-static cpio e2fsprogs qemu-system-x86 ovmf acl python3-pil
+          sed '/^mksquashfs/,$d' harmony/guest.sh | bash
+          bash apps/stage.sh
+          bash native/disk.sh test.raw
+          mkfifo mon.in mon.out
+          cat mon.out >/dev/null &
+          sudo setfacl -m "u:$(id -un):rw" /dev/kvm
+          python3 apps/smoke.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: app-screens
+          path: screens/
           retention-days: 3
