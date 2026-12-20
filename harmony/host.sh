@@ -5,7 +5,9 @@ sudo apt-get install -y debootstrap squashfs-tools debian-archive-keyring
 mkdir -p bundle
 bash ci/parts.sh kernel
 sudo debootstrap --keyring=/usr/share/keyrings/debian-archive-keyring.gpg --variant=minbase --include=systemd-sysv,udev,kmod,live-boot,initramfs-tools,busybox,xserver-xorg-core,xserver-xorg-input-libinput,xserver-xorg-video-fbdev,xinit,xauth,xkb-data,qemu-system-x86,qemu-system-gui,libgl1-mesa-dri,fonts-dejavu-core,dbus-x11,adwaita-icon-theme,util-linux,zstd bookworm host https://deb.debian.org/debian
-sudo dpkg-deb -x kernel.deb host
+sudo mkdir -p host/lib/modules
+sudo cp -aL kernel/lib/modules/. host/lib/modules/
+sudo cp kernel/boot/config-* kernel/boot/vmlinuz-* host/boot/
 version=$(basename kernel/boot/vmlinuz-*)
 version=${version#vmlinuz-}
 sudo install -d host/opt/oniro
