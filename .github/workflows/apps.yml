@@ -37,12 +37,14 @@ jobs:
           sudo apt-get install -y --no-install-recommends ffmpeg fonts-dejavu-core
           python3 project.py
           bash sample.sh
+          failed=0
           for app in Browser Video; do
             (cd "$app"
              echo "sdk.dir=$OHOS_SDK_HOME" >local.properties
              node ../node_modules/@ohos/hvigor/bin/hvigor.js assembleHap --mode module -p module=entry@default -p product=default --no-daemon
-             cp entry/build/default/outputs/default/*unsigned.hap "../$app.hap")
+             cp entry/build/default/outputs/default/*unsigned.hap "../$app.hap") || failed=1
           done
+          exit "$failed"
       - uses: actions/upload-artifact@v4
         with:
           name: sadique-apps
@@ -65,9 +67,3 @@ jobs:
           name: app-screens
           path: screens/
           retention-days: 3
-      - uses: actions/cache/save@v4
-        if: failure() && steps.sdk.outcome == 'success'
-        continue-on-error: true
-        with:
-          path: ~/setup-ohos-sdk
-          key: v1-Linux-ohos-sdk-5.0.0-ets;js;toolchains;previewer;native-false
