@@ -55,11 +55,11 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends dosfstools mtools grub-common grub-efi-amd64-bin gdisk busybox-static cpio e2fsprogs qemu-system-x86 ovmf acl python3-pil
           sed '/^mksquashfs/,$d' harmony/guest.sh | bash
-          bash apps/stage.sh
           bash native/disk.sh test.raw
           mkfifo mon.in mon.out
           cat mon.out >/dev/null &
           sudo setfacl -m "u:$(id -un):rw" /dev/kvm
+          chmod +x "$OHOS_BASE_SDK_HOME/toolchains/hdc"
           python3 apps/smoke.py
       - uses: actions/upload-artifact@v4
         if: always()
