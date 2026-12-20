@@ -21,6 +21,11 @@ cfg=$k/emulator_x86_64_defconfig
 cp "$cfg" base.config
 bash kernel/linux/linux-6.6/scripts/kconfig/merge_config.sh -m -O . base.config "$project/haswell.config"
 cp .config "$cfg"
+sed -i 's/LLVM_IAS=1 /LLVM_IAS=1 CC=ccache-clang /' "$k/build_kernel.sh"
+mkdir -p "$project/bin"
+printf '#!/bin/bash\nexec ccache clang "$@"\n' > "$project/bin/ccache-clang"
+chmod +x "$project/bin/ccache-clang"
+export PATH="$project/bin:$PATH"
 bash "$k/build_kernel.sh" 2>&1 | tee ../kernel.log
 obj=out/emulator_x86_64/kernel/OBJ/linux-6.6
 cp "$obj/arch/x86/boot/bzImage" ../pc-kernel
