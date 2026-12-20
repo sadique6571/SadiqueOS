@@ -200,3 +200,17 @@ This pipeline does not build the OpenHarmony desktop. The pinned port's
 make-iso.sh requires bzImage, ramdisk.img, system.img and vendor.img.
 The product also uses sys_prod, chip_prod and data. These must come from
 a consistent x86_64_virt build with compatible kernel interfaces.
+
+### Weather artwork and motion
+
+Weather conditions and six hourly forecasts use [Open-Meteo](https://open-meteo.com/).
+The main widget uses the latest available [NASA/SDO AIA 171 Å](https://sdo.gsfc.nasa.gov/data/)
+solar image in false colour or the UTC hour of [NASA Goddard Scientific
+Visualization Studio's 2026 Moon Phase and Libration](https://svs.gsfc.nasa.gov/5587/)
+visualization by Ernie Wright, based on Lunar Reconnaissance Orbiter data.
+The Moon visualization is a simulation, not a live camera. The 2026 hourly
+archive is only used in its date range. Offline artwork in apps/nasa includes
+the 20 December 2026 SDO image and SVS frames 0060, 0149, 0237, 0326, 0415,
+0503, 0592 and 0680 for eight approximate lunar phases. Cloud drift, glow
+and precipitation are local animations driven by the reported conditions.
+NASA does not sponsor or endorse SadiqueOS.

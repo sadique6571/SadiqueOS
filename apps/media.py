@@ -44,8 +44,16 @@ for name,path in glyphs.items():
 Path('weather-art.cpp').write_text(source.split('int main(')[0]+Path('weather.cpp').read_text())
 sp.run(['g++','-O2','weather-art.cpp','-l:libcairo.so.2','-o','weather-art'],check=True)
 sp.run(['./weather-art'],check=True)
-for icon in Path('.').glob('wx_*.png'):
-    shutil.copyfile(icon,res/icon.name)
+for kind in ('overcast','rain','storm','snow','mist'):
+    filename='wx_'+kind+'.png'
+    shutil.copyfile(filename,res/filename)
+for photo in Path('nasa').glob('*.jpg'):
+    shutil.copyfile(photo,res/('nasa_'+photo.name))
+for name,art in {
+    'bolt':'<path fill="#FFED8E" d="M55 0L30 19H51L44 32L82 13H59L68 0Z"/>',
+    'flakes':''.join(f'<circle cx="{x}" cy="{5+x%22}" r="2.5" fill="white"/>' for x in range(10,105,11)),
+    'drops':''.join(f'<path d="M{x} {x%15}l-6 13" stroke="#94E3FF" stroke-width="2.4" stroke-linecap="round"/>' for x in range(12,106,10))}.items():
+    (res/(name+'.svg')).write_text(f'<svg xmlns="http://www.w3.org/2000/svg" width="110" height="32" viewBox="0 0 110 32">{art}</svg>')
 
 # Dock documents and library shortcuts
 for name,top,bottom,shape in [

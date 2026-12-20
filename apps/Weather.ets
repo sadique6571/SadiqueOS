@@ -1,4 +1,5 @@
   @State forecast: WeatherReport | undefined = undefined
+  @State observation:number=Date.now()
   @State weatherStatus: string = 'Updating…'
   private weatherTimer: number = -1
   private fetching: boolean = false
@@ -18,6 +19,7 @@
       const end=Number(data.current.time.slice(11,13))+6
       if(!Number.isFinite(end)||!Number.isFinite(data.current.temperature_2m)||data.hourly.time.length<=end||
         data.hourly.temperature_2m.length<=end||data.hourly.weather_code.length<=end||data.hourly.is_day.length<=end)throw new Error('Incomplete')
+      this.observation=Date.now()
       this.forecast=data
       this.weatherStatus='Open-Meteo  ·  '+data.current.time.slice(11,16)
     }catch(e){this.weatherStatus=this.forecast?'Previous forecast  ·  Retry':'Weather unavailable  ·  Retry'}
@@ -30,8 +32,7 @@
     if(code>=51)return $r('app.media.wx_rain')
     if(code>=45)return $r('app.media.wx_mist')
     if(code>=3)return $r('app.media.wx_overcast')
-    if(code>0)return day?$r('app.media.wx_partly'):$r('app.media.wx_night')
-    return day?$r('app.media.wx_clear'):$r('app.media.wx_moon')
+    return day?$r('app.media.nasa_sun'):lunarSample(this.observation)
   }
 
   slot(offset:number):number{return this.forecast?Number(this.forecast.current.time.slice(11,13))+offset:0}
@@ -53,7 +54,7 @@
           }.margin({top:7})
         }.layoutWeight(1)
         if(this.forecast){
-          Image(this.weatherIcon(this.forecast.current.weather_code,this.forecast.current.is_day)).width('43%').height(115).objectFit(ImageFit.Contain)
+          LiveSky({code:this.forecast.current.weather_code,day:this.forecast.current.is_day,timestamp:this.observation})
         }
       }.width('100%')
       if(this.forecast){
@@ -61,7 +62,17 @@
           ForEach(this.hours,(i:number)=>{
             Column(){
               Text(this.hourText(i)).fontColor(ink).fontSize(12)
-              Image(this.weatherIcon(this.forecast!.hourly.weather_code[this.slot(i)],this.forecast!.hourly.is_day[this.slot(i)])).width(43).height(34).objectFit(ImageFit.Contain)
+              Stack(){
+                if(this.forecast!.hourly.weather_code[this.slot(i)]<3){
+                  Stack(){
+                    Image(this.weatherIcon(0,this.forecast!.hourly.is_day[this.slot(i)])).width(29).height(29)
+                  }.width(23).height(23).borderRadius(12).clip(true)
+                }
+                if(this.forecast!.hourly.weather_code[this.slot(i)]>0){
+                  Image(this.weatherIcon(Math.max(3,this.forecast!.hourly.weather_code[this.slot(i)]),0))
+                    .width(40).height(30).objectFit(ImageFit.Contain).translate({y:4})
+                }
+              }.width(43).height(34)
               Text(Math.round(this.forecast!.hourly.temperature_2m[this.slot(i)])+'°').fontSize(14).fontColor(ink)
             }.layoutWeight(1)
           },(i:number)=>this.forecast!.current.time+'-'+i)

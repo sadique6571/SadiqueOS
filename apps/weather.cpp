@@ -49,40 +49,11 @@ int main(){
   *pixels++=uint32_t(255*a)<<24|uint32_t(r)<<16|uint32_t(g)<<8|uint32_t(b);
  }
  cairo_surface_mark_dirty(clouds.s);
- for(string name:{"clear","moon","partly","night","overcast","rain","snow","storm","mist"}){
+ clouds.save("wx_overcast.png");
+ for(string name:{"rain","snow","storm","mist"}){
   Canvas icon(W,H);
-  bool moon=name=="moon"||name=="night",clear=name=="clear"||name=="moon";
-  bool sunny=name=="clear"||name=="partly";
-  double cx=clear?70:49,cy=clear?50:36,radius=clear?30:23;
-  auto data=(uint32_t*)cairo_image_surface_get_data(icon.s);
-  for(int j=0;j<H;j++)for(int i=0;i<W;i++){
-   double x=i/double(scale)-cx,y=j/double(scale)-cy,d=hypot(x,y),t=atan2(y,x);
-   double a=0,r=0,g=0,b=0;
-   if(moon||sunny){
-    double fade=clamp(1.-d/(cy+.1),0.,1.);
-    a=(moon?.6:1.)*bell((d-radius)/14)*min(1.,fade*4);
-    r=moon?126:255;g=moon?179:186;b=moon?255:58;
-    if(sunny)a*=.65+.35*pow(abs(cos(13*t)),8);
-    if(d<=radius){
-     if(moon){
-      double v=clamp(.88+.014*texture(x*2,y*2,4)-.23*x/radius-.14*y/radius,.42,1.);
-      r=239*v;g=250*v;b=min(255.,291*v);a=1;
-     }else{
-      r=255;g=211-41*y/radius;b=70-49*y/radius;
-      if(d>radius-1.6){g=255;b=211;}
-      a=1;
-     }
-    }
-   }
-   *data++=uint32_t(255*a)<<24|uint32_t(r*a)<<16|uint32_t(g*a)<<8|uint32_t(b*a);
-  }
-  cairo_surface_mark_dirty(icon.s);
-  if(!clear)paste(clouds,0,0);
+  paste(clouds,0,0);
   cairo_scale(c,scale,scale);
-  if(moon)for(int x:{16,88,102}){
-   int y=x==88?15:26;
-   ink(0xffffff,.94);M(x,y-5);L(x+1,y-1);L(x+4,y);L(x+1,y+1);L(x,y+5);L(x-1,y+1);L(x-4,y);L(x-1,y-1);cairo_fill(c);
-  }
   ink(0x95edff);
   if(name=="rain")for(int x=32;x<118;x+=16){M(x,82);L(x-6,96);stroke(3);}
   if(name=="snow")for(int x=32;x<118;x+=18){cairo_arc(c,x,89+4*sin(x),3,0,6.284);cairo_fill(c);}

@@ -99,6 +99,8 @@ try:
     shell("uinput -K -d 1 -u 1")
     time.sleep(3)
     capture("HomeKey")
+    time.sleep(2)
+    capture("WeatherMotion")
     with Image.open(out/"HomeKey.png") as shot:
         r,g,b=shot.getpixel((386,668))
         assert b>150 and r<95 and g<155, "Sadique dock missing after Home"
