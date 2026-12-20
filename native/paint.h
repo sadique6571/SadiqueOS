@@ -54,6 +54,24 @@ static void wallpaper(void){
         color(CYAN,.85);cairo_set_line_width(c,1.5);cairo_stroke(c);cairo_restore(c);
     }
 }
+static void symbol(int id,double x,double y,double size,int tint){
+    cairo_save(c);cairo_translate(c,x,y);cairo_scale(c,size/24,size/24);
+    color(tint,1);cairo_set_line_width(c,1.8);
+    cairo_set_line_cap(c,CAIRO_LINE_CAP_ROUND);cairo_set_line_join(c,CAIRO_LINE_JOIN_ROUND);
+#define M(x,y) cairo_move_to(c,x,y)
+#define L(x,y) cairo_line_to(c,x,y)
+    switch(id){
+        case 0: box(2,3,20,14,3);M(12,17);L(12,21);M(7,21);L(17,21);M(9,7);L(13,10);L(9,13);break;
+        case 1: box(2,13,20,8,3);M(2,16);L(5,5);L(19,5);L(22,16);M(16,17);L(18,17);break;
+        case 2: box(4,3,16,18,3);M(8,8);L(16,8);M(8,13);L(11,16);L(16,11);break;
+        case 3: M(12,2);L(12,15);M(6,9);L(12,15);L(18,9);M(3,15);L(3,21);L(21,21);L(21,15);break;
+        case 4: cairo_new_sub_path(c);cairo_arc(c,12,12,10,0,2*M_PI);M(7,12);L(11,16);L(17,9);break;
+        case 5: box(1,6,22,12,2);box(5,9,6,6,1);M(15,10);L(19,10);M(15,14);L(19,14);break;
+    }
+    cairo_stroke(c);cairo_restore(c);
+#undef M
+#undef L
+}
 static void draw(void){
     cairo_save(c);
     cairo_set_source_surface(c,backdrop,0,0);cairo_paint(c);
@@ -62,25 +80,26 @@ static void draw(void){
     int step=page==WELCOME?0:(page==DISKS||page==REFUSED||(page==CHECK&&!consent))?1:page==REVIEW?2:page==DONE?4:3;
     glass(108,88,1064,544,34,0x081336,.94,0x788cff);
     glass(126,106,256,508,24,0x252463,.6,0x5664aa);
-    shine(153,140,47,47,15);
-    label(176,174,"S",30,1,WHITE,1);label(217,172,"SadiqueOS",23,1,WHITE,0);
+    cairo_save(c);cairo_translate(c,151,138);cairo_scale(c,.26,.26);
+    cairo_set_source_surface(c,logo,0,0);cairo_paint(c);cairo_restore(c);
+    label(217,172,"SadiqueOS",23,1,WHITE,0);
     const char *steps[]={"Welcome","Choose disk","Review","Install","Finish"};
     for(int i=0;i<5;i++){
         int y=246+i*55;
         if(step==i)glass(145,y-28,219,44,14,0x3a4092,.76,0x809aff);
-        snprintf(line,sizeof line,"%02d",i+1);
-        label(160,y,line,14,1,i<=step?CYAN:PALE,0);
+        symbol(i<step?4:i,159,y-18,23,i<=step?CYAN:PALE);
+        if(i==step)shine(145,y-17,4,22,2);
         label(199,y,steps[i],16,i==step,i==step?WHITE:PALE,0);
     }
     label(156,562,"OpenHarmony  /  PC",15,1,WHITE,0);
-    label(156,586,"x86-64   •   UEFI",14,0,PALE,0);
+    label(156,586,"x64   •   UEFI",14,0,PALE,0);
     label(430,159,"SADIQUEOS    /    SETUP",14,1,CYAN,0);
     const char *titles[]={"Welcome to SadiqueOS","Choose a drive","Checking your disk","Review installation","Installing SadiqueOS","Verifying installation","Installation complete","Drive not changed","Installation stopped"};
     label(430,216,titles[page],34,1,WHITE,0);
     if(page==WELCOME){
         label(430,266,"Set up your PC with OpenHarmony and the SadiqueOS kernel.",18,0,PALE,0);
         const char *left[]={"Language","Keyboard","Time zone","Install type"};
-        const char *right[]={"English (US)","US","Pakistan   /   Asia–Karachi","Clean install   •   Empty SATA disk"};
+        const char *right[]={"English (US)","US","Pakistan   /   Asia–Karachi","Clean install   •   SATA or NVMe"};
         glass(430,296,684,199,20,0x243668,.52,0x475d96);
         for(int i=0;i<4;i++){
             label(456,336+43*i,left[i],16,0,PALE,0);
@@ -88,16 +107,16 @@ static void draw(void){
         }
         btn(430,"Power off",0);btn(918,"Get started  →",1);
     }else if(page==DISKS){
-        label(430,252,"Internal SATA only  •  8 GiB minimum  •  512-byte sectors",17,0,PALE,0);
-        if(!count)label(430,342,"No eligible drives. Check the SATA connection.",19,1,WHITE,0);
+        label(430,252,"SATA or NVMe  •  8 GiB minimum  •  512-byte sectors",17,0,PALE,0);
+        if(!count)label(430,342,"No eligible drives. Check SATA or NVMe.",19,1,WHITE,0);
         for(int i=choice/3*3;i<count && i<choice/3*3+3;i++){
             int y=271+(i%3)*64;
             glass(430,y,684,55,14,i==choice?0x31448f:0x192952,.84,i==choice?CYAN:0x5b70ae);
             glass(450,y+14,35,26,6,0x226ec4,.58,CYAN);
-            color(CYAN,1);cairo_arc(c,477,y+32,2,0,2*M_PI);cairo_fill(c);
-            snprintf(line,sizeof line,"%.30s",drives[i].model);
+            symbol(drives[i].path[5]=='n'?5:1,457,y+16,21,CYAN);
+            snprintf(line,sizeof line,"%.24s",drives[i].model);
             label(504,y+34,line,16,1,WHITE,0);
-            label(853,y+34,drives[i].path,15,0,PALE,0);
+            label(803,y+34,drives[i].path,15,0,PALE,0);
             snprintf(line,sizeof line,"%.1f GiB",drives[i].size/1073741824.);
             label(1026,y+34,line,16,1,CYAN,1);
         }
@@ -106,18 +125,33 @@ static void draw(void){
         btn(430,"Back",0);btn(918,count?"Check drive  →":"Rescan",1);
     }else if(page==REVIEW){
         Disk *d=&drives[choice];
-        snprintf(line,sizeof line,"%.28s   •   %s   •   %.1f GiB",d->model,d->path,d->size/1073741824.);
+        snprintf(line,sizeof line,"%.22s   •   %s   •   %.1f GiB",d->model,d->path,d->size/1073741824.);
         label(430,258,line,18,1,CYAN,0);
         label(430,297,"The drive is empty. Setup will create five GPT partitions.",17,0,WHITE,0);
-        int widths[]={11,6,172,22,473};int colors[]={0x48dfdb,0x94a0ba,0x8964fb,0x558eff,0x12bade};
-        for(int i=0,x=430;i<5;x+=widths[i++]){box(x,322,widths[i]-2,16,3);color(colors[i],1);cairo_fill(c);}
-        label(430,372,"Boot + misc   119 MiB      System   2 GiB      Vendor   256 MiB",16,0,PALE,0);
-        label(430,401,"User data   5.625 GiB      Extra capacity stays unallocated.",16,0,PALE,0);
+        double data=(base/2048+extra)/1024.;
+        double freeSpace=(available()-extra)/1024.;
+        double total=first/2097152.+data+freeSpace;
+        int system= fmax(10,684*(first/2097152.)/total);
+        int user=fmin(684-system,fmax(10,684*data/total));
+        glass(430,318,684,15,7,0x354575,1,0x475d96);
+        shine(430,318,system-2,15,6);
+        box(430+system,318,user,15,6);color(CYAN,.92);cairo_fill(c);
+        snprintf(line,sizeof line,"System + boot   %.2f GiB       Data   %.2f GiB       Unallocated   %.2f GiB",first/2097152.,data,freeSpace);
+        label(430,364,line,15,0,PALE,0);
+        label(430,411,"Data partition size",17,1,WHITE,0);
+        int edges[]={711,822,898,1000,1114};
+        const char *options[]={"Default","− 1","+ 1 GiB","Use all"};
+        for(int j=0;j<4;j++){
+            int x=edges[j],w=edges[j+1]-x-6;
+            int active=(j==0&&!extra)||(j==3&&extra&&extra==available());
+            glass(x,383,w,43,12,active?0x374ba0:0x192a56,.95,active?CYAN:0x506097);
+            label(x+w/2,410,options[j],15,1,active?WHITE:CYAN,1);
+        }
         glass(430,443,684,58,14,0x243668,.6,consent?CYAN:0x667aba);
         glass(449,460,24,24,6,consent?0x0086ad:0x101735,1,CYAN);
         if(consent)label(461,479,"✓",18,1,WHITE,1);
-        snprintf(line,sizeof line,"Install on %s. This will write the entire 8 GiB image.",d->path);
-        label(489,478,line,16,1,WHITE,0);
+        snprintf(line,sizeof line,"Install on %s and create the partitions shown above.",d->path);
+        label(489,478,line,14,1,WHITE,0);
         btn(430,"Back",0);btn(918,"Install now",consent);
     }else if(page==DONE||page==REFUSED||page==FAILED){
         label(430,287,page==DONE?"The disk image and partition table were checked.":caption,17,0,PALE,0);

@@ -1,6 +1,6 @@
 """Boot a disposable copy twice through UEFI. No host filesystem sharing."""
 from pathlib import Path
-import re, secrets, shutil, subprocess, time
+import os, re, secrets, shutil, subprocess, time
 from PIL import Image
 out=Path("proof")
 out.mkdir(exist_ok=True)
@@ -11,7 +11,14 @@ disk="sdb" if second else "sda"
 devices="-drive file=test.raw,format=raw,if=ide,index=0"
 if second:
     devices="-drive file=other.raw,format=raw,if=ide,index=0 -drive file=test.raw,format=raw,if=ide,index=1"
+nvme=os.getenv("TARGET")=="nvme"
+if nvme:
+    devices="-drive file=test.raw,format=raw,if=none,id=nv -device nvme,drive=nv,serial=SDQtest"
+    disk="nvme0n1p"
 for boot in (1,2):
+    if boot==2 and second and not nvme:
+        devices="-drive file=test.raw,format=raw,if=ide,index=0"
+        disk="sda"
     subprocess.run(["sudo","setfacl","-m","u:"+subprocess.check_output(["id","-un"],text=True).strip()+":rw","/dev/kvm"],check=True)
     shutil.copyfile("/usr/share/OVMF/OVMF_VARS_4M.fd","vars.fd")
     log=out/f"boot{boot}.log"
@@ -57,7 +64,7 @@ for boot in (1,2):
                         p.stdin.write((commands[n]+"\n").encode())
                         p.stdin.flush()
                 if n in (20,35,65,80,95,110,125,140):
-                    cmd="power-shell wakeup\ncat /proc/mounts | grep ' /data '\nparam get bootevent.boot.completed\n"
+                    cmd="power-shell wakeup\ncat /proc/mounts | grep ' /data '\ndf -k /data\nparam get bootevent.boot.completed\n"
                     if boot==1:
                         cmd+=f"echo {token} > {marker}; sync\n"
                     cmd+=f'echo CHECK-$(cat {marker})\n'
@@ -68,9 +75,9 @@ for boot in (1,2):
                     p.stdin.flush()
                 if n%15: continue
                 s=log.read_text(errors="ignore")
-                if (n>=(75 if boot==2 else 45) and f"SAD_NATIVE: SATA partition labels verified {disk}" in s and f"{disk}5 /data ext4 rw" in s
+                if (n>=(75 if boot==2 else 45) and f"SAD_NATIVE: GPT partition labels verified {disk}" in s and f"SAD_MAP: {disk}5 mapped to dm-3" in s and "dm-3 /data ext4 rw" in s
                         and "CHECK-"+token in s and re.search(r"(?m)^true\s*$",s)):
-                    print("Writable SATA data verified on boot",boot,flush=True)
+                    print("Writable data verified on boot",boot,disk,flush=True)
                     break
             else:
                 raise RuntimeError("Missing persistent data or SATA mount")

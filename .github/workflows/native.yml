@@ -10,14 +10,19 @@ on:
         description: Successful PC kernel workflow run ID
         required: false
   push:
-    paths: [native/setup.c, native/paint.h, native/events.h, native/targets.py, native/lite.py, native/disk.sh, native/pc-init, native/layout.py, native/test.py, native/installer.sh, native/install-init, native/test-installer.py, .github/workflows/native.yml]
+    paths: [harmony/visual/art.cpp, native/brand.sh, native/map.c, native/setup.c, native/paint.h, native/events.h, native/targets.py, native/lite.py, native/disk.sh, native/pc-init, native/layout.py, native/test.py, native/installer.sh, native/install-init, native/test-installer.py, .github/workflows/native.yml]
 permissions:
   contents: read
   actions: read
 jobs:
   disk:
     if: github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_repository.full_name == github.repository)
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [sata, nvme]
     env:
+      TARGET: ${{ matrix.target }}
       KERNEL_RUN: ${{ inputs.kernel_run || github.event.workflow_run.id }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
@@ -41,7 +46,7 @@ jobs:
           github-token: ${{ github.token }}
       - run: |
           sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends dosfstools mtools grub-common grub-efi-amd64-bin gdisk busybox-static cpio e2fsprogs qemu-system-x86 ovmf acl python3-pil xorriso zstd kmod libcairo2-dev libfreetype-dev zlib1g-dev pkg-config fonts-dejavu-core
+          sudo apt-get install -y --no-install-recommends dosfstools mtools grub-common grub-efi-amd64-bin gdisk busybox-static cpio e2fsprogs qemu-system-x86 ovmf acl python3-pil xorriso zstd kmod fdisk libcairo2-dev libfreetype-dev zlib1g-dev pkg-config fonts-dejavu-core
           sed '/^mksquashfs/,$d' harmony/guest.sh | bash
           if test -f pc-kernel; then export PC_KERNEL=pc-kernel; fi
           bash native/disk.sh
@@ -59,11 +64,11 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: boot-proof
+          name: boot-proof-${{ matrix.target }}
           path: proof/
           retention-days: 3
       - uses: actions/upload-artifact@v4
-        if: env.KERNEL_RUN
+        if: env.KERNEL_RUN && matrix.target == 'sata'
         with:
           name: native-experimental
           compression-level: 0

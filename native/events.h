@@ -16,6 +16,14 @@ static int click(int key){
         }
     }else if(page==REVIEW){
         if(back){release();scan();}
+        else if(key==KEY_HOME||key==KEY_END||key==KEY_LEFT||key==KEY_RIGHT||
+                (mouse&&within(711,380,403,54))){
+            if(key==KEY_HOME||(mouse&&mx<822))extra=0;
+            else if(key==KEY_END||(mouse&&mx>=1000))extra=available();
+            else if(key==KEY_LEFT||(mouse&&mx<898))extra=extra>1024?extra-1024:0;
+            else extra=extra+1024>available()?available():extra+1024;
+            consent=0;
+        }
         else if((mouse&&within(430,443,684,58))||key==KEY_SPACE)consent=!consent;
         else if(go&&consent)install();
     }else if(page==REFUSED&&(go||back))scan();
@@ -44,6 +52,8 @@ static void init_graphics(int preview){
         if(FT_New_Face(lib,i?"bold.ttf":"regular.ttf",0,&face))exit(4);
         faces[i]=cairo_ft_font_face_create_for_ft_face(face,0);
     }
+    logo=cairo_image_surface_create_from_png("brand.png");
+    if(cairo_surface_status(logo))exit(5);
     backdrop=cairo_image_surface_create(CAIRO_FORMAT_RGB24,sw,sh);
     c=cairo_create(backdrop);cairo_scale(c,sw/1280.,sh/720.);wallpaper();cairo_destroy(c);
     surface=cairo_image_surface_create(CAIRO_FORMAT_RGB24,sw,sh);c=cairo_create(surface);
@@ -52,7 +62,7 @@ int main(int argc,char **argv){
     if(argc==2&&!strcmp(argv[1],"--preview")){
         init_graphics(1);
         drives[0]=(Disk){"/dev/sda","Data drive",8589934592ULL,0};
-        drives[1]=(Disk){"/dev/sdb","SATA SSD",8589934592ULL,0};
+        drives[1]=(Disk){"/dev/nvme0n1","NVMe SSD",68719476736ULL,0};
         count=2;choice=1;consent=1;
         for(int i=0;i<9;i++){
             char path[32];snprintf(path,sizeof path,"preview%d.png",i);
@@ -64,6 +74,9 @@ int main(int argc,char **argv){
     if(argc!=1||getppid()!=1)return 1;
     if(chdir("/")!=0)return 2;
     init_graphics(0);
+    FILE *plan=fopen("/plan","r");
+    if(!plan||fscanf(plan,"%llu %llu",&first,&base)!=2||!first||!base||first>=16777216||base>=16777216||first+base>16777183)return 6;
+    fclose(plan);
     if(chdir("/media")!=0)return 2;
     stage(WELCOME,"");
     struct pollfd fds[64];int n=0;

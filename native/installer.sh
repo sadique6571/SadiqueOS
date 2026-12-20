@@ -19,8 +19,9 @@ gcc -O2 -Wall -Wextra "$src/setup.c" -o "$root/bin/setup" $(pkg-config --cflags 
 ldd "$root/bin/setup" | awk '/=> \// {print $3}' | xargs -I{} cp -L '{}' "$root/lib/"
 cp /usr/share/fonts/truetype/dejavu/DejaVuSans.ttf "$root/regular.ttf"
 cp /usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf "$root/bold.ttf"
-python3 "$src/targets.py" >"$root/offsets"
-test "$(wc -l <"$root/offsets")" -eq 8
+python3 "$src/targets.py" >"$root/plan"
+bash "$src/brand.sh" "$tmp"
+cp "$tmp/brand.png" "$root/"
 cp -L /lib64/ld-linux-x86-64.so.2 "$root/lib64/"
 for driver in ahci sd_mod sr_mod isofs xhci_pci ehci_pci usbhid hid_generic uas usb_storage i915 psmouse; do
   modprobe -d "$(realpath "$tmp/deepin")" -S "$k" --show-depends "$driver"
@@ -31,13 +32,20 @@ done | awk '/^insmod/ && !seen[$2]++ {print $2}' | while read -r mod; do
 done >"$root/drivers"
 (cd "$root"; find . | cpio -o -H newc -R 0:0 | gzip -1) >"$tmp/iso/setup.img"
 cp "$tmp/deepin/boot/vmlinuz-$k" "$tmp/iso/linux"
+cp "$tmp"/sadique.{png,pf2} "$tmp/iso/"
 cat >"$tmp/config" <<'CFG'
 search --file --set=root /setup.img
+if loadfont /sadique.pf2; then
+  set gfxmode=1280x720,1280x800,auto
+  set gfxpayload=keep
+  terminal_output gfxterm
+  background_image /sadique.png
+fi
 linux /linux quiet fbcon=nodefer console=tty0
 initrd /setup.img
 boot
 CFG
-grub-mkimage -O x86_64-efi -d "${GRUB_DIR:-/usr/lib/grub/x86_64-efi}" -p /EFI/BOOT -c "$tmp/config" -o "$tmp/EFI/BOOT/BOOTX64.EFI" part_gpt fat iso9660 normal linux search search_fs_file boot efi_gop
+grub-mkimage -O x86_64-efi -d "${GRUB_DIR:-/usr/lib/grub/x86_64-efi}" -p /EFI/BOOT -c "$tmp/config" -o "$tmp/EFI/BOOT/BOOTX64.EFI" part_gpt fat iso9660 normal linux search search_fs_file boot efi_gop gfxterm gfxterm_background png font video_bochs video_cirrus
 truncate -s 8M "$tmp/iso/efi.img"
 mkfs.fat "$tmp/iso/efi.img"
 mcopy -si "$tmp/iso/efi.img" "$tmp/EFI" ::/

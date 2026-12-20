@@ -8,23 +8,33 @@ stop() {
     exit 1
 }
 $bb mount -t sysfs sysfs /sys
-$bb mount -t proc proc /proc
 disk=''
-for arg in $($bb cat /proc/cmdline); do
-    case "$arg" in sdq.disk=sd[a-z]) disk=${arg#*=};; esac
-done
-$bb umount /proc
-[ -n "$disk" ] || stop
 for t in $($bb seq 1 20); do
-    [ -e "/sys/class/block/${disk}5/uevent" ] && break
+    for e in /sys/class/block/*/uevent; do
+        $bb grep -qx 'PARTNAME=SDQ_ESP' "$e" || continue
+        p=${e%/uevent}
+        p=${p##*/}
+        case "$p" in
+            sd[a-z]1) found=${p%1};;
+            nvme*n*p1) found=${p%1};;
+            *) continue;;
+        esac
+        [ -z "$disk" ] || stop
+        disk=$found
+    done
+    [ -n "$disk" ] && break
     $bb sleep 1
 done
+[ -n "$disk" ] || stop
 i=1
-for part in SDQ_ESP "${disk}2" "${disk}3" "${disk}4" userdata; do
+for part in SDQ_ESP sdqmisc sdqsystem sdqvendor sdqdata; do
     $bb grep -qx "PARTNAME=$part" "/sys/class/block/$disk$i/uevent" || stop
+    duplicates=$($bb grep -l -x "PARTNAME=$part" /sys/class/block/*/uevent | $bb wc -l)
+    [ "$duplicates" -eq 1 ] || stop
     i=$((i+1))
 done
-echo "SAD_NATIVE: SATA partition labels verified $disk"
+/pc/map "$disk" || stop
+echo "SAD_NATIVE: GPT partition labels verified $disk"
 $bb umount /sys
 unset PATH
 exec /init
