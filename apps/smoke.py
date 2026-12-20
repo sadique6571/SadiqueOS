@@ -78,16 +78,24 @@ try:
     shell("uinput -T -m 640 694 640 120 350")
     time.sleep(5)
     shell("power-shell wakeup")
-    shell("uinput -T -m 640 694 640 120 350")
-    time.sleep(2)
+    time.sleep(3)
+    focus()
+    shell("ps -ef | grep sadique; find /system /vendor /data/service -iname '*wallpaper*' 2>/dev/null | head -100")
+    shell("hilog -x | grep -iE 'wallpaperdefault|wallpaperlock|sadique-home|permission.*hidumper' | tail -20")
     capture("Welcome")
-    assert tap_text('Enter desktop'), 'Desktop did not start after unlock'
+    automatic=tap_text("Enter desktop")
+    if not automatic:
+        shell("aa start -a EntryAbility -b org.sadique.desktop")
+        time.sleep(4)
+        capture("ManualWelcome")
+        assert tap_text("Enter desktop")
     capture("home")
     focus()
     shell("hilog -x | grep -iE 'sadique_desktop|sadique.desktop' | tail -15")
     shell("uinput -K -d 1 -u 1")
     time.sleep(3)
     capture("HomeKey")
+    assert "org.sadique.desktop" in shell("aa dump -a | grep org.sadique.desktop"), "Home missing"
     focus()
     shell("param get init.svc.sadique_desktop; param get persist.time.timezone; aa dump -a | grep org.sadique.desktop")
     shell("bm dump -n org.sadique.store | grep -i -E 'ability|mainElement' | head -30")
@@ -172,6 +180,7 @@ try:
             time.sleep(4)
             capture("progress")
     assert all(results), "Apps did not launch"
+    assert automatic, "Desktop did not start after unlock"
 finally:
     server.terminate()
     p.terminate()

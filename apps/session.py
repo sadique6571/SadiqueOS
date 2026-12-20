@@ -33,11 +33,16 @@ int main(){
         output=folder/(name+'.jpeg')
         sp.run(['ffmpeg','-loglevel','error','-i',folder/(name+'.png'),'-q:v','2',output],check=True)
         install(output,'/system/etc/'+output.name)
+    install(Path('apps/home.sh'),'/system/etc/sadique-home.sh')
+    for path in ['/system/etc','/system/etc/param','/system/app','/system/priv-app','/system/etc/wallpaper','/system/etc/wallpaper_service','/system/etc/theme','/system/product/etc','/system/etc/global']:
+        for line in debug('ls -p '+path).decode().splitlines():
+            if any(word in line.lower() for word in ('wall','theme','lock','scene','background')):
+                print(path,line,flush=True)
     name='sadique_desktop'
     trigger='bootevent.boot.completed=true'
-    service={'name':name,'path':['/system/bin/sh','-c','sleep 7; /system/bin/aa start -a EntryAbility -b org.sadique.desktop'],
+    service={'name':name,'path':['/system/bin/sh','/system/etc/sadique-home.sh'],
              'once':1,'disabled':1,'start-mode':'condition','uid':'shell','gid':['shell','log'],
-             'permission':['ohos.permission.START_ABILITIES_FROM_BACKGROUND']}
+             'permission':['ohos.permission.START_ABILITIES_FROM_BACKGROUND','ohos.permission.DUMP']}
     cfg=folder/'sadique.cfg'
     cfg.write_text(json.dumps({'jobs':[{'name':'param:'+trigger,'condition':trigger,'cmds':['start '+name]}],'services':[service]}))
     install(cfg,'/system/etc/init/sadique.cfg','0500')
