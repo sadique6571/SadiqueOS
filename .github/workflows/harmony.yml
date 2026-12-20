@@ -10,7 +10,7 @@ concurrency: sadiqueos-live
 jobs:
   layer:
     runs-on: ubuntu-24.04
-    timeout-minutes: 18
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
@@ -38,11 +38,15 @@ jobs:
           cat console.out >serial.log &
           /usr/bin/python3 harmony/probe.py
       - uses: actions/upload-artifact@v4
+        continue-on-error: true
         if: always() && matrix.part == 'guest'
         with:
           name: guest-display
-          path: probe/*.jpg
+          path: |
+            probe/*.jpg
+            serial.log
           retention-days: 1
+          compression-level: 0
   live:
     needs: layer
     runs-on: ubuntu-24.04
