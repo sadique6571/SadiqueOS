@@ -24,8 +24,10 @@ def capture(name):
         im.save(out/(name+'.png'))
 tool=os.environ['OHOS_BASE_SDK_HOME']+'/toolchains/hdc'
 target="127.0.0.1:55555"
+base=[tool,"-s","127.0.0.1:8710"]
+server=subprocess.Popen([*base,"-l","5","-m"],stdout=(out/"server.log").open('wb'),stderr=subprocess.STDOUT)
 def hdc(*args):
-    result=subprocess.run([tool,*args],capture_output=True,text=True,timeout=45)
+    result=subprocess.run([*base,*args],capture_output=True,text=True,timeout=45)
     text=result.stdout+result.stderr
     print(text[:600],flush=True)
     with (out/'hdc.log').open("a") as f: f.write(text)
@@ -34,8 +36,11 @@ def shell(cmd):
     return hdc("-t",target,"shell",cmd)
 try:
     time.sleep(22)
-    hdc("start")
-    for n in range(10):
+    capture("boot")
+    if server.poll() is not None:
+        print((out/"server.log").read_text(errors="ignore")[-1500:])
+        raise RuntimeError("HDC server failed")
+    for n in range(4):
         hdc("tconn",target)
         time.sleep(3)
         if target in hdc("list","targets"): break
@@ -68,5 +73,6 @@ try:
             capture("progress")
     assert all(results), "Apps did not launch"
 finally:
+    server.terminate()
     p.terminate()
     p.wait(timeout=10)

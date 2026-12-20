@@ -60,6 +60,9 @@ jobs:
           cat mon.out >/dev/null &
           sudo setfacl -m "u:$(id -un):rw" /dev/kvm
           chmod +x "$OHOS_BASE_SDK_HOME/toolchains/hdc"
+          "$OHOS_BASE_SDK_HOME/toolchains/hdc" -v
+          mkdir -p "$HOME/.harmony"
+          if [ ! -d /dev/bus/usb ]; then sudo mkdir -p /dev/bus/usb; fi
           python3 apps/smoke.py
       - uses: actions/upload-artifact@v4
         if: always()

@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; form-action 'none'">
+<title>SadiqueOS • Lock and login preview</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font:17px system-ui,sans-serif;background:#070b2b;color:#fff;text-align:center}
+#sky{position:fixed;inset:-3%;width:106%;height:106%;z-index:-1;transition:filter .36s}
+body.login #sky{filter:blur(19px) brightness(.78)}
+main{min-height:100dvh;display:grid;place-items:center;padding:64px 14px 95px}
+button{color:inherit;font:inherit;cursor:pointer;border:none;background:transparent;min-height:46px;min-width:46px;border-radius:14px}
+button:focus-visible{outline:3px solid #7ff7ff;outline-offset:4px}
+button:hover{background-color:#ffffff22}
+.glass{background:linear-gradient(130deg,#184d9175,#0a1239bf 40%,#38169697);box-shadow:inset 0 0 19px #3d89ff50,0 12px 38px #04032655;border:1px solid #83b9ff91;backdrop-filter:blur(18px)}
+#lock{display:grid;justify-items:center}
+[hidden]{display:none!important}
+#clock{font:200 clamp(72px,14vw,158px)/1.13 system-ui;letter-spacing:-.06em;font-variant-numeric:tabular-nums}
+#day{font-size:clamp(20px,2.6vw,32px);margin-top:6px}
+.city{margin:22px 0 clamp(32px,7vh,80px);color:#d6e8ff;display:flex;align-items:center;gap:10px}
+#unlock{display:flex;gap:18px;align-items:center;padding:16px 32px;font-size:clamp(19px,2vw,28px);border-radius:60px;border-color:#8deeff;box-shadow:inset 6px 5px 16px #00cfff70,inset -6px -4px 16px #932effb0,0 0 20px #7126fb66;transition:transform .2s}
+#unlock:hover{transform:scale(1.04);background-color:#4778fb77}
+svg{width:24px;height:24px;vertical-align:middle;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+small{color:#cedcf9;font-size:14px;display:block;margin:14px auto 0}
+#panel{width:min(388px,94vw);border-radius:28px;padding:32px;display:grid;gap:15px}
+.logo{font:italic 900 36px system-ui;background:linear-gradient(140deg,#4cf6ff,#b95cff 49%,#04eaff 75%);background-clip:text;color:transparent}
+.avatar{width:112px;height:112px;border-radius:100%;border:1px solid #72e6ff;margin:auto;display:grid;place-items:center;background:radial-gradient(ellipse at 65% 25%,#541dc2,#101656 64%,#0c3263);box-shadow:inset 2px 1px 15px #11b9ffbd,0 0 20px #682eff54}
+.avatar .logo{font-size:72px;line-height:1}
+h1{margin:0;font-size:28px;font-weight:550}
+.field{display:flex;align-items:center;border-radius:12px;background:#040a2b88;border:1px solid #93c3ff;padding:1px 4px 1px 15px}
+#demo{flex:1;text-align:left;letter-spacing:3px}
+#submit{font-weight:650;min-height:52px;background:linear-gradient(110deg,#037abe,#4533da,#7122c7);box-shadow:inset 0 1px 4px #77ffff}
+#submit:hover{filter:brightness(1.22)}
+footer{position:fixed;bottom:24px;left:3%;right:3%;display:flex;justify-content:space-between;align-items:center}
+.brand{display:flex;align-items:center;gap:9px;font-weight:600}
+.tools{border-radius:40px;padding:3px 8px;display:flex;align-items:center;gap:4px}
+.tools button{border-radius:30px}
+#message{display:block;position:fixed;bottom:92px;right:3%;padding:15px 20px;max-width:92%;border-radius:16px;font-size:15px}
+#tag{position:fixed;top:16px;left:3%;color:#d0deff;font-size:12px;letter-spacing:2px}
+body.contrast .glass{background:#080d25;border-color:white}
+@media(max-height:620px){footer{position:static;margin:0 3% 12px} main{min-height:calc(100dvh - 78px);padding:46px 14px 20px}.avatar{width:76px;height:76px}.avatar .logo{font-size:45px}#panel{gap:8px;padding:18px}}
+@media(max-width:470px){.brand{font-size:0}.tools button{font-size:14px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+<svg id="sky" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+<defs>
+<radialGradient id="base"><stop stop-color="#090e38"/><stop offset=".75" stop-color="#060c33"/><stop offset="1" stop-color="#1b074e"/></radialGradient>
+<linearGradient id="silk" x2="1" y2=".2"><stop stop-color="#9136ff"/><stop offset=".33" stop-color="#4038ff"/><stop offset=".58" stop-color="#03d9ff"/><stop offset=".86" stop-color="#7224f9"/><stop offset="1" stop-color="#07ccff"/></linearGradient>
+<filter id="soft" x="-70%" y="-70%" width="240%" height="240%"><feGaussianBlur stdDeviation="32"/></filter>
+<filter id="line"><feGaussianBlur stdDeviation="5"/></filter>
+<path id="wave" d="M-180 309 Q168 1020 720 819 T1710 204"/>
+<g id="ribbon" stroke="url(#silk)">
+<use href="#wave" stroke-width="90" filter="url(#soft)" opacity=".8"/>
+<use href="#wave" stroke-width="10" filter="url(#line)"/>
+<use href="#wave" stroke-width="2" transform="translate(0 -12)" opacity=".86"/>
+<use href="#wave" stroke-width="2" transform="translate(0 20)" opacity=".65"/>
+<use href="#wave" stroke-width="1" transform="translate(0 38)" opacity=".7"/>
+</g></defs>
+<rect width="1600" height="900" fill="url(#base)" stroke="none"/>
+<use href="#ribbon"/><use href="#ribbon" transform="translate(1760 160) rotate(21) scale(-1.12 .64)" opacity=".6"/>
+<use href="#ribbon" transform="translate(380 1260) rotate(-64) scale(1.25 .85)" opacity=".56"/>
+<use href="#ribbon" transform="translate(-500 210) rotate(-48) scale(.9 .58)"/>
+</svg>
+<div id="tag">DESIGN PREVIEW</div>
+<main>
+<section id="lock" aria-label="Lock screen">
+<time id="clock"></time><div id="day"></div>
+<div class="city">Okara &nbsp;·&nbsp; Pakistan Standard Time</div>
+<button id="unlock" class="glass"><svg viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="12" rx="3"/><path d="M7 10V6a5 5 0 0 1 10 0m-5 9v3"/></svg>Click to sign in</button>
+<small>Space or Enter</small>
+</section>
+<section id="panel" class="glass" hidden aria-label="Sign in preview">
+<div class="avatar"><span class="logo">S</span></div>
+<h1>Sadique</h1>
+<small>Preview only · Sample password</small>
+<div class="field"><span id="demo">••••••••</span><button id="eye" aria-label="Show sample password" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M2 12q10-15 20 0-10 15-20 0"/><circle cx="12" cy="12" r="3"/></svg></button></div>
+<button id="submit">Sign in</button><button id="back">Back</button>
+</section></main>
+<footer><div class="brand"><span class="logo">S</span>SadiqueOS</div>
+<div class="glass tools"><button id="lang">EN US</button>
+<button id="network" aria-label="Network"><svg viewBox="0 0 24 24"><path d="M2 8Q12 0 22 8M5 12Q12 6 19 12M8 16Q12 12 16 16M12 20h.1"/></svg></button>
+<button id="access" aria-label="High contrast" aria-pressed="false"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="7" r="1"/><path d="M7 10h10m-5 0v3l-3 5m3-5 3 5"/></svg></button>
+<button id="power" aria-label="Power"><svg viewBox="0 0 24 24"><path d="M12 2v10M6 5a9 9 0 1 0 12 0"/></svg></button></div></footer>
+<div id="message" class="glass" role="status" hidden></div>
+<script>
+const el=id=>document.getElementById(id);
+function clock(){
+ const now=new Date(), zone={timeZone:'Asia/Karachi'};
+ el('clock').textContent=now.toLocaleTimeString('en-US',{...zone,hour:'numeric',minute:'2-digit'}).split(' ')[0];
+ el('day').textContent=now.toLocaleDateString('en-GB',{...zone,weekday:'long',day:'numeric',month:'long'});
+}
+clock();setInterval(clock,10000);
+let timeout;
+function note(s){clearTimeout(timeout);el('message').textContent=s;el('message').hidden=false;timeout=setTimeout(()=>el('message').hidden=true,3000)}
+function reveal(on){
+ el('demo').textContent=on?'demo1234':'••••••••';
+ el('eye').setAttribute('aria-pressed',String(on));
+ el('eye').setAttribute('aria-label',(on?'Hide':'Show')+' sample password');
+}
+function login(on){
+ reveal(false);el('message').hidden=true;
+ document.body.classList.toggle('login',on);
+ el('lock').hidden=on;el('panel').hidden=!on;
+ el(on?'submit':'unlock').focus();
+}
+el('unlock').onclick=()=>login(true);
+el('back').onclick=()=>login(false);
+el('eye').onclick=()=>reveal(el('eye').getAttribute('aria-pressed')==='false');
+el('submit').onclick=()=>{reveal(false);note('Preview only. No account was signed in.')};
+el('lang').onclick=()=>note('English (US) · US keyboard');
+el('network').onclick=()=>note('Network settings preview');
+el('power').onclick=()=>note('Power controls are inactive in this preview.');
+el('access').onclick=()=>el('access').setAttribute('aria-pressed',String(document.body.classList.toggle('contrast')));
+document.addEventListener('keydown',e=>{
+ if(e.repeat)return;
+ if(e.key==='Escape')login(false);
+ if(el('panel').hidden && (e.key==='Enter'||e.key===' ') && document.activeElement===document.body){e.preventDefault();login(true)}
+});
+</script></html>
