@@ -15,7 +15,7 @@ def send(command):
     p.stdin.flush()
 try:
     start=time.monotonic()
-    for n in range(100):
+    for n in range(360):
         time.sleep(max(0, start+n+1-time.monotonic()))
         if p.poll() is not None:
             raise RuntimeError('QEMU stopped')
@@ -29,12 +29,13 @@ try:
             thumb=im.resize((480,270))
             stat=ImageStat.Stat(thumb)
             if n%5==0: print(n, 'mean RGB',tuple(round(x) for x in stat.mean),flush=True)
-            thumb.save(frame.with_suffix('.jpg'),quality=87)
+            if n % 15 == 0:
+                thumb.save(frame.with_suffix('.jpg'),quality=87)
         frame.unlink()
-        if n in (25,50,75):
+        if n == 25 or (n > 25 and n % 30 == 0):
             with open('console.in','w') as serial:
-                serial.write('power-shell wakeup\n')
-        if n in (30,55,80):
+                serial.write('power-shell wakeup\npower-shell setmode 602\npower-shell dump -a\n')
+        if n in (30,60,90):
             send('mouse_move 16384 30800')
             send('mouse_button 1')
             for y in range(30500,2500,-1000):
