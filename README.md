@@ -88,3 +88,18 @@ both checksum files into an empty folder. On Linux:
     sha256sum -c ISO.sha256
 
 If draft storage is disabled, the runner discards the ISO after the job.
+
+## Distributed preview
+
+The Distributed SadiqueOS workflow uses standard GitHub Linux runners.
+One extracts the official Deepin amd64 kernel and its driver dependencies.
+Another builds OPHM iso_init.c and stages BusyBox. A third builds the PCI
+utility. The assembly runner restores three run-specific caches, checks
+the SHA-256 lists and packages a GRUB ISO into a private draft release.
+
+The preview boots to a RAM-only inventory by design. Boot is unverified.
+The staged oh-init needs OpenHarmony partition images and is not PID 1.
+This pipeline does not build the OpenHarmony desktop. The pinned port's
+make-iso.sh requires bzImage, ramdisk.img, system.img and vendor.img.
+The product also uses sys_prod, chip_prod and data. These must come from
+a consistent x86_64_virt build with compatible kernel interfaces.

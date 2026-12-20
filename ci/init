@@ -3,6 +3,9 @@
 mount -t proc proc /proc
 mount -t sysfs sysfs /sys
 mount -t devtmpfs devtmpfs /dev
+while read -r module; do
+  insmod "$module" || echo "Driver unavailable: $module"
+done < /modules/order
 echo
 echo 'SadiqueOS | x86-64 hardware preview'
 echo 'Running from RAM. OpenHarmony system images are not installed.'

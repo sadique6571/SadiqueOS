@@ -17,6 +17,7 @@ case "$1" in
     dpkg-deb -f kernel.deb Package Version Architecture | tee parts/kernel.version
     cat parts/kernel.version >> "$GITHUB_STEP_SUMMARY"
     cp kernel/boot/config-* parts/kernel.config
+    bash ci/modules.sh
     grep -E '^CONFIG_(DRM_I915|USB_XHCI_PCI|SATA_AHCI|BLK_DEV_NVME|ANDROID_BINDER_IPC|HDF|HID_GENERIC|USB_HID)=' parts/kernel.config >> "$GITHUB_STEP_SUMMARY" || true
     ;;
  init)
