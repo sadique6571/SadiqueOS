@@ -1,22 +1,40 @@
 # SadiqueOS
 
 Experimental OpenHarmony PC distribution for x86-64. First hardware target:
-Intel Core i5-4590 with HD Graphics 4600. Experimental previews only. No installer or verified physical boot.
+Intel Core i5-4590 with HD Graphics 4600. Experimental previews only. Physical boot remains unverified.
 
-## OpenHarmony Live
+## Native UEFI test build
+
+The [disk workflow](.github/workflows/native.yml) builds a Deepin 6.18.27
+installer and an 8 GiB GPT disk with OpenHarmony system, vendor and writable
+data partitions. The installed boot path is UEFI → GRUB → Linux 6.6 with
+OpenHarmony extensions → OpenHarmony init. No VM or Debian host is installed.
+The current userspace and default test kernel come from the pinned Oniro
+v7.0.6 emulator release. The build still uses the emulator hardware profile.
+GitHub Actions uses QEMU to test the resulting disk.
+
+The installer supports a dedicated, fully zeroed SATA disk enumerated as
+`sda` with 512-byte logical sectors, at least 8 GiB, UEFI x86-64 and Secure
+Boot off. It checks the entire target before prompting. It writes a fixed
+partition layout and leaves extra space unused. No dual boot or migration.
+Keep this development image away from personal disks. The engineering
+build exposes a privileged serial console and has no production update path.
+
+The [PC kernel workflow](.github/workflows/pc-kernel.yml) builds the
+OpenHarmony kernel with Haswell i915, USB, HDA and Ethernet options.
+Deepin's binary kernel modules run only under the Deepin installer kernel.
+The x86 PAT compatibility patch adapts the corresponding functions from
+[Linux 6.6 stable](https://github.com/gregkh/linux/blob/linux-6.6.y/arch/x86/mm/pat/memtype.c).
+A successful kernel build does not establish real GPU, input or sound support.
+The PC still needs display and input validation with OpenHarmony services.
+
+## Legacy OpenHarmony Live
 The [live build](.github/workflows/harmony.yml) uses the Deepin kernel
 and a minimal Debian live filesystem to launch the pinned Eclipse Oniro
 x86-64 guest. See [session limits](harmony/NOTES.md). Its guest images
 are prebuilt and run in QEMU. The separate native port remains unfinished.
 
-## Native port milestone
-
-Reproduce the [OPHM](https://gitcode.com/auroraos/OPHM) virtual machine
-baseline before changing the kernel. The upstream project reports a foundation
-service failure around 100 seconds after startup. Capture the first failure
-in work/serial.log. A kernel boot alone does not establish desktop support.
-
-## Build on an x86-64 Linux host
+## Full source build on an x86-64 Linux host
 
 Prepare an OpenHarmony 7.0 build host with Git, Google repo, ccache,
 QEMU, GRUB ISO tools and xorriso. Budget 150 GB free and at least 16 GB RAM.
