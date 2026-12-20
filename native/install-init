@@ -15,7 +15,9 @@ for disk in /dev/sr* /dev/sd?; do
     umount /media
 done
 cd /media
+echo "Checking the installation image..."
 sha256sum -c SHA256SUMS
+echo "Testing compressed data..."
 gzip -t SadiqueOS.raw.gz
 target=/dev/sda
 test -b "$target"
@@ -38,6 +40,7 @@ test "$confirmation" = "INSTALL sda"
 echo "Writing image..."
 gzip -dc SadiqueOS.raw.gz >"$target"
 sync
+echo "Verifying installation against original image..."
 gzip -dc SadiqueOS.raw.gz | /lib/cmp -n 8589934592 - "$target"
 sgdisk -e "$target"
 sgdisk -v "$target"

@@ -1,5 +1,6 @@
 """Exercise the real ISO against disposable SATA files only."""
 from pathlib import Path
+from PIL import Image
 import shutil, subprocess, time
 out=Path("proof")
 out.mkdir(exist_ok=True)
@@ -23,9 +24,18 @@ for empty in (False,True):
         for n in range(600):
             time.sleep(1)
             if p.poll() is not None: break
-            if n%15==0:
-                p.stdin.write(b"screendump proof/setup.ppm\n")
-                p.stdin.flush()
+            frame=Path("setup.ppm")
+            frame.unlink(missing_ok=True)
+            p.stdin.write(b"screendump setup.ppm\n")
+            p.stdin.flush()
+            for _ in range(40):
+                try:
+                    with Image.open(frame) as im:
+                        im.load()
+                        im.save(out/f"{disk.stem}-{n:03}.png")
+                    break
+                except OSError:
+                    time.sleep(.01)
             if empty and not sent and "SDQ_CONFIRM" in log.read_text(errors="ignore"):
                 sent=True
                 time.sleep(1)

@@ -19,11 +19,11 @@ for boot in (1,2):
             stdin=subprocess.PIPE,stdout=stream)
         try:
             start=time.monotonic()
-            for tick in range(1,301):
-                time.sleep(max(0,start+tick/2-time.monotonic()))
-                n=tick//2
+            for tick in range(1,901):
+                time.sleep(max(0,start+tick/6-time.monotonic()))
+                n=tick//6
                 assert p.poll() is None, "UEFI boot stopped"
-                if boot==2 or tick%30==0:
+                if boot==2 or tick%2==0:
                     frame=Path("frame.ppm")
                     frame.unlink(missing_ok=True)
                     with open("mon.in","w") as monitor:
@@ -32,27 +32,38 @@ for boot in (1,2):
                         try:
                             with Image.open(frame) as im:
                                 im.load()
-                                if tick%30==0:
+                                if tick%90==0:
                                     im.save(out/f"boot{boot}-{n}.png")
-                                if boot==2:
-                                    im.resize((1280,720)).save(out/f"frame-{tick:03}.jpg",quality=88)
+                                im.save(out/f"run{boot}-{tick:03}.png")
                             break
                         except OSError:
                             time.sleep(.01)
-                if tick%2: continue
-                if n%15==5 and n>=20:
+                if tick%6: continue
+                if boot==2 and n>=40:
+                    commands={
+                        40:"uinput -T -c 877 151",
+                        45:"uinput -K -d 1 -u 1",
+                        49:"uinput -T -c 400 151",
+                        54:"uinput -T -m 920 580 920 210 500",
+                        59:"uinput -T -m 640 710 640 200 300",
+                        63:"power-shell wakeup",
+                    }
+                    if n in commands:
+                        p.stdin.write((commands[n]+"\n").encode())
+                        p.stdin.flush()
+                if n in (20,35,65,80,95,110,125,140):
                     cmd="power-shell wakeup\ncat /proc/mounts | grep sda\nparam get bootevent.boot.completed\n"
                     if boot==1:
                         cmd+=f"echo {token} > {marker}; sync\n"
                     cmd+=f'echo CHECK-$(cat {marker})\n'
                     p.stdin.write(cmd.encode())
                     p.stdin.flush()
-                if n%15==13 and n>=28:
+                if n in (28,73,88,103,118,133):
                     p.stdin.write(b"uinput -T -m 640 694 640 120 350\n")
                     p.stdin.flush()
                 if n%15: continue
                 s=log.read_text(errors="ignore")
-                if (n>=45 and "SAD_NATIVE:" in s and "sda5 /data ext4 rw" in s
+                if (n>=(75 if boot==2 else 45) and "SAD_NATIVE:" in s and "sda5 /data ext4 rw" in s
                         and "CHECK-"+token in s and re.search(r"(?m)^true\s*$",s)):
                     print("Writable SATA data verified on boot",boot,flush=True)
                     break
