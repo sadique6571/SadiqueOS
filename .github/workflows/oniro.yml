@@ -18,6 +18,6 @@ jobs:
             echo '~~~'
             sha256sum image.zip
             unzip -l image.zip | head -40 || true
-            unzip -p image.zip '*run.sh' | tail -90 || true
+            unzip -p image.zip '*run.sh' | grep -E 'machine_args|video_mode|virtio-gpu|virtio-vga|sdl|serial_args|console=|kernel_file|timeout_ratio|shared_ro|display_args|cpu_args|x86_64|ramfb' || true
             echo '~~~'
           } >> "$GITHUB_STEP_SUMMARY"
