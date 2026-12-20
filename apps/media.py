@@ -22,3 +22,40 @@ for app in ['Browser','Video']:
     target=Path(app+'/entry/src/main/resources/base/media')
     shutil.copyfile('sky.png',target/'sky.png')
     shutil.copyfile('brand.png',target/'mark.png')
+
+# Keep the same 20-pixel line icons in all three stage projects.
+glyphs={
+ 'minimize':'M4 12H20','maximize':'M5 5H19V19H5Z',
+ 'restore':'M9 7V4H20V15H17 M4 9H15V20H4Z',
+ 'close':'M5 5L19 19M5 19L19 5',
+ 'back':'M4 12H20M11 5L4 12L11 19','forward':'M4 12H20M13 5L20 12L13 19',
+ 'reload':'M20 10A8 8 0 1 0 19 16M20 4V10H14',
+ 'volume':'M3 9H7L12 5V19L7 15H3Z M15 8Q20 12 15 16 M18 5Q26 12 18 19',
+ 'sunlight':'M12 7A5 5 0 1 0 12.01 7 M12 1V4M12 20V23M1 12H4M20 12H23M4 4L6 6M18 18L20 20M4 20L6 18M18 6L20 4',
+ 'wifi':'M2 8Q12 0 22 8M5 12Q12 6 19 12M8 16Q12 12 16 16M11 19H13',
+ 'bluetooth':'M6 6L17 17L11 22V2L17 7L6 18',
+ 'pin':'M12 22Q4 13 5 9A7 7 0 1 1 19 9Q19 14 12 22ZM12 6A3 3 0 1 0 12.01 6',
+ 'gear':'M12 8A4 4 0 1 0 12.01 8M10 2H14L15 5L18 4L21 8L19 11V13L21 16L18 20L15 19L14 22H10L9 19L6 20L3 16L5 13V11L3 8L6 4L9 5Z'}
+for name,path in glyphs.items():
+    for app in ('Desktop','Video','Browser'):
+        icon=Path(app)/'entry/src/main/resources/base/media'/('line_'+name+'.svg')
+        icon.write_text(f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24"><path d="{path}" fill="none" stroke="white" stroke-width="1.65" stroke-linejoin="round" stroke-linecap="round"/></svg>')
+
+# Layer a warm sun or cool crescent with shaded clouds and precipitation.
+for name in ('clear','moon','partly','night','overcast','rain','snow','storm','mist'):
+    layers=''
+    if name in ('clear','partly'):
+        layers+='<circle cx="65" cy="44" r="43" fill="url(#halo)"/><circle cx="65" cy="44" r="26" fill="url(#sun)"/>'
+    if name in ('moon','night'):
+        layers+='<path d="M73 14A30 30 0 1 0 94 59A34 34 0 0 1 73 14" fill="url(#moon)"/><path d="M89 15L91 23L98 25L91 27L89 34L87 27L80 25L87 23Z" fill="white"/>'
+    if name not in ('clear','moon'):
+        layers+='<path d="M34 77C10 76 11 48 31 47C38 21 72 21 80 44C94 35 112 48 110 60C132 62 129 82 106 82Z" fill="url(#cloud)"/><path d="M35 82C13 82 17 62 34 61C37 46 62 42 69 64C90 61 99 81 74 83Z" fill="url(#cloud)"/>'
+    if name in ('rain','storm','snow','mist'):
+        line={'snow':'M37 91h1M65 95h1M91 90h1','rain':'M42 86l-5 11M67 86l-5 11M92 86l-5 11','storm':'M72 71L58 87H69L61 98','mist':'M29 88H106M46 96H91'}[name]
+        layers+=f'<path d="{line}" stroke="#BBEEFF" stroke-width="5" stroke-linecap="round" fill="none"/>'
+    (res/('wx_'+name+'.svg')).write_text('''<svg xmlns="http://www.w3.org/2000/svg" width="140" height="102" viewBox="0 0 140 102"><defs>
+    <radialGradient id="halo"><stop stop-color="#FFF987"/><stop offset="1" stop-color="#FF9224" stop-opacity="0"/></radialGradient>
+    <linearGradient id="sun" x2="0" y2="1"><stop stop-color="#FFFEAB"/><stop offset="1" stop-color="#FF9600"/></linearGradient>
+    <linearGradient id="moon" x2="0" y2="1"><stop stop-color="#FFFDE1"/><stop offset="1" stop-color="#98C7FF"/></linearGradient>
+    <linearGradient id="cloud" x2="0" y2="1"><stop stop-color="#FFFFFF"/><stop offset=".48" stop-color="#D4E6FF"/><stop offset="1" stop-color="#667DAC"/></linearGradient>
+    </defs>'''+layers+'</svg>')

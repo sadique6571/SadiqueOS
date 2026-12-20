@@ -250,6 +250,6 @@
           glassKey('New sheet',()=>{this.newDoc(true)})
         }
       }.width('100%')
-    }.width(this.wide?'93%':'65%').height('81%').padding(18).backgroundColor('#D80D1845').backdropBlur(30)
-     .borderRadius(26).border({width:1,color:'#8377CFFF'}).position({x:'4%',y:'3%'})
+    }.width(this.wide?'93%':'65%').height('81%').padding(18).backgroundColor('#B5151B47').backdropBlur(30)
+     .borderRadius(24).border({width:1,color:'#B277CFFF'}).shadow({radius:15,color:'#654B8CFF'}).position({x:'4%',y:'3%'})
   }

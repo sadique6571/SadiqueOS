@@ -13,26 +13,34 @@ const tile: string = '#303F69B8'
 const accent: string = '#6647E6'
 
 @Builder
-function glassKey(label: string, action: () => void, selected: boolean = false) {
-  Button(label, { type: ButtonType.Normal })
-    .height(36).fontSize(15).fontColor(selected ? ink : cyan)
-    .borderRadius(11).backgroundColor(selected ? accent : tile)
-    .border({ width: 1, color: edge }).onClick(action)
+function frameKey(icon:Resource, label:string, action:()=>void, raised:boolean=false) {
+  Button({type:ButtonType.Normal}){
+    Image(icon).width(19).height(19)
+  }.width(40).height(36).padding(0).borderRadius(11).hoverEffect(HoverEffect.Highlight)
+    .backgroundColor(raised?'#294F71B4':Color.Transparent).border({width:raised?1:0,color:edge})
+    .stateEffect(true).accessibilityText(label).onClick(action)
 }
 
 @Builder
-function frameKey(symbol:string, label:string, action:()=>void) {
-  Button(symbol,{type:ButtonType.Normal}).width(40).height(36).padding(0)
-    .fontSize(21).fontColor(ink).borderRadius(12).hoverEffect(HoverEffect.Highlight)
-    .backgroundColor(label==='Close'?'#AAAD365D':'#50486CA9')
-    .border({width:1,color:edge}).accessibilityText(label).onClick(action)
+function glassKey(label: string, action: () => void, selected: boolean = false) {
+  if(label==='‹'){frameKey($r('app.media.line_back'),'Back',action,true)}
+  else if(label==='›'){frameKey($r('app.media.line_forward'),'Forward',action,true)}
+  else if(label==='×'){frameKey($r('app.media.line_close'),'Close',action)}
+  else if(label==='Reload'){frameKey($r('app.media.line_reload'),'Reload',action,true)}
+  else{
+    Button(label, {type:ButtonType.Normal}).height(36).fontSize(15).fontColor(ink)
+      .borderRadius(11).backgroundColor(Color.Transparent)
+      .linearGradient({angle:110,colors:[[selected?'#9B3347EA':'#365779A9',0],[selected?'#B1801EDC':'#213D468B',1]]})
+      .border({width:1,color:selected?'#A3A17CFF':'#436685BC'}).hoverEffect(HoverEffect.Highlight).onClick(action)
+  }
 }
 
 @Builder
 function frameButtons(wide:boolean, hide:()=>void, resize:()=>void, end:()=>void){
-  Row({space:6}){
-    frameKey('−','Minimize',hide)
-    if(wide){frameKey('❐','Restore',resize)}else{frameKey('□','Maximize',resize)}
-    frameKey('×','Close',end)
+  Row({space:2}){
+    frameKey($r('app.media.line_minimize'),'Minimize',hide)
+    if(wide){frameKey($r('app.media.line_restore'),'Restore',resize)}
+    else{frameKey($r('app.media.line_maximize'),'Maximize',resize)}
+    frameKey($r('app.media.line_close'),'Close',end)
   }
 }

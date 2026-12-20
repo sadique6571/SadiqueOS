@@ -144,8 +144,13 @@ try:
                 if label!='NewFolder' or not tap_text('New folder'):shell(f"uinput -T -c {x} {y}")
                 time.sleep(2)
                 capture(label)
+                if label=='Control':
+                    shell('uinput -T -c 1145 465')
+                    time.sleep(2)
+                    capture('Volume')
+                    shell("hilog -x | grep -iE 'setvolume|api.open-meteo|setstreamvolume' | tail -10")
             for title in ['List','Grid','Stay awake','Dim desktop','New document','Save','Close','New sheet','Save','Close']:
-                if not tap_text('×' if title=='Close' else title):
+                if not tap_text(title):
                     print('No matching control',title,flush=True)
                     continue
                 capture('Action-'+title.replace(' ','-'))

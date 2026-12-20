@@ -33,6 +33,8 @@ struct SadiqueDesktop {
   }
   aboutToAppear(): void {
     this.tick()
+    this.updateWeather()
+    this.weatherTimer=setInterval(()=>this.updateWeather(),1800000)
     this.timer = setInterval(() => this.tick(), 10000)
     try {
       for (let i=0;i<this.categories.length;i++) {
@@ -45,7 +47,7 @@ struct SadiqueDesktop {
     }catch(e){this.message='Trash unavailable'}
     this.refresh('')
   }
-  aboutToDisappear(): void { clearInterval(this.timer);this.stopFile() }
+  aboutToDisappear(): void { clearInterval(this.timer);clearInterval(this.weatherTimer);this.stopFile() }
   async launch(name: string): Promise<void> {
     this.appsOpen=false
     try { await this.ctx.startAbility({bundleName:'org.sadique.'+name,abilityName:'EntryAbility'}) }
@@ -92,11 +94,7 @@ struct SadiqueDesktop {
         this.welcome()
       } else {
         Image($r('app.media.sky')).width('100%').height('100%').objectFit(ImageFit.Cover).opacity(this.dark?0.42:1)
-        Column({space:4}) {
-          Text(this.clock).fontSize(58).fontWeight(FontWeight.Lighter).fontColor(ink)
-          Text(this.today).fontSize(19).fontColor(ink)
-          Text('Pakistan   ·   PKT').fontSize(14).fontColor(cyan).margin({top:4})
-        }.position({x:'71%',y:'1%'}).width('26%')
+        this.weatherPanel()
         if (this.explorer) { this.filesWindow() }
         if (this.controls) { this.centerPanel() }
         if (this.appsOpen) {
@@ -118,7 +116,7 @@ struct SadiqueDesktop {
           this.icon($r('app.media.video'),'Video',()=>{this.launch('video')})
           this.icon($r('app.media.switches'),'Control Center',()=>{this.appsOpen=false;this.controls=!this.controls;if(this.controls)this.wide=false;if(this.controls)this.updateControls()})
           Text(this.clock).fontSize(17).fontColor(ink).margin({right:10})
-        }.padding(10).borderRadius(28).backgroundColor('#BA0A1547').backdropBlur(28)
+        }.padding(10).borderRadius(28).backgroundColor('#8D0A1547').backdropBlur(28)
           .border({width:1,color:'#7C75C4FF'}).margin({bottom:14})
         if(this.hiddenPane){
           Row(){glassKey('Restore   ·   '+(this.editor||this.photo&&this.pictureName||this.reading&&this.pdfName||'Player'),()=>{this.restorePane()},true)}.margin({bottom:110})

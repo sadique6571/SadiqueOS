@@ -1,5 +1,6 @@
   @State network: string = 'Checking'
   @State wifiState: string = 'Settings'
+  @State volume:number=0
   @State soundLevel: string = 'Settings'
   @State keepOn: boolean = false
   @State autoLight: boolean = true
@@ -16,6 +17,7 @@
       const group=audio.getAudioManager().getVolumeManager().getVolumeGroupManagerSync(audio.DEFAULT_VOLUME_GROUP_ID)
       const level=group.getVolumeSync(audio.AudioVolumeType.MEDIA)
       const max=group.getMaxVolumeSync(audio.AudioVolumeType.MEDIA)
+      this.volume=max>0?Math.round(level*100/max):0
       this.soundLevel=max>0 && level>=0 ? Math.round(level*100/max)+'%':'Settings'
     }catch(e){this.soundLevel='Settings'}
     try {
@@ -47,46 +49,68 @@
       this.keepOn=w.getWindowProperties().isKeepScreenOn
     }catch(e){this.message='Cannot change screen timeout'}
   }
-  @Builder
-  tileButton(title:string,subtitle:string,active:boolean,action:()=>void) {
-    Button({type:ButtonType.Normal}){
-      Column({space:3}){
-        Text(title).width('100%').fontSize(16).fontWeight(FontWeight.Medium).fontColor(ink)
-        Text(title==='Stay awake'?(this.keepOn?'On':'Off'):title==='Dim desktop'?(this.dark?'On':'Off'):title.startsWith('Sound')?this.soundLevel:title.startsWith('Wi-Fi')?this.wifiState:subtitle).fontSize(13).fontColor(active?cyan:'#CED6F9').width('100%')
-      }.padding({left:12})
-    }.layoutWeight(1).height(60).borderRadius(16).backgroundColor((title==='Stay awake'?this.keepOn:title==='Dim desktop'?this.dark:title==='Brightness'?this.autoLight:active)?'#773C47D8':'#55162B62')
-       .border({width:1,color:active?'#9046E8FF':edge}).onClick(action)
+  async changeVolume(value:number):Promise<void>{
+    try{
+      const media=audio.AudioVolumeType.MEDIA
+      const manager=audio.getAudioManager()
+      const group=manager.getVolumeManager().getVolumeGroupManagerSync(audio.DEFAULT_VOLUME_GROUP_ID)
+      const max=group.getMaxVolumeSync(media)
+      if(max<=0)throw new Error('Audio unavailable')
+      const level=Math.round(value*max/100)
+      await manager.setVolume(media,level)
+      if(group.getVolumeSync(media)!==level)throw new Error('Rejected')
+    }catch(e){
+      this.message='Media volume unavailable here. Open Sound settings.'
+    }
+    await this.updateControls()
   }
+
+  @Builder
+  radioTile(wireless:boolean){
+    Button({type:ButtonType.Normal}){
+      Row({space:7}){
+        Image(wireless?$r('app.media.line_wifi'):$r('app.media.line_bluetooth')).width(36).height(36)
+          .padding(7).borderRadius(18).backgroundColor(wireless?'#00A8BC':'#7939E9')
+        Column({space:3}){
+          Text(wireless?'Wi-Fi':'Bluetooth').fontColor(ink).fontSize(14)
+          Text(wireless?this.wifiState:'Settings').fontColor('#C6E4FF').fontSize(12)
+        }.alignItems(HorizontalAlign.Start).layoutWeight(1)
+        Image($r('app.media.line_forward')).width(13).height(13)
+      }.padding(8).width('100%')
+    }.layoutWeight(1).height(58).padding(0).borderRadius(15).backgroundColor('#32253D92')
+      .border({width:1,color:edge}).onClick(()=>{this.settings(wireless?'wifi_entry':'bluetooth_entry')})
+  }
+
   @Builder
   centerPanel(){
-    Column({space:10}){
+    Column({space:8}){
       Row(){
-        Text('Control Center').fontSize(21).fontWeight(FontWeight.Bold).fontColor(ink).layoutWeight(1)
+        Text('Control Center').fontSize(20).fontWeight(FontWeight.Medium).fontColor(ink).layoutWeight(1)
+        frameKey($r('app.media.line_reload'),'Refresh',()=>{this.updateControls();this.updateWeather()})
+        frameKey($r('app.media.line_gear'),'Settings',()=>{this.settings('')})
         glassKey('×',()=>{this.controls=false})
       }.width('100%')
-      Text(this.network+'   ·   '+this.scaleLabel).fontColor(cyan).fontSize(13).width('100%')
-      Row({space:8}){
-        this.tileButton('Wi-Fi  ›',this.wifiState,this.wifiState==='On',()=>{this.settings('wifi_entry')})
-        this.tileButton('Bluetooth  ›','Settings',false,()=>{this.settings('bluetooth_entry')})
+      Row({space:9}){this.radioTile(true);this.radioTile(false)}.width('100%')
+      Row({space:7}){
+        frameKey($r('app.media.line_sunlight'),'System brightness',()=>{this.light(-1)})
+        Slider({value:this.bright,min:10,max:100}).layoutWeight(1).selectedColor('#00E5FF')
+          .trackThickness(7).trackColor('#485E73BE').blockColor(ink).accessibilityText('Window brightness')
+          .onChange((v:number,m:SliderChangeMode)=>{this.bright=v;this.autoLight=false;if(m===SliderChangeMode.End||m===SliderChangeMode.Click)this.light(v)})
+        Text(this.autoLight?'Auto':this.bright+'%').fontColor(ink).fontSize(14).width(40)
       }.width('100%')
-      Row({space:8}){
-        this.tileButton('Sound  ›',this.soundLevel,false,()=>{this.settings('volume_settings')})
-        this.tileButton('Stay awake',this.keepOn?'On':'Off',this.keepOn,()=>{this.awake()})
+      Row({space:7}){
+        frameKey($r('app.media.line_volume'),'Sound settings',()=>{this.settings('volume_settings')})
+        Slider({value:this.volume,min:0,max:100}).layoutWeight(1).selectedColor('#AA78FF')
+          .trackThickness(7).trackColor('#485E73BE').blockColor(ink).accessibilityText('Media volume')
+          .onChange((v:number,m:SliderChangeMode)=>{this.volume=v;this.soundLevel=Math.round(v)+'%';if(m===SliderChangeMode.End||m===SliderChangeMode.Click)this.changeVolume(v)})
+        Text(this.soundLevel).fontColor(ink).fontSize(14).width(40)
       }.width('100%')
-      Row(){
-        Text('Window brightness').fontColor(ink).fontSize(15).layoutWeight(1)
-        Text(this.autoLight?'System':this.bright+'%').fontColor(cyan).fontSize(14)
-      }.width('100%')
-      Slider({value:this.bright,min:10,max:100}).selectedColor(cyan).blockColor(ink).width('100%')
-        .onChange((value:number,mode:SliderChangeMode)=>{if(mode===SliderChangeMode.End)this.light(value)})
-      Row({space:8}){
-        this.tileButton('Dim desktop',this.dark?'On':'Off',this.dark,()=>{this.dark=!this.dark})
-        this.tileButton('Brightness','Use system',this.autoLight,()=>{this.light(-1)})
-      }.width('100%')
-      Row({space:10}){
-        glassKey('Settings',()=>{this.settings('')})
-        glassKey('Refresh',()=>{this.updateControls()})
+      Row({space:9}){
+        glassKey('Stay awake',()=>{this.awake()},this.keepOn)
+        glassKey('Dim desktop',()=>{this.dark=!this.dark},this.dark)
       }.width('100%').justifyContent(FlexAlign.Center)
-    }.position({x:'70%',y:'22%'}).width('28%').padding(16).borderRadius(24).backgroundColor('#DA151546')
-      .backdropBlur(38).border({width:1,color:'#8273C7FF'})
+      Text(this.network+'  ·  '+this.scaleLabel).fontSize(12).fontColor('#BCD7FF')
+    }.position({x:'71%',y:'38%'}).width('27%').padding(14).borderRadius(23)
+      .backgroundColor('#A1111540').backdropBlur(34).border({width:1,color:'#9E92BDFF'})
+      .shadow({radius:16,color:'#764773FF'})
   }
