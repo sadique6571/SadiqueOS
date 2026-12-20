@@ -103,6 +103,7 @@ void icon(bool start){
 }
 int main(int argc,char**){
  Canvas base;sky(base);
+ {Canvas desk;paste(base);brand(640,180,1.15);desk.save("desktop.png");}
  Canvas menu;paste(base);brand(640,144,.82);label("SadiqueOS",640,244,49,0xffffff,true);
  label("O P E N H A R M O N Y    /    L I V E",640,281,13,0xa6baff,true);
  label("↑  ↓   Select         Enter   Start",640,619,16,0xb5bee3);

@@ -1,0 +1,133 @@
+#!/usr/bin/python3
+"""Keep the live desktop usable while the independent Oniro VM boots."""
+import gi, os, subprocess as sp, time
+from pathlib import Path
+gi.require_version('Gtk', '3.0')
+from gi.repository import Gtk, Gdk, GdkPixbuf, GLib
+
+run = Path(os.environ['XDG_RUNTIME_DIR'])
+conf = run/'openbox.xml'
+conf.write_text(Path('/etc/xdg/openbox/rc.xml').read_text().replace('<applications>',
+    '<applications><application title="*Oniro*"><iconic>yes</iconic><focus>no</focus></application>'))
+wm = sp.Popen(['openbox', '--config-file', str(conf)])
+sp.run(['setxkbmap','-layout','us,pk','-variant',',urd-phonetic','-option','','-option','grp:alt_shift_toggle'])
+css = Gtk.CssProvider()
+css.load_from_data(b"""
+window {background: #101030 url("file:///usr/share/sadique/desktop.png") center / cover;}
+label {color:#f4f7ff; font: 15px 'DejaVu Sans';}
+#clock {font: 76px 'DejaVu Sans';}
+#date {font: 18px 'DejaVu Sans'; color:#d7e3ff;}
+#bar {background:rgba(9,13,43,0.55);padding:9px 22px;}
+#dock {background:rgba(13,17,52,0.83);border:1px solid rgba(193,219,255,.24);border-radius:24px;padding:10px;}
+button {background:rgba(132,163,243,.11);border:1px solid transparent;border-radius:16px;padding:11px 17px;box-shadow:none;text-shadow:none;}
+button:hover,button:focus {background:rgba(87,123,230,.4);border-color:#84e4ff;}
+button label {font-size:13px;}
+#status {color:#99f2ff;font-size:14px;}
+#bar button {padding:4px 12px;}
+""")
+Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(),css,600)
+win=Gtk.Window(title='SadiqueOS')
+win.set_type_hint(Gdk.WindowTypeHint.DESKTOP)
+win.set_decorated(False)
+win.set_keep_below(True)
+screen=Gdk.Screen.get_default()
+win.set_default_size(screen.get_width(),screen.get_height())
+win.move(0,0)
+def box(parent,vertical=False,expand=False,gap=0):
+    b=Gtk.Box(orientation=Gtk.Orientation.VERTICAL if vertical else Gtk.Orientation.HORIZONTAL,spacing=gap)
+    parent.pack_start(b,expand,True,0)
+    return b
+def label(parent,name,text=''):
+    l=Gtk.Label(label=text)
+    l.set_name(name)
+    parent.pack_start(l,False,False,0)
+    return l
+root=Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+win.add(root)
+bar=box(root,gap=18)
+bar.set_name('bar')
+label(bar,'brand','SadiqueOS')
+box(bar,expand=True)
+label(bar,'region','Pakistan    ·    PKT')
+off=Gtk.Button(label='Shut down')
+bar.add(off)
+box(root,True,True)
+clock=label(root,'clock')
+date=label(root,'date')
+box(root,True,True)
+status=label(root,'status','US / Urdu Phonetic    ·    Alt + Shift')
+status.set_margin_bottom(18)
+dock=box(root,gap=8)
+dock.set_name('dock')
+dock.set_halign(Gtk.Align.CENTER)
+dock.set_margin_bottom(32)
+vm=None
+ready=False
+frame=run/'frame.ppm'
+def launch(mode):
+    global vm,started,ready,backend
+    frame.unlink(missing_ok=True)
+    ready=False
+    started=time.monotonic()
+    backend=mode
+    with (run/'oniro.log').open('ab') as log:
+        vm=sp.Popen(['/usr/local/bin/session',mode],stdin=sp.PIPE,stdout=sp.DEVNULL,stderr=log)
+    status.set_text('Starting OpenHarmony…   You can keep working here.')
+def harmony():
+    if not vm or vm.poll() is not None:
+        launch('gl')
+    elif ready:
+        sp.run(['wmctrl','-a','Oniro'])
+    else:
+        status.set_text('Waiting for the first OpenHarmony frame…')
+def tick():
+    global ready,vm
+    clock.set_text(time.strftime('%H:%M'))
+    date.set_text(time.strftime('%A, %d %B %Y'))
+    if not vm: return True
+    if vm.poll() is not None:
+        if not ready and backend=='gl': launch('software')
+        else:
+            vm=None
+            status.set_text('OpenHarmony stopped   ·   Select it to retry')
+    elif not ready:
+        try:
+            if frame.exists():
+                pix=GdkPixbuf.Pixbuf.new_from_file_at_scale(str(frame),64,36,False)
+                pixels=pix.get_pixels()
+                if max(pixels)-min(pixels)>32 and sum(v>40 for v in pixels)>100:
+                    ready=True
+                    status.set_text('OpenHarmony display ready   ·   Select OpenHarmony to open')
+                    return True
+            vm.stdin.write(('screendump '+str(frame)+'\n').encode())
+            vm.stdin.flush()
+            elapsed=int(time.monotonic()-started)
+            status.set_text(('Waiting for OpenHarmony display' if elapsed<120 else 'OpenHarmony has no picture yet')+'   ·   '+str(elapsed)+' s')
+        except (OSError,GLib.Error): pass
+    return True
+def shutdown(*args):
+    dialog=Gtk.MessageDialog(transient_for=win,modal=True,buttons=Gtk.ButtonsType.OK_CANCEL,text='Shut down the live session?')
+    dialog.format_secondary_text('Unsaved work and changes to the live system will be lost.')
+    ans=dialog.run()
+    dialog.destroy()
+    if ans==Gtk.ResponseType.OK: Gtk.main_quit()
+off.connect('clicked',shutdown)
+def app(name,icon,action):
+    b=Gtk.Button(label=name)
+    b.set_image(Gtk.Image.new_from_icon_name(icon,Gtk.IconSize.DIALOG))
+    b.set_always_show_image(True)
+    b.set_image_position(Gtk.PositionType.TOP)
+    b.connect('clicked',lambda *_:action())
+    dock.add(b)
+app('OpenHarmony','computer',harmony)
+app('Writer','x-office-document',lambda:sp.Popen(['libreoffice','--writer','--norestore']))
+app('Calc','x-office-spreadsheet',lambda:sp.Popen(['libreoffice','--calc','--norestore']))
+app('Terminal','utilities-terminal',lambda:sp.Popen(['xterm','-fa','DejaVu Sans Mono','-fs','14','-bg','#121631','-fg','white']))
+tick()
+GLib.timeout_add_seconds(2,tick)
+win.show_all()
+if os.access('/dev/kvm',os.R_OK|os.W_OK) and os.sysconf('SC_PHYS_PAGES')*os.sysconf('SC_PAGE_SIZE') > 6*1024**3: launch('gl')
+try: Gtk.main()
+finally:
+    if vm and vm.poll() is None: vm.terminate()
+    wm.terminate()

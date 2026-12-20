@@ -1,8 +1,8 @@
 # SadiqueOS Live
 
-Experimental, boot unverified. This ISO uses the Deepin 6.18.27 kernel
-with a minimal Debian live host to open Eclipse Oniro v7.0.6 (OpenHarmony)
-in a fullscreen QEMU guest. Guest files are based on Eclipse Oniro with local language and font changes.
+Experimental live desktop. This ISO uses the Deepin 6.18.27 kernel
+with a minimal Debian live host to run Eclipse Oniro v7.0.6 (OpenHarmony)
+in a separate QEMU window. Guest files are based on Eclipse Oniro with local language and font changes.
 This is a virtual session, not a native PC port or an installer.
 
 Use x86-64 with virtualization enabled and preferably 8 GB RAM or more.
@@ -18,8 +18,13 @@ The host uses US English and Asia/Karachi time. The OpenHarmony language
 and locale lists are restricted to English and Pakistan. The guest is
 configured for Pakistan time. Neither setting spoofs GPS location.
 
-Choose Office in GRUB for LibreOffice Writer or Calc on the host.
+Choose Writer or Calc from the live desktop, or use Office in GRUB for LibreOffice Writer or Calc on the host.
 Alt+Shift toggles US and Urdu (Pakistan phonetic). Select Noto Nastaliq Urdu
 for Urdu text. This is an independent live session, with no persistent storage.
 The Roman Urdu prompt at /etc/sadique/ai-language.txt is for a future AI
 integration. No AI inference service is bundled.
+
+The live desktop runs on the Linux host. OpenHarmony starts in the background
+on KVM hosts. Select OpenHarmony to launch it manually on other systems.
+The first graphical frame may be the lock screen. Swipe up from the bottom.
+An idle or slow guest may go dark. The desktop remains available via Alt+Tab.

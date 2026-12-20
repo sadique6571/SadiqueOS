@@ -22,10 +22,27 @@ jobs:
       - uses: actions/cache@v5
         id: cached
         with:
-          key: live-${{ matrix.part }}-${{ hashFiles(format('harmony/{0}.sh', matrix.part), matrix.part == 'host' && 'harmony/visual/**' || 'harmony/locales.py', 'harmony/start', 'harmony/session', 'ci/parts.sh', 'ci/modules.sh', 'harmony/font.sh', 'harmony/profile.xcu', 'harmony/office', 'harmony/ai-language.txt') }}
+          key: live-${{ matrix.part }}-${{ hashFiles(format('harmony/{0}.sh', matrix.part), matrix.part == 'host' && 'harmony/visual/**' || 'harmony/locales.py', 'harmony/start', 'harmony/session', 'ci/parts.sh', 'ci/modules.sh', 'harmony/font.sh', 'harmony/profile.xcu', 'harmony/desktop', 'harmony/office', 'harmony/ai-language.txt') }}
           path: bundle
       - if: steps.cached.outputs.cache-hit != 'true'
         run: bash harmony/${{ matrix.part }}.sh
+      - name: Inspect the OpenHarmony display with KVM
+        if: matrix.part == 'guest'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends qemu-system-x86 squashfs-tools python3-pil acl
+          test -c /dev/kvm
+          sudo setfacl -m "u:$(id -un):rw" /dev/kvm
+          if [ ! -d images ]; then unsquashfs -d images bundle/oniro.sfs; fi
+          mkfifo console.in console.out
+          cat console.out >serial.log &
+          /usr/bin/python3 harmony/probe.py
+      - uses: actions/upload-artifact@v4
+        if: always() && matrix.part == 'guest'
+        with:
+          name: guest-display
+          path: probe/*.jpg
+          retention-days: 1
   live:
     needs: layer
     runs-on: ubuntu-24.04
@@ -38,12 +55,12 @@ jobs:
           persist-credentials: false
       - uses: actions/cache/restore@v5
         with:
-          key: live-guest-${{ hashFiles('harmony/guest.sh', 'harmony/locales.py', 'harmony/start', 'harmony/session', 'ci/parts.sh', 'ci/modules.sh', 'harmony/font.sh', 'harmony/profile.xcu', 'harmony/office', 'harmony/ai-language.txt') }}
+          key: live-guest-${{ hashFiles('harmony/guest.sh', 'harmony/locales.py', 'harmony/start', 'harmony/session', 'ci/parts.sh', 'ci/modules.sh', 'harmony/font.sh', 'harmony/profile.xcu', 'harmony/desktop', 'harmony/office', 'harmony/ai-language.txt') }}
           path: bundle
           fail-on-cache-miss: true
       - uses: actions/cache/restore@v5
         with:
-          key: live-host-${{ hashFiles('harmony/host.sh', 'harmony/visual/**', 'harmony/start', 'harmony/session', 'ci/parts.sh', 'ci/modules.sh', 'harmony/font.sh', 'harmony/profile.xcu', 'harmony/office', 'harmony/ai-language.txt') }}
+          key: live-host-${{ hashFiles('harmony/host.sh', 'harmony/visual/**', 'harmony/start', 'harmony/session', 'ci/parts.sh', 'ci/modules.sh', 'harmony/font.sh', 'harmony/profile.xcu', 'harmony/desktop', 'harmony/office', 'harmony/ai-language.txt') }}
           path: bundle
           fail-on-cache-miss: true
       - run: bash harmony/iso.sh
