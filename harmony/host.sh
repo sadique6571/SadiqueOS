@@ -1,16 +1,21 @@
 #!/bin/bash
 set -euo pipefail
 sudo apt-get update -qq
-sudo apt-get install -y debootstrap squashfs-tools
+sudo apt-get install -y debootstrap squashfs-tools debian-archive-keyring
 mkdir -p bundle
 bash ci/parts.sh kernel
-sudo debootstrap --variant=minbase --include=systemd-sysv,udev,kmod,live-boot,initramfs-tools,busybox,xserver-xorg-core,xserver-xorg-input-libinput,xserver-xorg-video-fbdev,xinit,xauth,xkb-data,qemu-system-x86,qemu-system-gui,libgl1-mesa-dri,fonts-dejavu-core,dbus-x11,adwaita-icon-theme,util-linux,zstd bookworm host https://deb.debian.org/debian
+sudo debootstrap --keyring=/usr/share/keyrings/debian-archive-keyring.gpg --variant=minbase --include=systemd-sysv,udev,kmod,live-boot,initramfs-tools,busybox,xserver-xorg-core,xserver-xorg-input-libinput,xserver-xorg-video-fbdev,xinit,xauth,xkb-data,qemu-system-x86,qemu-system-gui,libgl1-mesa-dri,fonts-dejavu-core,dbus-x11,adwaita-icon-theme,util-linux,zstd bookworm host https://deb.debian.org/debian
 sudo dpkg-deb -x kernel.deb host
 version=$(basename kernel/boot/vmlinuz-*)
 version=${version#vmlinuz-}
 sudo install -d host/opt/oniro
 sudo install -m755 harmony/{session,start} host/usr/local/bin/
-sudo chroot host /bin/bash -se -- "$version" <<'ROOT'
+sudo unshare --mount --propagation private bash -ec '
+  mount -t proc proc host/proc
+  mount --bind /sys host/sys
+  mount --bind /dev host/dev
+  chroot host /bin/bash -se -- "$1"
+' _ "$version" <<'ROOT'
 groupadd -f kvm
 useradd -m -U -G kvm,video,audio sadique
 depmod "$1"

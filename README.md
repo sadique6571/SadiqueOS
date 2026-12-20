@@ -1,9 +1,15 @@
 # SadiqueOS
 
 Experimental OpenHarmony PC distribution for x86-64. First hardware target:
-Intel Core i5-4590 with HD Graphics 4600. No bootable release yet.
+Intel Core i5-4590 with HD Graphics 4600. Experimental previews only. No installer or verified physical boot.
 
-## First milestone
+## OpenHarmony Live
+The [live build](.github/workflows/harmony.yml) uses the Deepin kernel
+and a minimal Debian live filesystem to launch the pinned Eclipse Oniro
+x86-64 guest. See [session limits](harmony/NOTES.md). Its guest images
+are prebuilt and run in QEMU. The separate native port remains unfinished.
+
+## Native port milestone
 
 Reproduce the [OPHM](https://gitcode.com/auroraos/OPHM) virtual machine
 baseline before changing the kernel. The upstream project reports a foundation
