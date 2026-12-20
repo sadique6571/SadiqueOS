@@ -82,13 +82,21 @@ try:
     time.sleep(7)
     capture("Store")
     shell("aa dump -a | grep oniro_appstore")
-    if tap_text("Calculator"):
+    # Only try the official catalog's verified Oniro Browser on this throwaway image.
+    def packages():
+        return set(shell('bm dump -a').splitlines())
+    before=packages()
+    if tap_text("Oniro Browser"):
         time.sleep(2)
-        capture("Calculator")
-        if tap_text("Install"):
-            time.sleep(15)
+        capture("StoreDetails")
+        if tap_text("Get") or tap_text("Install"):
+            time.sleep(6)
+            capture("StoreGet")
+            if tap_text("Install"):time.sleep(5)
+            time.sleep(6)
             capture("InstallResult")
-            shell("bm dump -a | grep -i calcul")
+            print("New packages",sorted(packages()-before),flush=True)
+    results=[]
     results=[]
     for name in ("Browser","Video","Desktop"):
         bundle="org.sadique."+name.lower()
@@ -116,6 +124,9 @@ try:
                     print('No matching control',title,flush=True)
                     continue
                 capture('Action-'+title.replace(' ','-'))
+                if title=='Save':
+                    shell('ls -la /data/app/el2/100/base/org.sadique.desktop/haps/entry/files/Documents')
+                if title=='Close' and tap_text('Discard'):time.sleep(1)
             shell('uinput -T -c 456 666')
             time.sleep(1)
             capture('Launcher')
@@ -123,7 +134,7 @@ try:
                 time.sleep(5)
                 capture('Reader')
             shell('uname -a; cat /proc/1/comm; cat /proc/mounts | grep /dev/block/dm-; param get const.ohos.fullname')
-            shell('uinput -T -c 1162 77')
+            shell('uinput -T -c 1196 67')
             time.sleep(2)
             shell('uinput -T -c 456 666')
             time.sleep(1)

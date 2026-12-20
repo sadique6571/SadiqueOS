@@ -56,23 +56,31 @@
   }
   saveDoc():void {
     const temp=this.ctx.filesDir+'/.edit-'+Date.now()
+    let stage='Open'
     try{
       const text=this.sheet?formatSheet(this.cells):this.bodyText
-      const bytes=new util.TextEncoder().encodeInto(text)
-      if(bytes.length>1048576){this.saveInfo='File exceeds 1 MiB';return}
+      if(text.length>1048576){this.saveInfo='File exceeds 1 MiB';return}
       const out=fs.openSync(temp,fs.OpenMode.CREATE|fs.OpenMode.WRITE_ONLY)
       try{
-        if(bytes.length && fs.writeSync(out.fd,bytes.buffer)!==bytes.length)throw new Error('Incomplete write')
+        stage='Write'
+        if(text.length){
+          const count=fs.writeSync(out.fd,text)
+          if(count>1048576){this.saveInfo='File exceeds 1 MiB';return}
+          if(count<text.length || fs.readTextSync(temp)!==text)throw new Error('Incomplete write')
+        }
+        stage='Sync'
         fs.fsyncSync(out.fd)
       } finally {fs.closeSync(out)}
+      stage='Rename'
       fs.renameSync(temp,this.local(this.editor))
       this.saveInfo='Saved'
       this.discard=false
       this.dirty=false
       this.refresh(this.folder)
     }catch(e){
-      this.saveInfo='Save failed'
-      if(fs.accessSync(temp))fs.unlinkSync(temp)
+      this.saveInfo=stage+' failed'
+    }finally{
+      try{if(fs.accessSync(temp))fs.unlinkSync(temp)}catch(err){}
     }
   }
   changeCell(value:string):void{
