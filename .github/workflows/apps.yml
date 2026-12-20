@@ -62,6 +62,7 @@ jobs:
           (cd apps && bash ../native/test-sign.sh)
           mkdir preload
           cp apps/*.hap preload/
+          python3 apps/session.py
           bash native/disk.sh test.raw
           mkfifo mon.in mon.out
           cat mon.out >/dev/null &
