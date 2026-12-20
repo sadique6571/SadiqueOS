@@ -83,7 +83,7 @@ struct SadiqueDesktop {
     if(this.appsOpen){this.appsOpen=false;return true}
     if(this.controls){this.controls=false;return true}
     if(this.explorer){if(this.folder)this.refresh(this.folder.split('/').slice(0,-1).join('/'));else this.explorer=false;return true}
-    return false
+    return true
   }
   build() {
     Stack({alignContent:Alignment.Bottom}) {

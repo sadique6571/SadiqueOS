@@ -35,7 +35,7 @@ int main(){
         install(output,'/system/etc/'+output.name)
     name='sadique_desktop'
     trigger='bootevent.boot.completed=true'
-    service={'name':name,'path':['/system/bin/aa','start','-a','EntryAbility','-b','org.sadique.desktop'],
+    service={'name':name,'path':['/system/bin/sh','-c','sleep 7; /system/bin/aa start -a EntryAbility -b org.sadique.desktop'],
              'once':1,'disabled':1,'start-mode':'condition','uid':'shell','gid':['shell','log'],
              'permission':['ohos.permission.START_ABILITIES_FROM_BACKGROUND']}
     cfg=folder/'sadique.cfg'
