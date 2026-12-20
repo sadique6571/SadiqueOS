@@ -72,6 +72,9 @@ try:
     shell("power-shell wakeup")
     time.sleep(7)
     capture("Keyguard")
+    time.sleep(4)
+    capture("LockReady")
+    shell("hilog -x | grep -iE 'wallpaperdefault|GetThemeMedia|image decode|load image fail|ScreenLockWallpaper' | head -50")
     shell("hilog -x | grep -iE 'WallpaperManager|ThemePack|wallpaperdefault|themeflag|theme config' | head -70")
     shell("ls -lR /data/service/el1/public/themes/100/a/skin")
 
@@ -97,12 +100,12 @@ try:
     time.sleep(3)
     capture("HomeKey")
     with Image.open(out/"HomeKey.png") as shot:
-        r,g,b=shot.getpixel((530,668))
+        r,g,b=shot.getpixel((386,668))
         assert b>150 and r<95 and g<155, "Sadique dock missing after Home"
     focus()
     shell("param get init.svc.sadique_desktop; param get persist.time.timezone; aa dump -a | grep org.sadique.desktop")
     shell("bm dump -n org.sadique.store | grep -i -E 'ability|mainElement' | head -30")
-    shell("uinput -T -c 456 666")
+    shell("uinput -T -c 312 666")
     time.sleep(1)
     capture("AppsMenu")
     assert tap_text("App Store"), "Store missing from Desktop menu"
@@ -140,7 +143,7 @@ try:
         capture(name)
         results.append(bundle in shell("aa dump -a | grep "+bundle))
         if name=="Desktop":
-            for label,x,y in [('Files',532,666),('Control',747,666),('NewFolder',628,67)]:
+            for label,x,y in [('Files',388,666),('Control',891,666),('NewFolder',628,67)]:
                 if label!='NewFolder' or not tap_text('New folder'):shell(f"uinput -T -c {x} {y}")
                 time.sleep(2)
                 capture(label)
@@ -157,7 +160,7 @@ try:
                 if title=='Save':
                     shell('ls -la /data/app/el2/100/base/org.sadique.desktop/haps/entry/files/Documents')
                 if title=='Close' and tap_text('Discard'):time.sleep(1)
-            shell('uinput -T -c 456 666')
+            shell('uinput -T -c 312 666')
             time.sleep(1)
             capture('Launcher')
             if tap_text('PDF guide'):
@@ -166,7 +169,7 @@ try:
             shell('uname -a; cat /proc/1/comm; cat /proc/mounts | grep /dev/block/dm-; param get const.ohos.fullname')
             shell('uinput -T -c 1196 67')
             time.sleep(2)
-            shell('uinput -T -c 456 666')
+            shell('uinput -T -c 312 666')
             time.sleep(1)
             if tap_text('App Store'):
                 time.sleep(4)

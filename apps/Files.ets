@@ -18,7 +18,21 @@
   local(name: string): string {
     return this.ctx.filesDir+'/'+(this.folder ? this.folder+'/' : '')+name
   }
-  refresh(dir: string): void {
+  private previousFolders:string[]=[]
+  private nextFolders:string[]=[]
+  visitFolder(back:boolean):void {
+    const source=back?this.previousFolders:this.nextFolders
+    const other=back?this.nextFolders:this.previousFolders
+    while(source.length>0){
+      const dir=source.pop()!
+      if(!fs.accessSync(this.ctx.filesDir+'/'+dir))continue
+      other.push(this.folder)
+      this.refresh(dir,false)
+      return
+    }
+    if(back&&this.folder)this.refresh(this.folder.split('/').slice(0,-1).join('/'))
+  }
+  refresh(dir: string,record:boolean=true): void {
     this.query=''
     this.chosen=''
     this.editName=false
@@ -26,6 +40,11 @@
       const path=this.ctx.filesDir+'/'+dir
       const list=fs.listFileSync(path).filter((n:string)=>!n.startsWith('.')).sort()
       this.dirs=list.filter((name:string)=>fs.statSync(path+'/'+name).isDirectory())
+      if(record&&dir!==this.folder){
+        this.previousFolders.push(this.folder)
+        if(this.previousFolders.length>48)this.previousFolders.shift()
+        this.nextFolders=[]
+      }
       this.folder=dir
       this.files=this.reverse ? list.reverse() : list
       this.total=statvfs.getTotalSizeSync(this.ctx.filesDir)
@@ -197,10 +216,11 @@
         else{frameButtons(false,()=>{this.explorer=false},()=>{this.wide=!this.wide;this.controls=false},()=>{this.explorer=false;this.chosen='';this.refresh('');this.wide=false})}
       }.width('100%')
       Row({space:10}) {
-        glassKey('‹',()=>{this.refresh(this.folder.split('/').slice(0,-1).join('/'))})
+        glassKey('‹',()=>{this.visitFolder(true)})
+        glassKey('›',()=>{this.visitFolder(false)})
         Text('Home   /   '+this.folder.replace('.Trash','Trash')).layoutWeight(1).maxLines(1).fontColor(cyan)
         TextInput({placeholder:'Search this folder',text:this.query}).width('38%').height(38)
-          .backgroundColor(panel).placeholderColor('#B4BDE9').fontColor(ink).onChange((v:string)=>{this.query=v})
+          .backgroundColor('#44101B52').borderRadius(12).border({width:1,color:edge}).placeholderColor('#B4BDE9').fontColor(ink).onChange((v:string)=>{this.query=v})
       }.width('100%')
       Row({space:14}) {
         Scroll(){
@@ -230,9 +250,9 @@
                         Text(name).fontColor(ink).fontSize(14).maxLines(2).textAlign(TextAlign.Center)
                       }.layoutWeight(1).onClick(()=>{this.open(name)})
                     }
-                    Button('•••').width(40).height(32).padding(2).fontSize(12).backgroundColor(tile).fontColor(cyan)
+                    Button('•••').width(30).height(32).padding(2).fontSize(12).backgroundColor(Color.Transparent).fontColor(cyan)
                       .accessibilityText('Actions for '+name).onClick(()=>{this.choose(name)})
-                  }.width(this.rows?'100%':'33%').height(this.rows?50:103).padding(4)
+                  }.width(this.rows?'100%':'25%').height(this.rows?50:103).padding(4)
                 }
               },(name:string)=>this.folder+'/'+name)
             }.width('100%')

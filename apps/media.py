@@ -59,3 +59,12 @@ for name in ('clear','moon','partly','night','overcast','rain','snow','storm','m
     <linearGradient id="moon" x2="0" y2="1"><stop stop-color="#FFFDE1"/><stop offset="1" stop-color="#98C7FF"/></linearGradient>
     <linearGradient id="cloud" x2="0" y2="1"><stop stop-color="#FFFFFF"/><stop offset=".48" stop-color="#D4E6FF"/><stop offset="1" stop-color="#667DAC"/></linearGradient>
     </defs>'''+layers+'</svg>')
+
+# Dock documents and library shortcuts
+for name,top,bottom,shape in [
+ ('writer','54E7FF','2158F9','<path d="M29 32H79M29 47H79M29 62H79M29 77H62"/>'),
+ ('sheets','54EFC7','049457','<rect x="26" y="28" width="56" height="52" rx="4"/><path d="M26 45H82M26 62H82M46 28V80M64 28V80"/>'),
+ ('pictures','7AEDFF','782BF3','<circle cx="70" cy="33" r="8" fill="white"/><path fill="white" d="M17 78L45 40L66 65L76 53L93 78Z"/>'),
+ ('pdf','FF8298','CE073C','<path d="M42 82C31 94 18 84 30 74C41 64 81 52 85 66C90 82 58 60 49 34C42 12 66 18 57 43C52 58 45 75 42 82Z"/>'),
+ ('control','9FB6DB','3B4A7F','<path stroke-width="14" d="M54 19V29M54 79V89M19 54H29M79 54H89M29 29L36 36M72 72L79 79M29 79L36 72M72 36L79 29"/><circle cx="54" cy="54" r="24" stroke-width="13"/>')]:
+    (res/('dock_'+name+'.svg')).write_text(f'<svg xmlns="http://www.w3.org/2000/svg" width="108" height="108" viewBox="0 0 108 108"><defs><linearGradient id="g" x2="0.3" y2="1"><stop stop-color="#{top}"/><stop offset="1" stop-color="#{bottom}"/></linearGradient></defs><rect x="3" y="3" width="102" height="102" rx="26" fill="url(#g)" stroke="#C4DFFF" stroke-width="2"/><g stroke="white" stroke-linecap="round" stroke-linejoin="round" fill="none" stroke-width="5">{shape}</g></svg>')

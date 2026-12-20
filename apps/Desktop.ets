@@ -57,7 +57,7 @@ struct SadiqueDesktop {
   icon(src: Resource, text: string, action: () => void) {
     Button({type:ButtonType.Normal}) {
       Image(src).height(46).width(46).objectFit(ImageFit.Contain)
-    }.width(58).height(58).padding(5).backgroundColor('#162B6CA8').borderRadius(17)
+    }.width(58).height(58).padding(5).hoverEffect(HoverEffect.Highlight).backgroundColor('#162B6CA8').borderRadius(17)
     .accessibilityText(text).onClick(action)
   }
   @Builder
@@ -112,12 +112,16 @@ struct SadiqueDesktop {
         Row({space:14}) {
           this.icon($r('app.media.mark'),'Applications',()=>{if(this.hiddenPane)this.restorePane();else{this.controls=false;this.appsOpen=!this.appsOpen}})
           this.icon($r('app.media.folder'),'Files',()=>{if(this.hiddenPane)this.restorePane();else{this.explorer=!this.explorer;this.refresh(this.folder)}})
+          this.icon($r('app.media.dock_writer'),'Writer',()=>{if(this.hiddenPane)this.restorePane();else this.newDoc(false)})
+          this.icon($r('app.media.dock_sheets'),'Sheets',()=>{if(this.hiddenPane)this.restorePane();else this.newDoc(true)})
+          this.icon($r('app.media.dock_pdf'),'PDF guide',()=>{if(this.hiddenPane)this.restorePane();else this.guide()})
+          this.icon($r('app.media.dock_pictures'),'Pictures',()=>{if(this.hiddenPane)this.restorePane();else{this.explorer=true;this.appsOpen=false;this.refresh('Pictures')}})
           this.icon($r('app.media.browser'),'Browser',()=>{this.launch('browser')})
           this.icon($r('app.media.video'),'Video',()=>{this.launch('video')})
-          this.icon($r('app.media.switches'),'Control Center',()=>{this.appsOpen=false;this.controls=!this.controls;if(this.controls)this.wide=false;if(this.controls)this.updateControls()})
+          this.icon($r('app.media.dock_control'),'Control Center',()=>{this.appsOpen=false;this.controls=!this.controls;if(this.controls)this.wide=false;if(this.controls)this.updateControls()})
           Text(this.clock).fontSize(17).fontColor(ink).margin({right:10})
         }.padding(10).borderRadius(28).backgroundColor('#8D0A1547').backdropBlur(28)
-          .border({width:1,color:'#7C75C4FF'}).margin({bottom:14})
+          .border({width:1,color:'#7C75C4FF'}).shadow({radius:18,color:'#6831A7F7'}).margin({bottom:14})
         if(this.hiddenPane){
           Row(){glassKey('Restore   ·   '+(this.editor||this.photo&&this.pictureName||this.reading&&this.pdfName||'Player'),()=>{this.restorePane()},true)}.margin({bottom:110})
         }

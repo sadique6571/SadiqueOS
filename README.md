@@ -73,6 +73,9 @@ the native image build on success. Store-source.tar.gz alongside the ISO
 contains the modified GPL client and build scripts. The Store license is
 included in the source archive.
 
+- The weather widget requests current conditions and six upcoming hours for
+  Okara from [Open-Meteo](https://open-meteo.com/) every 30 minutes. Click
+  to refresh. It does not request device location.
 - Files works inside the Desktop sandbox. Use the system picker for import
   and export. The storage gauge measures the user data filesystem.
   Use the item menu to rename, copy, move or trash an item. Restore puts
@@ -81,7 +84,7 @@ included in the source archive.
   1 MiB maximum). Neither supports Office document formats or formulas.
 - The local PDF reader uses bundled PDF.js with a 12 MiB file limit.
   Open PDF guide from the application menu for an offline example.
-- Control Center reads network and media volume status. Sound, Wi-Fi and
+- Control Center shows network status and a media volume slider. Sound, Wi-Fi and
   Bluetooth configuration open system settings. Brightness and stay-awake
   apply to the current window.
 - Files and the document viewers use in-app panels. Browser and Video are
