@@ -40,6 +40,9 @@ class Safety(unittest.TestCase):
         self.assertFalse(swaps(opts[0]))
         parts.append(part(4,SWAP,'swap'))
         self.assertEqual(swaps(opts[0]),['/dev/vda4'])
+        parts[3]['mountpoints']=['[SWAP]']
+        self.assertFalse(plans(candidate,True))
+        parts[3]['mountpoints']=[None]
         parts[0]['mountpoints']=['/boot/efi']
         self.assertFalse(plans(candidate,True))
     def test_manual_size_and_type(self):

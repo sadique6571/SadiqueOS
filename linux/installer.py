@@ -146,14 +146,14 @@ def editor(_):
         ok=subprocess.run(['sudo','-n','/usr/local/sbin/sadique-deploy'],input=b'"partition"').returncode==0
         GLib.idle_add(done_editor,ok)
     threading.Thread(target=run,daemon=True).start()
-def finish(ok):
+def finish(ok,reason=''):
     global busy
     busy=False
     body.set_sensitive(True)
     progress.set_text('Complete' if ok else 'Stopped')
     if ok:progress.set_fraction(1)
     status.set_text('Installation complete. Shut down and remove the live USB before booting.' if ok else
-                    'Installation failed. Do not boot the target. Inspect /var/log/sadique-install.log.')
+                    'Installation failed. '+reason+' Do not boot the target. Inspect /var/log/sadique-install.log.')
     start.set_sensitive(False)
     for widget in (select,size,swap,fmt,check,edit,password,repeat):widget.set_sensitive(False)
 def install(_):
@@ -187,17 +187,19 @@ def install(_):
         progress.set_text(f'{n} / 6     {caption}')
         return False
     def worker():
+        reason=''
         try:
             with subprocess.Popen(['sudo','-n','/usr/local/sbin/sadique-deploy'],stdin=subprocess.PIPE,stdout=subprocess.PIPE) as proc:
                 proc.stdin.write(request)
                 proc.stdin.close()
                 for line in proc.stdout:
+                    if line.startswith(b'FAIL '):reason=line[5:].decode().strip()
                     if line.startswith(b'STAGE '):
                         _,n,caption=line.decode().strip().split(' ',2)
                         GLib.idle_add(update,int(n),caption)
                 ok=proc.wait()==0
         except OSError:ok=False
-        GLib.idle_add(finish,ok)
+        GLib.idle_add(finish,ok,reason)
     threading.Thread(target=worker,daemon=True).start()
 select.connect('changed',choose)
 for w in (password,repeat,check,size,swap):w.connect('changed',validate)

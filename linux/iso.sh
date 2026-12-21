@@ -32,15 +32,15 @@ fi
 set menu_color_normal=white/black
 set menu_color_highlight=light-cyan/blue
 menuentry "SadiqueOS   |   Live Desktop" {
- linux /casper/vmlinuz boot=casper noswap systemd.gpt_auto=no username=sadique hostname=sadiqueos noprompt ignore_uuid quiet splash loglevel=3 systemd.show_status=false ---
+ linux /casper/vmlinuz boot=casper noswap systemd.gpt_auto=no systemd.swap=no username=sadique hostname=sadiqueos noprompt ignore_uuid quiet splash loglevel=3 systemd.show_status=false ---
  initrd /casper/initrd
 }
 menuentry "Install SadiqueOS" --hotkey=i {
- linux /casper/vmlinuz boot=casper noswap systemd.gpt_auto=no username=sadique hostname=sadiqueos noprompt ignore_uuid quiet splash sadique.install=1 ---
+ linux /casper/vmlinuz boot=casper noswap systemd.gpt_auto=no systemd.swap=no username=sadique hostname=sadiqueos noprompt ignore_uuid quiet splash sadique.install=1 ---
  initrd /casper/initrd
 }
 menuentry "SadiqueOS   |   Basic graphics" {
- linux /casper/vmlinuz boot=casper noswap systemd.gpt_auto=no username=sadique hostname=sadiqueos noprompt ignore_uuid nomodeset ---
+ linux /casper/vmlinuz boot=casper noswap systemd.gpt_auto=no systemd.swap=no username=sadique hostname=sadiqueos noprompt ignore_uuid nomodeset ---
  initrd /casper/initrd
 }
 menuentry "Restart" { reboot }

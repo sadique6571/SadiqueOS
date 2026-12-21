@@ -111,7 +111,7 @@ try:
         record(1)
         if dual:
             result=ocr('chosen')
-            if 'dual boot' not in result and 'linux root' not in result and 'vda3' not in result:raise RuntimeError('No Windows plan: '+result[:450])
+            if 'no eligible' in result or ('dual boot' not in result and 'linux root' not in result and 'vda3' not in result):raise RuntimeError('No Windows plan: '+result[:450])
             key('shift','tab')
             key('end')
             key('tab')

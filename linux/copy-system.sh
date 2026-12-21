@@ -157,7 +157,7 @@ menuentry 'Windows Boot Manager' --hotkey=w {
 EOF
 fi
 mkdir -p "$target/etc/default/grub.d"
-printf 'GRUB_TIMEOUT_STYLE=menu\nGRUB_TIMEOUT=5\nGRUB_CMDLINE_LINUX_DEFAULT="quiet splash"\nGRUB_DISABLE_OS_PROBER=true\nGRUB_BACKGROUND=/usr/local/share/sadique/wall.jpg\n' > "$target/etc/default/grub.d/sadique.cfg"
+printf 'GRUB_TIMEOUT_STYLE=menu\nGRUB_TIMEOUT=5\nGRUB_CMDLINE_LINUX_DEFAULT="quiet splash systemd.gpt_auto=no"\nGRUB_DISABLE_OS_PROBER=true\nGRUB_BACKGROUND=/usr/local/share/sadique/wall.jpg\n' > "$target/etc/default/grub.d/sadique.cfg"
 echo 'STAGE 6 Verifying boot entries and saving changes'
 chroot "$target" update-grub
 if [[ $dual == 1 ]]; then

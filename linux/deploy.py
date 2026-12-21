@@ -30,6 +30,7 @@ def deploy():
                 proc.stdin.close()
                 for line in proc.stdout:
                     log.write(line)
+                    if line.startswith('Installer failed at line '):print('FAIL '+line.strip(),flush=True)
                     if line.startswith('STAGE '):
                         log.flush()
                         print(line.strip(),flush=True)

@@ -50,6 +50,12 @@ mkdir -p /var/crash /etc/xdg/autostart /etc/systemd/network
 chmod 1777 /var/crash
 # Skip only live hooks for optional services absent in this image.
 hooks=/usr/share/initramfs-tools/scripts/casper-bottom
+# Only installed sessions may activate an explicitly chosen swap area.
+# Keep the live source disk idle for the partitioner and installer.
+for swap_hook in "$hooks"/*swap*; do
+    if [ -f "$swap_hook" ]; then mv "$swap_hook" /var/tmp/; fi
+done
+grep -nE 'swap(on|off)|[[:space:]]swap[[:space:]]' "$hooks"/* || :
 for pair in 31disable_update_notifier:update-notifier-common 53disable_unattended_upgrades:unattended-upgrades 52gnome_initial_setup:gnome-initial-setup 59disable_mozc_autosetup:mozc-server; do
     if ! dpkg-query -W "${pair#*:}" >/dev/null 2>&1; then
         mv "$hooks/${pair%:*}" "/var/tmp/${pair%:*}.unused"
