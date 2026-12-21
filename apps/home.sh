@@ -6,8 +6,10 @@ home_focused() {
     desktop=
     focus=
     locked=
+    present=
     while read -r name display pid id type mode flags z rest; do
         case "$name" in
+            desktop[0-9]*) present=yes ;;
             SCBDesktop*) desktop=$id ;;
             SCBScreenLock*) [ "$z" = -1 ] || locked=yes ;;
             Focus) [ "$display" != window: ] || focus=$pid ;;
@@ -16,19 +18,21 @@ home_focused() {
 $(hidumper -s WindowManagerService -a "-a")
 WINDOWS
     # Prepare Home once under the real Keyguard. Never dismiss or draw over it.
-    if [ -n "$desktop" ] && [ -n "$locked" ] && [ "$prepared" = no ]; then
-        prepared=yes
-        aa start -a EntryAbility -b org.sadique.desktop
+    if [ -n "$desktop" ] && [ -n "$locked" ] && [ -z "$present" ] && [ "$prepared" -lt 6 ]; then
+        prepared=$((prepared+1))
+        result=$(aa start -a EntryAbility -b org.sadique.desktop 2>&1)
+        hilog -t SadiqueHome -i "Prepare $prepared $result"
         return 1
     fi
     [ -n "$desktop" ] && [ "$focus" = "$desktop" ] && [ -z "$locked" ]
 }
 
-prepared=no
+polls=0
+prepared=0
 attempts=0
 while :; do
     if ! home_focused; then
-        sleep 1
+        if [ -n "$locked" ] && [ "$prepared" -ge 6 ] && [ "$polls" -lt 60 ]; then polls=$((polls+1)); sleep 0.15; else sleep 1; fi
         attempts=0
         continue
     fi
