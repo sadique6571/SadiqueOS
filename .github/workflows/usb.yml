@@ -1,0 +1,27 @@
+name: Windows USB writer
+on:
+  push:
+    paths: ['usb/**', '.github/workflows/usb.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - shell: powershell
+        run: |
+          $compiler = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
+          & $compiler /nologo /target:winexe /platform:x64 /win32manifest:usb/usb.manifest /r:System.Management.dll /r:System.Windows.Forms.dll /r:System.Drawing.dll /out:SadiqueUSB.exe usb/Writer.cs
+          if ($LASTEXITCODE) { exit 1 }
+          $test = Start-Process .\SadiqueUSB.exe -ArgumentList '--test' -Wait -PassThru
+          if ($test.ExitCode -ne 0) { throw "USB writer tests failed" }
+          Get-FileHash SadiqueUSB.exe
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SadiqueUSB-Windows-x64
+          path: SadiqueUSB.exe
+          retention-days: 14
