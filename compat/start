@@ -1,0 +1,10 @@
+#!/bin/bash
+set -eu
+udevadm settle --timeout=12 || true
+install -d -o sadique -g sadique -m700 /run/sadique
+export XDG_RUNTIME_DIR=/run/sadique XDG_SESSION_TYPE=x11 HOME=/home/sadique
+export XAUTHORITY=$HOME/.Xauthority
+touch "$XAUTHORITY"
+chown sadique:sadique "$XAUTHORITY"
+if grep -qw nomodeset /proc/cmdline; then export LIBGL_ALWAYS_SOFTWARE=1; fi
+exec xinit /usr/bin/setpriv --reuid=sadique --regid=sadique --init-groups /usr/bin/dbus-run-session /usr/local/bin/compat-session -- /usr/lib/xorg/Xorg :0 vt1 -keeptty -nolisten tcp -noreset

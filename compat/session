@@ -1,0 +1,6 @@
+#!/bin/bash
+set -eu
+xset s off -dpms || true
+openbox &
+pulseaudio --start || true
+exec /usr/local/bin/compat-panel
