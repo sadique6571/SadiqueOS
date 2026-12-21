@@ -1,8 +1,12 @@
 #!/bin/sh
 export XDG_CURRENT_DESKTOP=SadiqueOS
 export GTK_THEME=Adwaita:dark
+out=$(xrandr --query | awk '$2=="connected"{print $1;exit}')
+if [ -n "$out" ]; then
+    xrandr --output "$out" --mode 1920x1080 || xrandr --output "$out" --auto
+fi
 feh --bg-fill /usr/local/share/sadique/wall.jpg
 mkdir -p "$HOME"/Documents "$HOME"/Downloads "$HOME"/Music "$HOME"/Pictures "$HOME"/Videos
+mkdir -p "$HOME"/Projects "$HOME"/.local/share/Trash/files
 openbox &
 exec /usr/local/bin/sadique-shell
-

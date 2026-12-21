@@ -15,7 +15,7 @@ set timeout=4
 insmod all_video
 insmod gfxterm
 insmod jpeg
-set gfxmode=1280x720,1024x768,auto
+set gfxmode=1920x1080,1280x720,1024x768,auto
 if loadfont unicode; then
   terminal_output gfxterm
   background_image /boot/grub/wall.jpg

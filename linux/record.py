@@ -28,12 +28,12 @@ def mouse(down):
     events(dict(type='btn',data=dict(button='left',down=down)))
 def close():
     cmd('send-key',keys=[dict(type='qcode',data=k) for k in ['alt','f4']])
-fps=6
-encoder=subprocess.Popen(['ffmpeg','-loglevel','error','-y','-f','rawvideo','-pix_fmt','rgb24','-s','1280x800','-r',str(fps),'-i','-','-an','-c:v','libx264','-preset','ultrafast','-threads','2','-crf','18','-pix_fmt','yuv420p','-movflags','+faststart','SadiqueOS-QEMU.mp4'],stdin=subprocess.PIPE)
-shots={55:'start',65:'early',77:'middle',160:'desktop',174:'files',190:'settings',206:'menu'}
-actions={176:close,192:close}
-for at,delta in [(162,-250),(178,255),(194,-322)]:
-    actions[at]=lambda dx=delta:move(.5+dx/w,1-54/h)
+fps=4
+encoder=subprocess.Popen(['ffmpeg','-loglevel','error','-y','-f','rawvideo','-pix_fmt','rgb24','-s','1920x1080','-r',str(fps),'-i','-','-an','-c:v','libx264','-preset','ultrafast','-threads','2','-crf','18','-pix_fmt','yuv420p','-movflags','+faststart','SadiqueOS-QEMU.mp4'],stdin=subprocess.PIPE)
+shots={55:'start',65:'early',77:'middle',160:'desktop',174:'files',190:'control',206:'menu'}
+actions={192:close}
+for at,delta in [(162,-373),(178,465),(194,-480)]:
+    actions[at]=lambda dx=delta:move(.5+dx/w,1-80/h)
     actions[at+1]=lambda:mouse(True)
     actions[at+2]=lambda:mouse(False)
     actions[at+3]=lambda:move(.68,.64)
@@ -50,7 +50,7 @@ try:
             w,h=im.size
             if t in shots:
                 im.save(shots[t]+'.png')
-            frame=ImageOps.pad(im,(1280,800)) if im.size!=(1280,800) else im
+            frame=ImageOps.pad(im,(1920,1080)) if im.size!=(1920,1080) else im
             data=frame.tobytes()
         encoder.stdin.write(data)
 finally:
