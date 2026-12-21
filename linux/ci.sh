@@ -53,7 +53,7 @@ update-initramfs -u -k all
 cd /tmp/test
 python3 -m py_compile /usr/local/bin/sadique-office /usr/local/bin/sadique-video /usr/local/bin/sadique-shell /usr/local/bin/sadique-files
 GDK_BACKEND=x11 GDK_GL=disable xvfb-run -a python3 test_editor.py
-for app in writer sheets video files; do
+for app in shell writer sheets video files; do
     GDK_BACKEND=x11 GDK_GL=disable xvfb-run -a -s '-screen 0 1920x1080x24' python3 app_test.py "$app"
 done
 apt-get purge -y xvfb

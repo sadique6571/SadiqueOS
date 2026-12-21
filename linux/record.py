@@ -58,3 +58,11 @@ finally:
     assert encoder.wait()==0
     cmd('quit')
 print('Recorded seconds',round(time.monotonic()-start,1))
+with Image.open('desktop.png') as shot:
+    assert shot.size==(1920,1080),shot.size
+    r,g,b=shot.convert('RGB').getpixel((200,380))
+    assert b>r and b>35,'Desktop wallpaper did not load'
+with Image.open('menu.png') as menu, Image.open('desktop.png') as desktop:
+    from PIL import ImageChops
+    change=ImageChops.difference(menu.convert('RGB'),desktop.convert('RGB')).crop((650,380,1250,850)).convert('L')
+    assert sum(change.histogram()[25:])>10000,'Launcher did not open'

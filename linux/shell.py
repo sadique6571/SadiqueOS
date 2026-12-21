@@ -27,9 +27,9 @@ window {{font-family:Lato; font-size:{px(16)}px;}}
 #dock label {{font-size:{px(14)}px;}}
 #launcher {{border:1px solid #5876aa; background:linear-gradient(130deg,#27215b,#101930);}}
 #launcher entry {{background:#111b40;color:white;border:1px solid #535f96;border-radius:14px;padding:9px;}}
-#app {{background:#ffffff08; border:1px solid #ffffff0a; padding:12px;}}
+#app {{background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.04); padding:12px;}}
 #app:hover {{background:#454598;}}
-#panel button {{background:rgba(35,50,100,.48);}}
+#panel button {{background:rgba(35,50,100,0.48);}}
 #panel scale trough {{min-height:10px;background:#34487a;}}
 #panel scale slider {{background:white;min-width:18px;min-height:18px;}}
 #panel scale highlight {{min-height:10px;}}

@@ -5,6 +5,10 @@ Gtk.main=lambda:None
 mode=sys.argv[1]
 app='office' if mode in ('writer','sheets') else mode
 data=runpy.run_path('/usr/local/bin/sadique-'+app)
+if mode=='shell':
+    data['menu']()
+    data['win']=data['menu'].__globals__['launcher']
+    assert data['win'].get_visible()
 if mode=='writer':
     data['buf'].set_text('SadiqueOS\nField notes')
     data['export']('/tmp/test/check.docx')
