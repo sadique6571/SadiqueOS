@@ -25,7 +25,7 @@ win=Gtk.Window(title='Sadique '+kind)
 bounds=Gdk.Display.get_default().get_monitor(0).get_geometry()
 win.set_default_size(min(1540,bounds.width-80),min(812,bounds.height-175))
 ui.round_edges(win)
-ui.place(win,.91,.82,.43)
+ui.place(win,.91,.79 if sheet else .82,.415 if sheet else .43)
 header=Gtk.HeaderBar(title='Sadique '+kind,show_close_button=True)
 header.set_decoration_layout(':minimize,maximize,close')
 win.set_titlebar(header)
@@ -134,8 +134,8 @@ if not sheet:
     import math
     images={}
     styles={
-        'Title':buf.create_tag('Title',weight=Pango.Weight.BOLD,scale=2.22,family='Liberation Serif',justification=Gtk.Justification.CENTER),
-        'Subtitle':buf.create_tag('Subtitle',style=Pango.Style.ITALIC,scale=1.14,justification=Gtk.Justification.CENTER),
+        'Title':buf.create_tag('Title',weight=Pango.Weight.BOLD,scale=2.84,family='Liberation Serif',pixels_below_lines=10,justification=Gtk.Justification.CENTER),
+        'Subtitle':buf.create_tag('Subtitle',style=Pango.Style.ITALIC,scale=1.21,pixels_below_lines=15,justification=Gtk.Justification.CENTER),
         'Heading 1':buf.create_tag('Heading 1',weight=Pango.Weight.BOLD,scale=1.45)}
     def format_paragraph(name):
         it=buf.get_iter_at_mark(buf.get_insert())
@@ -184,13 +184,58 @@ if not sheet:
         b.add(ui.symbol(icon,19))
         b.connect('clicked',lambda _,x=op:text.emit(x+'-clipboard'))
         ribbon.pack_end(b,False,False,0)
+    fonts=['Lato','Liberation Serif','Liberation Sans','Liberation Mono','DejaVu Sans']
+    sizes=[10,11,12,14,16,18,20,24,28,32,40]
+    family_tags={family:buf.create_tag('font-'+family,family=family) for family in fonts}
+    size_tags={pt:buf.create_tag('pt-'+str(pt),size_points=float(pt)) for pt in sizes}
+    formats=Gtk.Box(spacing=10)
+    area.add(formats)
+    area.reorder_child(formats,1)
+    def apply_choice(widget,lookup):
+        selected=buf.get_selection_bounds()
+        if not selected:
+            status.set_text('Select text before changing its font.')
+            return
+        for tag in lookup.values():buf.remove_tag(tag,*selected)
+        buf.apply_tag(list(lookup.values())[widget.get_active()],*selected)
+        changed()
+    for lookup,initial in [(family_tags,0),(size_tags,3)]:
+        combo=Gtk.ComboBoxText()
+        for val in lookup:combo.append_text(str(val))
+        combo.set_active(initial)
+        combo.connect('changed',apply_choice,lookup)
+        formats.add(combo)
+    def align(_,code):
+        a=buf.get_iter_at_mark(buf.get_insert())
+        a.set_line_offset(0)
+        end=a.copy()
+        end.forward_to_line_end()
+        for tag in justification.values():buf.remove_tag(tag,a,end)
+        buf.apply_tag(justification[code],a,end)
+        changed()
+    justification={}
+    for i,code in enumerate(['left','center','right','fill']):
+        justification[i]=buf.create_tag('align-'+code,justification=getattr(Gtk.Justification,code.upper()))
+        tool=Gtk.Button(tooltip_text=code.title())
+        tool.add(ui.symbol('format-justify-'+code,20))
+        tool.connect('clicked',align,i)
+        formats.add(tool)
+    count=Gtk.Label(name='tag')
+    formats.pack_end(count,False,False,0)
+    def text_stats(*_):
+        count.set_text(f'{buf.get_char_count():,} characters')
+    buf.connect('changed',text_stats)
+    text_stats()
     def export(path):
+        from docx.shared import Pt
         doc=Document()
         for i in range(buf.get_line_count()):
             a=buf.get_iter_at_line(i)
             p=doc.add_paragraph()
             for sty,tag in styles.items():
                 if a.has_tag(tag):p.style=sty
+            for i_align,tag in justification.items():
+                if a.has_tag(tag):p.alignment=i_align
             while not a.ends_line() and not a.is_end():
                 image=a.get_pixbuf()
                 if image:
@@ -203,6 +248,10 @@ if not sheet:
                     if b.toggles_tag(None) or b.get_pixbuf():break
                 run=p.add_run(buf.get_text(a,b,True))
                 for key,tag in tags.items():setattr(run,key,a.has_tag(tag))
+                for font,tag in family_tags.items():
+                    if a.has_tag(tag):run.font.name=font
+                for pt,tag in size_tags.items():
+                    if a.has_tag(tag):run.font.size=Pt(pt)
                 a=b
         doc.save(path)
     def read(path):
@@ -214,6 +263,9 @@ if not sheet:
             for r in p.runs:
                 flags=[t for k,t in tags.items() if getattr(r,k)]
                 if p.style and p.style.name in styles:flags.append(styles[p.style.name])
+                if r.font.name in family_tags:flags.append(family_tags[r.font.name])
+                if r.font.size and r.font.size.pt in size_tags:flags.append(size_tags[r.font.size.pt])
+                if p.alignment is not None and int(p.alignment) in justification:flags.append(justification[int(p.alignment)])
                 buf.insert_with_tags(buf.get_end_iter(),r.text,*flags)
                 for node in r._r.xpath('.//a:blip'):
                     rel=node.get(qn('r:embed'))
@@ -242,6 +294,31 @@ else:
     area.add(ribbon)
     area.reorder_child(ribbon,0)
     # Keep the plot and the saved Excel chart linked to the same range.
+    formatbar=Gtk.Box(spacing=6)
+    area.add(formatbar)
+    area.reorder_child(formatbar,1)
+    def change_format(_,attr):
+        from copy import copy
+        cell=cells.cell(*selected)
+        font=copy(cell.font)
+        setattr(font,attr,not bool(getattr(font,attr)))
+        cell.font=font
+        grid.queue_draw()
+        changed()
+    for text,attr in [('Bold','bold'),('Italic','italic')]:
+        tool=Gtk.Button(label=text)
+        tool.connect('clicked',change_format,attr)
+        formatbar.add(tool)
+    def number(_,style):
+        cells.cell(*selected).number_format=style
+        refresh()
+        changed()
+    for text,style in [('General','General'),('Thousands','#,##0'),('Decimal','0.00'),('Percent','0%')]:
+        tool=Gtk.Button(label=text)
+        tool.connect('clicked',number,style)
+        formatbar.add(tool)
+    legend=Gtk.Label(label='Format cells',name='tag')
+    formatbar.pack_end(legend,False,False,0)
     graph_area=Gtk.DrawingArea()
     graph_area.set_no_show_all(True)
     graph_area.set_size_request(round(bounds.width*.415),200)
@@ -367,11 +444,16 @@ else:
         values=[c.value for row in cells[m[2]+':'+m[3]] for c in row if isinstance(c.value,(int,float))]
         return str(dict(SUM=sum,AVERAGE=statistics.mean,MIN=min,MAX=max,COUNT=len)[m[1]](values)) if values else '0'
     formulas=set()
+    def formatted(cell):
+        text=display(cell.value)
+        try:value=float(text)
+        except (ValueError,TypeError):return text
+        return {'#,##0':f'{value:,.0f}','0.00':f'{value:.2f}','0%':f'{value:.0%}'}.get(cell.number_format,text)
     def refresh():
         formulas.clear()
         for r in range(1,101):
             formulas.update((r,c) for c in range(1,17) if cells.cell(r,c).data_type=='f')
-            row=[str(r)]+[display(cells.cell(r,c).value) for c in range(1,17)]
+            row=[str(r)]+[formatted(cells.cell(r,c)) for c in range(1,17)]
             if len(model)<r:model.append(row)
             else:model[r-1]=row
     def edit(r,c,v):
@@ -382,7 +464,7 @@ else:
         formulas.discard((r,c))
         if cell.data_type=='f':formulas.add((r,c))
         for row,col in formulas | {(r,c)}:
-            model[row-1][col]=display(cells.cell(row,col).value)
+            model[row-1][col]=formatted(cells.cell(row,col))
         changed()
         graph_area.queue_draw()
         field.set_text(v)
@@ -397,7 +479,9 @@ else:
             header=n==0 and bool(rows[it][idx]) and idx!=0
             cell.set_property('cell-background','#24217b' if header else '#eaeaf9' if n%2==0 or not idx else 'white')
             cell.set_property('foreground','white' if header else '#172149')
-            cell.set_property('weight',700 if header else 400)
+            font=cells.cell(n+1,idx).font if idx else None
+            cell.set_property('weight',700 if header or font and font.bold else 400)
+            cell.set_property('style',Pango.Style.ITALIC if font and font.italic else Pango.Style.NORMAL)
         col.set_cell_data_func(renderer,paint,c)
         grid.append_column(col)
     def cursor(_):

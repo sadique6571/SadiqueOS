@@ -19,7 +19,23 @@ win.set_titlebar(head)
 area=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=10,border_width=14)
 win.add(area)
 body=Gtk.Box(spacing=12)
-area.pack_start(body,True,True,0)
+overlay=Gtk.Overlay()
+overlay.add(body)
+area.pack_start(overlay,True,True,0)
+footer=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=4)
+area.add(footer)
+caption=Gtk.Box(name='transport',spacing=12,margin=22,halign=Gtk.Align.START,valign=Gtk.Align.START)
+back=Gtk.Button(tooltip_text='Exit full screen')
+back.add(ui.symbol('go-previous',25))
+back.connect('clicked',lambda _:fullscreen())
+caption.add(back)
+caption.add(ui.icon('logo',32))
+movie=Gtk.Label(xalign=0,ellipsize=3,max_width_chars=42)
+caption.add(movie)
+caption.show_all()
+caption.set_no_show_all(True)
+caption.hide()
+overlay.add_overlay(caption)
 stack=Gtk.Stack()
 body.pack_start(stack,True,True,0)
 brand=Gtk.Box(spacing=30,valign=Gtk.Align.CENTER,border_width=20)
@@ -47,7 +63,7 @@ playlist.add(Gtk.Label(label='Up Next',name='heading',xalign=0))
 playlist.pack_start(side,True,True,0)
 body.add(playlist)
 timeline=Gtk.Box(spacing=12)
-area.add(timeline)
+footer.add(timeline)
 elapsed=Gtk.Label(label='00:00')
 total=Gtk.Label(label='00:00')
 seek=Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL,0,100,1)
@@ -56,7 +72,7 @@ timeline.add(elapsed)
 timeline.pack_start(seek,True,True,0)
 timeline.add(total)
 controls=Gtk.Box(spacing=7,name='transport')
-area.add(controls)
+footer.add(controls)
 tmp=tempfile.TemporaryDirectory()
 ipc=tmp.name+'/mpv'
 player=None
@@ -184,6 +200,7 @@ def play(i):
     path=Path(tracks[i]).resolve()
     queue.select_row(queue.get_row_at_index(i))
     title.set_text(path.stem)
+    movie.set_text(path.stem)
     details.set_text(f'Now playing    ·    {i+1} / {len(tracks)}')
     head.set_subtitle(path.name[:65])
     stack.set_visible_child_name('play')
@@ -215,12 +232,47 @@ def choose():
     for p in paths:Gtk.RecentManager.get_default().add_item(Path(p).resolve().as_uri())
     if paths:enqueue(paths)
 
+restore=None
 def fullscreen():
-    global full
+    global full,restore
     full=not full
     playlist.set_visible(not full)
-    if full:win.fullscreen()
-    else:win.unfullscreen()
+    if full:
+        restore=(*win.get_position(),*win.get_size())
+        area.remove(footer)
+        overlay.add_overlay(footer)
+        footer.set_margin_start(28)
+        footer.set_margin_end(28)
+        footer.set_margin_bottom(28)
+        footer.set_valign(Gtk.Align.END)
+        footer.set_name('transport')
+        footer.set_orientation(Gtk.Orientation.HORIZONTAL)
+        footer.set_child_packing(timeline,True,True,0,Gtk.PackType.START)
+        compact=bounds.width<1400
+        for btn in extra:btn.hide()
+        controls.set_name('compact')
+        volume.set_size_request(94 if compact else 200,-1)
+        win.fullscreen()
+        if not Gdk.Screen.get_default().supports_net_wm_hint(Gdk.Atom.intern('_NET_WM_STATE_FULLSCREEN',False)):
+            win.move(0,0)
+            win.resize(bounds.width,bounds.height)
+    else:
+        win.unfullscreen()
+        overlay.remove(footer)
+        footer.set_name('bottom')
+        footer.set_margin_start(0)
+        footer.set_margin_end(0)
+        footer.set_margin_bottom(0)
+        footer.set_valign(Gtk.Align.FILL)
+        footer.set_orientation(Gtk.Orientation.VERTICAL)
+        footer.set_child_packing(timeline,False,True,0,Gtk.PackType.START)
+        area.add(footer)
+        for btn in extra:btn.show()
+        controls.set_name('transport')
+        volume.set_size_request(90,-1)
+        if restore:
+            win.resize(*restore[2:])
+            win.move(*restore[:2])
     area.set_border_width(0 if full else 14)
     reveal()
 
@@ -265,17 +317,17 @@ def toggle():
     if player:send('cycle','pause')
     elif tracks:play(index)
     else:choose()
-add('Open',choose,'folder-open')
+extra=[add('Open',choose,'folder-open')]
 shuffle=add('Shuffle',icon='media-playlist-shuffle')
 add('Previous',lambda:skip(-1),'media-skip-backward')
-add('−10s',lambda:send('seek',-10))
+extra.append(add('−10s',lambda:send('seek',-10)))
 pause=add('Play',toggle,'media-playback-start')
 pause.set_name('play')
 transport(False)
-add('+10s',lambda:send('seek',10))
+extra.append(add('+10s',lambda:send('seek',10)))
 add('Next',lambda:skip(1),'media-skip-forward')
 repeat=add('Repeat queue',icon='media-playlist-repeat')
-add('Stop',stop,'media-playback-stop')
+extra.extend([shuffle,repeat,add('Stop',stop,'media-playback-stop')])
 volume=Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL,0,100,1)
 volume.set_value(75)
 volume.set_draw_value(False)
@@ -290,15 +342,15 @@ add('Full screen',fullscreen,'view-fullscreen')
 timer=None
 def reveal(*_):
     global timer
-    controls.show()
-    timeline.show()
+    caption.set_visible(full)
+    footer.show()
     if timer:GLib.source_remove(timer)
     def hide():
         global timer
         timer=None
-        if full and player and stack.get_visible_child_name()=='play':
-            controls.hide()
-            timeline.hide()
+        if full and player and stack.get_visible_child_name()=='play' and pause.get_tooltip_text()=='Pause':
+            caption.hide()
+            footer.hide()
         return False
     timer=GLib.timeout_add(3200,hide) if full else None
     return False

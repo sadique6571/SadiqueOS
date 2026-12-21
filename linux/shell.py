@@ -29,11 +29,11 @@ fixed.put(background,0,0)
 brand=Gtk.Box(spacing=px(6))
 brand.add(ui.icon('logo',px(48)))
 brand.add(Gtk.Label(label='SadiqueOS',name='brand'))
-fixed.put(brand,px(29),px(23))
+fixed.put(brand,px(27),px(25))
 clock=Gtk.Label(name='time')
 today=Gtk.Label(name='date')
-fixed.put(clock,px(34),px(84))
-fixed.put(today,px(38),px(164))
+fixed.put(clock,px(34),px(87))
+fixed.put(today,px(38),px(163))
 def tick():
     now=datetime.datetime.now(zone)
     clock.set_text(now.strftime('%I:%M %p'))
@@ -44,9 +44,9 @@ tick()
 style=Gtk.CssProvider()
 style.load_from_data(f"""
 #desktop {{background:#020528;border:0;}}
-#brand {{font-size:{px(24)}px;}}
+#brand {{font-size:{px(30)}px;}}
 #time {{font-family:Lato;font-weight:300;font-size:{px(65)}px;}}
-#date {{font-size:{px(19)}px;}}
+#date {{font-size:{px(23)}px;}}
 #dock {{border-radius:{px(22)}px;}}
 #dock button {{padding:{px(4)}px;border-radius:{px(12)}px;}}
 #launcher, #panel {{background:linear-gradient(135deg,#112755,#071131,#141747);}}
@@ -67,7 +67,7 @@ dock=Gtk.Window(name="dock",decorated=False,resizable=False)
 dock.set_type_hint(Gdk.WindowTypeHint.DOCK)
 dock.set_keep_above(True)
 dock.stick()
-row=Gtk.Box(spacing=px(13),border_width=px(7))
+row=Gtk.Box(spacing=px(13),border_width=px(6))
 dock.add(row)
 def launch(*args):
     subprocess.Popen(args)
@@ -93,7 +93,7 @@ def settings():
 def dismiss_when_unfocused(w):
     # Some X servers send a transient FocusOut while mapping the search field.
     def armed():
-        if w.get_visible() and w.is_active():
+        if w.get_visible():
             def leave(*_):
                 def after_focus_change():
                     if w.get_visible() and not w.is_active():w.destroy()
@@ -101,6 +101,14 @@ def dismiss_when_unfocused(w):
                 GLib.timeout_add(90,after_focus_change)
                 return False
             w.connect('focus-out-event',leave)
+            def other_window():
+                if not w.get_visible():return False
+                active=Gdk.Screen.get_default().get_active_window()
+                if active and active!=w.get_window() and not w.is_active():
+                    w.destroy()
+                    return False
+                return True
+            GLib.timeout_add(280,other_window)
         return False
     GLib.timeout_add(360,armed)
 launcher=None
@@ -126,7 +134,7 @@ def menu():
     body.add(head)
     search=Gtk.SearchEntry(placeholder_text='Search apps and folders')
     head.pack_start(search,True,True,0)
-    body.set_size_request(px(500),px(478))
+    body.set_size_request(px(526),min(px(530),rect.height-px(175)))
     search.connect('stop-search',lambda *_:w.destroy())
     shortcuts=[apps[i] for i in (1,2,3,4,7,5)]+[
         ('dock_sheets','Sheets',lambda:launch('sadique-office','sheets')),
@@ -192,7 +200,7 @@ def menu():
     power=Gtk.Button(label='Power')
     power.connect('clicked',lambda _:run(lambda:launch('sadique-center','Power')))
     bottom.add(power)
-    w.connect('size-allocate',lambda win,a:win.move((rect.width-a.width)//2,max(0,rect.height-px(125)-a.height)))
+    w.connect('size-allocate',lambda win,a:win.move((rect.width-a.width)//2,max(0,rect.height-px(130)-a.height)))
     w.show_all()
     w.present()
     search.grab_focus()
@@ -311,7 +319,7 @@ def control(_):
     w.connect('destroy',lambda *_:globals().update(controls=None))
     w.set_name('panel')
     w.set_position(Gtk.WindowPosition.NONE)
-    w.set_default_size(px(379),px(515))
+    w.set_default_size(px(379),px(519))
     w.connect('size-allocate',lambda obj,a:obj.move(rect.width-a.width-px(14),px(61)))
     b.set_border_width(px(14))
     b.set_spacing(px(16))
@@ -437,8 +445,9 @@ def control(_):
     make_slider('light','sunlight',brightness)
     make_slider('audio','volume',audio)
     w.show_all()
+    w.present()
     return w
-row.add(Gtk.Separator(orientation=Gtk.Orientation.VERTICAL,margin=px(8)))
+row.add(Gtk.Separator(orientation=Gtk.Orientation.VERTICAL,margin=px(7.3)))
 for asset in ('wifi','volume','switches'):
     button=Gtk.Button(tooltip_text='Control Center')
     button.add(ui.icon(asset,px(22)))
@@ -467,7 +476,7 @@ glass=Gtk.CssProvider()
 dock.get_style_context().add_provider(glass,700)
 def position(*_):
     width,height=dock.get_size()
-    dock.move(rect.x+(rect.width-width)//2,rect.y+rect.height-height-px(22))
+    dock.move(rect.x+(rect.width-width)//2,rect.y+rect.height-height-px(24))
 ui.round_edges(dock,px(22))
 dock.connect('size-allocate',position)
 def refresh_theme(force=False):

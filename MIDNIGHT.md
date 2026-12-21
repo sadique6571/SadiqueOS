@@ -1,6 +1,24 @@
 # Midnight Indigo
 
-The live and installer entries share SadiqueOS.iso. The live desktop opens without a password. Use Ctrl+Alt+I for the installer, Ctrl+Alt+F for Files or Ctrl+Alt+S for Settings. Installed sessions use LightDM and the password set during installation. The original S artwork is retained. The shell uses pre-rendered glass surfaces and a separately drawn clock. The editor and spreadsheet support a subset of Office features. The chart action writes a chart into the saved file.
+The live desktop opens without a password. Installed sessions use the SadiqueOS LightDM greeter and the password set during installation. Openbox supplies the following shortcuts on a fresh profile.
+
+| Keys | Action |
+| --- | --- |
+| Ctrl+Alt+M | S menu |
+| Ctrl+Alt+C | Control Center |
+| Ctrl+Alt+F | Files |
+| Ctrl+Alt+S | Settings |
+| Ctrl+Alt+I | Installer |
+| Ctrl+Alt+T | Task Manager |
+| Ctrl+Alt+P | Power |
+| Ctrl+Alt+A | Store |
+| Ctrl+Alt+W | Writer |
+| Ctrl+Alt+X | Sheets |
+| Ctrl+Alt+V | Player |
+
+The desktop renders wallpaper and glass textures from local assets. Clock, date, system usage, storage and device state update independently. Hover over Files for a preview. Window controls and shortcuts are designed for a keyboard and mouse.
+
+Writer supports styled text and inline pictures. Sheets shows A1 through P100 and includes SUM, AVERAGE, MIN, MAX and COUNT over a range. Put headings in row 1 and category names in column A to insert a grouped column chart. Preserve original files when importing advanced Office content.
 
 ## Storage
 
@@ -14,4 +32,6 @@ Windows integration is experimental and requires booting in UEFI mode with Secur
 
 The CI run uses two disposable regular files. The BIOS test types 20000 MB into the live installer, checks free space and the absence of swap, then boots the installed system without the ISO and signs in. The UEFI test uses a pre-partitioned GPT disk with an NTFS sentinel, an existing empty ext4 root, an inactive swap partition and an EFI test application at the Windows boot manager path. It compares the GPT, NTFS image and EFI application before and after installation, verifies both UUIDs, then boots installed GRUB and selects the Windows entry. This checks the boot handoff only. It does not run Windows, BitLocker or Secure Boot.
 
-Wall-clock measurements are in timings.txt. The 720p screencast samples QEMU and leaves out intervals such as keyboard input and OCR. Do not treat media duration as boot or install time. Only compare timestamps captured with the same accelerator and hardware.
+Desktop checks use real GTK windows under Xvfb at 1920 × 1080 and 1366 × 768. They cover document and spreadsheet round trips, formulas, charts, image rotation, PDF page changes, setup validation and settings sections. The mpv tests use a silent WAV, a sample video and a null audio output. Physical speakers and hardware decoding require testing on a PC.
+
+The QEMU screencast samples the guest in 720p. The encoder uses wall-clock timestamps. The timings file measures VM startup, login, app detection including OCR, and installation in elapsed seconds. Automation includes explicit pauses and the two VMs share the runner. Compare results on the same accelerator and hardware before drawing conclusions about local performance.

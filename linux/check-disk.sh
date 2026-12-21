@@ -17,7 +17,9 @@ print(root['start'],root['size'])
 PY
 )
 dd if=scratch.raw of=system.ext4 bs=4M iflag=count_bytes,skip_bytes skip=$((first*512)) count=$((sectors*512)) conv=sparse status=none
-debugfs -R 'cat /etc/fstab' system.ext4 > fstab.txt
+# Inspect the detached partition copy without modifying or repairing it.
+e2fsck -fn system.ext4
+debugfs -R 'cat /etc/fstab'  system.ext4 > fstab.txt
 debugfs -R 'cat /boot/grub/grub.cfg' system.ext4 > boot.txt
 grep -q ' / ext4 ' fstab.txt
 grep -q ' /boot/efi vfat ' fstab.txt
@@ -35,4 +37,5 @@ else
     grep -q "$(cat swap.id) none swap" fstab.txt
     echo 'PASS manual reuse of existing ext4, swap UUID and Windows chain entry' | tee validation.txt
 fi
+echo 'PASS read-only ext4 filesystem check' | tee -a validation.txt
 rm system.ext4

@@ -66,6 +66,7 @@ def apply():
       color:white; font-family:Lato; font-size:SIZEpx;
     }
     window {border:1px solid #2276aa; border-radius:16px;}
+    decoration {box-shadow:none; border:0; background:transparent;}
     headerbar {padding:7px 12px;background:linear-gradient(132deg,#122955,#0b1130,#161846); border-bottom:1px solid #33467a;}
     headerbar button.titlebutton {min-width:26px;min-height:26px;padding:3px;border-radius:8px;}
     headerbar button.close:hover {background:#b33868;}

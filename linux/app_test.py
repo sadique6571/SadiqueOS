@@ -66,10 +66,13 @@ if mode=='writer':
         end.forward_to_line_end()
         text.apply_tag(data['styles'][style],start,end)
     data['insert_image'](Path('/tmp/hunza.jpg').read_bytes(),text.get_iter_at_line(2))
+    text.apply_tag(data['size_tags'][16],text.get_iter_at_line(3),text.get_end_iter())
+    text.apply_tag(data['family_tags']['Liberation Serif'],text.get_iter_at_line(3),text.get_end_iter())
     data['export']('/tmp/test/Hunza Valley.docx')
     data['read']('/tmp/test/Hunza Valley.docx')
     assert text.get_start_iter().has_tag(data['styles']['Title'])
     assert text.get_iter_at_line(2).get_pixbuf()
+    assert text.get_iter_at_line(3).has_tag(data['size_tags'][16])
     data['header'].set_subtitle('Hunza Valley.docx')
     data['status'].set_text('Page 1   •   English (United States)')
 if mode=='sheets':
@@ -90,6 +93,8 @@ if mode=='sheets':
     demo.active.title='Expenses'
     for row in [('Category','April','May','June'),('Rent',42000,42000,42000),('Food',18000,21000,19800),('Travel',8000,5300,8700),('Utilities',4100,5200,6000)]:
         demo.active.append(row)
+    for row in demo.active.iter_rows(min_row=2,min_col=2):
+        for cell in row:cell.number_format='#,##0'
     demo.save('/tmp/test/Expenses.xlsx')
     data['read']('/tmp/test/Expenses.xlsx')
     data['chart'](None)
@@ -158,7 +163,12 @@ if mode=='player':
             snapshot(data['win'],'music')
             data['skip'](1)
             until(lambda:data['elapsed'].get_text()!='00:00' and data['stack'].get_visible_child_name()=='play')
+            snapshot(data['win'],'video-window')
+            data['fullscreen']()
+            assert not data['playlist'].get_visible() and data['caption'].get_visible()
             snapshot(data['win'],'video')
+            data['fullscreen']()
+            assert data['playlist'].get_visible() and not data['caption'].get_visible()
             data['repeat'].set_active(True)
             data['skip'](1)
             assert data['skip'].__globals__['index']==0

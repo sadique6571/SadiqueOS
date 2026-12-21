@@ -135,6 +135,7 @@ def banner_pc():
     banner=box(False)
     banner.set_name('card')
     banner.set_spacing(px(32))
+    banner.set_size_request(-1,px(184))
     monitor=box()
     monitor.set_spacing(0)
     preview=Gtk.Image.new_from_pixbuf(GdkPixbuf.Pixbuf.new_from_file_at_scale(str(ui.assets/'wall.jpg'),px(223),px(126),True))
@@ -184,7 +185,7 @@ def home():
         line.pack_start(details,True,True,0)
         line.add(label('›','heading'))
         b.add(line)
-        b.set_size_request(-1,px(64))
+        b.set_size_request(-1,px(72))
         grid.attach(b,i%2,i//2,1,1)
 
 def system():

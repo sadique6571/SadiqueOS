@@ -20,7 +20,7 @@ diagnose() {
 }
 trap diagnose EXIT
 for mode in live installed; do
-    media=()
+    media=(-no-shutdown)
     if [[ $mode == live ]]; then media=(-cdrom SadiqueOS.iso -boot d); fi
     accelerator
     rm -f test.sock

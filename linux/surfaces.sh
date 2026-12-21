@@ -4,7 +4,7 @@ set -euo pipefail
 dest=$1
 convert linux/midnight.jpg -resize 1920x1080! -strip -quality 96 -interlace none "$dest/wall.jpg"
 convert "$dest/wall.jpg" -resize 960x540 -blur 0x5 -resize 1920x1080 -quality 93 "$dest/lock.jpg"
-convert "$dest/wall.jpg" -resize 960x540 -fill '#030726' -colorize 68% -quality 92 "$dest/panel.jpg"
+convert "$dest/wall.jpg" -resize 960x540 -blur 0x6 -fill '#050c2c' -colorize 75% -quality 92 "$dest/panel.jpg"
 folder() {
     cat >"$dest/$1.svg" <<SVG
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">

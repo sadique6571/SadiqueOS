@@ -203,6 +203,16 @@ try:
             else:close()
             record(.65)
         print('Disk-only boot and graphical login passed')
+        # Complete the guest's shutdown before reading its ext4 metadata.
+        # -no-shutdown leaves QMP alive to confirm a guest-initiated shutdown.
+        cmd('system_powerdown')
+        deadline=time.monotonic()+(100 if kvm else 300)
+        while cmd('query-status')['status']!='shutdown':
+            if time.monotonic()>deadline:
+                shot('poweroff-timeout')
+                raise RuntimeError('Guest did not finish ACPI shutdown')
+            time.sleep(.4)
+        mark('clean guest shutdown confirmed')
 finally:
     if encoder:
         encoder.stdin.close()
