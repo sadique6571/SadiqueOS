@@ -140,52 +140,60 @@ if mode=='viewer':
     assert data['show'].__globals__['index']==1
 if mode=='player':
     assert data['clock'](90)=='01:30'
-    if not compact:
-        import subprocess,time,wave
-        real=subprocess.Popen
-        def virtual_audio(args,*a,**kw):
-            if args[0]=='mpv':
-                args=[args[0],'--ao=null','--vo=x11',*args[1:]]
-            return real(args,*a,**kw)
-        def until(test):
-            stop=time.monotonic()+9
-            while time.monotonic()<stop:
-                while Gtk.events_pending():Gtk.main_iteration_do(False)
-                if test():return
-                time.sleep(.025)
-            raise AssertionError('mpv did not reach expected playback state')
-        subprocess.Popen=virtual_audio
-        try:
-            with wave.open('Test audio.wav','wb') as audio:
-                audio.setparams((1,2,8000,0,'NONE',''))
-                audio.writeframes(b'\0\0'*160000)
-            data['enqueue'](['Test audio.wav','/tmp/sample.mp4'])
-            until(lambda:data['elapsed'].get_text()!='00:00')
-            data['toggle']()
-            until(lambda:data['pause'].get_tooltip_text()=='Play')
-            data['send']('seek',8,'absolute+exact')
-            until(lambda:7.5<=data['seek'].get_value()<=8.5)
-            snapshot(data['win'],'music')
-            data['skip'](1)
-            until(lambda:data['elapsed'].get_text()!='00:00' and data['stack'].get_visible_child_name()=='play')
-            snapshot(data['win'],'video-window')
-            data['fullscreen']()
-            assert not data['playlist'].get_visible() and data['caption'].get_visible()
-            snapshot(data['win'],'video')
-            btn=data['pause']
-            coords=btn.translate_coordinates(data['win'],0,0)
-            assert coords, 'Missing play control'
-            x,y=coords[-2:]
-            frame=data['win'].get_window()
-            assert x>0 and x+btn.get_allocated_width()<=min(frame.get_width(),Gdk.Screen.width())
-            assert y>0 and y+btn.get_allocated_height()<=min(frame.get_height(),Gdk.Screen.height())-12,(y,btn.get_allocated_height(),frame.get_height())
-            data['fullscreen']()
-            assert data['playlist'].get_visible() and not data['caption'].get_visible()
-            data['repeat'].set_active(True)
-            data['skip'](1)
-            assert data['skip'].__globals__['index']==0
-        finally:
-            data['stop']()
-            subprocess.Popen=real
+    import subprocess,time,wave,array,math
+    real=subprocess.Popen
+    def virtual_audio(args,*a,**kw):
+        if args[0]=='mpv':
+            args=[args[0],'--ao=null','--vo=x11',*args[1:]]
+        return real(args,*a,**kw)
+    def until(test):
+        stop=time.monotonic()+9
+        while time.monotonic()<stop:
+            while Gtk.events_pending():Gtk.main_iteration_do(False)
+            if test():return
+            time.sleep(.025)
+        raise AssertionError('mpv did not reach expected playback state')
+    subprocess.Popen=virtual_audio
+    try:
+        with wave.open('Test audio.wav','wb') as audio:
+            audio.setparams((1,2,8000,0,'NONE',''))
+            audio.writeframes(array.array('h',(int(11000*(1+.8*math.sin(i*.00014))*math.sin(i*.25)) for i in range(160000))).tobytes())
+        Path('Test audio.jpg').write_bytes(Path('/tmp/hunza.jpg').read_bytes())
+        data['enqueue'](['Test audio.wav','/tmp/sample.mp4'])
+        until(lambda:data['elapsed'].get_text()!='00:00')
+        data['toggle']()
+        until(lambda:data['pause'].get_tooltip_text()=='Play')
+        data['send']('seek',8,'absolute+exact')
+        until(lambda:7.5<=data['seek'].get_value()<=8.5)
+        until(lambda:len(data['peaks'])==96)
+        assert max(data['peaks'])>min(data['peaks']) and data['waveform'].get_visible()
+        assert data['controls'].get_parent()==data['info'] and len(data['controls'].get_children())==5
+        assert data['timeline'].get_parent()==data['info'] and not data['footer'].get_visible()
+        snapshot(data['win'],'music')
+        assert data['art'].get_pixbuf().get_width()==data['art'].get_pixbuf().get_height()==round(Gdk.Screen.width()*.196)
+        assert data['pause'].get_mapped() and data['music_menu'].get_visible()
+        data['skip'](1)
+        until(lambda:data['elapsed'].get_text()!='00:00' and data['stack'].get_visible_child_name()=='play')
+        assert data['controls'].get_children()==data['control_order'] and data['footer'].get_visible()
+        assert data['timeline'].get_parent()==data['footer'] and not data['waveform'].get_visible()
+        snapshot(data['win'],'video-window')
+        data['fullscreen']()
+        assert not data['playlist'].get_visible() and data['caption'].get_visible()
+        snapshot(data['win'],'video')
+        btn=data['pause']
+        coords=btn.translate_coordinates(data['win'],0,0)
+        assert coords, 'Missing play control'
+        x,y=coords[-2:]
+        frame=data['win'].get_window()
+        assert x>0 and x+btn.get_allocated_width()<=min(frame.get_width(),Gdk.Screen.width())
+        assert y>0 and y+btn.get_allocated_height()<=min(frame.get_height(),Gdk.Screen.height())-12,(y,btn.get_allocated_height(),frame.get_height())
+        data['fullscreen']()
+        assert data['playlist'].get_visible() and not data['caption'].get_visible()
+        data['repeat'].set_active(True)
+        data['skip'](1)
+        assert data['skip'].__globals__['index']==0
+    finally:
+        data['stop']()
+        subprocess.Popen=real
 snapshot(data['win'],mode)
 print(mode,'PASS')

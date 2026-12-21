@@ -239,7 +239,7 @@ def store():
     group=label('Essential apps','heading')
     page.add(group)
     if 'boot=casper' in Path('/proc/cmdline').read_text():page.add(label('Live session changes are temporary.','tag'))
-    grid=Gtk.Grid(column_homogeneous=True,column_spacing=px(11),row_spacing=px(11))
+    grid=Gtk.Grid(column_homogeneous=True,column_spacing=px(11),row_spacing=px(42))
     page.add(grid)
     buttons={}
     panels=[]
@@ -276,13 +276,16 @@ def store():
     for i,(title,description,pkg,icon) in enumerate(catalog):
         panel=box()
         panel.set_name('card')
-        panel.add(ui.icon(icon,px(71)))
+        panel.set_spacing(px(9))
+        panel.add(ui.icon(icon,px(83)))
         panel.add(Gtk.Label(label=title))
         panel.add(Gtk.Label(label=description,name='tag'))
         def install(p=pkg):
             if confirm('Review installation of '+p+' in the terminal?'):
                 launch('xterm','-hold','-e','sh','-c','sudo apt-get update && sudo apt-get install "$1"','store',p)
         buttons[pkg]=button('Install',install,'save')
+        buttons[pkg].set_size_request(px(120),px(35))
+        buttons[pkg].set_halign(Gtk.Align.CENTER)
         panel.add(buttons[pkg])
         panels.append((title+' '+description,pkg,panel))
         grid.attach(panel,i%4,i//4,1,1)

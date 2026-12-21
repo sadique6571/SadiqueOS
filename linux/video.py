@@ -15,6 +15,15 @@ ui.round_edges(win)
 head=Gtk.HeaderBar(title='Sadique Player',show_close_button=True)
 head.set_decoration_layout(':minimize,maximize,close')
 head.pack_start(ui.icon('logo',34))
+music_menu=Gtk.MenuButton(tooltip_text='Open, volume and more')
+music_menu.add(ui.symbol('open-menu',22))
+head.pack_end(music_menu)
+music_menu.get_child().show()
+music_menu.set_no_show_all(True)
+music_tools=Gtk.Popover.new(music_menu)
+more=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=8,border_width=10)
+music_tools.add(more)
+music_menu.set_popover(music_tools)
 win.set_titlebar(head)
 area=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=10,border_width=14)
 win.add(area)
@@ -51,6 +60,59 @@ details=Gtk.Label(label='Open audio or video files',name='muted')
 details.set_xalign(0)
 details.set_ellipsize(3)
 info.add(details)
+waveform=Gtk.DrawingArea()
+waveform.set_size_request(-1,round(bounds.height*.072))
+waveform.set_no_show_all(True)
+info.add(waveform)
+peaks=[]
+def plot_wave(widget,cr):
+    import cairo
+    if not peaks:return
+    w,h=widget.get_allocated_width(),widget.get_allocated_height()
+    gradient=cairo.LinearGradient(0,0,w,0)
+    for i,color in enumerate(((0,.96,1),(.18,.47,1),(.9,.04,1))):
+        gradient.add_color_stop_rgb(i/2,*color)
+    cr.set_source(gradient)
+    step=w/len(peaks)
+    cr.set_line_width(step*.62)
+    cr.set_line_cap(cairo.LINE_CAP_ROUND)
+    for i,value in enumerate(peaks):
+        x=step*(i+.5)
+        cr.move_to(x,h*.91)
+        cr.line_to(x,h*(.87-.78*value))
+    cr.stroke()
+waveform.connect('draw',plot_wave)
+analysis=None
+def sample_music(owner,path):
+    # A bounded mono decode on a low-priority worker, never on the GTK or playback thread.
+    global analysis
+    import array
+    try:
+        job=subprocess.Popen(['nice','-n','15','ffmpeg','-nostdin','-loglevel','error',
+            '-protocol_whitelist','file,pipe','-threads','1','-i',str(path),'-vn','-sn',
+            '-t','600','-ac','1','-ar','4000','-f','s16le','pipe:1'],stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL)
+        if owner is not player:job.terminate()
+        analysis=job
+        try:pcm=job.communicate(timeout=10)[0]
+        except subprocess.TimeoutExpired:
+            job.kill()
+            job.communicate()
+            return
+        finally:
+            if analysis is job:analysis=None
+        if job.returncode or owner is not player or len(pcm)<192:return
+        samples=array.array('h',pcm)
+        stride=len(samples)//96
+        levels=[max(map(abs,samples[i*stride:(i+1)*stride])) for i in range(96)]
+        maximum=max(1,max(levels))
+        def ready():
+            if owner is player:
+                peaks[:]=[v/maximum for v in levels]
+                waveform.queue_draw()
+            return False
+        GLib.idle_add(ready)
+    except OSError:pass
 stack.add_named(brand,'home')
 surface=Gtk.DrawingArea()
 stack.add_named(surface,'play')
@@ -89,11 +151,15 @@ def cover():
     from gi.repository import GdkPixbuf
     if not tracks:return
     path=Path(tracks[index])
-    size=round(bounds.width*.165)
+    size=round(bounds.width*.196)
     for candidate in (path.with_suffix('.jpg'),path.parent/'cover.jpg',path.parent/'folder.jpg',path.parent/'cover.png'):
         if candidate.is_file():
             try:
-                art.set_from_pixbuf(GdkPixbuf.Pixbuf.new_from_file_at_scale(str(candidate),size,size,True))
+                image=GdkPixbuf.Pixbuf.new_from_file_at_scale(str(candidate),size*3,size*3,True)
+                w,h=image.get_width(),image.get_height()
+                side=min(w,h)
+                square=image.new_subpixbuf((w-side)//2,(h-side)//2,side,side)
+                art.set_from_pixbuf(square.scale_simple(size,size,GdkPixbuf.InterpType.BILINEAR))
                 return
             except GLib.Error:pass
     art.set_from_pixbuf(ui.pix('audio',size))
@@ -110,7 +176,12 @@ def update(proc,prop,value):
     elif prop=='vid':
         video=type(value) is int and value>0
         stack.set_visible_child_name('play' if video else 'home')
-        if not video:cover()
+        if not video:
+            cover()
+            if not music_mode:
+                music_layout(True)
+                threading.Thread(target=sample_music,args=(proc,Path(tracks[index]).resolve()),daemon=True).start()
+        elif music_mode:music_layout(False)
     elif prop=='metadata' and isinstance(value,dict):
         tags={k.lower():v for k,v in value.items()}
         if tags.get('title'):title.set_text(str(tags['title']))
@@ -174,6 +245,8 @@ def observe(proc,path):
 
 def stop(*_):
     global player
+    task=analysis
+    if task and task.poll() is None:task.terminate()
     if player and player.poll() is None:
         player.terminate()
         try:player.wait(timeout=1)
@@ -181,6 +254,8 @@ def stop(*_):
             player.kill()
             player.wait()
     player=None
+    music_layout(False)
+    peaks.clear()
     stack.set_visible_child_name('home')
     reveal()
     title.set_text('Sadique Player')
@@ -235,6 +310,7 @@ def choose():
 restore=None
 def fullscreen():
     global full,restore
+    if music_mode:return
     full=not full
     playlist.set_visible(not full)
     if full:
@@ -324,13 +400,13 @@ def toggle():
     else:choose()
 extra=[add('Open',choose,'folder-open')]
 shuffle=add('Shuffle',icon='media-playlist-shuffle')
-add('Previous',lambda:skip(-1),'media-skip-backward')
+previous=add('Previous',lambda:skip(-1),'media-skip-backward')
 extra.append(add('−10s',lambda:send('seek',-10)))
 pause=add('Play',toggle,'media-playback-start')
 pause.set_name('play')
 transport(False)
 extra.append(add('+10s',lambda:send('seek',10)))
-add('Next',lambda:skip(1),'media-skip-forward')
+next_track=add('Next',lambda:skip(1),'media-skip-forward')
 repeat=add('Repeat queue',icon='media-playlist-repeat')
 extra.extend([shuffle,repeat,add('Stop',stop,'media-playback-stop')])
 volume=Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL,0,100,1)
@@ -343,12 +419,50 @@ mute=add('Mute',lambda:send('cycle','mute'),'audio-volume-high')
 controls.pack_start(volume,True,True,0)
 add('CC',lambda:send('cycle','sid'))
 add('Audio',lambda:send('cycle','aid'),'audio-headphones')
-add('Full screen',fullscreen,'view-fullscreen')
+expand=add('Full screen',fullscreen,'view-fullscreen')
+music_mode=False
+control_order=controls.get_children()
+main_buttons=(shuffle,previous,pause,next_track,repeat)
+music_rows=[Gtk.Box(spacing=8,halign=Gtk.Align.CENTER) for _ in range(2)]
+for line in music_rows:more.add(line)
+def music_layout(enabled):
+    global music_mode
+    if enabled==music_mode:return
+    if full:fullscreen()
+    music_mode=enabled
+    music_menu.set_active(False)
+    music_menu.set_visible(enabled)
+    head.set_title('Music' if enabled else 'Sadique Player')
+    if enabled:head.set_subtitle(None)
+    for child in (timeline,controls):
+        child.get_parent().remove(child)
+        (info if enabled else footer).add(child)
+    waveform.set_visible(enabled)
+    controls.set_name('song' if enabled else 'transport')
+    controls.set_halign(Gtk.Align.CENTER if enabled else Gtk.Align.FILL)
+    controls.set_spacing(round(bounds.width*.012) if enabled else 7)
+    if enabled:
+        for i,widget in enumerate(control_order):
+            if widget in main_buttons:continue
+            controls.remove(widget)
+            music_rows[0 if i<9 else 1].add(widget)
+        more.show_all()
+        expand.hide()
+        volume.set_size_request(145,-1)
+    else:
+        for i,widget in enumerate(control_order):
+            if widget not in main_buttons:
+                widget.get_parent().remove(widget)
+                controls.pack_start(widget,widget==volume,True,0)
+            controls.reorder_child(widget,i)
+        expand.show()
+        volume.set_size_request(90,-1)
+    footer.set_visible(not enabled)
 timer=None
 def reveal(*_):
     global timer
     caption.set_visible(full)
-    footer.show()
+    footer.set_visible(not music_mode)
     if timer:GLib.source_remove(timer)
     def hide():
         global timer

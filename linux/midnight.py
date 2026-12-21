@@ -67,7 +67,7 @@ def apply():
     }
     window {border:1px solid #2276aa; border-radius:16px;}
     decoration {box-shadow:none; border:0; background:transparent;}
-    headerbar {padding:7px 12px;background:linear-gradient(132deg,#122955,#0b1130,#161846); border-bottom:1px solid #33467a;}
+    headerbar {padding:9px 14px;background:linear-gradient(132deg,#122955,#0b1130,#161846); border-bottom:1px solid #33467a;border-radius:16px 16px 0 0;}
     headerbar button.titlebutton {min-width:26px;min-height:26px;padding:3px;border-radius:8px;}
     headerbar button.close:hover {background:#b33868;}
     #side {padding:9px; border-radius:14px; background:rgba(4,10,35,.65);}
@@ -81,6 +81,10 @@ def apply():
     #transport {background:rgba(10,20,58,.86);border:1px solid #396294;padding:9px;border-radius:19px;}
     #transport button {border-radius:22px;min-width:24px;min-height:24px;padding:9px;}
     #transport #play {border-radius:36px;padding:12px; background:linear-gradient(120deg,#00dffb,#026bdc);}
+    #song button {border-radius:50%;padding:0;min-width:2.9em;min-height:2.9em;}
+    #song #play {min-width:3.8em;min-height:3.8em; background:linear-gradient(135deg,#007fff,#04e4fa,#0081fa);border:1px solid #53eeff;box-shadow:0 0 16px rgba(0,153,255,.52);}
+    #song button:not(#play) {margin-top:.45em;margin-bottom:.45em;}
+    #song button:checked {background:#0468c1;border-color:ACCENT;}
     #warning {background:rgba(167,101,15,.21);color:#ffe4a0;border:1px solid #bb7e22;border-radius:12px;padding:9px;}
     headerbar .title, #heading {color:white; font-weight:bold;}
     #heading {font-size:1.36em;}

@@ -16,7 +16,7 @@ Start with a disposable 64-bit virtual machine and a blank 24 GiB virtual disk. 
 
 The dock opens the launcher, Files, NetSurf, Photos, App Store, Writer, Player and Settings. The status controls open Control Center. The forecast requests a fixed location in Okara from [Open-Meteo](https://open-meteo.com/) over HTTPS every 30 minutes. Offline requests retry. Account, drive, network and process details come from the active session.
 
-Writer and Sheets handle a subset of DOCX and XLSX. Keep backups of existing documents and save edited files as copies. The viewer opens local photos and PDFs. The media player uses mpv. Store actions use the configured APT repositories and show package transactions in a terminal. Changes in the live session are temporary.
+Writer and Sheets handle a subset of DOCX and XLSX. Keep backups of existing documents and save edited files as copies. The viewer opens local photos and PDFs. The media player uses mpv. For music, it displays a matching JPG or a folder cover and samples the first ten minutes of audio for a waveform. Use the menu next to the title for volume, opening another track and more controls. Store actions use the configured APT repositories and show package transactions in a terminal. Changes in the live session are temporary.
 
 ## Verification
 

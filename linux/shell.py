@@ -54,7 +54,15 @@ style.load_from_data(f"""
 #dock #tile {{background:linear-gradient(145deg,#25396c,#060c2c,#1a2553);border:1px solid #32467c;}}
 #launcher, #panel {{background:linear-gradient(125deg,rgba(5,47,98,.54),rgba(8,13,46,.74),rgba(42,23,104,.55)),url("{(base/'panel.jpg').as_uri()}");background-size:cover;}}
 #panel button {{border-radius:{px(12)}px;padding:5px;}}
-#launcher entry {{padding:10px;}}
+#panel #bar {{border:1px solid #314675; padding:4px {px(16)}px;}}
+#panel scale trough, #panel scale highlight {{min-height:{px(13)}px;border-radius:{px(8)}px;}}
+#panel scale slider {{min-width:{px(20)}px;min-height:{px(20)}px;}}
+#panel #heading {{font-size:{px(23)}px;}}
+#panel #hero {{font-weight:normal;font-size:{px(37)}px;}}
+#panel button:checked, #panel #selected {{background:linear-gradient(135deg,#014ca0,#0096b5,#0073c1);border-color:#64efff;}}
+#launcher entry {{padding:{px(9)}px;border-radius:{px(14)}px;}}
+#launcher #filter, #launcher #selected {{padding:{px(9)}px;}}
+#launcher #user {{padding:{px(8)}px;border-radius:50%;background:#192e57;}}
 """.encode())
 Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(),style,690)
 def wallpaper():
@@ -128,7 +136,7 @@ def menu():
     w.set_skip_taskbar_hint(True)
     dismiss_when_unfocused(w)
     w.connect('key-press-event',lambda _,e:w.destroy() if e.keyval==Gdk.KEY_Escape else False)
-    body=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=px(7),border_width=px(12))
+    body=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=px(10),border_width=px(18))
     w.add(body)
     head=Gtk.Box(spacing=px(15))
     body.add(head)
@@ -145,7 +153,10 @@ def menu():
     filters=Gtk.Box(spacing=10,homogeneous=True)
     body.add(filters)
     pinned=Gtk.Button(label='Pinned',name='selected')
-    all_apps=Gtk.Button(label='All apps')
+    all_apps=Gtk.Button(label='All apps',name='filter')
+    for button,asset in [(pinned,'starred'),(all_apps,'view-grid')]:
+        button.set_image(ui.symbol(asset,px(19)))
+        button.set_always_show_image(True)
     filters.add(pinned)
     filters.add(all_apps)
     grid=Gtk.Grid(column_spacing=px(5),row_spacing=px(12),column_homogeneous=True)
@@ -180,6 +191,7 @@ def menu():
         fill()
     for b in (pinned,all_apps):b.connect('clicked',switch)
     fill()
+    body.add(Gtk.Separator())
     recent=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=4)
     body.pack_start(recent,True,True,0)
     entries=[item for item in Gtk.RecentManager.get_default().get_items() if item.is_local() and item.exists()][:2]
@@ -191,13 +203,21 @@ def menu():
     search.connect('search-changed',fill)
     search.connect('activate',lambda _:next((b.clicked() for b in reversed(grid.get_children()) if isinstance(b,Gtk.Button)),None))
     bottom=Gtk.Box(spacing=px(12))
+    body.add(Gtk.Separator())
     body.add(bottom)
+    user=ui.symbol('avatar-default',px(20))
+    user.set_name('user')
+    bottom.add(user)
     bottom.pack_start(Gtk.Label(label=getpass.getuser().title(),xalign=0),True,True,0)
     if 'boot=casper' not in Path('/proc/cmdline').read_text():
-        lock=Gtk.Button(label='Lock')
+        lock=Gtk.Button(tooltip_text='Lock')
+        lock.get_accessible().set_name('Lock')
+        lock.add(ui.symbol('system-lock-screen',px(21)))
         lock.connect('clicked',lambda _:run(lambda:launch('dm-tool','lock')))
         bottom.add(lock)
-    power=Gtk.Button(label='Power')
+    power=Gtk.Button(tooltip_text='Power')
+    power.get_accessible().set_name('Power')
+    power.add(ui.symbol('system-shutdown',px(21)))
     power.connect('clicked',lambda _:run(lambda:launch('sadique-center','Power')))
     bottom.add(power)
     w.connect('size-allocate',lambda win,a:win.move((rect.width-a.width)//2,max(0,rect.height-px(130)-a.height)))
@@ -311,7 +331,8 @@ def control(_):
     w.add(b)
     hdr=Gtk.Box(spacing=px(12))
     hdr.pack_start(Gtk.Label(label='Control Center',name='heading',xalign=0),True,True,0)
-    power=Gtk.Button(label='⏻',tooltip_text='Power')
+    power=Gtk.Button(tooltip_text='Power')
+    power.add(ui.symbol('system-shutdown',px(21)))
     power.connect('clicked',lambda _:launch('sadique-center','Power'))
     hdr.add(power)
     b.add(hdr)
@@ -322,7 +343,7 @@ def control(_):
     w.set_default_size(px(379),px(519))
     w.connect('size-allocate',lambda obj,a:obj.move(rect.width-a.width-px(14),px(61)))
     b.set_border_width(px(14))
-    b.set_spacing(px(16))
+    b.set_spacing(px(14))
     def pair():
         line=Gtk.Box(spacing=px(9),homogeneous=True)
         b.add(line)
@@ -335,7 +356,7 @@ def control(_):
     art='sun' if 6<=datetime.datetime.now(zone).hour<18 else 'moon0'
     source=GdkPixbuf.Pixbuf.new_from_file_at_scale(str(base/'nasa'/(art+'.jpg')),px(103),px(103),True)
     weathericon=Gtk.DrawingArea()
-    weathericon.set_size_request(px(132),px(106))
+    weathericon.set_size_request(px(158),px(118))
     def paint_sky(widget,cr):
         import cairo,math
         x,y=widget.get_allocated_width()/2,widget.get_allocated_height()/2
@@ -352,7 +373,7 @@ def control(_):
     weathericon.connect('draw',paint_sky)
     weatherbar.add(weathericon)
     weatherbar.add(Gtk.Separator(orientation=Gtk.Orientation.VERTICAL))
-    report=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=2)
+    report=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=2,valign=Gtk.Align.CENTER)
     for line,style in [('Okara','normal'),(temp,'hero'),(summary,'muted')]:
         report.add(Gtk.Label(label=line,name=style,xalign=0))
     weatherbar.add(report)
@@ -368,7 +389,7 @@ def control(_):
         return subprocess.run(argv,timeout=3,capture_output=True,text=True).stdout.strip()
     for kind,title in [('wlan','Wi-Fi'),('bluetooth','Bluetooth')]:
         btn=Gtk.Button(label=title)
-        btn.set_image(ui.icon('wifi' if kind=='wlan' else 'bluetooth',px(21)))
+        btn.set_image(ui.icon('wifi' if kind=='wlan' else 'bluetooth',px(30)))
         btn.set_always_show_image(True)
         def toggle(button,kind=kind,title=title,change=True):
             button.set_sensitive(False)
@@ -392,8 +413,9 @@ def control(_):
     def audio(n):launch('amixer','-q','sset','Master',str(n)+'%')
     def make_slider(name,icon,callback):
         line=Gtk.Box(spacing=12,name='bar')
+        line.set_size_request(-1,px(51))
         b.add(line)
-        line.add(ui.icon(icon,px(21)))
+        line.add(ui.icon(icon,px(27)))
         slider=Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL,0,100,1)
         slider.set_name(name)
         slider.set_draw_value(False)
@@ -427,13 +449,17 @@ def control(_):
         line.add(label)
         background_job(lambda:output('amixer','sget','Master') if name=='audio' else output('xrandr','--verbose'),ready)
     buttons=pair()
-    night=Gtk.ToggleButton(label='☼   Night Light')
+    night=Gtk.ToggleButton(label='Night Light')
+    night.set_image(ui.icon('sunlight',px(30)))
+    night.set_always_show_image(True)
     def tint(button):
         if monitor[0]:launch('xrandr','--output',monitor[0],'--gamma','1:0.85:0.68' if button.get_active() else '1:1:1')
     night.set_active(active_modes[0])
     night.connect('toggled',lambda btn:(active_modes.__setitem__(0,btn.get_active()),tint(btn)))
     buttons.add(night)
-    focus=Gtk.ToggleButton(label='☾    Focus',tooltip_text='Hide the clock and date while working')
+    focus=Gtk.ToggleButton(label='Focus',tooltip_text='Hide the clock and date while working')
+    focus.set_image(ui.symbol('find-location',px(29)))
+    focus.set_always_show_image(True)
     focus.set_active(active_modes[1])
     def focus_mode(btn):
         active_modes[1]=btn.get_active()
@@ -441,7 +467,7 @@ def control(_):
     focus.connect('toggled',focus_mode)
     buttons.add(focus)
     for line in (buttons,radios):
-        for item in line.get_children():item.set_size_request(-1,px(58))
+        for item in line.get_children():item.set_size_request(-1,px(63))
     make_slider('light','sunlight',brightness)
     make_slider('audio','volume',audio)
     w.show_all()
