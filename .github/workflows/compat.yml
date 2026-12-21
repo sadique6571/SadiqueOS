@@ -1,0 +1,70 @@
+name: Compatibility Live USB
+on:
+  workflow_dispatch:
+    inputs:
+      native_run:
+        description: Successful native ISO workflow run on main
+        required: false
+  push:
+    branches: [main, 'compat/**']
+    paths: ['compat/**', '.github/workflows/compat.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  live:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 42
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Choose a verified native disk
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ inputs.native_run }}
+        run: |
+          if [ -z "$RUN" ]; then
+            RUN=$(gh run list -w native.yml -b main -s success --limit 1 --json databaseId --jq '.[0].databaseId')
+          fi
+          [[ $RUN =~ ^[0-9]+$ ]]
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN" --jq '[.path,.head_branch,.conclusion] | join(" ")' | grep -Fx '.github/workflows/native.yml main success'
+          echo "NATIVE_RUN=$RUN" >> "$GITHUB_ENV"
+      - uses: actions/download-artifact@v4
+        with:
+          name: native-experimental
+          run-id: ${{ env.NATIVE_RUN }}
+          github-token: ${{ github.token }}
+      - name: Pack the tested desktop as an immutable guest
+        run: |
+          sha256sum -c SHA256SUMS
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends debootstrap debian-archive-keyring squashfs-tools qemu-utils qemu-system-x86 ovmf grub-pc-bin grub-efi-amd64-bin grub-common mtools xorriso dosfstools acl python3-pil
+          mkdir disc
+          xorriso -osirrox on -indev SadiqueOS.iso -extract /SadiqueOS.raw.gz guest.gz
+          gzip -dc guest.gz | dd of=guest.raw bs=1M conv=sparse status=none
+          test "$(stat -c %s guest.raw)" = 8589934592
+          qemu-img convert -f raw -O qcow2 -c guest.raw disc/desktop.qcow2
+          qemu-img compare -f raw -F qcow2 guest.raw disc/desktop.qcow2
+          rm guest.raw guest.gz SadiqueOS.iso
+          cp preload/Store-source.tar.gz disc/
+      - name: Build live host with drivers and firmware
+        run: bash compat/build.sh
+      - name: Check UEFI and legacy boot without any writable physical disks
+        run: |
+          sudo setfacl -m "u:$(id -un):rw" /dev/kvm
+          python3 compat/test.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: compatibility-proof
+          path: proof/
+          retention-days: 3
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SadiqueOS-Compatibility-Live
+          path: |
+            SadiqueOS-Compatibility.iso
+            SHA256SUMS
+          retention-days: 3
+          compression-level: 0
