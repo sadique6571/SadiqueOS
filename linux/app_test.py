@@ -7,7 +7,7 @@ compact=len(sys.argv)>2
 app='office' if mode in ('writer','sheets') else mode
 sys.argv=['sadique-'+app]+([mode] if app=='office' else [])
 from pathlib import Path
-if mode=='files':
+if mode in ('files','shell'):
     os.environ['HOME']='/tmp/test/desktop'
     for sub in ['Pictures','Videos','Music','Downloads','Documents','Projects','.local/share/Trash/files']:
         (Path.home()/sub).mkdir(exist_ok=True,parents=True)
@@ -42,6 +42,9 @@ if mode=='center':
 data=load(app)
 if mode=='shell':
     snapshot(data['dock'],'dock')
+    data['file_preview'](data['files_button'])
+    snapshot(data['file_preview'].__globals__['preview'],'hover')
+    data['hide_preview']()
     data['menu']()
     data['win']=data['menu'].__globals__['launcher']
     assert data['win'].get_visible()
@@ -55,6 +58,20 @@ if mode=='writer':
     data['export']('/tmp/test/check.docx')
     data['read']('/tmp/test/check.docx')
     assert data['buf'].get_line_count()==2
+    text=data['buf']
+    text.set_text('Hunza Valley\nA journey through northern Pakistan\n\nOn an autumn morning, the first sunlight reaches the snowy peaks above Hunza. Along the Karakoram Highway the poplars turn gold and the river runs far below the road.\n\nThe path between the villages follows old water channels through terraced orchards.')
+    for i,style in enumerate(['Title','Subtitle']):
+        start=text.get_iter_at_line(i)
+        end=start.copy()
+        end.forward_to_line_end()
+        text.apply_tag(data['styles'][style],start,end)
+    data['insert_image'](Path('/tmp/hunza.jpg').read_bytes(),text.get_iter_at_line(2))
+    data['export']('/tmp/test/Hunza Valley.docx')
+    data['read']('/tmp/test/Hunza Valley.docx')
+    assert text.get_start_iter().has_tag(data['styles']['Title'])
+    assert text.get_iter_at_line(2).get_pixbuf()
+    data['header'].set_subtitle('Hunza Valley.docx')
+    data['status'].set_text('Page 1   •   English (United States)')
 if mode=='sheets':
     for row,val in enumerate(['Units','3','4','=SUM(A2:A3)'],1):data['edit'](row,1,val)
     data['export']('/tmp/test/check.xlsx')
@@ -68,6 +85,17 @@ if mode=='sheets':
     assert len(load_workbook('/tmp/test/tabs.xlsx').worksheets)==2
     data['tabs'].set_active(0)
     assert float(data['model'][3][1])==12
+    from openpyxl import Workbook
+    demo=Workbook()
+    demo.active.title='Expenses'
+    for row in [('Category','April','May','June'),('Rent',42000,42000,42000),('Food',18000,21000,19800),('Travel',8000,5300,8700),('Utilities',4100,5200,6000)]:
+        demo.active.append(row)
+    demo.save('/tmp/test/Expenses.xlsx')
+    data['read']('/tmp/test/Expenses.xlsx')
+    data['chart'](None)
+    data['export']('/tmp/test/Expenses.xlsx')
+    assert len(load_workbook('/tmp/test/Expenses.xlsx').active._charts)==1
+    data['header'].set_subtitle('Expenses.xlsx')
 if mode=='installer':
     assert not data['start'].get_sensitive()
     data['devices'].append(dict(root='',efi='',dual=False,disk=dict(path='/dev/vda',size=24*1024**3)))
@@ -83,5 +111,40 @@ if mode=='installer':
     for field in ['password','repeat','check']:data[field].set_text('')
 if mode=='player':
     assert data['clock'](90)=='01:30'
+    if not compact:
+        import subprocess,time,wave
+        real=subprocess.Popen
+        def virtual_audio(args,*a,**kw):
+            if args[0]=='mpv':
+                args=[args[0],'--ao=null','--vo=x11',*args[1:]]
+            return real(args,*a,**kw)
+        def until(test):
+            stop=time.monotonic()+9
+            while time.monotonic()<stop:
+                while Gtk.events_pending():Gtk.main_iteration_do(False)
+                if test():return
+                time.sleep(.025)
+            raise AssertionError('mpv did not reach expected playback state')
+        subprocess.Popen=virtual_audio
+        try:
+            with wave.open('Test audio.wav','wb') as audio:
+                audio.setparams((1,2,8000,0,'NONE',''))
+                audio.writeframes(b'\0\0'*160000)
+            data['enqueue'](['Test audio.wav','/tmp/sample.mp4'])
+            until(lambda:data['elapsed'].get_text()!='00:00')
+            data['toggle']()
+            until(lambda:data['pause'].get_tooltip_text()=='Play')
+            data['send']('seek',8,'absolute')
+            until(lambda:data['seek'].get_value()>=7.5)
+            snapshot(data['win'],'music')
+            data['skip'](1)
+            until(lambda:data['elapsed'].get_text()!='00:00' and data['stack'].get_visible_child_name()=='play')
+            snapshot(data['win'],'video')
+            data['repeat'].set_active(True)
+            data['skip'](1)
+            assert data['skip'].__globals__['index']==0
+        finally:
+            data['stop']()
+            subprocess.Popen=real
 snapshot(data['win'],mode)
 print(mode,'PASS')

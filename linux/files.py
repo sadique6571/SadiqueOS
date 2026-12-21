@@ -14,7 +14,7 @@ def px(n):return round(n*min(1.5,rect.width/1280,rect.height/720))
 ui.place(win,.78,.76)
 style=Gtk.CssProvider()
 style.load_from_data(f"""
-#filesview {{background:transparent;color:white;font-size:{px(14)}px;}}
+#shortcutTile {{padding:3px;border-color:transparent;background:transparent;font-size:{px(14)}px;}}\n#shortcutTile:hover {{background:#19437a;}}\n#filesview {{background:transparent;color:white;font-size:{px(14)}px;}}
 #filesview:selected {{background:#066db0;border-radius:8px;}}
 #path {{border-radius:10px;border:1px solid #425889;padding:7px 14px;background:rgba(6,10,36,.5);}}
 #diskbar {{min-width:{px(220)}px;}}
@@ -55,7 +55,7 @@ search=Gtk.SearchEntry(placeholder_text='Search This PC')
 search.connect('search-changed',lambda _:visit(current))
 search.set_size_request(px(208),-1)
 nav.add(search)
-drive=Gtk.Box(name='drive',spacing=16)
+drive=Gtk.Box(name='drive',spacing=16,valign=Gtk.Align.START)
 drive.add(Gtk.Image.new_from_pixbuf(GdkPixbuf.Pixbuf.new_from_file_at_scale('/usr/local/share/sadique/drive.svg',px(80),px(80),True)))
 details=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=8)
 volume=Gtk.Label(xalign=0,ellipsize=2)
@@ -77,11 +77,35 @@ icons.set_name('filesview')
 icons.set_item_width(px(94))
 icons.set_column_spacing(px(9))
 icons.set_item_padding(px(4))
-icons.set_columns(6)
+icons.set_columns(-1)
 icons.set_row_spacing(px(8))
 scroll=Gtk.ScrolledWindow()
 scroll.add(icons)
+scroll.set_no_show_all(True)
+icons.show()
 main.pack_start(scroll,True,True,0)
+tiles=Gtk.Grid(column_homogeneous=True,column_spacing=6,row_spacing=4)
+tiles.set_no_show_all(True)
+main.add(tiles)
+listing=False
+def render_home():
+    # Give the six home shortcuts equal width, even with font scaling.
+    show=current==home and not listing and not search.get_text() and len(model)<=6
+    for child in tiles.get_children():child.destroy()
+    tiles.set_visible(show)
+    scroll.set_visible(not show)
+    if not show:return
+    for i,row in enumerate(model):
+        item=Gtk.Button(name='shortcutTile',tooltip_text=row[1])
+        column=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=2)
+        column.add(Gtk.Image.new_from_pixbuf(row[0]))
+        column.add(Gtk.Label(label=row[1],ellipsize=3,max_width_chars=12))
+        item.add(column)
+        item.connect('clicked',lambda _,j=i:activate(None,j))
+        tiles.attach(item,i,0,1,1)
+        item.show_all()
+    tiles.show()
+scroll.set_no_show_all(True)
 main.add(Gtk.Label(label='Devices and drives',xalign=0,margin=8,name='heading'))
 main.add(drive)
 mounts=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=5)
@@ -144,6 +168,7 @@ def visit(p,history=False):
         picture=ui.icon(art,px(80)).get_pixbuf() if v.is_dir() and art else folder if v.is_dir() else fileicon
         model.append([picture,v.name,str(v)])
     current=p
+    render_home()
     pathbar.set_text(('This PC' if p==home else str(p))+'    ›    '+str(len(entries))+' items')
 def activate(_,index):
     p=Path(model[index][2])
@@ -187,10 +212,12 @@ def sort(btn):
     btn.set_label('Z–A' if descending else 'A–Z')
     visit(current)
 def toggle(btn):
+    global listing
     listing=btn.get_label()=='List'
-    icons.set_columns(1 if listing else 6)
+    icons.set_columns(1 if listing else -1)
     icons.set_item_orientation(Gtk.Orientation.HORIZONTAL if listing else Gtk.Orientation.VERTICAL)
     btn.set_label('Grid' if listing else 'List')
+    render_home()
 def import_file(_):
     dlg=Gtk.FileChooserDialog(title='Import file',transient_for=win,action=Gtk.FileChooserAction.OPEN)
     dlg.add_buttons('Cancel',0,'Import',1)
@@ -223,6 +250,8 @@ def shortcut(name,art,fn,path=None):
     button.connect('clicked',lambda _:fn())
     side.add(button)
 def recent():
+    tiles.hide()
+    scroll.show()
     model.clear()
     for item in Gtk.RecentManager.get_default().get_items():
         if item.is_local() and item.exists():

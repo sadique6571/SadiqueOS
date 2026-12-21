@@ -10,6 +10,14 @@ mkdir -p "$HOME"/Projects "$HOME"/.local/share/Trash/files
 if [ ! -f "$HOME/.config/openbox/rc.xml" ]; then
     mkdir -p "$HOME/.config/openbox"
     sed '/<keyboard>/a\
+    <keybind key="C-A-m"><action name="Execute"><command>pkill -USR1 -x sadique-shell</command></action></keybind>\
+    <keybind key="C-A-c"><action name="Execute"><command>pkill -USR2 -x sadique-shell</command></action></keybind>\
+    <keybind key="C-A-t"><action name="Execute"><command>sadique-center Tasks</command></action></keybind>\
+    <keybind key="C-A-p"><action name="Execute"><command>sadique-center Power</command></action></keybind>\
+    <keybind key="C-A-a"><action name="Execute"><command>sadique-center Store</command></action></keybind>\
+    <keybind key="C-A-w"><action name="Execute"><command>sadique-office writer</command></action></keybind>\
+    <keybind key="C-A-x"><action name="Execute"><command>sadique-office sheets</command></action></keybind>\
+    <keybind key="C-A-v"><action name="Execute"><command>sadique-player</command></action></keybind>\
     <keybind key="C-A-i"><action name="Execute"><command>sadique-installer</command></action></keybind>\
     <keybind key="C-A-f"><action name="Execute"><command>sadique-files</command></action></keybind>\
     <keybind key="C-A-s"><action name="Execute"><command>sadique-center Home</command></action></keybind>' /etc/xdg/openbox/rc.xml > "$HOME/.config/openbox/rc.xml"

@@ -1,9 +1,9 @@
 #!/usr/bin/python3
 """Sadique Writer and Sheets, early editable OOXML workspace."""
-import gi, sys, re, statistics, tempfile, os
+import math, gi, sys, re, statistics, tempfile, os
 from pathlib import Path
 gi.require_version('Gtk','3.0')
-from gi.repository import Gtk, Gdk, Pango, GdkPixbuf
+from gi.repository import Gtk, Gdk, Pango, GdkPixbuf, GLib
 import midnight as ui
 ui.install()
 sheet=sys.argv[1]=='sheets'
@@ -25,7 +25,7 @@ win=Gtk.Window(title='Sadique '+kind)
 bounds=Gdk.Display.get_default().get_monitor(0).get_geometry()
 win.set_default_size(min(1540,bounds.width-80),min(812,bounds.height-175))
 ui.round_edges(win)
-win.set_position(Gtk.WindowPosition.CENTER)
+ui.place(win,.91,.82,.43)
 header=Gtk.HeaderBar(title='Sadique '+kind,show_close_button=True)
 header.set_decoration_layout(':minimize,maximize,close')
 win.set_titlebar(header)
@@ -33,6 +33,7 @@ header.pack_start(Gtk.Image.new_from_pixbuf(GdkPixbuf.Pixbuf.new_from_file_at_sc
 area=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=12,border_width=16)
 win.add(area)
 tools=Gtk.Box(spacing=6,name="bar")
+tools.set_name('office')
 area.add(tools)
 scroll=Gtk.ScrolledWindow()
 area.pack_start(scroll,True,True,0)
@@ -89,9 +90,9 @@ button('Open',lambda _:load(choose(False)) if not dirty or dialog('Discard chang
 button('Save as',save).set_name('save')
 if not sheet:
     from docx import Document
-    text=Gtk.TextView(wrap_mode=Gtk.WrapMode.WORD_CHAR,left_margin=62,right_margin=62,top_margin=48,bottom_margin=48)
+    text=Gtk.TextView(wrap_mode=Gtk.WrapMode.WORD_CHAR,left_margin=62,right_margin=62,top_margin=18,bottom_margin=48)
     scroll.add(text)
-    scroll.set_margin_start(max(8,(min(1540,bounds.width-80)-1220)//2))
+    scroll.set_margin_start(max(8,round(bounds.width*.08)))
     scroll.set_margin_end(scroll.get_margin_start())
     text.set_pixels_below_lines(5)
     header.set_subtitle('Untitled document   ·   DOCX')
@@ -104,11 +105,12 @@ if not sheet:
             return
         (buf.remove_tag if sel[0].has_tag(tag) else buf.apply_tag)(tag,*sel)
         changed()
-    for key,tag in tags.items():button(key.title(),lambda b,t=tag:style(b,t))
+    for key,tag in tags.items():
+        button(key[0].upper(),lambda b,t=tag:style(b,t)).set_tooltip_text(key.title())
     def clear(_):
         sel=buf.get_selection_bounds()
         if sel:buf.remove_all_tags(*sel);changed()
-    button('Clear format',clear)
+    button('Clear',clear)
     for title,layout in [('English','us'),('Urdu','pk')]:
         def keyboard(_,lang=layout):
             import subprocess
@@ -126,15 +128,79 @@ if not sheet:
     points=20
     button('−',lambda _:zoom(-2))
     button('+',lambda _:zoom(2))
+    import io
+    from docx.shared import Inches
+    from docx.oxml.ns import qn
+    import math
+    images={}
+    styles={
+        'Title':buf.create_tag('Title',weight=Pango.Weight.BOLD,scale=2.22,family='Liberation Serif',justification=Gtk.Justification.CENTER),
+        'Subtitle':buf.create_tag('Subtitle',style=Pango.Style.ITALIC,scale=1.14,justification=Gtk.Justification.CENTER),
+        'Heading 1':buf.create_tag('Heading 1',weight=Pango.Weight.BOLD,scale=1.45)}
+    def format_paragraph(name):
+        it=buf.get_iter_at_mark(buf.get_insert())
+        a=buf.get_iter_at_line(it.get_line())
+        b=a.copy()
+        b.forward_to_line_end()
+        for t in styles.values():buf.remove_tag(t,a,b)
+        if name in styles:buf.apply_tag(styles[name],a,b)
+        changed()
+    def insert_image(data,at=None):
+        decode=GdkPixbuf.PixbufLoader.new()
+        def fit(loader,w,h):
+            if w<=0 or h<=0:return
+            maxw=max(230,min(round(bounds.width*.73)-180,1210))
+            scale=min(maxw/w,round(bounds.height*.42)/h,1)
+            loader.set_size(max(1,int(w*scale)),max(1,int(h*scale)))
+        decode.connect('size-prepared',fit)
+        decode.write(data)
+        decode.close()
+        photo=decode.get_pixbuf()
+        if not photo:raise ValueError('Unsupported image format')
+        images[photo]=data
+        buf.insert_pixbuf(at if at is not None else buf.get_iter_at_mark(buf.get_insert()),photo)
+    def choose_image(_):
+        d=Gtk.FileChooserDialog(title='Insert picture',transient_for=win,action=Gtk.FileChooserAction.OPEN)
+        d.add_buttons('Cancel',0,'Insert',1)
+        f=Gtk.FileFilter()
+        f.set_name('JPEG and PNG')
+        for fmt in ['image/jpeg','image/png']:f.add_mime_type(fmt)
+        d.add_filter(f)
+        path=d.get_filename() if d.run()==1 else None
+        d.destroy()
+        if path:
+            try:insert_image(Path(path).read_bytes())
+            except (OSError,ValueError,GLib.Error) as exc:dialog(str(exc))
+    button('Picture',choose_image)
+    ribbon=Gtk.Box(spacing=6)
+    area.add(ribbon)
+    area.reorder_child(ribbon,0)
+    for name in ['Normal','Title','Subtitle','Heading 1']:
+        b=Gtk.Button(label=name)
+        b.connect('clicked',lambda _,k=name:format_paragraph(k))
+        ribbon.add(b)
+    for op,icon in [('cut','edit-cut'),('copy','edit-copy'),('paste','edit-paste')]:
+        b=Gtk.Button(tooltip_text=op.title())
+        b.add(ui.symbol(icon,19))
+        b.connect('clicked',lambda _,x=op:text.emit(x+'-clipboard'))
+        ribbon.pack_end(b,False,False,0)
     def export(path):
         doc=Document()
         for i in range(buf.get_line_count()):
             a=buf.get_iter_at_line(i)
             p=doc.add_paragraph()
+            for sty,tag in styles.items():
+                if a.has_tag(tag):p.style=sty
             while not a.ends_line() and not a.is_end():
+                image=a.get_pixbuf()
+                if image:
+                    p.add_run().add_picture(io.BytesIO(images[image]),width=Inches(6.0))
+                    a.forward_char()
+                    continue
                 b=a.copy()
-                b.forward_to_tag_toggle(None)
-                if b.get_line()!=i:b=buf.get_iter_at_line(i);b.forward_to_line_end()
+                while not b.ends_line() and not b.is_end():
+                    b.forward_char()
+                    if b.toggles_tag(None) or b.get_pixbuf():break
                 run=p.add_run(buf.get_text(a,b,True))
                 for key,tag in tags.items():setattr(run,key,a.has_tag(tag))
                 a=b
@@ -142,10 +208,17 @@ if not sheet:
     def read(path):
         doc=Document(path)
         buf.set_text('')
+        images.clear()
         for i,p in enumerate(doc.paragraphs):
             if i:buf.insert(buf.get_end_iter(),'\n')
             for r in p.runs:
-                buf.insert_with_tags(buf.get_end_iter(),r.text,*[t for k,t in tags.items() if getattr(r,k)])
+                flags=[t for k,t in tags.items() if getattr(r,k)]
+                if p.style and p.style.name in styles:flags.append(styles[p.style.name])
+                buf.insert_with_tags(buf.get_end_iter(),r.text,*flags)
+                for node in r._r.xpath('.//a:blip'):
+                    rel=node.get(qn('r:embed'))
+                    if rel:insert_image(doc.part.related_parts[rel].blob,buf.get_end_iter())
+        buf.place_cursor(buf.get_start_iter())
     buf.connect('changed',changed)
     text.grab_focus()
     status.set_text('Select text to format    ·    DOCX')
@@ -161,27 +234,95 @@ else:
     grid.set_model(model)
     field=Gtk.Entry(placeholder_text='Enter a value or =SUM(A1:A5)')
     address=Gtk.Label(label='A1   ƒx')
+    grid.set_fixed_height_mode(False)
     tools.add(address)
     tools.pack_start(field,True,True,0)
     header.set_subtitle('Untitled workbook   ·   XLSX')
     ribbon=Gtk.Box(spacing=8)
     area.add(ribbon)
     area.reorder_child(ribbon,0)
+    # Keep the plot and the saved Excel chart linked to the same range.
+    graph_area=Gtk.DrawingArea()
+    graph_area.set_no_show_all(True)
+    graph_area.set_size_request(round(bounds.width*.415),200)
+    split=Gtk.Box(spacing=5)
+    area.remove(scroll)
+    split.pack_start(scroll,True,True,0)
+    split.add(graph_area)
+    area.pack_start(split,True,True,0)
+    area.reorder_child(status,-1)
+    def extent():
+        populated=[cell for row in cells.iter_rows(min_row=1,max_row=100,max_col=16) for cell in row if cell.value is not None]
+        return max((c.row for c in populated),default=0),max((c.column for c in populated),default=0)
+    def draw(widget,context):
+        width=widget.get_allocated_width()
+        height=widget.get_allocated_height()
+        context.set_source_rgb(1,1,1)
+        context.paint()
+        last,cols=extent()
+        if last<2 or cols<2:return
+        context.select_font_face('Lato')
+        def caption(x,y,text,size=14):
+            context.set_source_rgb(.04,.08,.22)
+            context.set_font_size(size)
+            context.move_to(x-context.text_extents(text)[2]*.5,y)
+            context.show_text(text)
+        def calc(r,c):
+            try:
+                num=float(display(cells.cell(r,c).value))
+                return num if math.isfinite(num) else 0
+            except (ValueError,TypeError):return 0
+        rows=list(range(2,last+1))
+        values=[[calc(r,c) for c in range(2,cols+1)] for r in rows]
+        low=min(0,min(min(row) for row in values))
+        high=max(0,max(max(row) for row in values))
+        span=high-low or 1
+        caption(width/2,36,cells.title+' by '+str(cells.cell(1,1).value or 'category'),21)
+        start=76
+        bottom=height-75
+        step=(width-start-15)/len(rows)
+        def y(v):return bottom-(bottom-65)*(v-low)/span
+        for tick in range(6):
+            value=low+span*tick/5
+            yy=y(value)
+            caption(36,yy+4,f'{value:,.0f}',13)
+            context.set_source_rgb(.87,.89,.95)
+            context.rectangle(start,yy,width-start-12,1)
+            context.fill()
+        colors=[(0,.71,.8),(.19,.21,.86),(.49,.14,.95),(.9,.36,.62),(.3,.78,.38)]
+        for i,row in enumerate(values):
+            bar=step*.69/len(row)
+            for j,value in enumerate(row):
+                context.set_source_rgb(*colors[j%len(colors)])
+                context.rectangle(start+step*(i+.15)+j*bar,y(value),bar*.94,y(0)-y(value))
+                context.fill()
+            if step>=32 or i%max(1,round(60/step))==0:
+                caption(start+step*(i+.5),bottom+24,str(cells.cell(i+2,1).value or i+1)[:11])
+        for j in range(min(cols-1,6)):
+            left=(width-80*min(cols-1,6))/2+j*80
+            context.set_source_rgb(*colors[j%len(colors)])
+            context.rectangle(left,height-31,12,12)
+            context.fill()
+            caption(left+41,height-20,str(cells.cell(1,j+2).value or '')[:7],12)
+    graph_area.connect('draw',draw)
     def chart(_):
         from openpyxl.chart import BarChart, Reference
-        if cells.max_row<2 or cells.max_column<2:
+        last,cols=extent()
+        if last<2 or cols<2:
             dialog('Use column A for labels and row 1 for headings.')
             return
-        last=min(100,cells.max_row)
-        cols=min(16,cells.max_column)
         graph=BarChart()
         graph.type='col'
+        graph.title=cells.title+' by '+str(cells.cell(1,1).value or 'category')
         graph.add_data(Reference(cells,min_col=2,max_col=cols,min_row=1,max_row=last),titles_from_data=True)
         graph.set_categories(Reference(cells,min_col=1,min_row=2,max_row=last))
         cells.add_chart(graph,get_column_letter(cols+2)+'2')
         changed()
-        status.set_text('Chart added to workbook. Save a copy to view in an external reader.')
+        graph_area.show()
+        graph_area.queue_draw()
+        status.set_text('Chart added to '+cells.title+'.')
     button('Add chart',chart)
+    button('Plot',lambda _:graph_area.set_visible(not graph_area.get_visible()))
     selected=[1,1]
     def calculate(_,function):
         r,c=selected
@@ -201,6 +342,8 @@ else:
         if tab.get_active_id():
             cells=book[tab.get_active_id()]
             refresh()
+            graph_area.set_visible(bool(cells._charts))
+            graph_area.queue_draw()
             field.set_text('')
             status.set_text(cells.title)
     tabs.connect('changed',switch)
@@ -241,13 +384,21 @@ else:
         for row,col in formulas | {(r,c)}:
             model[row-1][col]=display(cells.cell(row,col).value)
         changed()
+        graph_area.queue_draw()
         field.set_text(v)
     for c in range(17):
         renderer=Gtk.CellRendererText(editable=bool(c),ypad=9,xpad=10)
         renderer.connect('edited',lambda _,p,v,j=c:edit(int(p)+1,j,v))
         col=Gtk.TreeViewColumn(get_column_letter(c) if c else '',renderer,text=c)
-        col.set_min_width(142 if c else 50)
+        col.set_min_width(round(bounds.width*.079) if c else 50)
         col.set_resizable(True)
+        def paint(column,cell,rows,it,idx):
+            n=rows.get_path(it).get_indices()[0]
+            header=n==0 and bool(rows[it][idx]) and idx!=0
+            cell.set_property('cell-background','#24217b' if header else '#eaeaf9' if n%2==0 or not idx else 'white')
+            cell.set_property('foreground','white' if header else '#172149')
+            cell.set_property('weight',700 if header else 400)
+        col.set_cell_data_func(renderer,paint,c)
         grid.append_column(col)
     def cursor(_):
         p,col=grid.get_cursor()

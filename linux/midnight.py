@@ -66,7 +66,7 @@ def apply():
       color:white; font-family:Lato; font-size:SIZEpx;
     }
     window {border:1px solid #2276aa; border-radius:16px;}
-    headerbar {padding:7px 12px;background:rgba(9,19,56,.71); border-bottom:1px solid #33467a;}
+    headerbar {padding:7px 12px;background:linear-gradient(132deg,#122955,#0b1130,#161846); border-bottom:1px solid #33467a;}
     headerbar button.titlebutton {min-width:26px;min-height:26px;padding:3px;border-radius:8px;}
     headerbar button.close:hover {background:#b33868;}
     #side {padding:9px; border-radius:14px; background:rgba(4,10,35,.65);}
@@ -77,12 +77,14 @@ def apply():
     list, #process.view {background:#091436;color:#ecf2ff;}
     list row:selected, #process.view:selected {background:#164f8c;}
     #bar {background:rgba(13,25,65,.9);padding:9px;border-radius:14px;}
-    #play {border-radius:22px; background:linear-gradient(120deg,#00dffb,#026bdc);}
+    #transport {background:rgba(10,20,58,.86);border:1px solid #396294;padding:9px;border-radius:19px;}
+    #transport button {border-radius:22px;min-width:24px;min-height:24px;padding:9px;}
+    #transport #play {border-radius:36px;padding:12px; background:linear-gradient(120deg,#00dffb,#026bdc);}
     #warning {background:rgba(167,101,15,.21);color:#ffe4a0;border:1px solid #bb7e22;border-radius:12px;padding:9px;}
     headerbar .title, #heading {color:white; font-weight:bold;}
     #heading {font-size:1.36em;}
     #monitor {padding:5px;background:#020416;border:2px solid #7f8ecb;border-radius:9px;}
-    #caption {font-size:1.17em; margin-left:6px;}
+    #office {padding:7px;background:rgba(16,26,66,.8);border-radius:10px;}\n    #office button {min-width:18px;padding:7px 11px;}\n    #caption {font-size:1.17em; margin-left:6px;}
     #mini {font-size:.85em;}
     #side button#selected {padding:8px;}
     #side button {font-size:.98em;}

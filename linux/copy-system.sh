@@ -171,6 +171,8 @@ GRUB_GFXPAYLOAD_LINUX=keep
 GRUB_THEME=/boot/grub/themes/midnight/theme.txt
 GRUB
 echo 'STAGE 6 Verifying boot entries and saving changes'
+# Only the user-facing title changes. Keep GRUB identifiers and recovery entries.
+sed -i 's/[$]{GRUB_DISTRIBUTOR} GNU\/Linux/${GRUB_DISTRIBUTOR}/g' "$target/etc/grub.d/10_linux"
 chroot "$target" update-grub
 if [[ $dual == 1 ]]; then
     grep -q bootmgfw.efi "$target/boot/grub/grub.cfg"

@@ -29,6 +29,13 @@ jobs:
         run: bash linux/stage.sh
       - name: Install lightweight session and test Notepad inside target
         run: sudo bash linux/ci.sh
+      - name: Capture interface tests before booting
+        uses: actions/upload-artifact@v4
+        with:
+          name: SadiqueOS-interface
+          path: work/*-test.png
+          retention-days: 3
+          compression-level: 0
       - name: Manual MB installation and UEFI dual boot in separate VMs
         run: |
           bash linux/dual.sh &

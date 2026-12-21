@@ -41,11 +41,11 @@ def mark(label,base=None):
     with open('timings.txt','a') as f:print(line,file=f)
     print(line,flush=True)
 
-fps=8
-encoder=None if dual else subprocess.Popen(['ffmpeg','-loglevel','error','-y','-f','rawvideo','-pix_fmt','rgb24','-s','1280x720','-r',str(fps),'-i','-','-an','-c:v','libx264','-preset','ultrafast','-threads','2','-crf','19','-pix_fmt','yuv420p',mode+'.mp4'],stdin=subprocess.PIPE)
+fps=10
+encoder=None if dual else subprocess.Popen(['ffmpeg','-loglevel','error','-y','-use_wallclock_as_timestamps','1','-f','rawvideo','-pix_fmt','rgb24','-s','1280x720','-framerate',str(fps),'-i','-','-an','-fps_mode','vfr','-c:v','libx264','-preset','ultrafast','-threads','2','-crf','19','-pix_fmt','yuv420p',mode+'.mp4'],stdin=subprocess.PIPE)
 def key(*names):
     cmd('send-key',keys=[dict(type='qcode',data=n) for n in names],**{'hold-time':55})
-    time.sleep(.16)
+    record(.16)
 def type_text(value):
     for ch in value:
         if ch.isupper():key('shift',ch.lower())
@@ -57,12 +57,31 @@ def shot(name=None):
         frame=raw.convert('RGB')
     if name:frame.save(name+'.png')
     return frame
+booted=False
+boot_frames=set()
+def capture_boot(frame):
+    if mode=='dual' or len(boot_frames)==2:return
+    w,h=frame.size
+    if w<1024 or h<720:return
+    # Detect the native GRUB selection band or the Plymouth wordmark.
+    if 'menu' not in boot_frames:
+        r,g,b=frame.getpixel((int(w*.58),int(h*.46)))
+        if r<65 and g>96 and b>145:
+            frame.save(mode+'-menu.png')
+            boot_frames.add('menu')
+    if 'splash' not in boot_frames and frame.getpixel((w//5,h//2))[2]<43:
+        brand=frame.crop((w*3//8,round(.59*h),w*5//8,round(.70*h))).convert('L')
+        if sum(brand.histogram()[180:])>300:
+            frame.save(mode+'-splash.png')
+            boot_frames.add('splash')
 def record(seconds):
     if dual:time.sleep(seconds);return
     stop=time.monotonic()+seconds
     while time.monotonic()<stop:
         before=time.monotonic()
-        frame=ImageOps.pad(shot(),(1280,720),method=Image.Resampling.BILINEAR)
+        original=shot()
+        if not booted:capture_boot(original)
+        frame=ImageOps.pad(original,(1280,720),method=Image.Resampling.BILINEAR)
         encoder.stdin.write(frame.tobytes())
         time.sleep(max(0,1/fps-(time.monotonic()-before)))
 def ocr(name):
@@ -79,6 +98,7 @@ def wait_text(name,terms,timeout):
         if name=="result" and "installation" in result and "failed" in result:raise RuntimeError(result[:450])
     raise RuntimeError(name+' timed out: '+result[:400])
 def desktop():
+    global booted
     for _ in range(65 if kvm else 260):
         record(1.5)
         im=shot(mode+'-desktop')
@@ -87,6 +107,7 @@ def desktop():
         region=im.crop((0,0,w//3,h//3)).convert('RGB')
         r,g,b=im.getpixel((w//8,h//2))
         if sum(r>205 and g>120 and b<110 for r,g,b in im.crop((w//4,h*7//8,w*3//4,h)).getdata())>80 and b>r+12 and b>=22 and sum(region.convert('L').histogram()[200:])>600 and sum(im.crop((w//4,h*7//8,w*3//4,h)).convert('L').histogram()[185:])>400:
+            booted=True
             mark("desktop visible")
             record(2)
             return
@@ -149,13 +170,17 @@ try:
             if w<1024:continue
             # Only the greeter combines a blue backdrop, login card and bottom controls.
             backdrop=im.crop((0,h//4,w//3,4*h//5)).getchannel('B')
-            panel=im.crop((2*w//3,7*h//8,w,h)).convert('L')
+            panel=im.crop((83*w//100,85*h//100,99*w//100,99*h//100)).convert('L')
+            brand=im.crop((0,0,3*w//10,h//3)).convert('L')
+            recovery=im.crop((4*w//10,65*h//100,6*w//10,79*h//100)).convert('L')
             center=im.crop((w//3,h//3,2*w//3,2*h//3)).convert('L')
             if (sum(backdrop.histogram()[100:])>w*h//200 and
-                sum(panel.histogram()[160:])>90 and sum(center.histogram()[160:])>100):
+                sum(brand.histogram()[170:])>650 and sum(recovery.histogram()[170:])>50 and
+                sum(panel.histogram()[160:])>55 and sum(center.histogram()[160:])>100):
                 break
             if attempt in (86,136):key('ctrl','alt','f7')
         else:raise RuntimeError('Graphical greeter was not visible')
+        booted=True
         mark('greeter visible')
         record(2)
         shot('greeter')
@@ -168,6 +193,15 @@ try:
         wait_text('installed-settings',['settings','appearance','accessibility'],60)
         record(3)
         shot('installed-settings')
+        close()
+        record(1.1)
+        for shortcut,view in [('m','menu-open'),('c','controls-open'),('a','store-open'),('t','tasks-open'),('p','power-open')]:
+            key('ctrl','alt',shortcut)
+            record(2.2)
+            shot(view)
+            if shortcut in ('m','c','p'):key('esc')
+            else:close()
+            record(.65)
         print('Disk-only boot and graphical login passed')
 finally:
     if encoder:

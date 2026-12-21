@@ -67,7 +67,7 @@ dock=Gtk.Window(name="dock",decorated=False,resizable=False)
 dock.set_type_hint(Gdk.WindowTypeHint.DOCK)
 dock.set_keep_above(True)
 dock.stick()
-row=Gtk.Box(spacing=px(14),border_width=px(7))
+row=Gtk.Box(spacing=px(13),border_width=px(7))
 dock.add(row)
 def launch(*args):
     subprocess.Popen(args)
@@ -126,7 +126,7 @@ def menu():
     body.add(head)
     search=Gtk.SearchEntry(placeholder_text='Search apps and folders')
     head.pack_start(search,True,True,0)
-    body.set_size_request(px(500),-1)
+    body.set_size_request(px(500),px(478))
     search.connect('stop-search',lambda *_:w.destroy())
     shortcuts=[apps[i] for i in (1,2,3,4,7,5)]+[
         ('dock_sheets','Sheets',lambda:launch('sadique-office','sheets')),
@@ -140,7 +140,7 @@ def menu():
     all_apps=Gtk.Button(label='All apps')
     filters.add(pinned)
     filters.add(all_apps)
-    grid=Gtk.Grid(column_spacing=px(5),row_spacing=px(4),column_homogeneous=True)
+    grid=Gtk.Grid(column_spacing=px(5),row_spacing=px(12),column_homogeneous=True)
     scroll=Gtk.ScrolledWindow()
     scroll.set_policy(Gtk.PolicyType.NEVER,Gtk.PolicyType.AUTOMATIC)
     scroll.set_min_content_height(px(185))
@@ -160,7 +160,7 @@ def menu():
         for i,(n,title,fn) in enumerate(visible):
             button=Gtk.Button(name='app')
             col=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=px(6))
-            col.add(ui.icon(n,px(40)))
+            col.add(ui.icon(n,px(49)))
             col.add(Gtk.Label(label=title))
             button.add(col)
             button.connect('clicked',lambda _,f=fn:run(f))
@@ -173,7 +173,7 @@ def menu():
     for b in (pinned,all_apps):b.connect('clicked',switch)
     fill()
     recent=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=4)
-    body.add(recent)
+    body.pack_start(recent,True,True,0)
     entries=[item for item in Gtk.RecentManager.get_default().get_items() if item.is_local() and item.exists()][:2]
     recent.add(Gtk.Label(label='Recent' if entries else 'Recent   ·   No files yet',xalign=0,name='muted'))
     for item in entries:
@@ -204,6 +204,67 @@ apps=[
     ('browser','Browser',lambda:launch(shutil.which('netsurf-gtk') or 'netsurf')),
     ('video','Player',lambda:launch('sadique-player')),('dock_control','Settings',settings)]
 apps=[apps[i] for i in (0,1,5,4,3,2,6,7)]
+preview=None
+hover_source=None
+def hide_preview(*_):
+    global hover_source,preview
+    if hover_source:
+        GLib.source_remove(hover_source)
+        hover_source=None
+    if preview:
+        preview.destroy()
+        preview=None
+    return False
+
+def file_preview(button):
+    global preview,hover_source
+    hover_source=None
+    card=Gtk.Window(type=Gtk.WindowType.POPUP,name='panel',decorated=False,resizable=False)
+    card.set_accept_focus(False)
+    ui.round_edges(card,px(16))
+    box=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=6,border_width=px(8))
+    card.add(box)
+    header=Gtk.Box(spacing=9)
+    header.add(ui.icon('folder',px(24)))
+    header.add(Gtk.Label(label='Files'))
+    box.add(header)
+    # Use the focused file manager only. Never save a picture of an open window.
+    capture=None
+    try:
+        front=Gdk.Screen.get_default().get_active_window()
+        if front:
+            ok,kind,bits,title=Gdk.property_get(front,Gdk.Atom.intern('_NET_WM_NAME',False),Gdk.Atom.intern('UTF8_STRING',False),0,256,0)
+            if ok and bytes(title).rstrip(b'\x00') in (b'Sadique Files',b'Files'):
+                img=Gdk.pixbuf_get_from_window(front,0,0,front.get_width(),front.get_height())
+                if img:capture=img.scale_simple(px(247),px(131),GdkPixbuf.InterpType.BILINEAR)
+    except (TypeError,ValueError,GLib.Error,AttributeError):pass
+    if capture:box.add(Gtk.Image.new_from_pixbuf(capture))
+    else:
+        grid=Gtk.Grid(column_spacing=px(8),row_spacing=px(6),column_homogeneous=True)
+        i=0
+        for folder,art in [('Documents','documents'),('Downloads','downloads'),('Pictures','images'),('Music','audio'),('Videos','movies'),('Projects','projects')]:
+            if not (Path.home()/folder).is_dir():continue
+            tile=Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+            tile.add(ui.icon(art,px(36)))
+            tile.add(Gtk.Label(label=folder,name='tag'))
+            grid.attach(tile,i%3,i//3,1,1)
+            i+=1
+        box.add(grid)
+    def locate(w,a):
+        x,y=dock.get_position()
+        btn=button.get_allocation()
+        w.move(x+btn.x+(btn.width-a.width)//2,y-a.height-px(13))
+    card.connect('size-allocate',locate)
+    preview=card
+    card.show_all()
+    return False
+
+def schedule_preview(button,event):
+    global hover_source
+    hide_preview()
+    hover_source=GLib.timeout_add(430,file_preview,button)
+    return False
+
 dock_icons=[]
 for name,title,action in apps:
     button=Gtk.Button(tooltip_text=title,name='tile' if name=='logo' else 'appicon')
@@ -217,8 +278,13 @@ for name,title,action in apps:
         return False
     button.connect('enter-notify-event',resize)
     button.connect('leave-notify-event',resize)
+    if title=='Files':
+        files_button=button
+        button.set_has_tooltip(False)
+        button.connect('enter-notify-event',schedule_preview)
+        button.connect('leave-notify-event',hide_preview)
     button.add(icon)
-    button.connect('clicked',lambda _,f=action:f())
+    button.connect('clicked',lambda _,f=action:(hide_preview(),f()))
     row.add(button)
 controls=None
 active_modes=[False,False]
@@ -402,7 +468,27 @@ def refresh_theme(force=False):
 refresh_theme(True)
 dock.show_all()
 position()
+def sync_desktop():
+    active=Gdk.Screen.get_default().get_active_window()
+    own=(desk,dock,launcher,controls,preview)
+    if active:
+        working=all(not w or active!=w.get_window() for w in own)
+    else:
+        working=any(w.get_visible() and w not in own and w.get_window_type()==Gtk.WindowType.TOPLEVEL for w in Gtk.Window.list_toplevels())
+    brand.set_visible(not working)
+    for item in (clock,today):item.set_visible(not working and not active_modes[1])
+    return True
+GLib.timeout_add(240,sync_desktop)
 GLib.timeout_add_seconds(2,refresh_theme)
 GLib.timeout_add_seconds(6,lambda:(weather(),False)[1])
 GLib.timeout_add_seconds(1800,weather)
+import signal
+def open_menu():
+    menu()
+    return True
+def open_controls():
+    control(None)
+    return True
+GLib.unix_signal_add(GLib.PRIORITY_DEFAULT,signal.SIGUSR1,open_menu)
+GLib.unix_signal_add(GLib.PRIORITY_DEFAULT,signal.SIGUSR2,open_controls)
 Gtk.main()

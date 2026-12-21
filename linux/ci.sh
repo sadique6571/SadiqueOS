@@ -26,6 +26,8 @@ install -Dm644 linux/greeter.css "$root/usr/share/themes/Midnight/gtk-3.0/gtk.cs
 cp linux/{theme-setup.sh,splash.script} "$share/"
 cmp design/linux/assets/logo.svg "$share/logo.svg"
 cp linux/creative.jpg "$share/"
+cp linux/hunza.jpg "$root/tmp/hunza.jpg"
+ffmpeg -loglevel error -y -loop 1 -framerate 12 -i linux/hunza.jpg -vf 'scale=960:540:force_original_aspect_ratio=increase,crop=960:540' -t 20 -c:v libx264 -pix_fmt yuv420p -threads 2 "$root/tmp/sample.mp4" 
 bash linux/surfaces.sh "$share"
 convert "$share/wall.jpg" -fill "#570a97" -colorize 35% "$share/violet.jpg"
 rsvg-convert -w 160 -h 160 "$share/logo.svg" -o "$share/mark.png"
@@ -102,6 +104,7 @@ done
 for app in shell writer sheets player files installer center; do
     GDK_BACKEND=x11 GDK_GL=disable xvfb-run -a -s '-screen 0 1366x768x24' python3 app_test.py "$app" compact
 done
+rm -f /tmp/hunza.jpg /tmp/sample.mp4
 apt-get purge -y xvfb
 # Build the disk initrd once, with the same generic kernel and no live hooks.
 kernel=$(ls /lib/modules | sort -V | tail -1)
