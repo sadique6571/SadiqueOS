@@ -252,12 +252,17 @@ def fullscreen():
         for btn in extra:btn.hide()
         controls.set_name('compact')
         volume.set_size_request(94 if compact else 200,-1)
+        # Remove client-side titlebar space before allocating the full-size canvas.
+        head.hide()
+        win.set_decorated(False)
         win.fullscreen()
         if not Gdk.Screen.get_default().supports_net_wm_hint(Gdk.Atom.intern('_NET_WM_STATE_FULLSCREEN',False)):
             win.move(0,0)
-            win.resize(bounds.width,bounds.height)
+            win.resize(bounds.width-2,bounds.height-2)
     else:
         win.unfullscreen()
+        win.set_decorated(True)
+        head.show()
         overlay.remove(footer)
         footer.set_name('bottom')
         footer.set_margin_start(0)

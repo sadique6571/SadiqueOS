@@ -162,7 +162,7 @@ def place(win,width=.73,height=.76,mid=.435):
         w,h=win.get_size()
         win.move(rect.x+max(0,(rect.width-w)//2),rect.y+max(0,round(rect.height*mid-h/2)))
         return False
-    win.connect('map',lambda *_:GLib.idle_add(center))
+    win.connect('map',lambda *_:GLib.idle_add(center,priority=GLib.PRIORITY_HIGH_IDLE))
 
 def symbol(name,size=23):
     img=Gtk.Image.new_from_icon_name(name+'-symbolic',Gtk.IconSize.BUTTON)

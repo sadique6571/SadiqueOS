@@ -1,6 +1,6 @@
 import gi,runpy,sys,os
 gi.require_version("Gtk","3.0")
-from gi.repository import Gtk,Gdk
+from gi.repository import Gtk,Gdk,GLib
 Gtk.main=lambda:None
 mode=sys.argv[1]
 compact=len(sys.argv)>2
@@ -15,10 +15,15 @@ def load(name):
     return runpy.run_path('/usr/local/bin/sadique-'+name)
 def snapshot(win,name):
     import time
-    until=time.monotonic()+.28
-    while time.monotonic()<until:
-        if Gtk.events_pending():Gtk.main_iteration()
+    # Wait for queued layout, deferred centering and the X11 configure event.
+    ready=[]
+    GLib.idle_add(lambda:(ready.append(time.monotonic()),False)[1])
+    deadline=time.monotonic()+6
+    while time.monotonic()<deadline:
+        if Gtk.events_pending():Gtk.main_iteration_do(False)
         else:time.sleep(.004)
+        if ready and time.monotonic()-ready[0]>.42:break
+    assert ready, 'Layout idle handler starved in '+name
     w=win.get_window()
     assert w and win.get_visible()
     image=Gdk.pixbuf_get_from_window(w,0,0,min(w.get_width(),Gdk.Screen.width()),min(w.get_height(),Gdk.Screen.height()))
@@ -167,6 +172,13 @@ if mode=='player':
             data['fullscreen']()
             assert not data['playlist'].get_visible() and data['caption'].get_visible()
             snapshot(data['win'],'video')
+            btn=data['pause']
+            coords=btn.translate_coordinates(data['win'],0,0)
+            assert coords, 'Missing play control'
+            x,y=coords[-2:]
+            frame=data['win'].get_window()
+            assert x>0 and x+btn.get_allocated_width()<=min(frame.get_width(),Gdk.Screen.width())
+            assert y>0 and y+btn.get_allocated_height()<=min(frame.get_height(),Gdk.Screen.height())-12,(y,btn.get_allocated_height(),frame.get_height())
             data['fullscreen']()
             assert data['playlist'].get_visible() and not data['caption'].get_visible()
             data['repeat'].set_active(True)
