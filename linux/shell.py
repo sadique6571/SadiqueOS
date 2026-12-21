@@ -2,14 +2,14 @@
 import math, cairo
 import gi, subprocess, datetime, json, threading, urllib.request, shutil
 from pathlib import Path
-from PIL import Image, ImageDraw, ImageFont, ImageOps
+from PIL import Image, ImageFilter, ImageDraw, ImageFont, ImageOps
 from zoneinfo import ZoneInfo
 gi.require_version('Gtk','3.0')
 from gi.repository import Gtk, Gdk, GLib, GdkPixbuf
 css = Gtk.CssProvider()
 css.load_from_data(b"""
 window {background: linear-gradient(115deg,#141634,#202256,#112955); color:white;}
-#dock {border:1px solid #4372a4; border-radius:25px;}
+#dock {border:1px solid #4372a4; border-radius:26px;}\n#dock button {background:rgba(50,68,123,0.18); border:0; padding:7px; border-radius:15px;}\n#dock button:hover {background:rgba(109,137,231,0.45);}\n#dock label {font-size:16px;}
 button {background:#232756; border:1px solid #384177; color:white; border-radius:11px; padding:7px; box-shadow:none;}
 button:hover {background:#46418c;}
 headerbar {background:#231e52;color:#7eefff;}
@@ -20,7 +20,7 @@ dock=Gtk.Window(name="dock",decorated=False,resizable=False)
 dock.set_type_hint(Gdk.WindowTypeHint.DOCK)
 dock.set_keep_above(True)
 dock.stick()
-row=Gtk.Box(spacing=10,border_width=9)
+row=Gtk.Box(spacing=14,border_width=10)
 dock.add(row)
 def launch(*args):
     subprocess.Popen(args)
@@ -78,7 +78,7 @@ apps=[
     ('video','Video',lambda:pick('Video')),('dock_control','Settings',settings)]
 for name,title,action in apps:
     button=Gtk.Button(tooltip_text=title)
-    pix=GdkPixbuf.Pixbuf.new_from_file_at_scale('/usr/local/share/sadique/'+name+'.svg',42,42,True)
+    pix=GdkPixbuf.Pixbuf.new_from_file_at_scale('/usr/local/share/sadique/'+name+'.svg',44,44,True)
     button.add(Gtk.Image.new_from_pixbuf(pix))
     button.connect('clicked',lambda _,f=action:f())
     row.add(button)
@@ -106,9 +106,22 @@ def retry():
     if forecast is None:
         weather()
     return False
+glass=Gtk.CssProvider()
+dock.get_style_context().add_provider(glass,700)
 def paint():
     now=datetime.datetime.now(zone)
     canvas=ImageOps.fit(Image.open(base/'wall.jpg').convert('RGB'),(rect.width,rect.height))
+    width,height=dock.get_size()
+    if width>100:
+        x=(rect.width-width)//2
+        y=rect.height-height-12
+        sample=canvas.crop((x,y,x+width,y+height)).filter(ImageFilter.GaussianBlur(9))
+        glassfile=Path.home()/'.sadique-glass.png'
+        Image.blend(sample,Image.new('RGB',sample.size,'#091535'),.68).save(glassfile)
+        glass.load_from_data(('#dock { background-image:url("'+glassfile.as_uri()+'"); background-size:cover; }').encode())
+        halo=Image.new('L',canvas.size)
+        ImageDraw.Draw(halo).rounded_rectangle((x,y,x+width,y+height),26,fill=82)
+        canvas.paste((57,183,255),(0,0,*canvas.size),halo.filter(ImageFilter.GaussianBlur(14)))
     draw=ImageDraw.Draw(canvas)
     def label(x,y,t,size,color='white'):
         font=ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf',size)
@@ -165,7 +178,7 @@ def position(*_):
 dock.connect('size-allocate',position)
 dock.show_all()
 position()
-tick()
+GLib.timeout_add(500,lambda: (tick(),False)[1])
 weather()
 GLib.timeout_add_seconds(5,tick)
 GLib.timeout_add_seconds(1800,weather)
