@@ -74,7 +74,6 @@ try:
     capture("Keyguard")
     time.sleep(4)
     capture("LockReady")
-    shell("hilog -x | grep -E 'SadiqueHome|sadique.desktop' | tail -30")
     def focus():
         return shell('hidumper -s WindowManagerService -a "-a" | head -35')
     # Wait for the test account's gesture lock, then swipe only while it has focus.
@@ -88,7 +87,7 @@ try:
             time.sleep(.6)
             swiped=True
             send("uinput -T -m 640 640 640 106 480")
-            for frame in range(24):
+            for frame in range(34):
                 with open('mon.in','w') as m:
                     m.write("screendump unlock.ppm\n")
                 time.sleep(.12)
