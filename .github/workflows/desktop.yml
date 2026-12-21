@@ -4,10 +4,30 @@ on:
   push:
     branches: [main, desktop/midnight-indigo]
     paths: ['linux/**', '.github/workflows/desktop.yml', 'design/linux/assets/**']
+concurrency:
+  group: sadique-desktop-${{ github.ref }}
+  cancel-in-progress: true
 permissions:
   contents: read
 jobs:
+  stop-stalled:
+    if: github.ref == 'refs/heads/desktop/midnight-indigo' && github.event.before == 'd56ccf129c9114acd72ded9c6ada10c31c67892b'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    permissions:
+      actions: write
+    steps:
+      - name: Stop the previous stalled tools download
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          path="repos/$GITHUB_REPOSITORY/actions/runs/50820439542"
+          if [[ $(gh api "$path" --jq .status) == in_progress ]]; then
+            gh api --method POST "$path/cancel"
+          fi
   filesystem:
+    needs: stop-stalled
+    if: ${{ !cancelled() && needs.stop-stalled.result != 'failure' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 65
     steps:
@@ -15,8 +35,10 @@ jobs:
         with:
           persist-credentials: false
       - name: Get image tools
+        timeout-minutes: 8
         run: |
-          sudo apt-get update -qq
+          echo 'Acquire::Retries "3"; Acquire::http::Timeout "25"; Acquire::https::Timeout "25"; Acquire::ForceIPv4 "true";' | sudo tee /etc/apt/apt.conf.d/90-sadique-ci
+          sudo timeout 150 apt-get update -qq || sudo timeout 150 apt-get update -qq
           sudo apt-get install -y --no-install-recommends imagemagick librsvg2-bin squashfs-tools grub-pc-bin grub-efi-amd64-bin xorriso mtools qemu-system-x86 seabios ffmpeg fdisk e2fsprogs python3-pil qemu-utils tesseract-ocr tesseract-ocr-eng grub-common
       - name: Check installer safety
         run: python3 linux/check.py
