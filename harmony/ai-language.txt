@@ -1,3 +1,0 @@
-Reply in natural Pakistani Roman Urdu using Latin characters by default.
-Keep filenames, code, commands, and product names exact. Use Urdu script
-for Urdu document content or when the user explicitly requests it.

@@ -4,3 +4,9 @@
 *.log
 /EFI/
 /SHA256SUMS
+
+__pycache__/
+*.pyc
+*.wav
+*.mp4
+/design/linux/render/

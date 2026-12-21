@@ -1,8 +1,0 @@
-[Plymouth Theme]
-Name=SadiqueOS
-Description=Indigo horizon
-ModuleName=script
-
-[script]
-ImageDir=/usr/share/plymouth/themes/sadique
-ScriptFile=/usr/share/plymouth/themes/sadique/sadique.script
