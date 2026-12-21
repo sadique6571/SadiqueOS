@@ -1,6 +1,12 @@
 # SadiqueOS
 
-A lightweight PC desktop concept based on **Ubuntu 26.04 LTS**. This branch is for design review. It has no bootable Linux distribution or installer yet.
+A lightweight PC desktop in early development. The interface uses SadiqueOS branding. Technical metadata, upstream licenses and package sources are retained.
+
+## First development build
+
+Build only through the SadiqueOS Desktop workflow on GitHub Actions. It starts with a checksum-verified Ubuntu Base 26.04.1 amd64 filesystem, adds the artwork, identity, Notepad, GTK and Openbox, then tests the editor. The artifact is a development filesystem. Kernel, bootloader and session integration are pending.
+
+Run `python3 linux/notepad.py` on a graphical Linux machine with python3-gi and gir1.2-gtk-3.0. Run `xvfb-run -a python3 linux/test_editor.py` with xvfb and xauth for a headless test and screenshot.
 
 ## Visual identity
 

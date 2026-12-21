@@ -1,0 +1,8 @@
+[Desktop Entry]
+Name=Sadique Notepad
+Exec=/usr/local/bin/sadique-notepad %f
+Icon=/usr/local/share/sadique/logo.svg
+Type=Application
+Categories=Utility;TextEditor;
+MimeType=text/plain;
+Terminal=false

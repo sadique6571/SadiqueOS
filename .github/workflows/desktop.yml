@@ -1,0 +1,31 @@
+name: SadiqueOS Desktop
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['linux/**', '.github/workflows/desktop.yml', 'design/linux/assets/**']
+permissions:
+  contents: read
+jobs:
+  filesystem:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Assemble base
+        run: bash linux/stage.sh
+      - name: Install lightweight session and test Notepad inside target
+        run: sudo bash linux/ci.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SadiqueOS-desktop-rootfs-amd64
+          path: |
+            work/SadiqueOS.tar.gz
+            work/SHA256SUMS
+            work/packages.txt
+            work/notepad.png
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 7
