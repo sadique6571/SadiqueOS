@@ -47,7 +47,7 @@ struct SadiqueDesktop {
     }catch(e){this.message='Trash unavailable'}
     this.refresh('')
   }
-  aboutToDisappear(): void { clearInterval(this.timer);clearInterval(this.weatherTimer);this.stopFile() }
+  aboutToDisappear(): void { clearInterval(this.timer);clearInterval(this.weatherTimer);clearTimeout(this.retryTimer);this.stopFile() }
   async launch(name: string): Promise<void> {
     this.appsOpen=false
     try { await this.ctx.startAbility({bundleName:'org.sadique.'+name,abilityName:'EntryAbility'}) }

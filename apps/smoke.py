@@ -74,25 +74,22 @@ try:
     capture("Keyguard")
     time.sleep(4)
     capture("LockReady")
-    shell("hilog -x | grep -iE 'wallpaperdefault|GetThemeMedia|image decode|load image fail|ScreenLockWallpaper' | head -50")
-    shell("hilog -x | grep -iE 'WallpaperManager|ThemePack|wallpaperdefault|themeflag|theme config' | head -70")
-
-
     def focus():
-        shell('hidumper -s WindowManagerService -a "-a" | head -35; aa dump -l | head -20')
-    focus()
-    shell("uinput -T -m 640 694 640 120 350")
-    time.sleep(5)
-    shell("power-shell wakeup")
-    time.sleep(3)
-    focus()
-    capture("Welcome")
-    automatic=tap_text("Enter desktop")
-    if not automatic:
-        shell("aa start -a EntryAbility -b org.sadique.desktop")
+        return shell('hidumper -s WindowManagerService -a "-a" | head -35')
+    # Wait for the test account's gesture lock, then swipe only while it has focus.
+    for attempt in range(6):
+        state=focus()
+        locked=re.search(r'(?m)^SCBScreenLock\d*\s+\d+\s+\d+\s+(\d+)',state)
+        focused=re.search(r'(?m)^Focus window: (\d+)',state)
+        if locked and focused and locked[1]==focused[1]:
+            shell("power-shell wakeup")
+            time.sleep(.6)
+            shell("uinput -T -m 640 640 640 106 480")
         time.sleep(4)
-        capture("ManualWelcome")
-        assert tap_text("Enter desktop")
+        capture("Welcome")
+        if tap_text("Enter desktop"): break
+    else:
+        raise RuntimeError("Automatic Desktop welcome did not appear")
     capture("home")
     focus()
     shell("hilog -x | grep -iE 'sadique_desktop|sadique.desktop' | tail -15")
@@ -101,6 +98,9 @@ try:
     capture("HomeKey")
     time.sleep(2)
     capture("WeatherMotion")
+    if tap_text("Weather unavailable  ·  Retry"):
+        time.sleep(10)
+        capture("WeatherRetry")
     with Image.open(out/"HomeKey.png") as shot:
         r,g,b=shot.getpixel((386,668))
         assert b>150 and r<95 and g<155, "Sadique dock missing after Home"
@@ -153,6 +153,8 @@ try:
                     shell('uinput -T -c 1145 465')
                     time.sleep(2)
                     capture('Volume')
+                    time.sleep(2)
+                    capture('SkyMotion')
                     shell("hilog -x | grep -iE 'setvolume|api.open-meteo|setstreamvolume' | tail -10")
             for title in ['List','Grid','Stay awake','Dim desktop','New document','Save','Close','New sheet','Save','Close']:
                 if title=='Close':
@@ -197,7 +199,7 @@ try:
             time.sleep(4)
             capture("progress")
     assert all(results), "Apps did not launch"
-    assert automatic, "Desktop did not start after unlock"
+
 finally:
     server.terminate()
     p.terminate()
