@@ -6,6 +6,11 @@ mode=sys.argv[1]
 compact=len(sys.argv)>2
 app='office' if mode in ('writer','sheets') else mode
 sys.argv=['sadique-'+app]+([mode] if app=='office' else [])
+from pathlib import Path
+if mode=='files':
+    os.environ['HOME']='/tmp/test/desktop'
+    for sub in ['Pictures','Videos','Music','Downloads','Documents','Projects','.local/share/Trash/files']:
+        (Path.home()/sub).mkdir(exist_ok=True,parents=True)
 def load(name):
     return runpy.run_path('/usr/local/bin/sadique-'+name)
 def snapshot(win,name):
@@ -27,7 +32,7 @@ def snapshot(win,name):
 if mode!='shell':
     desktop=load('shell')
 if mode=='center':
-    for section in ['Home','System','Network','Appearance','Apps','Language','Accessibility','Updates','Store','Tasks','Power']:
+    for section in ['Home','System','Network','Bluetooth','Accounts','Privacy','Appearance','Apps','Language','Accessibility','Updates','Store','Tasks','Power']:
         sys.argv=['sadique-center',section]
         data=load('center')
         snapshot(data['win'],section)

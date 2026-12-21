@@ -81,6 +81,12 @@ def apply():
     #warning {background:rgba(167,101,15,.21);color:#ffe4a0;border:1px solid #bb7e22;border-radius:12px;padding:9px;}
     headerbar .title, #heading {color:white; font-weight:bold;}
     #heading {font-size:1.36em;}
+    #monitor {padding:5px;background:#020416;border:2px solid #7f8ecb;border-radius:9px;}
+    #caption {font-size:1.17em; margin-left:6px;}
+    #mini {font-size:.85em;}
+    #side button#selected {padding:8px;}
+    #side button {font-size:.98em;}
+    #brandline {font-size:1.5em;}
     #hero {font-weight:500;font-size:1.94em;}
     #rail {padding:12px 16px;}
     #selected {padding:9px;border-radius:12px;}
@@ -111,6 +117,7 @@ def apply():
     treeview.view, textview text {background:white;color:#101e42;border-color:#d3def1;}
     treeview.view:selected, textview text selection {background:#3543ad;color:white;}
     """
+    css += '\n#creative {border:1px solid #4663ac;border-radius:18px;padding:24px;background-image:url("'+(assets/'creative.jpg').as_uri()+'");background-size:cover;background-position:center;}'
     if not options['contrast']:
         css += '\nwindow { background-image:url("'+(assets/'panel.jpg').as_uri()+'"); background-size:cover; }'
     provider.load_from_data(css.replace('TINT',tint).replace('SURFACE',surface)
@@ -131,3 +138,24 @@ def install():
     read()
     apply()
     Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(),provider,650)
+
+def place(win,width=.73,height=.76,mid=.435):
+    """Reserve the lower edge for the dock and keep smaller X11 screens usable."""
+    rect=Gdk.Display.get_default().get_monitor(0).get_geometry()
+    win.set_position(Gtk.WindowPosition.NONE)
+    win.set_default_size(round(rect.width*width),max(340,round(rect.height*height)-56))
+    def center():
+        if not win.get_visible():return False
+        w,h=win.get_size()
+        win.move(rect.x+max(0,(rect.width-w)//2),rect.y+max(0,round(rect.height*mid-h/2)))
+        return False
+    win.connect('map',lambda *_:GLib.idle_add(center))
+
+def symbol(name,size=23):
+    img=Gtk.Image.new_from_icon_name(name+'-symbolic',Gtk.IconSize.BUTTON)
+    img.set_pixel_size(size)
+    return img
+
+def title(header,caption):
+    header.set_custom_title(Gtk.Label())
+    header.pack_start(Gtk.Label(label=caption,xalign=0,name='caption'))

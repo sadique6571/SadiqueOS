@@ -50,3 +50,20 @@ SVG
 cat >"$dest/switches.svg" <<'SVG'
 <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" fill="none" stroke="white" stroke-width="2.2" stroke-linecap="round"><path d="M3 7h26M3 16h26M3 25h26"/><g fill="#0a1438"><circle cx="11" cy="7" r="3"/><circle cx="21" cy="16" r="3"/><circle cx="13" cy="25" r="3"/></g></svg>
 SVG
+glyph() {
+    cat > "$dest/$1.svg" <<SVG
+<svg xmlns="http://www.w3.org/2000/svg" width="80" height="80" viewBox="0 0 80 80">
+ <defs>
+ <linearGradient id="b" x1=".15" y1=".1" x2=".87" y2=".94"><stop stop-color="$2"/><stop offset=".65" stop-color="$3"/><stop offset="1" stop-color="#5319ee"/></linearGradient>
+ <linearGradient id="s" x1=".1" x2=".74" y2="1"><stop stop-color="#85faff"/><stop offset=".6" stop-color="#00e2ff"/><stop offset="1" stop-color="#039fff"/></linearGradient>
+ </defs>
+ $4
+</svg>
+SVG
+}
+glyph display '#04f0ff' '#1651de' '<rect x="4" y="9" width="72" height="51" rx="6" fill="url(#b)" stroke="#a2deff" stroke-width="2"/><path fill="#85b5d9" d="M33 61h14l2 6h10v4H21v-4h10z"/><path d="M7 52Q40 49 73 15Q51 50 7 54" fill="#9cedff" opacity=".7"/>'
+glyph network '#02eafd' '#1476ff' '<g fill="none" stroke="url(#s)" stroke-width="8" stroke-linecap="round"><path d="M6 28Q40 2 74 28M17 42Q40 22 63 42M29 54Q40 45 51 54"/></g><circle cx="40" cy="67" r="5" fill="#00fbff"/>'
+glyph speaker '#ef74ff' '#6d38e2' '<path d="M6 30h15L42 11v58L21 51H6Z" fill="url(#b)" stroke="#dc94ff" stroke-width="2"/><path d="M52 27Q66 40 52 53M62 16Q85 40 62 64" fill="none" stroke="#ad8aff" stroke-width="6" stroke-linecap="round"/>'
+glyph power '#00fdf9' '#02a2ff' '<path d="M40 7v30M24 19a28 28 0 1 0 32 0" stroke="url(#s)" stroke-width="8" fill="none" stroke-linecap="round"/>'
+glyph update '#0beafd' '#06158c' '<rect x="3" y="3" width="74" height="74" rx="19" fill="url(#b)" stroke="#1a9ce6" stroke-width="2"/><path d="M17 36Q26 8 59 27L50 27M63 44Q54 72 21 53L31 53" fill="none" stroke="url(#s)" stroke-linecap="round" stroke-width="7"/><path fill="#35ecff" d="M64 15v18H46ZM16 65V47H34Z"/>'
+glyph drive '#e3f2fb' '#809dd7' '<path d="M14 18H66L78 50H2Z" fill="url(#b)" stroke="#c1d5ff"/><rect x="2" y="48" rx="6" width="76" height="15" fill="#466594"/><rect x="4" y="51" rx="4" width="72" height="10" fill="#10254c"/><circle cx="65" cy="56" r="2.7" fill="#00ffff"/><path d="M10 56h13" stroke="#6e84a7" stroke-width="3"/>'

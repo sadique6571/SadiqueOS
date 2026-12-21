@@ -10,7 +10,8 @@ mode = sys.argv[1] if len(sys.argv)>1 else 'Home'
 win = Gtk.Window()
 screen = Gdk.Display.get_default().get_monitor(0).get_geometry()
 win.set_default_size(min(1340,screen.width-80),min(718,screen.height-215))
-win.set_position(Gtk.WindowPosition.CENTER)
+def px(n):return round(n*min(1.5,screen.width/1280,screen.height/720))
+ui.place(win,*{'Store':(.79,.775),'Tasks':(.70,.69),'Power':(.515,.52,.48)}.get(mode,(.735,.79)))
 ui.round_edges(win)
 head = Gtk.HeaderBar(show_close_button=True)
 head.set_decoration_layout(':minimize,maximize,close')
@@ -103,28 +104,66 @@ def accessibility():
     toggle('Interface animations','motion')
     card('On-screen keyboard',button('Open',lambda:launch('onboard')) if shutil.which('onboard') else label('Not installed'))
 
-def home():
+def banner_pc():
     cpu=next((l.split(':')[-1].strip() for l in Path('/proc/cpuinfo').read_text().splitlines() if l.startswith('model name')),'x86-64')
     mem=int(Path('/proc/meminfo').read_text().split()[1])/1048576
-    banner=card('SadiqueOS PC   ·   '+os.uname().machine+'\n'+cpu+f'   ·   {mem:.1f} GiB RAM')
-    preview=Gtk.Image.new_from_pixbuf(GdkPixbuf.Pixbuf.new_from_file_at_scale(str(ui.assets/'wall.jpg'),206,106,True))
-    banner.add(preview)
-    banner.reorder_child(preview,0)
-    banner.add(ui.icon('logo',64))
+    banner=box(False)
+    banner.set_name('card')
+    banner.set_spacing(px(32))
+    monitor=box()
+    monitor.set_spacing(0)
+    preview=Gtk.Image.new_from_pixbuf(GdkPixbuf.Pixbuf.new_from_file_at_scale(str(ui.assets/'wall.jpg'),px(223),px(126),True))
+    preview.set_name('monitor')
+    monitor.add(preview)
+    monitor.add(Gtk.Label(label='▔▔▔',name='muted'))
+    monitor.set_valign(Gtk.Align.CENTER)
+    banner.pack_start(monitor,True,False,0)
+    banner.add(Gtk.Separator(orientation=Gtk.Orientation.VERTICAL))
+    desc=box()
+    desc.set_valign(Gtk.Align.CENTER)
+    brand=box(False)
+    brand.add(ui.icon('logo',px(33)))
+    brand.add(label('SadiqueOS PC','heading'))
+    desc.add(brand)
+    desc.add(label(cpu[:45]+f'\n64-bit     •     {mem:.1f} GiB RAM','tag'))
+    about=button('ⓘ   About',lambda:show('System'))
+    about.set_halign(Gtk.Align.START)
+    desc.add(about)
+    banner.pack_start(desc,True,True,0)
+    page.add(banner)
+
+def home():
+    banner_pc()
     total,used,free=shutil.disk_usage(Path.home())
-    bar=Gtk.ProgressBar(fraction=used/total)
-    card(f'Session storage     {free/2**30:.1f} GiB free',bar)
-    grid=Gtk.Grid(column_spacing=12,row_spacing=12,column_homogeneous=True)
+    grid=Gtk.Grid(column_spacing=px(12),row_spacing=px(12),column_homogeneous=True)
     page.add(grid)
-    art=["dock_control","wifi","dock_pictures","switches","drive","logo"]
-    for i,(title,target) in enumerate([('Display & sound','System'),('Network','Network'),('Appearance','Appearance'),('Accessibility','Accessibility'),('Apps','Apps'),('System updates','Updates')]):
-        b=button(title,lambda t=target:show(t))
-        b.set_image(ui.icon(art[i],34))
-        b.set_always_show_image(True)
-        b.set_size_request(-1,70)
+    net=any(p.read_text().strip()=='up' for p in Path('/sys/class/net').glob('*/operstate'))
+    cards=[
+        ('Display','Resolution, scale, brightness','display',lambda:show('System')),
+        ('Network','Connected' if net else 'Check connections','network',lambda:show('Network')),
+        ('Sound','Output, input, volume','speaker',lambda:launch('xterm','-e','alsamixer')),
+        ('Power','Sleep, restart and lock','power',lambda:launch('sadique-center','Power')),
+        ('Storage',f'{used/2**30:.1f} GiB of {total/2**30:.1f} GiB used','drive',lambda:launch('sadique-files')),
+        ('System updates','Check for updates','update',lambda:show('Updates'))]
+    for i,(title,caption,art,fn) in enumerate(cards):
+        b=Gtk.Button()
+        b.connect('clicked',lambda _,f=fn:f())
+        line=box(False)
+        line.set_spacing(px(14))
+        line.add(ui.icon(art,px(43)))
+        details=box()
+        details.set_spacing(3)
+        details.add(label(title))
+        details.add(label(caption,'tag'))
+        if title=='Storage':details.add(Gtk.ProgressBar(fraction=used/total))
+        line.pack_start(details,True,True,0)
+        line.add(label('›','heading'))
+        b.add(line)
+        b.set_size_request(-1,px(64))
         grid.attach(b,i%2,i//2,1,1)
 
 def system():
+    card('SadiqueOS PC    •    '+os.uname().machine+'    •    Linux '+os.uname().release,ui.icon('logo',42))
     card(f'Display    {screen.width} × {screen.height}',button('Configure',lambda:launch('arandr') if shutil.which('arandr') else launch('xterm','-hold','-e','xrandr')))
     card('Sound',button('Mixer',lambda:launch('xterm','-e','alsamixer')))
     card('Processes and memory',button('Task Manager',lambda:launch('sadique-center','Tasks')))
@@ -142,80 +181,142 @@ def network():
     card('Wi-Fi and wired connections',button('Manage',lambda:launch('xterm','-e','nmtui')))
 
 def updates():
-    badge=ui.icon('store',86)
-    page.add(badge)
-    page.add(Gtk.Label(label='System Updates',name='heading'))
-    page.add(Gtk.Label(label='Check for available updates to this installation.',name='muted'))
-    card('Refresh package lists and review available updates',
-         button('Check for updates',lambda:launch('xterm','-hold','-e','sh','-c','sudo apt-get update && apt list --upgradable')))
-    card('Installed kernel   '+os.uname().release)
-    card('Review recent package changes',button('History',lambda:launch('xterm','-hold','-e','tail','-80','/var/log/apt/history.log')))
+    page.add(ui.icon('update',px(97)))
+    result=Gtk.Label(label='System updates',name='heading')
+    page.add(result)
+    check=button('Check for updates',lambda:launch('xterm','-hold','-e','sh','-c','sudo apt-get update && apt list --upgradable'),'save')
+    check.set_halign(Gtk.Align.CENTER)
+    page.add(check)
+    card('Installed kernel   '+os.uname().release,ui.symbol('computer'))
+    card('Review and install available packages',button('Review',lambda:launch('xterm','-hold','-e','sh','-c','sudo apt-get update && sudo apt-get upgrade')))
+    card('Update history',button('History',lambda:launch('xterm','-hold','-e','tail','-80','/var/log/apt/history.log')))
+    card('Recovery',button('Boot options',lambda:show('System')))
 
 def store():
     import threading
-    catalog=[('GIMP','Photo editor','gimp','photos'),('Inkscape','Vector graphics','inkscape','images'),
-             ('LibreOffice','Office suite','libreoffice','dock_writer'),('Onboard','Keyboard','onboard','switches'),
-             ('VLC','Audio and video','vlc','video'),('Audacity','Sound editor','audacity','audio')]
-    search=Gtk.SearchEntry(placeholder_text='Search apps')
-    page.add(search)
-    hero=card('Creative tools     ·     Design, edit and create.',ui.icon('store',80))
-    if 'boot=casper' in Path('/proc/cmdline').read_text():hero.add(label('Live session changes are temporary.'))
-    grid=Gtk.Grid(column_homogeneous=True,column_spacing=14,row_spacing=14)
+    catalog=[('VLC','Media player','vlc','video'),('GIMP','Photo editor','gimp','photos'),
+             ('Inkscape','Vector graphics','inkscape','images'),('LibreOffice','Office suite','libreoffice','dock_writer'),
+             ('Onboard','Keyboard','onboard','switches'),('Audacity','Sound editor','audacity','audio'),
+             ('Thunderbird','Email','thunderbird','page'),('Calculator','Calculations','galculator','dock_sheets')]
+    search=Gtk.SearchEntry(placeholder_text='Search apps, tools and more',width_chars=38)
+    if mode=='Store':head.set_custom_title(search)
+    else:page.add(search)
+    hero=box()
+    hero.set_name('creative')
+    hero.set_size_request(-1,px(196))
+    hero.add(label('Creative tools','hero'))
+    hero.add(label('Design, create and bring your\nideas to life.'))
+    explore=button('Explore',lambda:filter_apps('Creative'),'save')
+    explore.set_halign(Gtk.Align.START)
+    hero.add(explore)
+    page.add(hero)
+    group=label('Essential apps','heading')
+    page.add(group)
+    if 'boot=casper' in Path('/proc/cmdline').read_text():page.add(label('Live session changes are temporary.','tag'))
+    grid=Gtk.Grid(column_homogeneous=True,column_spacing=px(11),row_spacing=px(11))
     page.add(grid)
     buttons={}
     panels=[]
+    installed=set()
+    active=['Discover']
+    def filter_apps(which):
+        active[0]=which
+        query=search.get_text().casefold().strip()
+        n=0
+        for title,pkg,panel in panels:
+            show_it=query in title.casefold() and (which=='Discover' or which=='Installed' and pkg in installed or which=='Creative' and pkg in ('gimp','inkscape','audacity'))
+            panel.set_visible(show_it)
+            if show_it:
+                grid.child_set_property(panel,'left-attach',n%4)
+                grid.child_set_property(panel,'top-attach',n//4)
+                n+=1
+        hero.set_visible(which=='Discover' and not query)
+        group.set_text(('Essential apps' if which=='Discover' else which) if n else 'No matching applications')
+        for key,b in tabs.items():b.set_name('selected' if which==key else 'section')
+    tabs={}
+    if mode=='Store':
+        nav=box()
+        nav.set_name('side')
+        nav.set_size_request(px(170),-1)
+        for title,art in [('Discover','starred'),('Creative','applications-graphics'),('Installed','folder-download'),('Updates','view-refresh')]:
+            btn=button(title,lambda t=title:launch('sadique-center','Updates') if t=='Updates' else filter_apps(t))
+            btn.set_always_show_image(True)
+            btn.set_image(ui.symbol(art))
+            btn.set_alignment(0,.5)
+            nav.add(btn)
+            tabs[title]=btn
+        root.pack_start(nav,False,True,0)
+        root.reorder_child(nav,0)
     for i,(title,description,pkg,icon) in enumerate(catalog):
         panel=box()
         panel.set_name('card')
-        panel.add(ui.icon(icon,64))
-        panel.add(Gtk.Label(label=title,name='heading'))
-        panel.add(Gtk.Label(label=description,name='muted'))
+        panel.add(ui.icon(icon,px(71)))
+        panel.add(Gtk.Label(label=title))
+        panel.add(Gtk.Label(label=description,name='tag'))
         def install(p=pkg):
             if confirm('Review installation of '+p+' in the terminal?'):
                 launch('xterm','-hold','-e','sh','-c','sudo apt-get update && sudo apt-get install "$1"','store',p)
         buttons[pkg]=button('Install',install,'save')
         panel.add(buttons[pkg])
-        panels.append((title+' '+description,panel))
-        grid.attach(panel,i%3,i//3,1,1)
-    def filter_apps(entry):
-        for title,panel in panels:
-            panel.set_visible(entry.get_text().casefold() in title.casefold())
-    search.connect('search-changed',filter_apps)
+        panels.append((title+' '+description,pkg,panel))
+        grid.attach(panel,i%4,i//4,1,1)
+    search.connect('search-changed',lambda _:filter_apps(active[0]))
     def refresh():
         packages=call('dpkg-query','-W','-f=${Package} ${Status}\n',*buttons.keys())
         def ready():
             for pkg,b in buttons.items():
                 if b.get_parent() and pkg+' install ok installed' in packages:
+                    installed.add(pkg)
                     b.set_label('Installed')
                     b.set_sensitive(False)
+            if grid.get_visible():filter_apps(active[0])
             return False
         GLib.idle_add(ready)
     threading.Thread(target=refresh,daemon=True).start()
+
+def bluetooth():
+    card('Bluetooth devices',button('Manage',lambda:launch('xterm','-hold','-e','bluetoothctl')) if shutil.which('bluetoothctl') else label('Service unavailable'))
+    card('Wireless adapters',button('Show status',lambda:launch('xterm','-hold','-e','rfkill','list')))
+
+def accounts():
+    card('Signed in as   '+getpass.getuser(),ui.symbol('avatar-default',38))
+    if 'boot=casper' not in Path('/proc/cmdline').read_text():
+        card('Password',button('Change password',lambda:launch('xterm','-hold','-e','passwd')))
+        card('Leave this session running',button('Lock',lambda:launch('dm-tool','lock')))
+
+def privacy():
+    mgr=Gtk.RecentManager.get_default()
+    def clear():
+        if confirm('Remove the recent file list? Files on disk will remain.'):mgr.purge_items()
+    card('Recent files',button('Clear history',clear))
+    card('Review network connections',button('Network',lambda:show('Network')))
+    card('Review your running applications',button('Task Manager',lambda:launch('sadique-center','Tasks')))
 
 def keyboard():
     for name,layout,variant in [('English (US)','us',''),('Urdu (Pakistan)','pk','')]:
         card(name,button('Use keyboard',lambda l=layout,v=variant:call('setxkbmap','-layout',l,'-variant',v)))
     card('Time zone    Asia/Karachi')
 
-pages={'Home':home,'System':system,'Network':network,'Appearance':appearance,
-       'Apps':store,'Language':keyboard,'Accessibility':accessibility,'Updates':updates}
+pages={'Home':home,'System':system,'Network':network,'Bluetooth':bluetooth,'Appearance':appearance,
+       'Apps':store,'Accounts':accounts,'Language':keyboard,'Accessibility':accessibility,'Privacy':privacy,'Updates':updates}
 links={}
 def show(name):
     for child in page.get_children():child.destroy()
     for key,b in links.items():b.set_name('selected' if key==name else 'section')
-    page.add(label('Welcome, '+getpass.getuser().title() if name=='Home' else name,'heading'))
+    page.add(label('Welcome, '+getpass.getuser().title() + '.' if name=='Home' else name,'brandline'))
     pages[name]()
     page.show_all()
 
 def settings():
     nav=box()
     nav.set_name('side')
-    nav.set_size_request(218,-1)
+    nav.set_size_request(px(209),-1)
+    nav.set_spacing(px(4))
     search=Gtk.SearchEntry(placeholder_text='Search settings')
     nav.add(search)
-    for key,icon in zip(pages,['logo','dock_control','wifi','images','store','page','switches','drive']):
+    for key,icon in zip(pages,['go-home','computer','network-wireless','bluetooth','applications-graphics','view-grid','avatar-default','preferences-desktop-keyboard','preferences-desktop-accessibility','changes-prevent','view-refresh']):
         links[key]=button(key,lambda k=key:show(k))
-        links[key].set_image(ui.icon(icon,22))
+        links[key].set_image(ui.symbol(icon,px(18)))
         links[key].set_always_show_image(True)
         links[key].set_alignment(0,.5)
         nav.add(links[key])
@@ -287,9 +388,16 @@ def tasks():
     update()
 
 def power():
-    win.set_default_size(min(720,screen.width-60),250)
-    page.add(ui.icon('logo',60))
-    page.add(Gtk.Label(label='Power',name='heading'))
+    win.set_decorated(False)
+    brand=box(False)
+    brand.set_halign(Gtk.Align.CENTER)
+    brand.add(ui.icon('logo',px(44)))
+    brand.add(label('SadiqueOS','heading'))
+    page.add(brand)
+    page.add(Gtk.Label(label='Power',name='hero'))
+    page.set_valign(Gtk.Align.CENTER)
+    page.set_spacing(px(17))
+    win.connect('key-press-event',lambda _,e:win.destroy() if e.keyval==Gdk.KEY_Escape else False)
     row=box(False)
     row.set_homogeneous(True)
     page.add(row)
@@ -302,18 +410,27 @@ def power():
         b.set_image(Gtk.Image.new_from_icon_name({'poweroff':'system-shutdown-symbolic','reboot':'system-reboot-symbolic','suspend':'weather-clear-night-symbolic'}[action],Gtk.IconSize.DIALOG))
         b.set_always_show_image(True)
         b.set_image_position(Gtk.PositionType.TOP)
-        b.set_size_request(-1,88)
+        b.set_size_request(-1,px(125))
         row.add(b)
     if 'boot=casper' not in Path('/proc/cmdline').read_text():
-        row.add(button('Lock',lambda:launch('dm-tool','lock')))
-    page.add(button('Cancel',win.destroy))
+        lock=button('Lock',lambda:(launch('dm-tool','lock'),win.destroy()))
+        lock.set_always_show_image(True)
+        lock.set_image_position(Gtk.PositionType.TOP)
+        lock.set_image(ui.symbol('system-lock-screen',42))
+        row.add(lock)
+    cancel=button('Cancel',win.destroy)
+    cancel.set_halign(Gtk.Align.CENTER)
+    cancel.set_size_request(px(164),-1)
+    page.add(cancel)
 
 if mode in pages:
     head.set_title('Settings')
+    ui.title(head,'Settings')
     settings()
 else:
     scroll(root,page)
     head.set_title({'Tasks':'Task Manager','Power':'Power','Store':'App Store'}[mode])
+    ui.title(head,head.get_title())
     {'Tasks':tasks,'Power':power,'Store':store}[mode]()
 win.show_all()
 Gtk.main()

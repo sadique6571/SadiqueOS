@@ -8,49 +8,26 @@ from gi.repository import Gtk, Gdk, GdkPixbuf, Gio, GLib
 import midnight as ui
 ui.install()
 home=Path.home()
-css=Gtk.CssProvider()
-css.load_from_data(b"""
-window {background:#101735; color:#e8efff;}
-headerbar {background:linear-gradient(120deg,#192452,#342576); color:#70e7ff;}
-button {background:#1b2850; color:white; border:1px solid #314577; border-radius:9px; box-shadow:none; padding:9px;}
-button:hover {background:#393380;}
-iconview {background:#151e45; color:#edf4ff;}
-iconview:selected {background:#5035ae;}
-#path {color:#77e9ff; padding:12px;}
-""")
-Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(),css,600)
 win=Gtk.Window(title='Sadique Files')
 rect=Gdk.Display.get_default().get_monitor(0).get_geometry()
 def px(n):return round(n*min(1.5,rect.width/1280,rect.height/720))
-win.set_default_size(px(955),px(469))
-win.set_position(Gtk.WindowPosition.CENTER)
+ui.place(win,.78,.76)
 style=Gtk.CssProvider()
 style.load_from_data(f"""
-window {{background:linear-gradient(135deg,#252065,#101735); font: {px(16)}px Lato;}}
-headerbar {{background:linear-gradient(120deg,#25205b,#141e43); padding:9px; border-bottom:none;}}
-headerbar .title {{color:white;font-weight:bold;}}
-headerbar button.titlebutton {{background:transparent;border:none;}}
-#side {{background:linear-gradient(#151638,#111a35);border-radius:18px; padding:12px;}}
-#side button {{background:transparent; border:0; padding:10px;}}
-#side button:hover {{background:#353078;}}
-#side button#selected {{background:linear-gradient(120deg,#3735b5,#5d29b5); border:1px solid #766aea;}}
-entry {{background:#111a40;color:#e9f0ff;border-radius:14px;border:1px solid #43558b; padding:10px;}}
-progressbar trough, progressbar progress {{min-height:10px; border:none; border-radius:10px;}}
-progressbar trough {{background:#334276;}}
-button {{padding:9px 15px;}}
-#drive {{background:#202e5b; border:1px solid #445c94; border-radius:16px; padding:18px;}}
-iconview {{background:transparent;font-size:{px(14)}px;}}
-progressbar progress {{background:#64eaff;}}
+#filesview {{background:transparent;color:white;font-size:{px(14)}px;}}
+#filesview:selected {{background:#066db0;border-radius:8px;}}
+#path {{border-radius:10px;border:1px solid #425889;padding:7px 14px;background:rgba(6,10,36,.5);}}
+#diskbar {{min-width:{px(220)}px;}}
 """.encode())
-Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(),style,610)
+Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(),style,675)
 header=Gtk.HeaderBar(show_close_button=True)
-header.pack_start(Gtk.Image.new_from_pixbuf(GdkPixbuf.Pixbuf.new_from_file_at_scale('/usr/local/share/sadique/folder.svg',px(34),px(34),True)))
-header.pack_start(Gtk.Label(label='Files'))
+header.pack_start(ui.icon('logo',px(30)))
+ui.title(header,'SadiqueOS    │    Files')
 header.set_decoration_layout(':minimize,maximize,close')
 win.set_titlebar(header)
-outer=Gtk.Box(border_width=px(16),spacing=px(14))
+outer=Gtk.Box(border_width=px(10),spacing=px(14))
 win.add(outer)
-side=Gtk.Box(name="side",orientation=Gtk.Orientation.VERTICAL,spacing=7,width_request=px(170))
+side=Gtk.Box(name="side",orientation=Gtk.Orientation.VERTICAL,spacing=7,width_request=px(175))
 main=Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
 outer.add(side)
 outer.pack_start(main,True,True,0)
@@ -74,30 +51,33 @@ up=Gtk.Button(label='↑')
 up.connect('clicked',lambda _:visit(current.parent))
 nav.add(up)
 nav.pack_start(pathbar,True,True,0)
-search=Gtk.SearchEntry(placeholder_text='Search this folder')
+search=Gtk.SearchEntry(placeholder_text='Search This PC')
 search.connect('search-changed',lambda _:visit(current))
-search.set_size_request(px(295),-1)
+search.set_size_request(px(208),-1)
 nav.add(search)
 drive=Gtk.Box(name='drive',spacing=16)
-drive.add(Gtk.Image.new_from_pixbuf(GdkPixbuf.Pixbuf.new_from_file_at_scale('/usr/local/share/sadique/drive.svg',px(54),px(54),True)))
+drive.add(Gtk.Image.new_from_pixbuf(GdkPixbuf.Pixbuf.new_from_file_at_scale('/usr/local/share/sadique/drive.svg',px(80),px(80),True)))
 details=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=8)
-volume=Gtk.Label(xalign=0)
+volume=Gtk.Label(xalign=0,ellipsize=2)
 details.add(volume)
 used=Gtk.ProgressBar()
-details.add(used)
-space=Gtk.Label(xalign=0)
+used.set_valign(Gtk.Align.CENTER)
+used.set_name('diskbar')
+space=Gtk.Label(xalign=0,name='tag')
 details.add(space)
 drive.pack_start(details,True,True,0)
+drive.pack_end(used,False,True,0)
 heading=Gtk.Label(label='Folders',xalign=0,margin=8,name='heading')
 main.add(heading)
 model=Gtk.ListStore(GdkPixbuf.Pixbuf,str,str)
 icons=Gtk.IconView.new_with_model(model)
 icons.set_pixbuf_column(0)
 icons.set_text_column(1)
-icons.set_item_width(px(78))
-icons.set_column_spacing(px(5))
+icons.set_name('filesview')
+icons.set_item_width(px(94))
+icons.set_column_spacing(px(9))
 icons.set_item_padding(px(4))
-icons.set_columns(-1)
+icons.set_columns(6)
 icons.set_row_spacing(px(8))
 scroll=Gtk.ScrolledWindow()
 scroll.add(icons)
@@ -125,7 +105,7 @@ def volumes():
 monitor=Gio.VolumeMonitor.get()
 for event in ['mount-added','mount-removed']:monitor.connect(event,lambda *_:volumes())
 volumes()
-folder=GdkPixbuf.Pixbuf.new_from_file_at_scale('/usr/local/share/sadique/folder.svg',px(54),px(54),True)
+folder=GdkPixbuf.Pixbuf.new_from_file_at_scale('/usr/local/share/sadique/folder.svg',px(80),px(80),True)
 fileicon=Gtk.IconTheme.get_default().load_icon('text-x-generic',48,0)
 current=home
 def show_error(message):
@@ -149,20 +129,25 @@ def visit(p,history=False):
     heading.set_text('Folders' if p==home else p.name or 'File system')
     for child in side.get_children():
         child.set_name('selected' if getattr(child,'location',None)==p else 'shortcut')
-    volume.set_text('SadiqueOS    ·    '+str(p))
+    volume.set_text('System   ( / )' if p==home else str(p))
     stats=shutil.disk_usage(p)
     used.set_fraction(stats.used/max(1,stats.total))
     space.set_text(f'{stats.free/2**30:.2f} GiB free of {stats.total/2**30:.2f} GiB')
-    if descending: entries.reverse()
+    if p==home:
+        pinned=['Documents','Downloads','Pictures','Music','Videos','Projects']
+        entries.sort(key=lambda v:pinned.index(v.name) if v.name in pinned else 999)
+    if descending:entries.reverse()
+    search.set_placeholder_text('Search This PC' if p==home else 'Search folder')
     model.clear()
     for v in entries:
         art={'Pictures':'images','Videos':'movies','Documents':'documents','Music':'audio','Downloads':'downloads','Projects':'projects'}.get(v.name)
-        picture=ui.icon(art,px(54)).get_pixbuf() if v.is_dir() and art else folder if v.is_dir() else fileicon
+        picture=ui.icon(art,px(80)).get_pixbuf() if v.is_dir() and art else folder if v.is_dir() else fileicon
         model.append([picture,v.name,str(v)])
     current=p
-    pathbar.set_text(('Home' if p==home else p.name or '/')+'     /     '+str(len(entries))+' items')
+    pathbar.set_text(('This PC' if p==home else str(p))+'    ›    '+str(len(entries))+' items')
 def activate(_,index):
     p=Path(model[index][2])
+    if p.is_file():Gtk.RecentManager.get_default().add_item(p.absolute().as_uri())
     try:
         if p.is_dir():
             visit(p)
@@ -203,7 +188,7 @@ def sort(btn):
     visit(current)
 def toggle(btn):
     listing=btn.get_label()=='List'
-    icons.set_columns(1 if listing else 4)
+    icons.set_columns(1 if listing else 6)
     icons.set_item_orientation(Gtk.Orientation.HORIZONTAL if listing else Gtk.Orientation.VERTICAL)
     btn.set_label('Grid' if listing else 'List')
 def import_file(_):
@@ -217,25 +202,39 @@ def import_file(_):
             visit(current)
         except OSError as exc:show_error(exc)
     dlg.destroy()
-footer=Gtk.Box(spacing=10,margin_top=12)
-for name,mode in [('New sheet','sheets'),('New document','writer')]:
-    btn=Gtk.Button(label=name)
-    btn.connect('clicked',lambda _,m=mode:subprocess.Popen(['sadique-office',m]))
-    footer.pack_end(btn,False,False,0)
-main.add(footer)
-for label,action in [('List',toggle),('A–Z',sort),('Import',import_file),('New folder',new_folder)]:
-    btn=Gtk.Button(label=label)
-    btn.connect('clicked',action)
-    header.pack_start(btn)
-for p in [home,home/'Documents',home/'Downloads',home/'Pictures',home/'Music',home/'Videos',home/'Projects',home/'.local/share/Trash/files']:
-    if p.is_dir():
-        button=Gtk.Button(label='Home' if p==home else ('Trash' if p.name=='files' else p.name))
-        button.set_image(ui.icon({'Pictures':'images','Documents':'documents','Downloads':'downloads','Music':'audio','Videos':'movies','Projects':'projects'}.get(p.name,'folder'),px(21)))
-        button.set_always_show_image(True)
-        button.set_alignment(0,.5)
-        button.location=p
-        button.connect('clicked',lambda _,v=p:visit(v))
-        side.add(button)
+extra=Gtk.MenuButton(tooltip_text='File actions')
+extra.add(ui.symbol('open-menu'))
+popover=Gtk.Popover.new(extra)
+actions=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=4,border_width=8)
+popover.add(actions)
+for title,action in [('List',toggle),('A–Z',sort),('Import',import_file),('New folder',new_folder),('New sheet',lambda _:subprocess.Popen(['sadique-office','sheets'])),('New document',lambda _:subprocess.Popen(['sadique-office','writer']))]:
+    btn=Gtk.Button(label=title)
+    btn.connect('clicked',lambda b,f=action:(popover.popdown(),f(b)))
+    actions.add(btn)
+actions.show_all()
+extra.set_popover(popover)
+header.pack_end(extra)
+def shortcut(name,art,fn,path=None):
+    button=Gtk.Button(label=name)
+    button.set_image(ui.symbol(art,px(19)))
+    button.set_always_show_image(True)
+    button.set_alignment(0,.5)
+    button.location=path
+    button.connect('clicked',lambda _:fn())
+    side.add(button)
+def recent():
+    model.clear()
+    for item in Gtk.RecentManager.get_default().get_items():
+        if item.is_local() and item.exists():
+            model.append([fileicon,item.get_display_name(),item.get_uri_display()])
+    heading.set_text('Recent files')
+    pathbar.set_text('Recent   ›   '+str(len(model))+' files')
+    for child in side.get_children():child.set_name('selected' if child.get_label()=='Recent' else 'shortcut')
+shortcut('Home','user-home',lambda:visit(home))
+shortcut('Recent','document-open-recent',recent)
+for path,art in [(home/'Documents','folder-documents'),(home/'Downloads','folder-download'),(home/'Pictures','folder-pictures'),(home/'.local/share/Trash/files','user-trash')]:
+    if path.is_dir():shortcut('Trash' if path.name=='files' else path.name,art,lambda v=path:visit(v),path)
+shortcut('This PC','computer',lambda:visit(home),home)
 icons.connect('item-activated',activate)
 win.connect('destroy',Gtk.main_quit)
 ui.round_edges(win,px(18))

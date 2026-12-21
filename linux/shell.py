@@ -90,6 +90,19 @@ def window(title):
     return w,box
 def settings():
     launch('sadique-center','Home')
+def dismiss_when_unfocused(w):
+    # Some X servers send a transient FocusOut while mapping the search field.
+    def armed():
+        if w.get_visible() and w.is_active():
+            def leave(*_):
+                def after_focus_change():
+                    if w.get_visible() and not w.is_active():w.destroy()
+                    return False
+                GLib.timeout_add(90,after_focus_change)
+                return False
+            w.connect('focus-out-event',leave)
+        return False
+    GLib.timeout_add(360,armed)
 launcher=None
 def menu():
     global launcher
@@ -105,7 +118,7 @@ def menu():
     w.connect('destroy',clear)
     w.set_keep_above(True)
     w.set_skip_taskbar_hint(True)
-    w.connect('focus-out-event',lambda *_:(w.destroy(),False)[1])
+    dismiss_when_unfocused(w)
     w.connect('key-press-event',lambda _,e:w.destroy() if e.keyval==Gdk.KEY_Escape else False)
     body=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=px(7),border_width=px(12))
     w.add(body)
@@ -219,7 +232,7 @@ def control(_):
     w.set_keep_above(True)
     w.set_skip_taskbar_hint(True)
     w.connect('key-press-event',lambda _,e:w.destroy() if e.keyval==Gdk.KEY_Escape else False)
-    w.connect('focus-out-event',lambda *_:(w.destroy(),False)[1])
+    dismiss_when_unfocused(w)
     b=Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
     w.add(b)
     hdr=Gtk.Box(spacing=px(12))
