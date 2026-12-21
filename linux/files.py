@@ -1,7 +1,7 @@
 #!/usr/bin/python3
 """Sadique Files. Browse local folders and open notes."""
 from pathlib import Path
-import subprocess, shutil
+import subprocess, shutil, sys, cairo, math
 import gi
 gi.require_version('Gtk','3.0')
 from gi.repository import Gtk, Gdk, GdkPixbuf, Gio, GLib
@@ -20,24 +20,35 @@ Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(),css,600)
 win=Gtk.Window(title='Sadique Files')
 rect=Gdk.Display.get_default().get_monitor(0).get_geometry()
 def px(n):return round(n*min(1.5,rect.width/1280,rect.height/720))
-win.set_default_size(px(830),px(570))
+win.set_default_size(px(830),px(509))
 win.move(px(51),px(22))
 style=Gtk.CssProvider()
 style.load_from_data(f"""
 window {{background:linear-gradient(135deg,#252065,#101735); font: {px(16)}px Lato;}}
-headerbar {{background:transparent; padding:12px;}}
+headerbar {{background:linear-gradient(120deg,#25205b,#141e43); padding:9px; border-bottom:none;}}
+headerbar .title {{color:white;font-weight:bold;}}
+headerbar button.titlebutton {{background:transparent;border:none;}}
+#side {{background:linear-gradient(#151638,#111a35);border-radius:18px; padding:12px;}}
+#side button {{background:transparent; border:0; padding:10px;}}
+#side button:hover {{background:#353078;}}
+#side button#selected {{background:linear-gradient(120deg,#3735b5,#5d29b5); border:1px solid #766aea;}}
+entry {{background:#111a40;color:#e9f0ff;border-radius:14px;border:1px solid #43558b; padding:10px;}}
+progressbar trough, progressbar progress {{min-height:10px; border:none; border-radius:10px;}}
+progressbar trough {{background:#334276;}}
 button {{padding:9px 15px;}}
 #drive {{background:#202e5b; border:1px solid #445c94; border-radius:16px; padding:18px;}}
 iconview {{background:transparent;font-size:{px(14)}px;}}
 progressbar progress {{background:#64eaff;}}
 """.encode())
 Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(),style,610)
-header=Gtk.HeaderBar(title='Files',show_close_button=True)
+header=Gtk.HeaderBar(show_close_button=True)
+header.pack_start(Gtk.Image.new_from_pixbuf(GdkPixbuf.Pixbuf.new_from_file_at_scale('/usr/local/share/sadique/folder.svg',px(34),px(34),True)))
+header.pack_start(Gtk.Label(label='Files'))
 header.set_decoration_layout(':minimize,maximize,close')
 win.set_titlebar(header)
-outer=Gtk.Box(border_width=12,spacing=12)
+outer=Gtk.Box(border_width=px(16),spacing=px(14))
 win.add(outer)
-side=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=7,width_request=px(170))
+side=Gtk.Box(name="side",orientation=Gtk.Orientation.VERTICAL,spacing=7,width_request=px(170))
 main=Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
 outer.add(side)
 outer.pack_start(main,True,True,0)
@@ -50,6 +61,7 @@ nav.add(up)
 nav.pack_start(pathbar,True,True,0)
 search=Gtk.SearchEntry(placeholder_text='Search this folder')
 search.connect('search-changed',lambda _:visit(current))
+search.set_size_request(px(295),-1)
 nav.add(search)
 drive=Gtk.Box(name='drive',spacing=16)
 drive.add(Gtk.Image.new_from_pixbuf(GdkPixbuf.Pixbuf.new_from_file_at_scale('/usr/local/share/sadique/drive.svg',px(54),px(54),True)))
@@ -65,7 +77,8 @@ model=Gtk.ListStore(GdkPixbuf.Pixbuf,str,str)
 icons=Gtk.IconView.new_with_model(model)
 icons.set_pixbuf_column(0)
 icons.set_text_column(1)
-icons.set_item_width(px(128))
+icons.set_item_width(px(115))
+icons.set_columns(4)
 icons.set_row_spacing(px(22))
 scroll=Gtk.ScrolledWindow()
 scroll.add(icons)
@@ -84,6 +97,8 @@ def visit(p):
     except OSError as exc:
         show_error(exc)
         return
+    for child in side.get_children():
+        child.set_name('selected' if getattr(child,'location',None)==p else 'shortcut')
     stats=shutil.disk_usage(p)
     used.set_fraction(stats.used/max(1,stats.total))
     space.set_text(f'{stats.free/2**30:.2f} GiB free of {stats.total/2**30:.2f} GiB')
@@ -131,7 +146,7 @@ def sort(btn):
     visit(current)
 def toggle(btn):
     listing=btn.get_label()=='List'
-    icons.set_columns(1 if listing else -1)
+    icons.set_columns(1 if listing else 4)
     icons.set_item_orientation(Gtk.Orientation.HORIZONTAL if listing else Gtk.Orientation.VERTICAL)
     btn.set_label('Grid' if listing else 'List')
 def import_file(_):
@@ -158,10 +173,25 @@ for label,action in [('List',toggle),('A–Z',sort),('Import',import_file),('New
 for p in [home,home/'Documents',home/'Downloads',home/'Pictures',home/'Music',home/'Videos',home/'Projects',home/'.local/share/Trash/files']:
     if p.is_dir():
         button=Gtk.Button(label='Home' if p==home else ('Trash' if p.name=='files' else p.name))
+        button.location=p
         button.connect('clicked',lambda _,v=p:visit(v))
         side.add(button)
 icons.connect('item-activated',activate)
 win.connect('destroy',Gtk.main_quit)
-visit(home)
+def rounded(w,*_):
+    window=w.get_window()
+    if not window:return
+    width,height=w.get_size()
+    radius=px(22)
+    if min(width,height)<radius*2:return
+    shape=cairo.Region()
+    for y in range(height):
+        dy=max(0,radius-y,y-height+radius+1)
+        inset=round(radius-math.sqrt(radius**2-dy**2))
+        shape.union(cairo.RectangleInt(inset,y,width-2*inset,1))
+    window.shape_combine_region(shape,0,0)
+win.connect('size-allocate',rounded)
+visit(Path(sys.argv[1]) if len(sys.argv)>1 and Path(sys.argv[1]).is_dir() else home)
 win.show_all()
+rounded(win)
 Gtk.main()

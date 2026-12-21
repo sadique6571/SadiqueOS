@@ -24,7 +24,15 @@ style.load_from_data(f"""
 window {{font-family:Lato; font-size:{px(16)}px;}}
 #dock {{border-radius:{px(26)}px;}}
 #dock button {{padding:{px(7)}px; border-radius:{px(14)}px;}}
-#dock label {{font-size:{px(17)}px;}}
+#dock label {{font-size:{px(14)}px;}}
+#launcher {{border:1px solid #5876aa; background:linear-gradient(130deg,#27215b,#101930);}}
+#launcher entry {{background:#111b40;color:white;border:1px solid #535f96;border-radius:14px;padding:9px;}}
+#app {{background:#ffffff08; border:1px solid #ffffff0a; padding:12px;}}
+#app:hover {{background:#454598;}}
+#panel button {{background:rgba(35,50,100,.48);}}
+#panel scale trough {{min-height:10px;background:#34487a;}}
+#panel scale slider {{background:white;min-width:18px;min-height:18px;}}
+#panel scale highlight {{min-height:10px;}}
 #clock {{background:transparent; padding:0;}}
 #panel {{border:1px solid #5786bb; border-radius:22px;}}
 #panel button {{padding:10px; border-radius:15px;}}
@@ -76,14 +84,70 @@ def settings():
     b.add(scale)
     b.add(Gtk.Label(label="SadiqueOS   •   Live Desktop"))
     w.show_all()
+launcher=None
 def menu():
-    w,b=window("SadiqueOS")
-    b.add(Gtk.Label(label="Desktop",name="heading"))
-    for title,cmd in [('Notepad',['sadique-notepad']),('Terminal',['xterm']),('Restart',['systemctl','reboot']),('Power off',['systemctl','poweroff'])]:
-        btn=Gtk.Button(label=title)
-        btn.connect('clicked',lambda _,a=cmd: launch(*a))
-        b.add(btn)
+    global launcher
+    if launcher:
+        launcher.destroy()
+        return
+    w=Gtk.Window(name='launcher',decorated=False,resizable=False)
+    launcher=w
+    def clear(*_):
+        global launcher
+        launcher=None
+    w.connect('destroy',clear)
+    w.set_keep_above(True)
+    w.set_skip_taskbar_hint(True)
+    w.connect('key-press-event',lambda _,e:w.destroy() if e.keyval==Gdk.KEY_Escape else False)
+    body=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=px(13),border_width=px(22))
+    w.add(body)
+    head=Gtk.Box(spacing=px(15))
+    body.add(head)
+    head.add(Gtk.Image.new_from_pixbuf(GdkPixbuf.Pixbuf.new_from_file_at_scale(str(base/'logo.svg'),px(38),px(38),True)))
+    head.add(Gtk.Label(label='SadiqueOS',name='heading'))
+    search=Gtk.SearchEntry(placeholder_text='Search apps and folders')
+    head.pack_start(search,True,True,0)
+    close=Gtk.Button(label='×')
+    close.connect('clicked',lambda _:w.destroy())
+    head.add(close)
+    shortcuts=apps[1:]+[('page','Notepad',lambda:launch('sadique-notepad')),('switches','Controls',lambda:control(None)),('drive','Terminal',lambda:launch('xterm')),('folder','Documents',lambda:launch('sadique-files',str(Path.home()/'Documents')))]
+    grid=Gtk.Grid(column_spacing=px(10),row_spacing=px(10),column_homogeneous=True)
+    body.add(grid)
+    def run(fn):
+        w.destroy()
+        fn()
+    def fill(*_):
+        for item in grid.get_children():grid.remove(item)
+        visible=[a for a in shortcuts if search.get_text().lower().strip() in a[1].lower()]
+        for i,(n,title,fn) in enumerate(visible):
+            button=Gtk.Button(name='app')
+            col=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=px(6))
+            col.add(Gtk.Image.new_from_pixbuf(GdkPixbuf.Pixbuf.new_from_file_at_scale(str(base/(n+'.svg')),px(39),px(39),True)))
+            col.add(Gtk.Label(label=title))
+            button.add(col)
+            button.connect('clicked',lambda _,f=fn:run(f))
+            grid.attach(button,i%4,i//4,1,1)
+        if not visible:grid.attach(Gtk.Label(label='No matching applications'),0,0,4,1)
+        grid.show_all()
+    fill()
+    search.connect('search-changed',fill)
+    search.connect('activate',lambda _:next((b.clicked() for b in reversed(grid.get_children()) if isinstance(b,Gtk.Button)),None))
+    bottom=Gtk.Box(spacing=px(12))
+    body.add(bottom)
+    bottom.pack_start(Gtk.Label(label='Sadique    ·    Live session',xalign=0),True,True,0)
+    for label,action in [('Restart','reboot'),('Power off','poweroff')]:
+        def ask(_,action=action,label=label):
+            dlg=Gtk.MessageDialog(transient_for=w,modal=True,text=label+' now? Unsaved work will be lost.',buttons=Gtk.ButtonsType.OK_CANCEL)
+            result=dlg.run()
+            dlg.destroy()
+            if result==Gtk.ResponseType.OK:run(lambda:launch('systemctl',action))
+        button=Gtk.Button(label=label)
+        button.connect('clicked',ask)
+        bottom.add(button)
+    w.connect('size-allocate',lambda win,a:win.move((rect.width-a.width)//2,rect.height-px(108)-a.height))
     w.show_all()
+    w.present()
+    search.grab_focus()
 apps=[
     ('logo','SadiqueOS',menu),('folder','Files',lambda:launch('sadique-files')),
     ('dock_writer','Writer',lambda:launch('sadique-office','writer')),
@@ -102,7 +166,7 @@ def control(_):
     w,b=window('Control Center')
     w.set_name('panel')
     w.set_position(Gtk.WindowPosition.NONE)
-    w.set_default_size(px(345),px(290))
+    w.set_default_size(px(345),px(255))
     w.move(rect.width-px(372),px(274))
     b.set_border_width(px(14))
     b.set_spacing(px(12))
@@ -113,6 +177,8 @@ def control(_):
     radios=pair()
     for kind,title in [('wlan','Wi-Fi'),('bluetooth','Bluetooth')]:
         btn=Gtk.Button(label=title)
+        btn.set_image(Gtk.Image.new_from_pixbuf(GdkPixbuf.Pixbuf.new_from_file_at_scale(str(base/('wifi.svg' if kind=='wlan' else 'bluetooth.svg')),px(23),px(23),True)))
+        btn.set_always_show_image(True)
         def toggle(button,kind=kind,title=title,change=True):
             def state():
                 return subprocess.run(['rfkill','-n','-o','SOFT','list',kind],capture_output=True,text=True).stdout.strip()
@@ -215,7 +281,7 @@ def paint():
         canvas.paste(art,(rect.width-px(400-x)-w//2,y-w//2),mask)
         if code>=2:
             label(x,round(y/scale)+4,'☁' if code<51 else '☂',max(18,round(w/scale/2)))
-    label(125 if forecast else 200,50,now.strftime('%H:%M'),58)
+    label(125 if forecast else 200,50,now.strftime('%I:%M %p').lstrip('0'),46)
     label(125 if forecast else 200,97,now.strftime('%A  ·  %d %B'),14)
     if forecast: sky(300,71,86,now.hour,forecast['current']['weather_code'] if forecast else 0)
     if forecast:
@@ -227,10 +293,10 @@ def paint():
             if k>=len(data['time']): break
             x=56+i*57
             hour=int(data['time'][k][11:13])
-            label(x,166,f'{hour:02}:00',12)
+            label(x,166,str(hour%12 or 12)+(' PM' if hour>=12 else ' AM'),12)
             sky(x,191,26,hour,data['weather_code'][k])
             label(x,216,str(round(data['temperature_2m'][k]))+'°',14)
-        label(200,242,'Open-Meteo   ·   '+forecast['current']['time'][11:16],12,'#bfcbeb')
+        label(200,242,'Open-Meteo   ·   '+datetime.datetime.fromisoformat(forecast['current']['time']).strftime('%I:%M %p').lstrip('0'),12,'#bfcbeb')
     else:
         label(200,120,'Okara',16)
         label(200,145,'Weather unavailable   ·   Retrying',13,'#c5dbff')
@@ -241,9 +307,9 @@ def paint():
 last=None
 def tick():
     global last
-    t=datetime.datetime.now(zone).strftime('%H:%M')
+    t=datetime.datetime.now(zone).strftime('%I:%M %p').lstrip('0')
     if last!=t:
-        clock.set_text('  '+t+'  ')
+        clock.set_text(' '+t+' ')
         last=t
         paint()
     return True
