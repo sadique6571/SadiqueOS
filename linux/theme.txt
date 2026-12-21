@@ -3,16 +3,22 @@ desktop-color: "#04061B"
 desktop-image-scale-method: "stretch"
 title-text: ""
 terminal-font: "Unifont Regular 16"
+terminal-box: "panel_*.png"
+terminal-left: "28%"
+terminal-top: "43%"
+terminal-width: "44%"
+terminal-height: "26%"
 + boot_menu {
   left = 28%
-  top = 42%
+  top = 43%
   width = 44%
-  height = 31%
+  height = 27%
   menu_pixmap_style = "panel_*.png"
   selected_item_pixmap_style = "active_*.png"
   item_color = "#EDF4FF"
   selected_item_color = "#FFFFFF"
-  item_height = 32
+  item_font = "Sadique Regular 30"
+  item_height = 43
   item_spacing = 7
   item_padding = 6
   item_icon_space = 0
@@ -23,6 +29,7 @@ terminal-font: "Unifont Regular 16"
   left = 0%
   top = 79%
   width = 100%
+  font = "Sadique Regular 30"
   align = "center"
   color = "#DFEEFF"
   text = "Starting in %d seconds"
@@ -31,6 +38,7 @@ terminal-font: "Unifont Regular 16"
   left = 0%
   top = 87%
   width = 100%
+  font = "Sadique Regular 30"
   align = "center"
   color = "#BCCDF4"
   text = "Up / Down   Select       Enter   Boot       E   Edit"

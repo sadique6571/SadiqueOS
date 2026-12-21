@@ -50,9 +50,10 @@ def type_text(value):
     for ch in value:
         if ch.isupper():key('shift',ch.lower())
         else:key({' ':'spc','/':'slash'}.get(ch,ch))
+capture='/dev/shm/sadique-'+str(os.getpid())+'.ppm' if os.path.isdir('/dev/shm') else 'frame.ppm'
 def shot(name=None):
-    cmd('screendump',filename=os.path.abspath('frame.ppm'))
-    with Image.open('frame.ppm') as raw:
+    cmd('screendump',filename=os.path.abspath(capture))
+    with Image.open(capture) as raw:
         frame=raw.convert('RGB')
     if name:frame.save(name+'.png')
     return frame
@@ -85,7 +86,7 @@ def desktop():
         if w<1024:continue
         region=im.crop((0,0,w//3,h//3)).convert('RGB')
         r,g,b=im.getpixel((w//8,h//2))
-        if b>r+12 and b>=22 and sum(region.convert('L').histogram()[200:])>600 and sum(im.crop((w//4,h*7//8,w*3//4,h)).convert('L').histogram()[185:])>400:
+        if sum(r>205 and g>120 and b<110 for r,g,b in im.crop((w//4,h*7//8,w*3//4,h)).getdata())>80 and b>r+12 and b>=22 and sum(region.convert('L').histogram()[200:])>600 and sum(im.crop((w//4,h*7//8,w*3//4,h)).convert('L').histogram()[185:])>400:
             mark("desktop visible")
             record(2)
             return
@@ -112,15 +113,16 @@ try:
         if dual:
             result=ocr('chosen')
             if 'no eligible' in result or ('dual boot' not in result and 'linux root' not in result and 'vda3' not in result):raise RuntimeError('No Windows plan: '+result[:450])
-            key('shift','tab')
             key('end')
-            key('tab')
             record(1)
             shot('swap-selected')
+            key('alt','n')
         else:
             type_text('20000')
             key('ret')
             record(.7)
+        record(.8)
+        shot('account')
         for _ in range(2):
             type_text('indigovm2026')
             key('ret')
@@ -145,9 +147,9 @@ try:
             im=shot('login')
             w,h=im.size
             if w<1024:continue
-            # Only the greeter combines a blue backdrop, login card and bottom panel clock.
+            # Only the greeter combines a blue backdrop, login card and bottom controls.
             backdrop=im.crop((0,h//4,w//3,4*h//5)).getchannel('B')
-            panel=im.crop((2*w//3,19*h//20,w,h)).convert('L')
+            panel=im.crop((2*w//3,7*h//8,w,h)).convert('L')
             center=im.crop((w//3,h//3,2*w//3,2*h//3)).convert('L')
             if (sum(backdrop.histogram()[100:])>w*h//200 and
                 sum(panel.histogram()[160:])>90 and sum(center.histogram()[160:])>100):
@@ -172,3 +174,4 @@ finally:
         encoder.stdin.close()
         assert encoder.wait()==0
     cmd('quit')
+    if os.path.exists(capture):os.remove(capture)

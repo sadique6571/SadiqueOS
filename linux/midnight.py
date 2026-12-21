@@ -59,14 +59,14 @@ def apply():
     accent = colors[options['accent'] % len(colors)]
     surface = '#000000' if options['contrast'] else '#060d2b'
     tint = '#060816' if options['contrast'] else '#10275e'
-    size = max(13, min(options['size'], 21))
+    size = round(max(13, min(options['size'], 21))*min(1.31,max(1,Gdk.Screen.height()/820)))
     css = """
     window, #panel, #launcher, headerbar, #side {
       background:linear-gradient(128deg,TINT,SURFACE,SURFACE,#131748);
       color:white; font-family:Lato; font-size:SIZEpx;
     }
     window {border:1px solid #2276aa; border-radius:16px;}
-    headerbar {padding:7px 12px; border-bottom:1px solid #33467a;}
+    headerbar {padding:7px 12px;background:rgba(9,19,56,.71); border-bottom:1px solid #33467a;}
     headerbar button.titlebutton {min-width:26px;min-height:26px;padding:3px;border-radius:8px;}
     headerbar button.close:hover {background:#b33868;}
     #side {padding:9px; border-radius:14px; background:rgba(4,10,35,.65);}
@@ -80,8 +80,15 @@ def apply():
     #play {border-radius:22px; background:linear-gradient(120deg,#00dffb,#026bdc);}
     #warning {background:rgba(167,101,15,.21);color:#ffe4a0;border:1px solid #bb7e22;border-radius:12px;padding:9px;}
     headerbar .title, #heading {color:white; font-weight:bold;}
-    #heading {font-size:23px;}
-    #panel, #launcher, #dock {border:1px solid ACCENT; border-radius:20px;}
+    #heading {font-size:1.36em;}
+    #hero {font-weight:500;font-size:1.94em;}
+    #rail {padding:12px 16px;}
+    #selected {padding:9px;border-radius:12px;}
+    #subtle {background:transparent;border:0;padding:5px;}
+    #badge {padding:6px;border-radius:10px;color:ACCENT;background:rgba(0,159,255,.12);}
+    #tag {font-size:.85em;color:#bdccf0;}
+    #card, #drive, #bar {box-shadow:inset 0 1px 2px rgba(117,174,255,.16);}
+    #panel, #launcher, #dock {border:1px solid #3e82bb; border-radius:20px;}
     #dock button, #app {background:transparent; border:1px solid transparent;}
     button, #panel button, entry, #drive, #card {
       background:linear-gradient(115deg,rgba(34,59,113,.77),rgba(12,23,57,.78));
@@ -94,10 +101,10 @@ def apply():
     }
     button:focus, entry:focus {border-color:ACCENT;}
     #side button#selected, #selected, #save, button:checked, switch:checked {
-      background:linear-gradient(120deg,#0077b2,#029cc5,#0368b3); border:1px solid ACCENT; color:white;
+      background:linear-gradient(130deg,#063d88,#008ab4,#0364b7);box-shadow:inset 0 1px 9px rgba(24,243,255,.42); border:1px solid ACCENT; color:white;
     }
     scale trough, progressbar trough {background:#314878;min-height:9px;border-radius:8px;}
-    scale highlight, progressbar progress {background:ACCENT;min-height:9px;border-radius:8px;}
+    scale highlight, progressbar progress {background:linear-gradient(105deg,#008bff,ACCENT);min-height:9px;border-radius:8px;}
     scale slider {background:white;min-width:16px;min-height:16px;}
     #muted {color:#c3d6f9;}
     #danger {color:#ff8997;}

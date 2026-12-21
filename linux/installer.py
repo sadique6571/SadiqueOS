@@ -1,5 +1,5 @@
 #!/usr/bin/python3
-import gi, subprocess, threading, json, os
+import gi, subprocess, threading, json, os, time
 from pathlib import Path
 gi.require_version('Gtk','3.0')
 from gi.repository import Gtk,Gdk,GLib,GdkPixbuf
@@ -8,62 +8,147 @@ from disks import available, swaps, valid_size
 ui.install()
 win=Gtk.Window(title='SadiqueOS Installer')
 ui.round_edges(win)
-win.set_default_size(min(1120,Gdk.Screen.width()-55),min(760,Gdk.Screen.height()-158))
+win.set_default_size(min(1190,Gdk.Screen.width()-50),min(754,Gdk.Screen.height()-128))
 win.set_position(Gtk.WindowPosition.CENTER)
-head=Gtk.HeaderBar(title='SadiqueOS    ·    Installer',show_close_button=True)
-head.pack_start(ui.icon('logo',38))
+head=Gtk.HeaderBar(title='SadiqueOS Installer',show_close_button=True)
+head.pack_start(ui.icon('logo',34))
 win.set_titlebar(head)
-body=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,border_width=18,spacing=8)
-frame=Gtk.Box(spacing=10,border_width=10)
+frame=Gtk.Box(spacing=12,border_width=12)
 win.add(frame)
-rail=Gtk.Box(name='side',orientation=Gtk.Orientation.VERTICAL,spacing=18,border_width=12)
-rail.add(ui.icon('logo',54))
-rail.add(Gtk.Label(label='SadiqueOS',name='heading'))
+rail=Gtk.Box(name='side',orientation=Gtk.Orientation.VERTICAL,spacing=14)
+brand=Gtk.Box(spacing=4,border_width=12)
+brand.add(ui.icon('logo',50))
+brand.add(Gtk.Label(label='SadiqueOS\nInstaller',xalign=0))
+rail.add(brand)
 stages=[]
-for title in ['Disk','Account','Review','Install']:
-    item=Gtk.Label(label=title,xalign=0,margin=8)
-    rail.add(item)
-    stages.append(item)
-def stage(n):
-    for i,label in enumerate(stages):
-        label.set_name('selected' if i==n else 'muted')
-stage(0)
+for name in ['Disk','Account','Review','Install']:
+    step=Gtk.Label(xalign=0,margin=10)
+    stages.append((step,name))
+    rail.add(step)
 frame.add(rail)
-scroll=Gtk.ScrolledWindow()
-scroll.set_policy(Gtk.PolicyType.AUTOMATIC,Gtk.PolicyType.AUTOMATIC)
-scroll.add(body)
-frame.pack_start(scroll,True,True,0)
-body.add(Gtk.Label(label='Choose a drive or partition',name='heading',xalign=0))
-body.add(Gtk.Label(label='English (US)    ·    Asia/Karachi    ·    Account: sadique    ·    x86-64',xalign=0))
+body=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,border_width=12,spacing=12)
+frame.pack_start(body,True,True,0)
+heading=Gtk.Label(name='hero',xalign=0)
+body.add(heading)
+stack=Gtk.Stack()
+stack.set_homogeneous(False)
+body.pack_start(stack,True,True,0)
+pages=[]
+for n in range(4):
+    page=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=12,border_width=3)
+    pages.append(page)
+    sc=Gtk.ScrolledWindow()
+    sc.set_policy(Gtk.PolicyType.NEVER,Gtk.PolicyType.AUTOMATIC)
+    sc.add(page)
+    stack.add_named(sc,str(n))
+disk,account,review,copy=pages
+# A single selection model drives both keyboard and pointer navigation.
 select=Gtk.ComboBoxText()
-body.add(select)
+drives=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=10)
+disk.add(drives)
+options=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=9)
+options.set_no_show_all(True)
+disk.add(options)
 row=Gtk.Box(spacing=12)
-body.add(row)
-edit=Gtk.Button(label='Manual partitioning')
-row.add(edit)
-size=Gtk.Entry(placeholder_text='Root MB (empty fills disk)',width_chars=23,max_length=9)
+options.add(row)
+size=Gtk.Entry(placeholder_text='Root size in MB (empty fills disk)',width_chars=27,max_length=9)
+size.set_input_purpose(Gtk.InputPurpose.DIGITS)
 row.pack_start(size,True,True,0)
 fmt=Gtk.CheckButton(label='Format root as ext4')
 row.add(fmt)
-line=Gtk.Box(spacing=14)
-line.add(Gtk.Label(label='Swap'))
+line=Gtk.Box(spacing=12)
+line.add(Gtk.Label(label='Swap   ·   Optional'))
 swap=Gtk.ComboBoxText()
-line.add(swap)
-body.add(line)
-warning=Gtk.Label(label='Back up your files. Use GPT with FAT32 EFI, a separate ext4 root (16,000 MB or more) and optional swap. BIOS needs 2 MiB bios_grub. Keep Windows and its EFI partition intact.',name='warning',xalign=0,wrap=True,max_width_chars=77)
-body.add(warning)
+line.pack_start(swap,True,True,0)
+options.add(line)
+warning=Gtk.Label(label='Back up your files before installing. Selecting a drive makes no changes.',xalign=0,wrap=True,name='warning',max_width_chars=64)
+disk.add(warning)
+tools=Gtk.Box(spacing=8)
+edit=Gtk.Button(label='Manual partitioning')
+tools.add(edit)
+rescan=Gtk.Button(label='Refresh drives')
+tools.add(rescan)
+disk.add(tools)
+account.add(ui.icon('logo',88))
+account.add(Gtk.Label(label='Sadique',name='heading'))
+account.add(Gtk.Label(label='English (US)   ·   Asia/Karachi   ·   64-bit',name='muted'))
 password=Gtk.Entry(visibility=False,placeholder_text='New password (at least 10 characters)')
 repeat=Gtk.Entry(visibility=False,placeholder_text='Confirm password')
+for field in (password,repeat):
+    field.set_input_purpose(Gtk.InputPurpose.PASSWORD)
+    account.add(field)
+details=Gtk.Label(name='card',xalign=0,wrap=True,max_width_chars=62)
+review.add(details)
+review.add(Gtk.Label(label='Back up important files. Verify the device path before continuing.',xalign=0,name='warning',wrap=True))
 check=Gtk.Entry(placeholder_text='Choose a target first')
-for entry in (password,repeat,check):body.add(entry)
-status=Gtk.Label(xalign=0,wrap=True,max_width_chars=85)
-body.add(status)
+review.add(check)
+copy.add(ui.icon('logo',120))
 progress=Gtk.ProgressBar(show_text=True)
-progress.set_no_show_all(True)
-body.add(progress)
-start=Gtk.Button(label='Review installation',name='save')
-body.add(start)
+copy.add(progress)
+elapsed=Gtk.Label(name='muted')
+copy.add(elapsed)
+status=Gtk.Label(xalign=0,wrap=True,max_width_chars=76)
+body.add(status)
+nav=Gtk.Box(spacing=12)
+back=Gtk.Button(label='←   Back')
+nav.pack_end(Gtk.Label(),False,False,0)
+start=Gtk.Button(name='save',label='Review installation')
+forward=Gtk.Button(name='save',label='Next   →')
+for b in (start,forward,back):
+    b.set_size_request(132,40)
+    b.set_no_show_all(True)
+    nav.pack_end(b,False,False,0)
+body.add(nav)
 busy=False
+page_index=0
+cards=[]
+def stage(n):
+    global page_index
+    page_index=n
+    for i,(label,title) in enumerate(stages):
+        label.set_text(('✓' if i<n else '◉' if i==n else '○')+'    '+title)
+        label.set_name('selected' if i==n else 'muted')
+    heading.set_text(['Choose a drive','Set your password','Review installation','Installing SadiqueOS'][n])
+    stack.set_visible_child_name(str(n))
+    back.set_visible(0<n<3)
+    start.set_visible(n==2)
+    forward.set_visible(n<2)
+    if n<3:
+        validate()
+        if n==0:edit.grab_focus()
+        if n==1:password.grab_focus()
+        if n==2:
+            p=active()
+            boot='Preserve EFI  '+p['efi'] if p['root'] else 'Create GPT, BIOS and EFI partitions'
+            root=(size.get_text()+' MB' if size.get_text() else 'All remaining space') if not p['root'] else p['root']
+            details.set_text('Target    '+target(p)+'\n\n'+boot+('\nAdd Windows Boot Manager' if p['dual'] else '')+
+                '\nLinux root    '+root+'\n'+('Format as ext4 and erase the target' if fmt.get_active() else 'Reuse empty ext4 without formatting')+
+                '\nSwap    '+swap.get_active_text()+'\nAccount    sadique   ·   Asia/Karachi')
+            check.grab_focus()
+def advance(*_):
+    if busy or not forward.get_sensitive():return
+    if page_index==0:stage(1)
+    elif page_index==1:stage(2)
+def previous(*_):
+    if busy or page_index not in (1,2):return
+    check.set_text('')
+    stage(page_index-1)
+def navigate(_,event):
+    if busy:return False
+    if event.keyval==Gdk.KEY_Escape and page_index in (1,2):
+        previous()
+        return True
+    if page_index==0 and event.keyval==Gdk.KEY_Down and select.get_active()<0 and devices:
+        select.set_active(0)
+        return True
+    if event.state & Gdk.ModifierType.MOD1_MASK and event.keyval==Gdk.KEY_n:
+        advance()
+        return True
+    return False
+win.connect('key-press-event',navigate)
+forward.connect('clicked',advance)
+back.connect('clicked',previous)
+rescan.connect('clicked',lambda *_:refresh())
 devices=[]
 live=Path('/cdrom/casper/filesystem.squashfs').is_file()
 def active():
@@ -72,22 +157,51 @@ def active():
 def target(plan):
     return plan['root'] or plan['disk']['path']
 def validate(*_):
+    if busy:return
     p=active()
     mb=size.get_text()
     size_ok=not mb or (mb.isascii() and mb.isdigit() and len(mb)<10 and
         p and int(mb)>0 and valid_size(p,int(mb)))
-    if not busy and p:
+    ready=bool(p and size_ok and swap.get_active_id())
+    pwd=password.get_text()
+    credentials=bool(len(pwd)>=10 and pwd==repeat.get_text() and not any(c in pwd for c in ':\n\r'))
+    if page_index==0 and p:
         if not size_ok:status.set_text('Enter 16000 to '+str((p['disk']['size']-550000000)//1000000)+' MB.')
-        elif not p['root']:status.set_text('New GPT and ext4 root. Leave MB empty to use the remaining space.')
+        elif not p['root']:status.set_text('Create GPT and ext4. Leave size empty to use all remaining space.')
         elif p['dual']:status.set_text('Windows dual boot   ·   Keep '+p['efi']+'   ·   Linux root '+p['root'])
-        else:status.set_text('Reuse only an empty ext4 partition. Format erases the selected Linux partition.')
-        stage(2 if check.get_text() else 1)
-    start.set_sensitive(bool(not busy and p and size_ok and swap.get_active_id() and
-        check.get_text()=='INSTALL '+target(p) and len(password.get_text())>=10 and
-        password.get_text()==repeat.get_text() and ':' not in password.get_text()))
+        else:status.set_text('Only empty ext4 can be reused. Formatting erases the selected Linux partition.')
+    if page_index==1:
+        status.set_text('Passwords match.' if credentials else 'Use at least 10 characters without a colon. Enter the same password twice.')
+    if page_index==2 and p:status.set_text('Type INSTALL '+target(p)+' exactly to continue.')
+    forward.set_sensitive(ready and (page_index==0 or credentials))
+    start.set_sensitive(bool(ready and credentials and check.get_text()=='INSTALL '+target(p)))
+def drive_card(i,p,title,part):
+    card=Gtk.Button(name='drive')
+    line=Gtk.Box(spacing=18,border_width=5)
+    line.add(ui.icon('drive',68))
+    col=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=4)
+    model=(p['disk'].get('model') or '').strip()
+    col.add(Gtk.Label(label=title+'    '+target(p),name='heading',xalign=0))
+    col.add(Gtk.Label(label=f"{part['size']/2**30:.1f} GiB    {model[:30]}    "+('EFI '+p['efi'] if p['efi'] else ''),xalign=0,name='muted'))
+    line.pack_start(col,True,True,0)
+    dot=Gtk.Label(label='○',name='heading')
+    line.add(dot)
+    card.add(line)
+    card.connect('clicked',lambda *_:select.set_active(i))
+    cards.append((card,dot))
+    drives.add(card)
+    card.show_all()
 def choose(*_):
     p=active()
     check.set_text('')
+    for i,(card,dot) in enumerate(cards):
+        selected=i==select.get_active()
+        card.set_name('selected' if selected else 'drive')
+        dot.set_text('◉' if selected else '○')
+    options.set_no_show_all(False)
+    options.show_all()
+    options.set_visible(bool(p))
+    options.set_no_show_all(True)
     size.set_text('')
     size.set_sensitive(bool(p and not p['root']))
     fmt.set_active(bool(p and not p['root']))
@@ -105,11 +219,14 @@ def choose(*_):
         check.set_placeholder_text('Type INSTALL '+target(p)+' to confirm')
         status.set_text('New GPT, boot partitions and ext4 root. Minimum 16000 MB.' if not p['root'] else
                         'Only empty ext4 can be reused. Formatting erases all files on '+p['root']+'. EFI will be preserved.')
-        (password if p['root'] else size).grab_focus()
+    size.set_visible(not p or not p['root'])
     swap.set_active(0)
     validate()
+    if p:(swap if p['root'] else size).grab_focus()
 def refresh():
     global devices
+    for c in drives.get_children():drives.remove(c)
+    cards.clear()
     select.remove_all()
     devices=[]
     try:
@@ -118,6 +235,7 @@ def refresh():
             d=p['disk']
             part=next((v for v in d.get('children',[]) if v['path']==p['root']),d)
             title='Windows dual boot' if p['dual'] else 'Linux partition' if p['root'] else 'Blank disk setup'
+            drive_card(len(cards),p,title,part)
             select.append_text(f"{title}    {target(p)}    {part['size']/2**30:.1f} GiB   {d.get('model') or ''}   EFI {p['efi']}")
         choose()
         if not live:status.set_text('Boot the live USB to install.')
@@ -131,7 +249,7 @@ def refresh():
         devices=[]
     stage(0)
     edit.set_sensitive(live)
-    select.grab_focus()
+    rescan.set_sensitive(live)
 def done_editor(ok):
     global busy
     busy=False
@@ -150,6 +268,7 @@ def finish(ok,reason=''):
     global busy
     busy=False
     body.set_sensitive(True)
+    heading.set_text('Installation complete' if ok else 'Installation failed')
     progress.set_text('Complete' if ok else 'Stopped')
     if ok:progress.set_fraction(1)
     status.set_text('Installation complete. Shut down and remove the live USB before booting.' if ok else
@@ -158,7 +277,7 @@ def finish(ok,reason=''):
     for widget in (select,size,swap,fmt,check,edit,password,repeat):widget.set_sensitive(False)
 def install(_):
     global busy
-    if not start.get_sensitive():return
+    if busy or page_index!=2 or not live or not start.get_sensitive():return
     plan=active()
     summary='Target: '+target(plan)+'\n'
     if not plan['root']:summary+='Create GPT and new boot partitions. Root MB: '+(size.get_text() or 'remaining space')
@@ -178,8 +297,13 @@ def install(_):
     request=json.dumps(req).encode()
     password.set_text('')
     repeat.set_text('')
-    body.set_sensitive(False)
     stage(3)
+    started=time.monotonic()
+    def clock():
+        seconds=round(time.monotonic()-started)
+        elapsed.set_text('Elapsed    %02d:%02d'%divmod(seconds,60))
+        return busy
+    GLib.timeout_add_seconds(1,clock)
     progress.show()
     status.set_text('Installing SadiqueOS… Keep power and USB connected.')
     def update(n,caption):
@@ -209,8 +333,8 @@ win.connect('delete-event',lambda *_:busy)
 win.connect('destroy',Gtk.main_quit)
 win.show_all()
 refresh()
-size.connect('activate',lambda *_:password.grab_focus())
+size.connect('activate',advance)
 password.connect('activate',lambda *_:repeat.grab_focus())
-repeat.connect('activate',lambda *_:check.grab_focus())
+repeat.connect('activate',advance)
 check.connect('activate',lambda *_:start.clicked() if start.get_sensitive() else None)
 Gtk.main()

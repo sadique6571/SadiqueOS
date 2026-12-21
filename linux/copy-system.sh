@@ -115,7 +115,7 @@ ln -sfn /usr/lib/systemd/system/graphical.target "$target/etc/systemd/system/def
 ln -sfn /usr/lib/systemd/system/lightdm.service "$target/etc/systemd/system/display-manager.service"
 test -f "$target/usr/lib/systemd/system/lightdm.service"
 test -f "$target/usr/share/xgreeters/lightdm-gtk-greeter.desktop"
-printf '[Seat:*]\ngreeter-hide-users=false\ngreeter-show-manual-login=false\nuser-session=sadique\ngreeter-session=lightdm-gtk-greeter\n' > "$target/etc/lightdm/lightdm.conf.d/90-installed.conf"
+printf '[Seat:*]\ngreeter-hide-users=false\ngreeter-show-manual-login=false\nuser-session=sadique\ngreeter-session=sadique-greeter\n' > "$target/etc/lightdm/lightdm.conf.d/90-installed.conf"
 printf '127.0.0.1 localhost\n127.0.1.1 sadiqueos\n::1 localhost\n' > "$target/etc/hosts"
 : > "$target/etc/machine-id"
 rm -f "$target/usr/share/initramfs-tools/hooks/casper"
@@ -163,7 +163,7 @@ cp -r "$target/usr/local/share/sadique/grub/." "$theme/"
 cat > "$target/etc/default/grub.d/sadique.cfg" <<'GRUB'
 GRUB_DISTRIBUTOR=SadiqueOS
 GRUB_TIMEOUT_STYLE=menu
-GRUB_TIMEOUT=5
+GRUB_TIMEOUT=4
 GRUB_CMDLINE_LINUX_DEFAULT="quiet splash loglevel=3 systemd.show_status=false systemd.gpt_auto=no"
 GRUB_DISABLE_OS_PROBER=true
 GRUB_GFXMODE=1920x1080,1280x720,1024x768,auto

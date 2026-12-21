@@ -2,7 +2,7 @@
 set -eu
 theme=/usr/share/plymouth/themes/midnight
 mkdir -p "$theme"
-cp /usr/local/share/sadique/{mark,ray,violet,edge}.png "$theme/"
+cp /usr/local/share/sadique/{mark,title,ray,violet,edge}.png "$theme/"
 cp /usr/local/share/sadique/splash.script "$theme/"
 cat > "$theme/midnight.plymouth" <<EOF
 [Plymouth Theme]

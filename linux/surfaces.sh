@@ -34,3 +34,19 @@ for color in '#ffac00' '#ff3c46' '#ff188c' '#9f31ff' '#1473fa' '#19e7fc' '#00de6
     angle=$((angle+45))
 done
 echo '</g></svg>' >>"$dest/photos.svg"
+cat >"$dest/browser.svg" <<'SVG'
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><defs>
+<linearGradient id="a" x2=".75" y2="1"><stop stop-color="#24ffbe"/><stop offset=".54" stop-color="#04bdeb"/><stop offset="1" stop-color="#062998"/></linearGradient>
+<linearGradient id="b" x2=".5" y2="1"><stop stop-color="#13effa"/><stop offset="1" stop-color="#0456d6"/></linearGradient></defs>
+<circle cx="32" cy="32" r="30" fill="url(#a)"/><path d="M3 38C2 8 47 6 46 30Q45 36 39 36C46 19 19 20 21 40Q25 57 52 49C33 70 6 58 3 38" fill="url(#b)"/>
+<path d="M50 51Q30 62 18 44Q12 31 28 25Q21 37 39 37Q60 36 52 20Q70 33 50 51" fill="url(#a)"/></svg>
+SVG
+cat >"$dest/dock_control.svg" <<'SVG'
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64">
+<defs><linearGradient id="b" x2=".6" y2="1"><stop stop-color="#526598"/><stop offset="1" stop-color="#0f1d40"/></linearGradient></defs>
+<rect x="2" y="2" width="60" height="60" rx="15" fill="url(#b)" stroke="#7b93c5"/>
+<g transform="translate(32,32)" stroke="white" fill="none"><circle r="15" stroke-width="7"/><circle r="19" stroke-width="8" stroke-dasharray="6 7.26"/></g></svg>
+SVG
+cat >"$dest/switches.svg" <<'SVG'
+<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" fill="none" stroke="white" stroke-width="2.2" stroke-linecap="round"><path d="M3 7h26M3 16h26M3 25h26"/><g fill="#0a1438"><circle cx="11" cy="7" r="3"/><circle cx="21" cy="16" r="3"/><circle cx="13" cy="25" r="3"/></g></svg>
+SVG

@@ -5,9 +5,11 @@ share=$1
 dir="$share/grub"
 mkdir -p "$dir"
 cp linux/theme.txt "$dir"
+grub-mkfont --name=Sadique --size=30 --range=0x20-0x7e /usr/share/fonts/truetype/dejavu/DejaVuSans.ttf -o "$dir/sadique.pf2"
+convert -background none -fill white -font DejaVu-Sans -pointsize 90 label:SadiqueOS -depth 8 "PNG32:$share/title.png"
 convert "$share/wall.jpg" -fill '#01041a' -colorize 36% \
-    \( "$share/mark.png" -resize 185x185 \) -gravity north -geometry +0+120 -composite \
-    -font DejaVu-Sans -pointsize 68 -fill white -annotate +0+308 'SadiqueOS' \
+    \( "$share/mark.png" -resize 185x185 \) -gravity north -geometry +0+136 -composite \
+    -font DejaVu-Sans -pointsize 68 -fill white -annotate +0+321 'SadiqueOS' \
     -strip -interlace none -sampling-factor 4:4:4 -quality 94 "$dir/menu.jpg"
 # The centre stretches independently of the corner radius.
 tile() {

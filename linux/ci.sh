@@ -17,6 +17,7 @@ convert -background none design/linux/assets/logo.svg -resize 32x32 "$root/usr/l
 share="$root/usr/local/share/sadique"
 install -m644 linux/{midnight,disks}.py "$root/usr/local/bin/"
 install -m755 linux/center.py "$root/usr/local/bin/sadique-center"
+install -m755 linux/greeter.py "$root/usr/local/bin/sadique-greeter"
 install -m755 linux/installer.py "$root/usr/local/bin/sadique-installer"
 install -Dm755 linux/deploy.py "$root/usr/local/sbin/sadique-deploy"
 install -Dm700 linux/copy-system.sh "$root/usr/local/sbin/sadique-copy"
@@ -44,6 +45,16 @@ apt-get install -y --no-install-recommends python3-gi gir1.2-gtk-3.0 fonts-dejav
 apt-get install -y --no-install-recommends librsvg2-common xterm xinput lightdm lightdm-gtk-greeter libgl1-mesa-dri systemd-sysv dbus-user-session linux-image-generic casper initramfs-tools sudo
 apt-get install -y --no-install-recommends console-setup keyboard-configuration systemd-resolved ca-certificates tzdata x11-xserver-utils fonts-lato alsa-utils rfkill libglib2.0-bin python3-gi-cairo python3-pil fonts-liberation python3-docx python3-openpyxl mupdf netsurf-gtk mpv
 apt-get install -y --no-install-recommends zstd grub2-common grub-pc-bin grub-efi-amd64-bin dosfstools gdisk parted squashfs-tools e2fsprogs util-linux plymouth plymouth-themes network-manager iproute2 procps x11-xkb-utils accountsservice gparted ntfs-3g efibootmgr exfatprogs btrfs-progs xfsprogs
+apt-get install -y --no-install-recommends gir1.2-lightdm-1
+python3 - <<'VERIFY'
+import gi
+gi.require_version('LightDM','1')
+from gi.repository import LightDM
+g=LightDM.Greeter
+assert hasattr(g,'connect_to_daemon_sync') or hasattr(g,'connect_sync')
+assert all(hasattr(g,f) for f in ('respond','authenticate','get_is_authenticated','start_session_sync'))
+VERIFY
+printf '[Desktop Entry]\nName=SadiqueOS\nExec=/usr/local/bin/sadique-greeter\nType=Application\n' > /usr/share/xgreeters/sadique-greeter.desktop
 if apt-cache show arandr >/dev/null 2>&1; then apt-get install -y --no-install-recommends arandr; fi
 bash /usr/local/share/sadique/theme-setup.sh
 mkdir -p /var/crash /etc/xdg/autostart /etc/systemd/network
@@ -85,7 +96,9 @@ GDK_BACKEND=x11 GDK_GL=disable xvfb-run -a python3 test_editor.py
 for app in shell writer sheets player files installer center; do
     GDK_BACKEND=x11 GDK_GL=disable xvfb-run -a -s '-screen 0 1920x1080x24' python3 app_test.py "$app"
 done
-GDK_BACKEND=x11 GDK_GL=disable xvfb-run -a -s '-screen 0 1366x768x24' python3 app_test.py center compact
+for app in shell writer sheets player files installer center; do
+    GDK_BACKEND=x11 GDK_GL=disable xvfb-run -a -s '-screen 0 1366x768x24' python3 app_test.py "$app" compact
+done
 apt-get purge -y xvfb
 # Build the disk initrd once, with the same generic kernel and no live hooks.
 kernel=$(ls /lib/modules | sort -V | tail -1)

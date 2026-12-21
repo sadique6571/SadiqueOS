@@ -18,7 +18,14 @@ def snapshot(win,name):
     assert w and win.get_visible()
     image=Gdk.pixbuf_get_from_window(w,0,0,min(w.get_width(),Gdk.Screen.width()),min(w.get_height(),Gdk.Screen.height()))
     assert image
+    print('geometry',name,w.get_width(),w.get_height(),flush=True)
+    if not compact:
+        root=Gdk.get_default_root_window()
+        view=Gdk.pixbuf_get_from_window(root,0,0,root.get_width(),root.get_height())
+        view.savev(name+'-screen-test.png','png',[],[])
     image.savev(name+('-small' if compact else '')+'-test.png','png',[],[])
+if mode!='shell':
+    desktop=load('shell')
 if mode=='center':
     for section in ['Home','System','Network','Appearance','Apps','Language','Accessibility','Updates','Store','Tasks','Power']:
         sys.argv=['sadique-center',section]
@@ -33,7 +40,11 @@ if mode=='shell':
     data['menu']()
     data['win']=data['menu'].__globals__['launcher']
     assert data['win'].get_visible()
+    snapshot(data['win'],'shell')
+    data['win'].destroy()
     snapshot(data['control'](None),'control')
+    print('shell PASS')
+    sys.exit(0)
 if mode=='writer':
     data['buf'].set_text('SadiqueOS\nField notes')
     data['export']('/tmp/test/check.docx')
