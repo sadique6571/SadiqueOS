@@ -5,6 +5,7 @@ from PIL import Image
 out=Path('proof')
 out.mkdir(exist_ok=True)
 for mode in ('bios','uefi'):
+    sp.run(['sudo','setfacl','-m','u:'+sp.check_output(['id','-un'],text=True).strip()+':rw','/dev/kvm'],check=True)
     extra=['-cdrom','SadiqueOS-Compatibility.iso','-boot','d']
     if mode=='uefi':
         shutil.copyfile('/usr/share/OVMF/OVMF_VARS_4M.fd','vars.fd')
