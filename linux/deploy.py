@@ -2,7 +2,7 @@
 import sys, json, subprocess, os, fcntl
 from pathlib import Path
 sys.path.insert(0,'/usr/local/bin')
-from disks import available, swaps, disks
+from disks import available, swaps, disks, valid_size
 
 def deploy():
     if os.getuid()!=0 or 'boot=casper' not in Path('/proc/cmdline').read_text().split():
@@ -21,9 +21,17 @@ def deploy():
         if swap not in ['0','2','4','8',*swaps(plan)] or fmt not in ['format','reuse']:
             raise SystemExit('Invalid options')
         if not plan['root'] and fmt!='format':raise SystemExit('Blank disk requires format')
-        if type(mb)!=int or not (mb==0 or (not plan["root"] and 16000<=mb<=(plan["disk"]["size"]-550000000)//1000000)):raise SystemExit("Invalid partition size")
+        if not valid_size(plan,mb):raise SystemExit("Invalid partition size")
         args=[plan['disk']['path'],plan['root'],plan['efi'],str(int(plan['dual'])),swap,fmt,str(mb)]
         with open('/var/log/sadique-install.log','w') as log:
-            subprocess.run(['/usr/local/sbin/sadique-copy',*args],check=True,
-                           input=(password+'\n').encode(),stdout=log,stderr=subprocess.STDOUT)
+            with subprocess.Popen(['/usr/local/sbin/sadique-copy',*args],stdin=subprocess.PIPE,
+                                  stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,errors='replace') as proc:
+                proc.stdin.write(password+'\n')
+                proc.stdin.close()
+                for line in proc.stdout:
+                    log.write(line)
+                    if line.startswith('STAGE '):
+                        log.flush()
+                        print(line.strip(),flush=True)
+                if proc.wait():raise SystemExit('Copy failed')
 deploy()

@@ -1,0 +1,72 @@
+#!/bin/bash
+# Disposable UEFI fixture. No host partitioning, mounts or block devices.
+set -euo pipefail
+mkdir -p work/dual
+cd work/dual
+accel=tcg
+cpu=max
+if [[ -w /dev/kvm ]]; then accel=kvm; cpu=host; fi
+echo "UEFI QEMU $accel" > timings.txt
+truncate -s 26G scratch.raw
+sgdisk -n 1:2048:+256M -t 1:ef00 -n 2:0:+512M -t 2:0700 -n 3:0:+18G -t 3:8300 -n 4:0:+1024M -t 4:8200 scratch.raw
+sfdisk --dump scratch.raw > before.txt
+offset() {
+    sfdisk -J scratch.raw | python3 -c "import sys,json;print(json.load(sys.stdin)['partitiontable']['partitions'][$1]['start']//2048)"
+}
+# A test EFI app at the Windows path proves an actual firmware handoff.
+# It contains no Microsoft files and cannot start Windows.
+cat > marker.cfg <<'GRUB'
+serial --unit=0 --speed=115200
+terminal_output serial
+echo EFI_HANDOFF_OK
+sleep 60
+GRUB
+grub-mkstandalone -O x86_64-efi --modules='serial part_gpt fat' --locales='' --fonts='' -o fixture.efi 'boot/grub/grub.cfg=marker.cfg'
+mkfs.vfat -F32 -C efi.img 262144
+mmd -i efi.img ::EFI ::EFI/Microsoft ::EFI/Microsoft/Boot
+mcopy -i efi.img fixture.efi ::EFI/Microsoft/Boot/bootmgfw.efi
+truncate -s 512M data.img
+mkntfs -FQ -L Windows data.img
+printf 'keep this data\n' > sentinel
+ntfscp -f data.img sentinel /sentinel.txt
+truncate -s 18G root.img
+mkfs.ext4 -q -F root.img
+blkid -p -s UUID -o value root.img > root.id
+truncate -s 1G swap.img
+mkswap swap.img
+blkid -p -s UUID -o value swap.img > swap.id
+i=0
+for part in efi data root swap; do
+    dd if="$part.img" of=scratch.raw bs=1M seek="$(offset "$i")" conv=notrunc,sparse status=none
+    i=$((i+1))
+done
+cp /usr/share/OVMF/OVMF_VARS_4M.fd vars.fd
+guest=
+trap 'if [[ -n $guest ]]; then kill "$guest" 2>/dev/null || :; fi' EXIT
+boot() {
+    rm -f test.sock
+    qemu-system-x86_64 -machine q35 -accel "$accel" -cpu "$cpu" -m 4096 -smp 2 -display none \
+        -drive if=pflash,format=raw,unit=0,file=/usr/share/OVMF/OVMF_CODE_4M.fd,readonly=on \
+        -drive if=pflash,format=raw,unit=1,file=vars.fd \
+        -drive file=scratch.raw,format=raw,if=virtio -nic none -vga none -device virtio-vga,xres=1920,yres=1080 \
+        -qmp unix:test.sock,server=on,wait=off -S "$@" &
+    guest=$!
+}
+boot -serial file:live.log -cdrom ../SadiqueOS.iso -boot order=d
+timeout 1200 /usr/bin/python3 ../../linux/record.py dual
+wait "$guest"
+guest=
+sfdisk --dump scratch.raw | diff -u before.txt -
+dd if=scratch.raw bs=1M skip="$(offset 1)" count=512 status=none | cmp - data.img
+dd if=scratch.raw of=after.img bs=1M skip="$(offset 0)" count=256 status=none
+mcopy -i after.img ::EFI/Microsoft/Boot/bootmgfw.efi after.efi
+cmp fixture.efi after.efi
+mdir -i after.img ::EFI/SadiqueOS/grubx64.efi
+bash ../../linux/check-disk.sh dual
+echo 'PASS GPT layout, full NTFS image and original EFI payload unchanged' | tee -a validation.txt
+boot -serial file:handoff.log
+timeout 125 /usr/bin/python3 ../../linux/handoff.py
+wait "$guest"
+guest=
+grep -aq EFI_HANDOFF_OK handoff.log
+echo 'PASS OVMF to installed GRUB to EFI test payload' | tee -a validation.txt

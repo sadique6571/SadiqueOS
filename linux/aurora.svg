@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080" width="1920" height="1080">
+<defs>
+ <radialGradient id="sky" cx=".55" cy=".56" r=".64">
+  <stop stop-color="#101053"/><stop offset=".64" stop-color="#03052a"/><stop offset="1" stop-color="#010217"/>
+ </radialGradient>
+ <linearGradient id="ice" x2="1" y2="-.25">
+  <stop stop-color="#5314f7"/><stop offset=".29" stop-color="#0b59ff"/><stop offset=".49" stop-color="#00bfff"/><stop offset=".58" stop-color="#dfffff"/><stop offset=".66" stop-color="#087fff"/><stop offset="1" stop-color="#080434"/>
+ </linearGradient>
+ <linearGradient id="iris">
+  <stop stop-color="#118fff"/><stop offset=".23" stop-color="#130644"/><stop offset=".54" stop-color="#5b06fc"/><stop offset=".72" stop-color="#a34cff"/><stop offset="1" stop-color="#0c0440"/>
+ </linearGradient>
+ <linearGradient id="fold" x2=".6" y2="1">
+  <stop stop-color="#0459fc"/><stop offset=".73" stop-color="#080126" stop-opacity=".86"/><stop offset="1" stop-color="#030420" stop-opacity=".08"/>
+ </linearGradient>
+ <path id="edge" d="M-130 872C165 626 375 756 723 518S1227 93 1580 -114"/>
+ <path id="rib" d="M-90 866C371 538 738 857 1060 448S1370 51 1803 -180"/>
+ <path id="wave" d="M-112 994C306 385 717 1106 1192 654S1586 407 2040 93"/>
+ <path id="low" d="M-55 1032C341 471 731 1117 1169 963S1622 794 1976 672"/>
+ <filter id="wide" x="-.5" y="-.5" width="2" height="2"><feGaussianBlur stdDeviation="40"/></filter>
+ <filter id="mid" x="-.3" y="-.4" width="1.6" height="1.8"><feGaussianBlur stdDeviation="12"/></filter>
+ <filter id="thin"><feGaussianBlur stdDeviation="3"/></filter>
+</defs>
+<rect width="1920" height="1080" fill="url(#sky)"/>
+<path d="M-60 664C354 298 376 827 963 321Q380 811 -90 771" fill="url(#fold)" opacity=".23"/>
+<g fill="none" stroke="url(#ice)">
+ <use href="#edge" xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="#edge" stroke-width="150" opacity=".6" filter="url(#wide)"/>
+ <use xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="#edge" stroke-width="39" filter="url(#mid)"/>
+ <use xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="#edge" stroke-width="8" filter="url(#thin)"/>
+</g>
+<path d="M-130 872C165 626 375 756 723 518S1227 93 1580 -114Q1100 343 863 719L-130 1090Z" fill="#030321" opacity=".55"/>
+<g fill="none" xmlns:xlink="http://www.w3.org/1999/xlink">
+ <use xlink:href="#edge" stroke="url(#ice)" stroke-width="3"/>
+ <use xlink:href="#rib" stroke="url(#iris)" stroke-width="96" filter="url(#wide)"/>
+ <use xlink:href="#rib" stroke="url(#iris)" stroke-width="23" filter="url(#mid)"/>
+ <use xlink:href="#rib" stroke="url(#iris)" stroke-width="4"/>
+ <use xlink:href="#wave" stroke="#1615f7" stroke-width="74" filter="url(#wide)"/>
+ <use xlink:href="#wave" stroke="#004cff" stroke-width="18" filter="url(#mid)"/>
+ <use xlink:href="#wave" stroke="url(#iris)" stroke-width="7" filter="url(#thin)"/>
+ <use xlink:href="#wave" stroke="url(#iris)" stroke-width="3"/>
+ <use xlink:href="#low" stroke="url(#iris)" stroke-width="92" filter="url(#wide)" opacity=".65"/>
+ <use xlink:href="#low" stroke="url(#iris)" stroke-width="28" filter="url(#mid)"/>
+ <use xlink:href="#low" stroke="url(#iris)" stroke-width="3"/>
+</g>
+</svg>

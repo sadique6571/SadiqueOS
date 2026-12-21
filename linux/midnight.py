@@ -1,20 +1,43 @@
 """Shared Midnight Indigo styling and live session preferences."""
-import json
+import json, math, cairo
+from functools import lru_cache
 from pathlib import Path
-from gi.repository import Gtk, Gdk, GdkPixbuf
+from gi.repository import Gtk, Gdk, GdkPixbuf, GLib
 
 assets = Path('/usr/local/share/sadique')
 prefs = Path.home()/'.config/sadique/appearance.json'
-colors = ['#00def8', '#588bff', '#aa7aff', '#ff76cf', '#42e5c3']
-defaults = dict(accent=0, glass=68, size=16, motion=True, contrast=False,
+colors = ['#00def8','#588bff','#7262ff','#aa7aff','#ff76cf','#ff687e','#ffb954','#a5ef60','#42e5c3']
+defaults = dict(accent=0, glass=62, size=16, motion=True, contrast=False,
                 pointer=24, wallpaper=0, dock=44)
 options = defaults.copy()
 provider = Gtk.CssProvider()
 stamp = None
 
-def icon(name, size):
-    return Gtk.Image.new_from_pixbuf(GdkPixbuf.Pixbuf.new_from_file_at_scale(
-        str(assets/(name+'.svg')), size, size, True))
+@lru_cache(maxsize=100)
+def pix(name,size):
+    return GdkPixbuf.Pixbuf.new_from_file_at_scale(str(assets/(name+'.svg')),size,size,True)
+
+def icon(name,size):
+    return Gtk.Image.new_from_pixbuf(pix(name,size))
+
+def round_edges(win,radius=18):
+    last=None
+    def allocated(w,*_):
+        nonlocal last
+        window=w.get_window()
+        if window is None:return
+        width,height=window.get_width(),window.get_height()
+        if min(width,height)<radius*2 or (width,height)==last:return
+        last=width,height
+        shape=cairo.Region(cairo.RectangleInt(0,radius,width,height-2*radius))
+        for y in range(radius):
+            inset=round(radius-math.sqrt(radius**2-(radius-1-y)**2))
+            for v in (y,height-y-1):
+                shape.union(cairo.RectangleInt(inset,v,width-inset*2,1))
+        window.shape_combine_region(shape,0,0)
+    win.connect('size-allocate',allocated)
+    win.connect('map',allocated)
+
 
 def read():
     global stamp
@@ -34,31 +57,44 @@ def read():
 
 def apply():
     accent = colors[options['accent'] % len(colors)]
-    surface = '#000000' if options['contrast'] else '#0b1735'
-    tint = '#060816' if options['contrast'] else '#182c60'
+    surface = '#000000' if options['contrast'] else '#060d2b'
+    tint = '#060816' if options['contrast'] else '#10275e'
     size = max(13, min(options['size'], 21))
     css = """
     window, #panel, #launcher, headerbar, #side {
-      background:linear-gradient(128deg,TINT,SURFACE,SURFACE,#141942);
+      background:linear-gradient(128deg,TINT,SURFACE,SURFACE,#131748);
       color:white; font-family:Lato; font-size:SIZEpx;
     }
-    headerbar {padding:8px; border-bottom:1px solid #384d82;}
+    window {border:1px solid #2276aa; border-radius:16px;}
+    headerbar {padding:7px 12px; border-bottom:1px solid #33467a;}
+    headerbar button.titlebutton {min-width:26px;min-height:26px;padding:3px;border-radius:8px;}
+    headerbar button.close:hover {background:#b33868;}
+    #side {padding:9px; border-radius:14px; background:rgba(4,10,35,.65);}
+    #side button {background:transparent;border-color:transparent;padding:8px;}
+    #side button:hover {background:rgba(21,73,158,.8);}
+    #side button image {margin-right:10px;}
+    scrolledwindow, viewport {background:transparent;}
+    list, #process.view {background:#091436;color:#ecf2ff;}
+    list row:selected, #process.view:selected {background:#164f8c;}
+    #bar {background:rgba(13,25,65,.9);padding:9px;border-radius:14px;}
+    #play {border-radius:22px; background:linear-gradient(120deg,#00dffb,#026bdc);}
+    #warning {background:rgba(167,101,15,.21);color:#ffe4a0;border:1px solid #bb7e22;border-radius:12px;padding:9px;}
     headerbar .title, #heading {color:white; font-weight:bold;}
     #heading {font-size:23px;}
     #panel, #launcher, #dock {border:1px solid ACCENT; border-radius:20px;}
     #dock button, #app {background:transparent; border:1px solid transparent;}
     button, #panel button, entry, #drive, #card {
-      background:linear-gradient(115deg,#21396c,#101e40);
+      background:linear-gradient(115deg,rgba(34,59,113,.77),rgba(12,23,57,.78));
       color:white; border:1px solid #40588a; border-radius:12px;
       padding:8px 13px; box-shadow:none; text-shadow:none;
     }
-    #card {padding:15px;}
+    #card {padding:13px;} #dock, #launcher, #panel {box-shadow:inset 0 1px 6px rgba(16,200,255,.26);}
     button:hover, #panel button:hover, #dock button:hover, #app:hover {
       background:#293f86; border-color:ACCENT;
     }
     button:focus, entry:focus {border-color:ACCENT;}
     #side button#selected, #selected, #save, button:checked, switch:checked {
-      background:linear-gradient(125deg,#086999,#3543ad); border:1px solid ACCENT; color:white;
+      background:linear-gradient(120deg,#0077b2,#029cc5,#0368b3); border:1px solid ACCENT; color:white;
     }
     scale trough, progressbar trough {background:#314878;min-height:9px;border-radius:8px;}
     scale highlight, progressbar progress {background:ACCENT;min-height:9px;border-radius:8px;}
@@ -68,6 +104,8 @@ def apply():
     treeview.view, textview text {background:white;color:#101e42;border-color:#d3def1;}
     treeview.view:selected, textview text selection {background:#3543ad;color:white;}
     """
+    if not options['contrast']:
+        css += '\nwindow { background-image:url("'+(assets/'panel.jpg').as_uri()+'"); background-size:cover; }'
     provider.load_from_data(css.replace('TINT',tint).replace('SURFACE',surface)
                            .replace('SIZE',str(size)).replace('ACCENT',accent).encode())
     settings = Gtk.Settings.get_default()

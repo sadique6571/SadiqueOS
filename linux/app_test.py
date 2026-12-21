@@ -41,8 +41,25 @@ if mode=='sheets':
     data['export']('/tmp/test/check.xlsx')
     data['read']('/tmp/test/check.xlsx')
     assert float(data['model'][3][1])==7
+    data['edit'](2,1,'8')
+    assert float(data['model'][3][1])==12
+    data['new_sheet'](None)
+    assert len(data['book'].worksheets)==2
+    data['tabs'].set_active(0)
+    assert float(data['model'][3][1])==12
 if mode=='installer':
     assert not data['start'].get_sensitive()
+    data['devices'].append(dict(root='',efi='',dual=False,disk=dict(path='/dev/vda',size=24*1024**3)))
+    data['select'].append_text('Unused test device')
+    data['select'].set_active(0)
+    assert data['swap'].get_active_id()=='0'
+    for field in ['password','repeat']:data[field].set_text('testPassword')
+    data['check'].set_text('INSTALL /dev/vda')
+    for mb,ok in [('15999',False),('24000',True),('0',False),('abc',False),('26000',False),('',True)]:
+        data['size'].set_text(mb)
+        assert data['start'].get_sensitive()==ok,mb
+    data['select'].set_active(-1)
+    for field in ['password','repeat','check']:data[field].set_text('')
 if mode=='player':
     assert data['clock'](90)=='01:30'
 snapshot(data['win'],mode)

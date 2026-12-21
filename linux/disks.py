@@ -33,16 +33,20 @@ def plans(d,uefi):
     if eligible(d):return [dict(disk=d,root='',efi='',dual=False)]
     if d.get('pttype')!='gpt':return []
     parts=d.get('children',[])
-    roots=[p for p in parts if kind(p)==LINUX and p['fstype'] in ('ext4',None,'') and p['size']>=16*GIB]
+    roots=[p for p in parts if kind(p)==LINUX and p['fstype'] in ('ext4',None,'') and p['size']>=16_000_000_000]
     esps=[p for p in parts if kind(p)==EFI and p['fstype']=='vfat' and p['size']>=95*1024**2]
     windows=any(kind(p)==MS or p.get('fstype') in ('ntfs','BitLocker') for p in parts)
     if not uefi and (windows or not any(kind(p)==BIOS and p['size']>=1048576 for p in parts)):return []
     return [dict(disk=d,root=p['path'],efi=e['path'],dual=dual)
-            for p in roots for e in esps for dual in ([False,True] if uefi else [False])]
+            for p in roots for e in esps for dual in ([True,False] if uefi and windows else [False])]
 
 def swaps(plan):
     return [p['path'] for p in plan['disk'].get('children',[])
             if kind(p)==SWAP and p['fstype']=='swap' and p.get('uuid')]
+
+def valid_size(plan,mb):
+    return type(mb) is int and (mb==0 or (not plan['root'] and
+        16000<=mb<=(plan['disk']['size']-550000000)//1000000))
 
 def available():
     import os

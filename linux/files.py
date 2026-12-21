@@ -1,7 +1,7 @@
 #!/usr/bin/python3
 """Sadique Files. Browse local folders and open notes."""
 from pathlib import Path
-import subprocess, shutil, sys, cairo, math
+import subprocess, shutil, sys, mimetypes
 import gi
 gi.require_version('Gtk','3.0')
 from gi.repository import Gtk, Gdk, GdkPixbuf, Gio, GLib
@@ -57,6 +57,19 @@ outer.pack_start(main,True,True,0)
 pathbar=Gtk.Label(xalign=0,name='path',ellipsize=1)
 nav=Gtk.Box(spacing=8)
 main.add(nav)
+past=[]
+future=[]
+def step(source,reverse):
+    if source:
+        next_path=source.pop()
+        reverse.append(current)
+        visit(next_path,True)
+back=Gtk.Button(label='←')
+back.connect('clicked',lambda _:step(past,future))
+nav.add(back)
+forward=Gtk.Button(label='→')
+forward.connect('clicked',lambda _:step(future,past))
+nav.add(forward)
 up=Gtk.Button(label='↑')
 up.connect('clicked',lambda _:visit(current.parent))
 nav.add(up)
@@ -75,17 +88,41 @@ details.add(used)
 space=Gtk.Label(xalign=0)
 details.add(space)
 drive.pack_start(details,True,True,0)
-main.add(drive)
+heading=Gtk.Label(label='Folders',xalign=0,margin=8,name='heading')
+main.add(heading)
 model=Gtk.ListStore(GdkPixbuf.Pixbuf,str,str)
 icons=Gtk.IconView.new_with_model(model)
 icons.set_pixbuf_column(0)
 icons.set_text_column(1)
-icons.set_item_width(px(115))
+icons.set_item_width(px(80))
 icons.set_columns(-1)
-icons.set_row_spacing(px(22))
+icons.set_row_spacing(px(8))
 scroll=Gtk.ScrolledWindow()
 scroll.add(icons)
 main.pack_start(scroll,True,True,0)
+main.add(Gtk.Label(label='Devices and drives',xalign=0,margin=8,name='heading'))
+main.add(drive)
+mounts=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=5)
+main.add(mounts)
+def volumes():
+    for item in mounts.get_children():item.destroy()
+    for m in Gio.VolumeMonitor.get().get_mounts():
+        path=m.get_root().get_path()
+        if not path or not path.startswith(('/media/','/mnt/','/run/media/')):continue
+        try:stats=shutil.disk_usage(path)
+        except OSError:continue
+        btn=Gtk.Button()
+        bar=Gtk.Box(spacing=12)
+        bar.add(ui.icon('drive',px(32)))
+        bar.add(Gtk.Label(label=m.get_name()+'    '+f'{stats.free/2**30:.1f} GiB free'))
+        bar.pack_end(Gtk.ProgressBar(fraction=stats.used/max(1,stats.total),valign=Gtk.Align.CENTER),True,True,0)
+        btn.add(bar)
+        btn.connect('clicked',lambda _,v=path:visit(Path(v)))
+        mounts.add(btn)
+    mounts.show_all()
+monitor=Gio.VolumeMonitor.get()
+for event in ['mount-added','mount-removed']:monitor.connect(event,lambda *_:volumes())
+volumes()
 folder=GdkPixbuf.Pixbuf.new_from_file_at_scale('/usr/local/share/sadique/folder.svg',px(54),px(54),True)
 fileicon=Gtk.IconTheme.get_default().load_icon('text-x-generic',48,0)
 current=home
@@ -93,23 +130,31 @@ def show_error(message):
     dlg=Gtk.MessageDialog(transient_for=win,modal=True,text=str(message),buttons=Gtk.ButtonsType.CLOSE)
     dlg.run()
     dlg.destroy()
-def visit(p):
+def visit(p,history=False):
     global current
+    if p!=current and search.get_text():
+        search.set_text('')
     try:
         entries=sorted((v for v in p.iterdir() if not v.name.startswith('.') and search.get_text().casefold() in v.name.casefold()),key=lambda f:(not f.is_dir(),f.name.casefold()))
     except OSError as exc:
         show_error(exc)
         return
+    if not history and p!=current:
+        past.append(current)
+        future.clear()
+    back.set_sensitive(bool(past))
+    forward.set_sensitive(bool(future))
+    heading.set_text('Folders' if p==home else p.name or 'File system')
     for child in side.get_children():
         child.set_name('selected' if getattr(child,'location',None)==p else 'shortcut')
-    volume.set_text('Storage    ·    '+str(p))
+    volume.set_text('SadiqueOS    ·    '+str(p))
     stats=shutil.disk_usage(p)
     used.set_fraction(stats.used/max(1,stats.total))
     space.set_text(f'{stats.free/2**30:.2f} GiB free of {stats.total/2**30:.2f} GiB')
     if descending: entries.reverse()
     model.clear()
     for v in entries:
-        art={'Pictures':'dock_pictures','Videos':'video','Documents':'dock_writer','Music':'volume'}.get(v.name)
+        art={'Pictures':'images','Videos':'movies','Documents':'documents','Music':'audio','Downloads':'downloads','Projects':'projects'}.get(v.name)
         picture=ui.icon(art,px(54)).get_pixbuf() if v.is_dir() and art else folder if v.is_dir() else fileicon
         model.append([picture,v.name,str(v)])
     current=p
@@ -121,8 +166,12 @@ def activate(_,index):
             visit(p)
         elif p.suffix.lower() in ['.docx','.xlsx']:
             subprocess.Popen(['sadique-office','writer' if p.suffix.lower()=='.docx' else 'sheets',str(p)])
-        elif p.suffix.lower() in ['.mp4','.webm','.mkv','.mp3','.flac','.wav','.ogg','.m4a']:
+        elif (mimetypes.guess_type(p.name)[0] or '').startswith(('audio/','video/')) or p.suffix.lower() in ('.mkv','.m4a','.opus','.flac','.mov','.ts'):
             subprocess.Popen(['sadique-player',str(p)])
+        elif p.suffix.lower() in ['.jpg','.png','.webp','.jpeg','.bmp']:
+            subprocess.Popen(['feh','--scale-down',str(p)])
+        elif p.suffix.lower()=='.pdf':
+            subprocess.Popen(['mupdf',str(p)])
         elif p.suffix.lower() in ['.txt','.md','.log','.csv']:
             subprocess.Popen(['sadique-notepad',str(p)])
         else:
@@ -179,25 +228,20 @@ for label,action in [('List',toggle),('A–Z',sort),('Import',import_file),('New
 for p in [home,home/'Documents',home/'Downloads',home/'Pictures',home/'Music',home/'Videos',home/'Projects',home/'.local/share/Trash/files']:
     if p.is_dir():
         button=Gtk.Button(label='Home' if p==home else ('Trash' if p.name=='files' else p.name))
+        button.set_image(ui.icon({'Pictures':'images','Documents':'documents','Downloads':'downloads','Music':'audio','Videos':'movies','Projects':'projects'}.get(p.name,'folder'),px(21)))
+        button.set_always_show_image(True)
+        button.set_alignment(0,.5)
         button.location=p
         button.connect('clicked',lambda _,v=p:visit(v))
         side.add(button)
 icons.connect('item-activated',activate)
 win.connect('destroy',Gtk.main_quit)
-def rounded(w,*_):
-    window=w.get_window()
-    if not window:return
-    width,height=w.get_size()
-    radius=px(22)
-    if min(width,height)<radius*2:return
-    shape=cairo.Region()
-    for y in range(height):
-        dy=max(0,radius-y,y-height+radius+1)
-        inset=round(radius-math.sqrt(radius**2-dy**2))
-        shape.union(cairo.RectangleInt(inset,y,width-2*inset,1))
-    window.shape_combine_region(shape,0,0)
-win.connect('size-allocate',rounded)
+ui.round_edges(win,px(18))
+if len(sys.argv)>1 and Path(sys.argv[1]).is_file():
+    path=Path(sys.argv[1]).resolve()
+    model.append([fileicon,path.name,str(path)])
+    activate(None,0)
+    sys.exit()
 visit(Path(sys.argv[1]) if len(sys.argv)>1 and Path(sys.argv[1]).is_dir() else home)
 win.show_all()
-rounded(win)
 Gtk.main()

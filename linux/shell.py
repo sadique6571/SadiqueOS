@@ -1,52 +1,70 @@
 #!/usr/bin/python3
-import math, cairo
+import getpass, re
 import gi, subprocess, datetime, json, threading, urllib.request, shutil
 from pathlib import Path
-from PIL import Image, ImageFilter, ImageDraw, ImageFont, ImageOps
+from functools import lru_cache
 from zoneinfo import ZoneInfo
 gi.require_version('Gtk','3.0')
 from gi.repository import Gtk, Gdk, GLib, GdkPixbuf
 rect=Gdk.Display.get_default().get_monitor(0).get_geometry()
 scale=min(1.5,rect.width/1280,rect.height/720)
 def px(n): return round(n*scale)
-css = Gtk.CssProvider()
-css.load_from_data(b"""
-window {background: linear-gradient(115deg,#141634,#202256,#112955); color:white;}
-#dock {border:1px solid #4372a4; border-radius:26px;}\n#dock button {background:rgba(50,68,123,0.18); border:0; padding:7px; border-radius:15px;}\n#dock button:hover {background:rgba(109,137,231,0.45);}\n#dock label {font-size:16px;}
-button {background:#232756; border:1px solid #384177; color:white; border-radius:11px; padding:7px; box-shadow:none;}
-button:hover {background:#46418c;}
-headerbar {background:#231e52;color:#7eefff;}
-#heading {color:#79edff; font-size:20px; font-weight:bold;}
-""")
-Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(),css,600)
-style=Gtk.CssProvider()
-style.load_from_data(f"""
-window {{font-family:Lato; font-size:{px(16)}px;}}
-#dock {{border-radius:{px(26)}px;}}
-#dock button {{padding:{px(7)}px; border-radius:{px(14)}px;}}
-#dock label {{font-size:{px(14)}px;}}
-#launcher {{border:1px solid #5876aa; background:linear-gradient(130deg,#27215b,#101930);}}
-#launcher entry {{background:#111b40;color:white;border:1px solid #535f96;border-radius:14px;padding:9px;}}
-#app {{background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.04); padding:12px;}}
-#app:hover {{background:#454598;}}
-#panel button {{background:rgba(35,50,100,0.48);}}
-#panel scale trough {{min-height:10px;background:#34487a;}}
-#panel scale slider {{background:white;min-width:18px;min-height:18px;}}
-#panel scale highlight {{min-height:10px;}}
-#clock {{background:transparent; padding:0;}}
-#panel {{border:1px solid #5786bb; border-radius:22px;}}
-#panel button {{padding:10px; border-radius:15px;}}
-#panel scale highlight {{background:#44edff;}}
-#panel #audio highlight {{background:#af85ff;}}
-""".encode())
-Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(),style,610)
 import midnight as ui
 ui.install()
+base=ui.assets
+zone=ZoneInfo('Asia/Karachi')
+desk=Gtk.Window(decorated=False,name='desktop')
+desk.set_type_hint(Gdk.WindowTypeHint.DESKTOP)
+desk.set_accept_focus(False)
+desk.set_keep_below(True)
+desk.set_skip_taskbar_hint(True)
+desk.set_skip_pager_hint(True)
+desk.stick()
+desk.move(rect.x,rect.y)
+desk.set_default_size(rect.width,rect.height)
+fixed=Gtk.Fixed()
+desk.add(fixed)
+background=Gtk.Image()
+fixed.put(background,0,0)
+brand=Gtk.Box(spacing=px(6))
+brand.add(ui.icon('logo',px(48)))
+brand.add(Gtk.Label(label='SadiqueOS',name='brand'))
+fixed.put(brand,px(31),px(19))
+clock=Gtk.Label(name='time')
+today=Gtk.Label(name='date')
+fixed.put(clock,px(34),px(81))
+fixed.put(today,px(38),px(152))
+def tick():
+    now=datetime.datetime.now(zone)
+    clock.set_text(now.strftime('%I:%M %p'))
+    today.set_text(now.strftime('%A, %d %B'))
+    GLib.timeout_add_seconds(60-now.second,tick)
+    return False
+tick()
+style=Gtk.CssProvider()
+style.load_from_data(f"""
+#desktop {{background:#020528;border:0;}}
+#brand {{font-size:{px(24)}px;}}
+#time {{font-family:Lato;font-weight:300;font-size:{px(60)}px;}}
+#date {{font-size:{px(19)}px;}}
+#dock {{border-radius:{px(22)}px;}}
+#dock button {{padding:{px(4)}px;border-radius:{px(12)}px;}}
+#launcher, #panel {{background:linear-gradient(135deg,#112755,#071131,#141747);}}
+#app {{padding:7px;}}
+#launcher entry {{padding:10px;}}
+""".encode())
+Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(),style,690)
+def wallpaper():
+    mode=ui.options['wallpaper']
+    photo=GdkPixbuf.Pixbuf.new_from_file_at_scale(str(base/('violet.jpg' if mode==2 else 'wall.jpg')),rect.width,rect.height,False)
+    background.set_from_pixbuf(photo.flip(True) if mode==1 else photo)
+wallpaper()
+desk.show_all()
 dock=Gtk.Window(name="dock",decorated=False,resizable=False)
 dock.set_type_hint(Gdk.WindowTypeHint.DOCK)
 dock.set_keep_above(True)
 dock.stick()
-row=Gtk.Box(spacing=px(14),border_width=px(10))
+row=Gtk.Box(spacing=px(10),border_width=px(7))
 dock.add(row)
 def launch(*args):
     subprocess.Popen(args)
@@ -58,6 +76,7 @@ def pick(kind):
     dlg.destroy()
 def window(title):
     w=Gtk.Window(title=title)
+    ui.round_edges(w)
     h=Gtk.HeaderBar(title=title,show_close_button=True)
     h.set_decoration_layout(':minimize,maximize,close')
     w.set_titlebar(h)
@@ -76,6 +95,7 @@ def menu():
         return
     w=Gtk.Window(name='launcher',decorated=False,resizable=False)
     launcher=w
+    ui.round_edges(w)
     def clear(*_):
         global launcher
         launcher=None
@@ -100,61 +120,95 @@ def menu():
         ('drive','Tasks',lambda:launch('sadique-center','Tasks')),
         ('drive','Install',lambda:launch('sadique-installer')),
         ('page','Notepad',lambda:launch('sadique-notepad')),('switches','Controls',lambda:control(None)),('drive','Terminal',lambda:launch('xterm')),('folder','Documents',lambda:launch('sadique-files',str(Path.home()/'Documents')))]
-    grid=Gtk.Grid(column_spacing=px(10),row_spacing=px(10),column_homogeneous=True)
+    filters=Gtk.Box(spacing=10,homogeneous=True)
+    body.add(filters)
+    pinned=Gtk.Button(label='Pinned',name='selected')
+    all_apps=Gtk.Button(label='All apps')
+    filters.add(pinned)
+    filters.add(all_apps)
+    grid=Gtk.Grid(column_spacing=px(5),row_spacing=px(4),column_homogeneous=True)
     body.add(grid)
     def run(fn):
         w.destroy()
         fn()
     def fill(*_):
         for item in grid.get_children():grid.remove(item)
-        visible=[a for a in shortcuts if search.get_text().lower().strip() in a[1].lower()]
+        query=search.get_text().casefold().strip()
+        visible=[a for a in shortcuts if query in a[1].casefold()]
+        visible.sort(key=lambda a:a[1]=='Install' and not Path('/cdrom/casper').exists())
+        if not query and pinned.get_name()=='selected':visible=visible[:10]
         for i,(n,title,fn) in enumerate(visible):
             button=Gtk.Button(name='app')
             col=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=px(6))
-            col.add(Gtk.Image.new_from_pixbuf(GdkPixbuf.Pixbuf.new_from_file_at_scale(str(base/(n+'.svg')),px(32),px(32),True)))
+            col.add(ui.icon(n,px(40)))
             col.add(Gtk.Label(label=title))
             button.add(col)
             button.connect('clicked',lambda _,f=fn:run(f))
             grid.attach(button,i%5,i//5,1,1)
         if not visible:grid.attach(Gtk.Label(label='No matching applications'),0,0,4,1)
         grid.show_all()
+    def switch(button):
+        for b in (pinned,all_apps):b.set_name('selected' if b==button else 'filter')
+        fill()
+    for b in (pinned,all_apps):b.connect('clicked',switch)
     fill()
+    recent=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=4)
+    body.add(recent)
+    entries=[item for item in Gtk.RecentManager.get_default().get_items() if item.is_local() and item.exists()][:2]
+    recent.add(Gtk.Label(label='Recent' if entries else 'Recent   ·   No files yet',xalign=0,name='muted'))
+    for item in entries:
+        btn=Gtk.Button(label=item.get_display_name()[:40])
+        btn.connect('clicked',lambda _,v=item:run(lambda:launch('sadique-files',v.get_uri_display())))
+        recent.add(btn)
     search.connect('search-changed',fill)
     search.connect('activate',lambda _:next((b.clicked() for b in reversed(grid.get_children()) if isinstance(b,Gtk.Button)),None))
     bottom=Gtk.Box(spacing=px(12))
     body.add(bottom)
-    bottom.pack_start(Gtk.Label(label='SadiqueOS',xalign=0),True,True,0)
+    bottom.pack_start(Gtk.Label(label=getpass.getuser().title(),xalign=0),True,True,0)
+    if 'boot=casper' not in Path('/proc/cmdline').read_text():
+        lock=Gtk.Button(label='Lock')
+        lock.connect('clicked',lambda _:run(lambda:launch('dm-tool','lock')))
+        bottom.add(lock)
     power=Gtk.Button(label='Power')
     power.connect('clicked',lambda _:run(lambda:launch('sadique-center','Power')))
     bottom.add(power)
-    w.connect('size-allocate',lambda win,a:win.move((rect.width-a.width)//2,rect.height-px(108)-a.height))
+    w.connect('size-allocate',lambda win,a:win.move((rect.width-a.width)//2,max(0,rect.height-px(95)-a.height)))
     w.show_all()
     w.present()
     search.grab_focus()
 apps=[
     ('logo','SadiqueOS',menu),('folder','Files',lambda:launch('sadique-files')),
     ('dock_writer','Writer',lambda:launch('sadique-office','writer')),
-    ('drive','Store',lambda:launch('sadique-center','Store')),
-    ('dock_pictures','Pictures',lambda:pick('Pictures')),
+    ('store','Store',lambda:launch('sadique-center','Store')),
+    ('photos','Pictures',lambda:pick('Pictures')),
     ('browser','Browser',lambda:launch(shutil.which('netsurf-gtk') or 'netsurf')),
     ('video','Player',lambda:launch('sadique-player')),('dock_control','Settings',settings)]
+apps=[apps[i] for i in (0,1,5,4,3,2,6,7)]
 dock_icons=[]
 for name,title,action in apps:
     button=Gtk.Button(tooltip_text=title)
-    pix=GdkPixbuf.Pixbuf.new_from_file_at_scale('/usr/local/share/sadique/'+name+'.svg',px(44),px(44),True)
+    pix=ui.pix(name,px(44))
+    button.set_size_request(px(59),px(59))
     icon=Gtk.Image.new_from_pixbuf(pix)
     dock_icons.append((name,icon))
     def resize(_,event,n=name,image=icon):
         size=px(ui.options['dock']+(6 if event.type==Gdk.EventType.ENTER_NOTIFY else 0))
-        image.set_from_pixbuf(GdkPixbuf.Pixbuf.new_from_file_at_scale('/usr/local/share/sadique/'+n+'.svg',size,size,True))
+        if ui.options['motion']:image.set_from_pixbuf(ui.pix(n,min(px(56),size)))
         return False
     button.connect('enter-notify-event',resize)
     button.connect('leave-notify-event',resize)
     button.add(icon)
     button.connect('clicked',lambda _,f=action:f())
     row.add(button)
+controls=None
 def control(_):
+    global controls
+    if controls and controls.get_visible():
+        controls.destroy()
+        return
     w,b=window('Control Center')
+    controls=w
+    w.connect('destroy',lambda *_:globals().update(controls=None))
     w.set_name('panel')
     w.set_position(Gtk.WindowPosition.NONE)
     w.set_default_size(px(345),px(255))
@@ -173,46 +227,76 @@ def control(_):
     weatherbar.add(Gtk.Label(label=summary))
     b.add(weatherbar)
     radios=pair()
+    def background_job(fn,complete):
+        def work():
+            try:result=fn()
+            except (OSError,subprocess.SubprocessError):result=''
+            GLib.idle_add(lambda: (complete(result) if w.get_visible() else None,False)[1])
+        threading.Thread(target=work,daemon=True).start()
+    def output(*argv):
+        return subprocess.run(argv,timeout=3,capture_output=True,text=True).stdout.strip()
     for kind,title in [('wlan','Wi-Fi'),('bluetooth','Bluetooth')]:
         btn=Gtk.Button(label=title)
-        btn.set_image(Gtk.Image.new_from_pixbuf(GdkPixbuf.Pixbuf.new_from_file_at_scale(str(base/('wifi.svg' if kind=='wlan' else 'bluetooth.svg')),px(23),px(23),True)))
+        btn.set_image(ui.icon('wifi' if kind=='wlan' else 'bluetooth',px(21)))
         btn.set_always_show_image(True)
         def toggle(button,kind=kind,title=title,change=True):
-            def state():
-                return subprocess.run(['rfkill','-n','-o','SOFT','list',kind],capture_output=True,text=True).stdout.strip()
-            mode=state()
-            if mode and change:
-                subprocess.run(['rfkill','unblock' if mode.startswith('blocked') else 'block',kind])
-                mode=state()
-            button.set_label(title+'\n'+('Unavailable' if not mode else ('Off' if mode.startswith('blocked') else 'On')))
-            button.set_sensitive(bool(mode))
+            button.set_sensitive(False)
+            def query():
+                state=output('rfkill','-n','-o','SOFT','list',kind)
+                if change and state:
+                    output('rfkill','unblock' if state.startswith('blocked') else 'block',kind)
+                    state=output('rfkill','-n','-o','SOFT','list',kind)
+                return state
+            def display(state):
+                button.set_label(title+'  '+('N/A' if not state else ('Off' if state.startswith('blocked') else 'On')))
+                button.set_sensitive(bool(state))
+                button.set_name('selected' if state.startswith('unblocked') else 'radio')
+            background_job(query,display)
         toggle(btn,change=False)
         btn.connect('clicked',toggle)
         radios.add(btn)
-    output=next((l.split()[0] for l in subprocess.getoutput('xrandr').splitlines() if ' connected ' in l),None)
+    monitor=[None]
     def brightness(n):
-        if output: subprocess.run(['xrandr','--output',output,'--brightness',str(max(n,20)/100)])
-    def audio(n):
-        subprocess.run(['amixer','-q','sset','Master',str(n)+'%'])
-    for name,icon,initial,callback in [('light','sunlight',100,brightness),('audio','volume',50,audio)]:
+        if monitor[0]:launch('xrandr','--output',monitor[0],'--brightness',str(max(n,20)/100))
+    def audio(n):launch('amixer','-q','sset','Master',str(n)+'%')
+    def make_slider(name,icon,callback):
         line=Gtk.Box(spacing=12)
         b.add(line)
-        line.add(Gtk.Image.new_from_pixbuf(GdkPixbuf.Pixbuf.new_from_file_at_scale(str(base/(icon+'.svg')),px(21),px(21),True)))
+        line.add(ui.icon(icon,px(21)))
         slider=Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL,0,100,1)
         slider.set_name(name)
         slider.set_draw_value(False)
-        slider.set_value(initial)
-        label=Gtk.Label(label=str(initial)+'%')
-        def adjust(s,cb=callback,l=label):
+        label=Gtk.Label(label='…')
+        slider.set_sensitive(False)
+        pending=[None]
+        def adjust(s):
             value=int(s.get_value())
-            cb(value)
-            l.set_text(str(value)+'%')
-        slider.connect('value-changed',adjust)
-        if name=='audio' and subprocess.run(['amixer','sget','Master'],capture_output=True).returncode:
-            slider.set_sensitive(False)
-            label.set_text('N/A')
+            label.set_text(str(value)+'%')
+            if pending[0]:GLib.source_remove(pending[0])
+            def commit():
+                pending[0]=None
+                callback(value)
+                return False
+            pending[0]=GLib.timeout_add(75,commit)
+        def ready(raw):
+            if name=='audio':
+                value=re.search(r'\[(\d+)%\]',raw)
+                if not value:label.set_text('N/A');return
+                n=int(value[1])
+            else:
+                monitor[0]=next((l.split()[0] for l in raw.splitlines() if ' connected ' in l),None)
+                if not monitor[0]:label.set_text('N/A');return
+                match=re.search(r'Brightness: ([0-9.]+)',raw)
+                n=round(float(match[1])*100) if match else 100
+            slider.set_value(n)
+            label.set_text(str(n)+'%')
+            slider.connect('value-changed',adjust)
+            slider.set_sensitive(True)
         line.pack_start(slider,True,True,0)
         line.add(label)
+        background_job(lambda:output('amixer','sget','Master') if name=='audio' else output('xrandr','--verbose'),ready)
+    make_slider('light','sunlight',brightness)
+    make_slider('audio','volume',audio)
     buttons=pair()
     awake=Gtk.ToggleButton(label='Stay awake')
     awake.connect('toggled',lambda a: launch('xset','s','off' if a.get_active() else 'default'))
@@ -226,25 +310,23 @@ def control(_):
     b.add(power)
     w.show_all()
     return w
-clock=Gtk.Label()
-clockbtn=Gtk.Button(name='clock',tooltip_text='Control Center')
-clockbtn.add(clock)
-clockbtn.connect('clicked',control)
-row.add(clockbtn)
-rect=Gdk.Display.get_default().get_monitor(0).get_geometry()
-base=Path('/usr/local/share/sadique')
-zone=ZoneInfo('Asia/Karachi')
+row.add(Gtk.Separator(orientation=Gtk.Orientation.VERTICAL,margin=px(8)))
+for asset in ('wifi','volume','switches'):
+    button=Gtk.Button(tooltip_text='Control Center')
+    button.add(ui.icon(asset,px(22)))
+    button.connect('clicked',control)
+    row.add(button)
 forecast=None
 def weather():
     def fetch():
         global forecast
-        url='https://api.open-meteo.com/v1/forecast?latitude=30.81&longitude=73.45&current=temperature_2m,weather_code&hourly=temperature_2m,weather_code&timezone=Asia%2FKarachi&forecast_days=2'
+        url='https://api.open-meteo.com/v1/forecast?latitude=30.81&longitude=73.45&current=temperature_2m,weather_code&timezone=Asia%2FKarachi&forecast_days=2'
         try:
             with urllib.request.urlopen(url,timeout=10) as response:
                 data=json.load(response)
             data['current']['temperature_2m']
             forecast=data
-            GLib.idle_add(paint)
+
         except (OSError,ValueError,KeyError,TypeError):
             GLib.timeout_add_seconds(60, retry)
     threading.Thread(target=fetch,daemon=True).start()
@@ -255,98 +337,25 @@ def retry():
     return False
 glass=Gtk.CssProvider()
 dock.get_style_context().add_provider(glass,700)
-def paint():
-    now=datetime.datetime.now(zone)
-    canvas=ImageOps.fit(Image.open(base/'wall.jpg').convert('RGB'),(rect.width,rect.height))
-    if ui.options['wallpaper']==1:canvas=ImageOps.mirror(canvas)
-    if ui.options['wallpaper']==2:canvas=Image.blend(canvas,Image.new('RGB',canvas.size,'#570a97'),.35)
-    width,height=dock.get_size()
-    if width>100:
-        x=(rect.width-width)//2
-        y=rect.height-height-px(14)
-        sample=canvas.crop((x,y,x+width,y+height)).filter(ImageFilter.GaussianBlur(9))
-        glassfile=Path.home()/'.sadique-glass.png'
-        Image.blend(sample,Image.new('RGB',sample.size,'#091535'),ui.options['glass']/100).save(glassfile)
-        glass.load_from_data(('#dock { background-image:url("'+glassfile.as_uri()+'"); background-size:cover; }').encode())
-        halo=Image.new('L',canvas.size)
-        ImageDraw.Draw(halo).rounded_rectangle((x,y,x+width,y+height),px(26),fill=82)
-        canvas.paste((57,183,255),(0,0,*canvas.size),halo.filter(ImageFilter.GaussianBlur(14)))
-    draw=ImageDraw.Draw(canvas)
-    def label(x,y,t,size,color='white'):
-        font=ImageFont.truetype('/usr/share/fonts/truetype/lato/Lato-'+('Light' if size>40 else 'Regular')+'.ttf',px(size))
-        draw.text((rect.width-px(400-x),px(y)),t,font=font,anchor='mm',fill=color)
-    def sky(x,y,w,hour,code=0):
-        w=px(w)
-        y=px(y)
-        name='sun' if 6<=hour<18 else 'moon0'
-        art=Image.open(base/'nasa'/(name+'.jpg')).convert('RGB').resize((w,w))
-        mask=Image.new('L',(w,w))
-        ImageDraw.Draw(mask).ellipse((1,1,w-2,w-2),fill=255)
-        canvas.paste(art,(rect.width-px(400-x)-w//2,y-w//2),mask)
-        if code>=2:
-            label(x,round(y/scale)+4,'☁' if code<51 else '☂',max(18,round(w/scale/2)))
-    mark=Image.open(base/'mark.png').convert('RGBA').resize((px(48),px(48)))
-    canvas.paste(mark,(px(34),px(24)),mark)
-    for x,y,caption,size in [(91,48,'SadiqueOS',25),(36,113,now.strftime('%I:%M %p'),60),(39,169,now.strftime('%A, %d %B'),20)]:
-        face='Light' if size>40 else 'Regular'
-        font=ImageFont.truetype('/usr/share/fonts/truetype/lato/Lato-'+face+'.ttf',px(size))
-        draw.text((px(x),px(y)),caption,font=font,anchor='lm',fill='white')
-    if forecast: sky(300,71,86,now.hour,forecast['current']['weather_code'] if forecast else 0)
-    if forecast:
-        data=forecast['hourly']
-        label(125,133,'Okara    '+str(round(forecast['current']['temperature_2m']))+'°C',22)
-        start=data['time'].index(now.strftime('%Y-%m-%dT%H:00'))+1 if now.strftime('%Y-%m-%dT%H:00') in data['time'] else 0
-        for i in range(6):
-            k=start+i
-            if k>=len(data['time']): break
-            x=56+i*57
-            hour=int(data['time'][k][11:13])
-            label(x,166,str(hour%12 or 12)+(' PM' if hour>=12 else ' AM'),12)
-            sky(x,191,26,hour,data['weather_code'][k])
-            label(x,216,str(round(data['temperature_2m'][k]))+'°',14)
-        label(200,242,'Open-Meteo   ·   '+datetime.datetime.fromisoformat(forecast['current']['time']).strftime('%I:%M %p').lstrip('0'),12,'#bfcbeb')
-    else:
-        label(200,120,'Okara',16)
-        label(200,145,'Weather unavailable   ·   Retrying',13,'#c5dbff')
-    target=Path.home()/'.sadique-desktop.png'
-    canvas.save(target,compress_level=1)
-    subprocess.run(['feh','--no-fehbg','--bg-fill',str(target)])
-    return False
-last=None
-def tick():
-    global last
-    t=datetime.datetime.now(zone).strftime('%I:%M %p').lstrip('0')
-    if last!=t:
-        clock.set_text(' '+t+' ')
-        last=t
-        paint()
-    return True
 def position(*_):
     width,height=dock.get_size()
-    if dock.get_window() and width>60 and height>50:
-        shape=cairo.Region()
-        for y in range(height):
-            radius=px(25)
-            dy=max(0,radius-y,y-height+radius+1)
-            inset=round(radius-math.sqrt(radius**2-dy*dy))
-            shape.union(cairo.RectangleInt(inset,y,width-2*inset,1))
-        dock.get_window().shape_combine_region(shape,0,0)
     dock.move(rect.x+(rect.width-width)//2,rect.y+rect.height-height-px(14))
+ui.round_edges(dock,px(22))
 dock.connect('size-allocate',position)
-dock.show_all()
-position()
 def refresh_theme(force=False):
+    before=ui.options['wallpaper']
     if ui.read() or force:
-        ui.apply()
+        if not force:ui.apply()
+        if before!=ui.options['wallpaper']:wallpaper()
         for name,img in dock_icons:
-            size=px(max(32,min(52,ui.options['dock'])))
-            img.set_from_pixbuf(GdkPixbuf.Pixbuf.new_from_file_at_scale(str(base/(name+'.svg')),size,size,True))
-        GLib.timeout_add(180,paint)
+            img.set_from_pixbuf(ui.pix(name,px(max(32,min(52,ui.options['dock'])))))
+        alpha=ui.options['glass']/100
+        glass.load_from_data(('#dock {background:linear-gradient(115deg,rgba(0,94,205,.44),rgba(8,15,48,'+str(alpha)+'),#101639),url("'+(base/'panel.jpg').as_uri()+'");background-size:cover;}').encode())
     return True
 refresh_theme(True)
+dock.show_all()
+position()
 GLib.timeout_add_seconds(2,refresh_theme)
-GLib.timeout_add(500,lambda: (tick(),False)[1])
-weather()
-GLib.timeout_add_seconds(5,tick)
+GLib.timeout_add_seconds(6,lambda:(weather(),False)[1])
 GLib.timeout_add_seconds(1800,weather)
 Gtk.main()

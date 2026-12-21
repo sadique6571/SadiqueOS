@@ -6,14 +6,17 @@ mkdir -p "$iso"/{boot/grub,casper,.disk}
 echo "SadiqueOS Desktop amd64" > "$iso/.disk/info"
 touch "$iso/.disk/casper-uuid-generic"
 rm "$iso/.disk/casper-uuid-generic"
+mv "$root"/tmp/installed-{kernel,initrd} "$iso/casper/"
 cp "$root"/boot/vmlinuz-* "$iso/casper/vmlinuz"
 cp "$root"/boot/initrd.img-* "$iso/casper/initrd"
-cp design/linux/assets/wall.jpg "$iso/boot/grub/wall.jpg"
+cp "$root/usr/local/share/sadique/wall.jpg" "$iso/boot/grub/wall.jpg"
 cp "$root/usr/local/share/sadique/mark.png" "$iso/boot/grub/"
+convert -size 8x8 xc:'#0a1539' "$iso/boot/grub/panel_c.png"
+convert -size 8x32 gradient:'#0bccea-#056db3' "$iso/boot/grub/active_c.png"
 cp linux/theme.txt "$iso/boot/grub/"
 cat > "$iso/boot/grub/grub.cfg" <<'EOF'
 set default=0
-set timeout=6
+set timeout=4
 insmod all_video
 insmod gfxterm
 insmod jpeg
@@ -29,7 +32,7 @@ fi
 set menu_color_normal=white/black
 set menu_color_highlight=light-cyan/blue
 menuentry "SadiqueOS   |   Live Desktop" {
- linux /casper/vmlinuz boot=casper username=sadique hostname=sadiqueos noprompt ignore_uuid quiet splash console=ttyS0,115200 console=tty0 ---
+ linux /casper/vmlinuz boot=casper username=sadique hostname=sadiqueos noprompt ignore_uuid quiet splash loglevel=3 systemd.show_status=false ---
  initrd /casper/initrd
 }
 menuentry "Install SadiqueOS" --hotkey=i {

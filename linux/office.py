@@ -24,6 +24,7 @@ Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(),css,600)
 win=Gtk.Window(title='Sadique '+kind)
 bounds=Gdk.Display.get_default().get_monitor(0).get_geometry()
 win.set_default_size(min(1540,bounds.width-80),min(812,bounds.height-175))
+ui.round_edges(win)
 win.set_position(Gtk.WindowPosition.CENTER)
 header=Gtk.HeaderBar(title='Sadique '+kind,show_close_button=True)
 header.set_decoration_layout(':minimize,maximize,close')
@@ -31,7 +32,7 @@ win.set_titlebar(header)
 header.pack_start(Gtk.Image.new_from_pixbuf(GdkPixbuf.Pixbuf.new_from_file_at_scale('/usr/local/share/sadique/dock_'+kind.lower()+'.svg',38,38,True)))
 area=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=12,border_width=16)
 win.add(area)
-tools=Gtk.Box(spacing=9)
+tools=Gtk.Box(spacing=6,name="bar")
 area.add(tools)
 scroll=Gtk.ScrolledWindow()
 area.pack_start(scroll,True,True,0)
@@ -70,6 +71,7 @@ def save(*_):
             name=tmp.name
         export(name)
         os.replace(name,path)
+        Gtk.RecentManager.get_default().add_item(Path(path).resolve().as_uri())
         dirty=False
         header.set_subtitle(Path(path).name)
         status.set_text('Saved   ·   '+path)
@@ -89,6 +91,10 @@ if not sheet:
     from docx import Document
     text=Gtk.TextView(wrap_mode=Gtk.WrapMode.WORD_CHAR,left_margin=62,right_margin=62,top_margin=48,bottom_margin=48)
     scroll.add(text)
+    scroll.set_margin_start(max(8,(min(1540,bounds.width-80)-1220)//2))
+    scroll.set_margin_end(scroll.get_margin_start())
+    text.set_pixels_below_lines(5)
+    header.set_subtitle('Untitled document   ·   DOCX')
     buf=text.get_buffer()
     tags={'bold':buf.create_tag('bold',weight=Pango.Weight.BOLD),'italic':buf.create_tag('italic',style=Pango.Style.ITALIC),'underline':buf.create_tag('underline',underline=Pango.Underline.SINGLE)}
     def style(_,tag):
@@ -99,6 +105,17 @@ if not sheet:
         (buf.remove_tag if sel[0].has_tag(tag) else buf.apply_tag)(tag,*sel)
         changed()
     for key,tag in tags.items():button(key.title(),lambda b,t=tag:style(b,t))
+    def clear(_):
+        sel=buf.get_selection_bounds()
+        if sel:buf.remove_all_tags(*sel);changed()
+    button('Clear format',clear)
+    for title,layout in [('English','us'),('Urdu','pk')]:
+        def keyboard(_,lang=layout):
+            import subprocess
+            subprocess.Popen(['setxkbmap','-layout',lang])
+            text.set_direction(Gtk.TextDirection.RTL if lang=='pk' else Gtk.TextDirection.LTR)
+            text.grab_focus()
+        button(title,keyboard)
     def zoom(delta):
         global points
         points=max(12,min(40,points+delta))
@@ -146,6 +163,10 @@ else:
     address=Gtk.Label(label='A1   ƒx')
     tools.add(address)
     tools.pack_start(field,True,True,0)
+    header.set_subtitle('Untitled workbook   ·   XLSX')
+    ribbon=Gtk.Box(spacing=8)
+    area.add(ribbon)
+    area.reorder_child(ribbon,0)
     def chart(_):
         from openpyxl.chart import BarChart, Reference
         if cells.max_row<2 or cells.max_column<2:
@@ -162,22 +183,63 @@ else:
         status.set_text('Chart added to workbook. Save a copy to view in an external reader.')
     button('Add chart',chart)
     selected=[1,1]
+    def calculate(_,function):
+        r,c=selected
+        if r<=1:
+            status.set_text('Choose an empty cell under the numbers.')
+            return
+        col=get_column_letter(c)
+        field.set_text(f'={function}({col}1:{col}{r-1})')
+        field.grab_focus()
+    for name in ['SUM','AVERAGE','COUNT','MIN','MAX']:
+        btn=Gtk.Button(label=name.title())
+        btn.connect('clicked',calculate,name)
+        ribbon.add(btn)
+    tabs=Gtk.ComboBoxText()
+    def switch(tab):
+        global cells
+        if tab.get_active_id():
+            cells=book[tab.get_active_id()]
+            refresh()
+            field.set_text('')
+            status.set_text(cells.title)
+    tabs.connect('changed',switch)
+    def sync_tabs():
+        tabs.remove_all()
+        for title in book.sheetnames:tabs.append(title,title)
+        tabs.set_active_id(cells.title)
+    def new_sheet(_):
+        global cells
+        cells=book.create_sheet()
+        sync_tabs()
+        changed()
+    new=Gtk.Button(label='+ Sheet')
+    new.connect('clicked',new_sheet)
+    ribbon.pack_end(new,False,False,0)
+    ribbon.pack_end(tabs,False,False,0)
     def display(value):
         if value is None:return ''
         m=re.fullmatch(r'=(SUM|AVERAGE|MIN|MAX|COUNT)\(([A-P][1-9][0-9]{0,2}):([A-P][1-9][0-9]{0,2})\)',str(value).upper())
         if not m:return str(value)
         values=[c.value for row in cells[m[2]+':'+m[3]] for c in row if isinstance(c.value,(int,float))]
         return str(dict(SUM=sum,AVERAGE=statistics.mean,MIN=min,MAX=max,COUNT=len)[m[1]](values)) if values else '0'
+    formulas=set()
     def refresh():
+        formulas.clear()
         for r in range(1,101):
+            formulas.update((r,c) for c in range(1,17) if cells.cell(r,c).data_type=='f')
             row=[str(r)]+[display(cells.cell(r,c).value) for c in range(1,17)]
             if len(model)<r:model.append(row)
             else:model[r-1]=row
     def edit(r,c,v):
         try:n=float(v)
         except ValueError:n=v or None
-        cells.cell(r,c).value=n
-        refresh()
+        cell=cells.cell(r,c)
+        cell.value=n
+        formulas.discard((r,c))
+        if cell.data_type=='f':formulas.add((r,c))
+        for row,col in formulas | {(r,c)}:
+            model[row-1][col]=display(cells.cell(row,col).value)
         changed()
         field.set_text(v)
     for c in range(17):
@@ -202,8 +264,8 @@ else:
         global book,cells
         book=load_workbook(path)
         cells=book.active
-        refresh()
-    refresh()
+        sync_tabs()
+    sync_tabs()
     status.set_text('A1   ·   A1:P100   ·   SUM    AVERAGE    MIN    MAX    COUNT')
 win.connect('delete-event',lambda *_:dirty and dialog('Discard unsaved changes?',Gtk.ButtonsType.YES_NO)!=Gtk.ResponseType.YES)
 win.connect('destroy',Gtk.main_quit)

@@ -6,6 +6,8 @@ disk=${1:?}
 src=/cdrom/casper
 test -s "$src/filesystem.squashfs"
 test -s "$src/vmlinuz"
+test -s "$src/installed-initrd"
+echo 'STAGE 1 Checking disk and boot files'
 test -b "$disk"
 test -x /usr/sbin/grub-install
 test "$(blockdev --getsize64 "$disk")" -ge 17179869184
@@ -28,6 +30,7 @@ dual=$4
 swap=$5
 fmt=$6
 mb=$7
+echo 'STAGE 2 Preparing partitions'
 blank=no
 if [[ -z $root ]]; then
     # Do not replace existing partition maps or signatures.
@@ -55,7 +58,9 @@ mount -t vfat -o ro,nosuid,nodev,noexec "$esp" "$target"
 if [[ $dual == 1 ]]; then
     test -d /sys/firmware/efi/efivars
     test -s "$target/EFI/Microsoft/Boot/bootmgfw.efi"
-    efibootmgr | grep -i 'Windows Boot Manager'
+    test "$(head -c2 "$target/EFI/Microsoft/Boot/bootmgfw.efi")" = MZ
+    windows_before=$(sha256sum "$target/EFI/Microsoft/Boot/bootmgfw.efi" | cut -d' ' -f1)
+    test -w /sys/firmware/efi/efivars
 fi
 if [[ $blank == no && -d /sys/firmware/efi ]]; then
     test ! -e "$target/EFI/SadiqueOS"
@@ -73,6 +78,7 @@ else
     umount "$target"
 fi
 mount -t ext4 "$root" "$target"
+echo 'STAGE 3 Copying SadiqueOS'
 unsquashfs -no-progress -f -d "$target" "$src/filesystem.squashfs"
 chmod 755 "$target"
 mkdir -p "$target"/{boot/efi,dev,sys,proc,run}
@@ -82,6 +88,7 @@ uuid=$(blkid -s UUID -o value "$root")
 efi=$(blkid -s UUID -o value "$esp")
 test -n "$uuid" && test -n "$efi"
 printf 'UUID=%s / ext4 defaults 0 1\nUUID=%s /boot/efi vfat umask=0077 0 2\n' "$uuid" "$efi" > "$target/etc/fstab"
+echo 'STAGE 4 Configuring account and storage'
 case "$swap" in
     0) ;;
     2|4|8)
@@ -125,7 +132,9 @@ test -x "$target/usr/sbin/lightdm-gtk-greeter" || test -x "$target/usr/bin/light
 kernel=$(ls "$target/lib/modules" | sort -V | tail -1)
 test -n "$kernel"
 cp "$src/vmlinuz" "$target/boot/vmlinuz-$kernel"
-chroot "$target" update-initramfs -c -k "$kernel"
+echo 'STAGE 5 Installing the boot loader'
+test "$(cat "$src/installed-kernel")" = "$kernel"
+install -m600 "$src/installed-initrd" "$target/boot/initrd.img-$kernel"
 if [[ $blank == yes || ! -d /sys/firmware/efi ]]; then
     chroot "$target" grub-install --target=i386-pc --no-floppy "$disk"
 fi
@@ -138,7 +147,7 @@ elif [[ -d /sys/firmware/efi ]]; then
 fi
 if [[ $dual == 1 ]]; then
     cat >> "$target/etc/grub.d/40_custom" <<EOF
-menuentry 'Windows Boot Manager' {
+menuentry 'Windows Boot Manager' --hotkey=w {
     insmod part_gpt
     insmod fat
     insmod chain
@@ -148,8 +157,12 @@ menuentry 'Windows Boot Manager' {
 EOF
 fi
 mkdir -p "$target/etc/default/grub.d"
-printf 'GRUB_TIMEOUT=3\nGRUB_CMDLINE_LINUX_DEFAULT="quiet splash"\nGRUB_DISABLE_OS_PROBER=true\nGRUB_BACKGROUND=/usr/local/share/sadique/wall.jpg\n' > "$target/etc/default/grub.d/sadique.cfg"
+printf 'GRUB_TIMEOUT_STYLE=menu\nGRUB_TIMEOUT=5\nGRUB_CMDLINE_LINUX_DEFAULT="quiet splash"\nGRUB_DISABLE_OS_PROBER=true\nGRUB_BACKGROUND=/usr/local/share/sadique/wall.jpg\n' > "$target/etc/default/grub.d/sadique.cfg"
+echo 'STAGE 6 Verifying boot entries and saving changes'
 chroot "$target" update-grub
-if [[ $dual == 1 ]]; then grep -q bootmgfw.efi "$target/boot/grub/grub.cfg"; fi
+if [[ $dual == 1 ]]; then
+    grep -q bootmgfw.efi "$target/boot/grub/grub.cfg"
+    test "$(sha256sum "$target/boot/efi/EFI/Microsoft/Boot/bootmgfw.efi" | cut -d' ' -f1)" = "$windows_before"
+fi
 grep -q "$uuid" "$target/boot/grub/grub.cfg"
 sync

@@ -22,12 +22,35 @@ class Safety(unittest.TestCase):
         self.assertFalse(plans(candidate,False))
         opts=plans(candidate,True)
         self.assertEqual([p['root'] for p in opts],['/dev/vda3']*2)
-        self.assertTrue(opts[1]['dual'])
-        self.assertFalse(swaps(opts[1]))
+        self.assertTrue(opts[0]['dual'])
+        self.assertFalse(swaps(opts[0]))
         parts.append(part(4,SWAP,'swap'))
-        self.assertEqual(swaps(opts[1]),['/dev/vda4'])
+        self.assertEqual(swaps(opts[0]),['/dev/vda4'])
         parts[0]['mountpoints']=['/boot/efi']
         self.assertFalse(plans(candidate,True))
+    def test_manual_size_and_type(self):
+        from disks import plans,valid_size
+        empty=plans(disk,False)[0]
+        for size in (0,16000,20000,25219):self.assertTrue(valid_size(empty,size))
+        for size in (True,False,-1,'20000',0.1,15999,25220,26000):self.assertFalse(valid_size(empty,size))
+        self.assertFalse(valid_size(dict(empty,root='/dev/vda1'),20000))
+
+    def test_protect_foreign_filesystems(self):
+        from disks import plans,EFI,LINUX,MS,BIOS
+        part=dict(type='part',ro=False,mountpoints=[None],size=18*1024**3)
+        esp=dict(part,path='/dev/nvme0n1p1',parttype=EFI,fstype='vfat')
+        root=dict(part,path='/dev/nvme0n1p2',parttype=LINUX,fstype='ext4')
+        bios=dict(part,path='/dev/nvme0n1p3',parttype=BIOS,fstype=None)
+        layout=dict(disk,path='/dev/nvme0n1',children=[esp,root,bios],pttype='gpt')
+        for uefi in (True,False):
+            self.assertEqual(len(plans(layout,uefi)),1)
+            self.assertFalse(plans(layout,uefi)[0]['dual'])
+        for prop in [dict(fstype='ntfs'),dict(parttype=MS),dict(fstype='BitLocker'),dict(size=1),
+                     dict(fstype='crypto_LUKS'),dict(children=[{}]),dict(ro=True)]:
+            self.assertFalse(plans(dict(layout,children=[esp,dict(root,**prop)]),True))
+        for prop in [dict(fstype='ntfs'),dict(size=2),dict(parttype=MS)]:
+            self.assertFalse(plans(dict(layout,children=[dict(esp,**prop),root]),True))
+
     def test_no_initialization_of_existing_table(self):
         self.assertFalse(eligible(dict(disk,pttype='gpt')))
         self.assertFalse(eligible(dict(disk,fstype='ntfs')))

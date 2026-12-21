@@ -10,24 +10,7 @@ concurrency:
 permissions:
   contents: read
 jobs:
-  stop-stalled:
-    if: github.ref == 'refs/heads/desktop/midnight-indigo' && github.event.before == 'd56ccf129c9114acd72ded9c6ada10c31c67892b'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 3
-    permissions:
-      actions: write
-    steps:
-      - name: Stop the previous stalled tools download
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          path="repos/$GITHUB_REPOSITORY/actions/runs/50820439542"
-          if [[ $(gh api "$path" --jq .status) == in_progress ]]; then
-            gh api --method POST "$path/cancel"
-          fi
   filesystem:
-    needs: stop-stalled
-    if: ${{ !cancelled() && needs.stop-stalled.result != 'failure' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 65
     steps:
@@ -39,15 +22,22 @@ jobs:
         run: |
           echo 'Acquire::Retries "3"; Acquire::http::Timeout "25"; Acquire::https::Timeout "25"; Acquire::ForceIPv4 "true";' | sudo tee /etc/apt/apt.conf.d/90-sadique-ci
           sudo timeout 150 apt-get update -qq || sudo timeout 150 apt-get update -qq
-          sudo apt-get install -y --no-install-recommends imagemagick librsvg2-bin squashfs-tools grub-pc-bin grub-efi-amd64-bin xorriso mtools qemu-system-x86 seabios ffmpeg fdisk e2fsprogs python3-pil qemu-utils tesseract-ocr tesseract-ocr-eng grub-common
+          sudo apt-get install -y --no-install-recommends imagemagick librsvg2-bin squashfs-tools grub-pc-bin grub-efi-amd64-bin xorriso mtools qemu-system-x86 seabios ffmpeg fdisk e2fsprogs python3-pil qemu-utils tesseract-ocr tesseract-ocr-eng grub-common gdisk ovmf ntfs-3g dosfstools acl
+          if [[ -e /dev/kvm ]]; then sudo setfacl -m u:"$USER":rw /dev/kvm; fi
       - name: Check installer safety
         run: python3 linux/check.py
       - name: Assemble base
         run: bash linux/stage.sh
       - name: Install lightweight session and test Notepad inside target
         run: sudo bash linux/ci.sh
-      - name: Boot ISO in QEMU
-        run: bash linux/smoke.sh
+      - name: Manual MB installation and UEFI dual boot in separate VMs
+        run: |
+          bash linux/dual.sh &
+          dual=$!
+          status=0
+          bash linux/smoke.sh || status=1
+          wait "$dual" || status=1
+          exit "$status"
       - uses: actions/upload-artifact@v4
         with:
           name: SadiqueOS-live-installer-amd64
@@ -69,5 +59,10 @@ jobs:
           path: |
             work/*.png
             work/*boot.log
+            work/timings.txt
+            work/validation.txt
+            work/dual/*.png
+            work/dual/*.log
+            work/dual/*.txt
             work/SadiqueOS-QEMU.mp4
           retention-days: 7

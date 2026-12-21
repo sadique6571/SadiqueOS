@@ -2,7 +2,9 @@
 set -euo pipefail
 cd work
 accel=tcg
-if [[ -w /dev/kvm ]]; then accel=kvm; fi
+cpu=max
+if [[ -w /dev/kvm ]]; then accel=kvm; cpu=host; fi
+echo "BIOS QEMU $accel" > timings.txt
 truncate -s 24G scratch.raw
 guest=
 diagnose() {
@@ -23,7 +25,7 @@ for mode in live installed; do
     media=()
     if [[ $mode == live ]]; then media=(-cdrom SadiqueOS.iso -boot d); fi
     rm -f test.sock
-    qemu-system-x86_64 -S -qmp unix:test.sock,server=on,wait=off -accel "$accel" -m 4096 -smp 2 -cpu max \
+    qemu-system-x86_64 -S -qmp unix:test.sock,server=on,wait=off -accel "$accel" -m 4096 -smp 2 -cpu "$cpu" \
         -nic user,model=e1000 -vga none -device virtio-vga,xres=1920,yres=1080 -display none \
         -device qemu-xhci -device usb-tablet -serial "file:$mode-boot.log" \
         -drive file=scratch.raw,format=raw,if=virtio "${media[@]}" &
@@ -32,6 +34,7 @@ for mode in live installed; do
     wait "$guest"
     guest=
 done
+bash ../linux/check-disk.sh manual
 printf "file 'live.mp4'\nfile 'installed.mp4'\n" > parts.txt
 ffmpeg -loglevel error -y -f concat -safe 0 -i parts.txt -c copy -movflags +faststart SadiqueOS-QEMU.mp4
 test "$(ffprobe -v error -select_streams v:0 -show_entries stream=width,height -of csv=p=0 SadiqueOS-QEMU.mp4)" = 1280,720

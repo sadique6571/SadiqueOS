@@ -30,8 +30,16 @@ def close():
     cmd('send-key',keys=[dict(type='qcode',data=k) for k in ['alt','f4']])
 import sys, threading
 mode=sys.argv[1]
-fps=5
-encoder=subprocess.Popen(['ffmpeg','-loglevel','error','-y','-f','rawvideo','-pix_fmt','rgb24','-s','1280x720','-r',str(fps),'-i','-','-an','-c:v','libx264','-preset','veryfast','-threads','2','-crf','16','-pix_fmt','yuv420p',mode+'.mp4'],stdin=subprocess.PIPE)
+dual=mode=='dual'
+started=time.monotonic()
+def mark(label,base=None):
+    now=time.monotonic()
+    line=f'{mode}  {label}  {now-(started if base is None else base):.2f} s'
+    with open('timings.txt','a') as f:print(line,file=f)
+    print(line,flush=True)
+
+fps=8
+encoder=None if dual else subprocess.Popen(['ffmpeg','-loglevel','error','-y','-f','rawvideo','-pix_fmt','rgb24','-s','1280x720','-r',str(fps),'-i','-','-an','-c:v','libx264','-preset','ultrafast','-threads','2','-crf','19','-pix_fmt','yuv420p',mode+'.mp4'],stdin=subprocess.PIPE)
 def key(*names):
     cmd('send-key',keys=[dict(type='qcode',data=n) for n in names],**{'hold-time':55})
     time.sleep(.16)
@@ -46,6 +54,7 @@ def shot(name=None):
     if name:frame.save(name+'.png')
     return frame
 def record(seconds):
+    if dual:time.sleep(seconds);return
     stop=time.monotonic()+seconds
     while time.monotonic()<stop:
         before=time.monotonic()
@@ -58,74 +67,97 @@ def ocr(name):
 def wait_text(name,terms,timeout):
     end=time.monotonic()+timeout
     while time.monotonic()<end:
-        record(4)
-        if name=="result":time.sleep(7)
+        record(4 if name=="result" else 1.5)
         result=ocr(name)
         if any(s in result for s in terms):return
         if "installation failed" in result:raise RuntimeError(result)
     raise RuntimeError(name+' timed out: '+result[:400])
 def desktop():
-    for _ in range(85):
-        record(3)
+    for _ in range(260):
+        record(1.5)
         im=shot(mode+'-desktop')
         w,h=im.size
         if w<1024:continue
         region=im.crop((0,0,w//3,h//3)).convert('RGB')
         r,g,b=im.getpixel((w//8,h//2))
-        if b>r+15 and b>35 and sum(region.convert('L').histogram()[200:])>600 and sum(im.crop((w//4,h*7//8,w*3//4,h)).convert('L').histogram()[185:])>400:
-            record(4)
+        if b>r+12 and b>=22 and sum(region.convert('L').histogram()[200:])>600 and sum(im.crop((w//4,h*7//8,w*3//4,h)).convert('L').histogram()[185:])>400:
+            mark("desktop visible")
+            record(2)
             return
     raise RuntimeError('No desktop detected')
 cmd('cont')
 try:
-    if mode=='live':
+    if mode in ('live','dual'):
         desktop()
-        for keyname,name in [('f','files'),('s','settings')]:
+        for keyname,name in ([] if dual else [('f','files'),('s','settings')]):
+            start_app=time.monotonic()
             key('ctrl','alt',keyname)
-            record(5)
+            wait_text(name,['files','folder','storage','devices and drives'] if name=='files' else ['settings','appearance','accessibility'],50)
+            mark(name+' detected including OCR',start_app)
+            record(2)
             shot(name)
             close()
             record(2)
         key('ctrl','alt','i')
         wait_text('installer',['choose a drive','select a disk','review installation'],70)
+        mark('installer ready')
         record(2)
         key('down')
         record(1)
+        if dual:
+            result=ocr('chosen')
+            if 'windows' not in result:raise RuntimeError('No Windows plan: '+result[:450])
+            key('shift','tab')
+            key('end')
+            key('tab')
+            record(1)
+            shot('swap-selected')
+        else:
+            type_text('20000')
+            key('ret')
+            record(.7)
         for _ in range(2):
             type_text('indigovm2026')
             key('ret')
-        type_text('INSTALL /dev/vda')
+        type_text('INSTALL /dev/vda3' if dual else 'INSTALL /dev/vda')
         record(2)
         shot('review')
         key('ret')
         record(2)
         shot('confirmation')
+        start_copy=time.monotonic()
         key('alt','i')
         wait_text('result',['installation complete','remove the live usb'],850)
-        record(4)
+        mark('install including completion detection',start_copy)
+        record(3)
     else:
         # The splash already contains SadiqueOS. Wait for the actual greeter.
-        record(34)
-        for attempt in range(55):
-            record(4)
+        record(4)
+        for attempt in range(180):
+            record(1.6)
             im=shot('login')
             w,h=im.size
             if w<1024:continue
             left=im.crop((0,h//5,w//3,h*4//5)).resize((1,1)).getpixel((0,0))
-            if left[2]>40 and left[2]>left[0] and sum(im.crop((w//3,h//3,w*2//3,h*3//4)).convert('L').histogram()[180:])>100:
+            if left[2]>26 and left[2]>left[0] and sum(im.crop((w//3,h//3,w*2//3,h*3//4)).convert('L').histogram()[180:])>100:
                 break
-            if attempt in (23,39):key('ctrl','alt','f7')
+            if attempt in (86,136):key('ctrl','alt','f7')
         else:raise RuntimeError('Graphical greeter was not visible')
-        record(5)
+        mark('greeter visible')
+        record(2)
         shot('greeter')
         type_text('indigovm2026')
+        login=time.monotonic()
         key('ret')
         desktop()
+        mark('login to desktop including 2s settle',login)
         key('ctrl','alt','s')
-        record(6)
+        wait_text('installed-settings',['settings','appearance','accessibility'],60)
+        record(3)
         shot('installed-settings')
         print('Disk-only boot and graphical login passed')
 finally:
-    encoder.stdin.close()
-    assert encoder.wait()==0
+    if encoder:
+        encoder.stdin.close()
+        assert encoder.wait()==0
     cmd('quit')

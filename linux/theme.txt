@@ -18,12 +18,14 @@ terminal-font: "Unifont Regular 16"
   text = "SadiqueOS"
 }
 + boot_menu {
-  left = 28%
+  left = 30%
   top = 39%
-  width = 44%
+  width = 40%
   height = 36%
+  menu_pixmap_style = "panel_*.png"
+  selected_item_pixmap_style = "active_*.png"
   item_color = "#EAF4FF"
-  selected_item_color = "#33E6FF"
+  selected_item_color = "#FFFFFF"
   item_height = 38
   item_spacing = 4
   item_padding = 6

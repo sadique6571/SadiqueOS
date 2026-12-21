@@ -24,6 +24,7 @@ install -Dm644 linux/greeter.conf "$root/etc/lightdm/lightdm-gtk-greeter.conf.d/
 install -Dm644 linux/greeter.css "$root/usr/share/themes/Midnight/gtk-3.0/gtk.css"
 cp linux/{theme-setup.sh,splash.script} "$share/"
 cmp design/linux/assets/logo.svg "$share/logo.svg"
+bash linux/surfaces.sh "$share"
 convert "$share/wall.jpg" -fill "#570a97" -colorize 35% "$share/violet.jpg"
 rsvg-convert -w 160 -h 160 "$share/logo.svg" -o "$share/mark.png"
 convert -size 7x12 gradient:'#17f4ff-#852bff' "$share/ray.png"
@@ -42,7 +43,7 @@ apt-get -o Acquire::Retries=3 update
 apt-get install -y --no-install-recommends python3-gi gir1.2-gtk-3.0 fonts-dejavu-core adwaita-icon-theme openbox xserver-xorg-core xserver-xorg-input-libinput xinit xauth dbus-x11 feh xvfb
 apt-get install -y --no-install-recommends librsvg2-common xterm xinput lightdm lightdm-gtk-greeter libgl1-mesa-dri systemd-sysv dbus-user-session linux-image-generic casper initramfs-tools sudo
 apt-get install -y --no-install-recommends console-setup keyboard-configuration systemd-resolved ca-certificates tzdata x11-xserver-utils fonts-lato alsa-utils rfkill libglib2.0-bin python3-gi-cairo python3-pil fonts-liberation python3-docx python3-openpyxl mupdf netsurf-gtk mpv
-apt-get install -y --no-install-recommends grub2-common grub-pc-bin grub-efi-amd64-bin dosfstools gdisk parted squashfs-tools e2fsprogs util-linux plymouth plymouth-themes network-manager iproute2 procps x11-xkb-utils accountsservice gparted ntfs-3g efibootmgr exfatprogs btrfs-progs xfsprogs
+apt-get install -y --no-install-recommends zstd grub2-common grub-pc-bin grub-efi-amd64-bin dosfstools gdisk parted squashfs-tools e2fsprogs util-linux plymouth plymouth-themes network-manager iproute2 procps x11-xkb-utils accountsservice gparted ntfs-3g efibootmgr exfatprogs btrfs-progs xfsprogs
 if apt-cache show arandr >/dev/null 2>&1; then apt-get install -y --no-install-recommends arandr; fi
 bash /usr/local/share/sadique/theme-setup.sh
 mkdir -p /var/crash /etc/xdg/autostart /etc/systemd/network
@@ -68,6 +69,8 @@ systemctl enable lightdm || test -e /etc/systemd/system/display-manager.service
 printf 'sadique ALL=(root) NOPASSWD: /usr/local/sbin/sadique-deploy ""\n' > /etc/sudoers.d/sadique-live
 chmod 440 /etc/sudoers.d/sadique-live
 visudo -cf /etc/sudoers.d/sadique-live
+echo 'COMPRESS=zstd' > /etc/initramfs-tools/conf.d/sadique
+echo 'COMPRESSLEVEL=2' >> /etc/initramfs-tools/conf.d/sadique
 update-initramfs -u -k all
 export PYTHONPATH=/usr/local/bin
 cd /tmp/test
@@ -78,6 +81,23 @@ for app in shell writer sheets player files installer center; do
 done
 GDK_BACKEND=x11 GDK_GL=disable xvfb-run -a -s '-screen 0 1366x768x24' python3 app_test.py center compact
 apt-get purge -y xvfb
+# Build the disk initrd once, with the same generic kernel and no live hooks.
+kernel=$(ls /lib/modules | sort -V | tail -1)
+mkdir -p /tmp/live-hooks
+for component in hooks/casper scripts/casper; do
+    if [[ -f /usr/share/initramfs-tools/$component ]]; then
+        mv "/usr/share/initramfs-tools/$component" "/tmp/live-hooks/${component%/*}"
+    fi
+done
+printf '%s\n' "$kernel" > /tmp/installed-kernel
+mkinitramfs -o /tmp/installed-initrd "$kernel"
+lsinitramfs /tmp/installed-initrd > /tmp/installed-files
+! grep -qx 'scripts/casper' /tmp/installed-files || exit 1
+for component in hooks/casper scripts/casper; do
+    if [[ -f /tmp/live-hooks/${component%/*} ]]; then
+        mv "/tmp/live-hooks/${component%/*}" "/usr/share/initramfs-tools/$component"
+    fi
+done
 apt-get clean
 TARGET
 cp "$root"/tmp/test/*-test.png work/
