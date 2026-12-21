@@ -57,10 +57,12 @@ def shot(name=None):
         frame=raw.convert('RGB')
     if name:frame.save(name+'.png')
     return frame
+splash_frame=None
 booted=False
 boot_frames=set()
 def capture_boot(frame):
-    if mode=='dual' or len(boot_frames)==2:return
+    global splash_frame
+    if mode=='dual':return
     w,h=frame.size
     if w<1024 or h<720:return
     # Detect the native GRUB selection band or the Plymouth wordmark.
@@ -69,11 +71,14 @@ def capture_boot(frame):
         if r<65 and g>96 and b>145:
             frame.save(mode+'-menu.png')
             boot_frames.add('menu')
-    if 'splash' not in boot_frames and frame.getpixel((w//5,h//2))[2]<43:
+    if frame.getpixel((w//5,h//2))[2]<43:
         brand=frame.crop((w*3//8,round(.59*h),w*5//8,round(.70*h))).convert('L')
         if sum(brand.histogram()[180:])>300:
-            frame.save(mode+'-splash.png')
-            boot_frames.add('splash')
+            if 'splash' not in boot_frames:
+                frame.save(mode+'-initial-splash.png')
+                boot_frames.add('splash')
+            # Keep the last real splash before the greeter or desktop takes over.
+            splash_frame=frame
 def record(seconds):
     if dual:time.sleep(seconds);return
     stop=time.monotonic()+seconds
@@ -86,12 +91,28 @@ def record(seconds):
         time.sleep(max(0,1/fps-(time.monotonic()-before)))
 def ocr(name):
     shot(name)
-    return subprocess.check_output(['tesseract',name+'.png','stdout','--psm','11'],text=True,stderr=subprocess.DEVNULL).lower()
+    return subprocess.check_output(['tesseract',name+'.png','stdout','--psm','11'],text=True,stderr=subprocess.DEVNULL,env=dict(os.environ,OMP_THREAD_LIMIT='1')).lower()
+def files_visible(im):
+    # Six different folder tiles plus their labels provide a more specific
+    # precondition for the independent title and label OCR check.
+    w,h=im.size
+    region=im.crop((w//4,h//5,9*w//10,9*h//20)).resize((300,74))
+    kinds=set()
+    for r,g,b in region.getdata():
+        if r>205 and 110<g<233 and b<95:kinds.add('documents')
+        if r<60 and g>120 and b>215:kinds.add('downloads')
+        if r>160 and g<140 and b>200:kinds.add('pictures')
+        if r<85 and g>155 and b>145 and b<g+18:kinds.add('music')
+        if 110<r<185 and g<90 and b>208:kinds.add('video')
+        if r<72 and g>160 and b<g-23:kinds.add('projects')
+    return len(kinds)==6 and sum(region.convert('L').histogram()[170:])>420
+
 def wait_text(name,terms,timeout):
     end=time.monotonic()+timeout
     result=""
     while time.monotonic()<end:
         record(4 if name=="result" else 1.5)
+        if name=='files' and not files_visible(shot()):continue
         result=ocr(name)
         if any(s in result for s in terms):return
         if "installation failed" in result:raise RuntimeError(result)
@@ -120,7 +141,7 @@ try:
             start_app=time.monotonic()
             key('ctrl','alt',keyname)
             wait_text(name,['files','folder','storage','devices and drives'] if name=='files' else ['settings','appearance','accessibility'],50)
-            mark(name+' detected including OCR',start_app)
+            mark(name+' visible including detection time',start_app)
             record(2)
             shot(name)
             close()
@@ -214,6 +235,7 @@ try:
             time.sleep(.4)
         mark('clean guest shutdown confirmed')
 finally:
+    if splash_frame is not None:splash_frame.save(mode+'-splash.png')
     if encoder:
         encoder.stdin.close()
         assert encoder.wait()==0

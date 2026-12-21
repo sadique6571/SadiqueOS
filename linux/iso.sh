@@ -26,20 +26,33 @@ if loadfont unicode; then
   set theme=/boot/grub/theme.txt
   export theme
 fi
+function sadique_loading {
+  if [ -n "$theme" ]; then
+    insmod gfxterm_background
+    insmod jpeg
+    if background_image -m stretch /boot/grub/loading.jpg; then
+      clear
+    else
+      echo "Starting SadiqueOS..."
+    fi
+  else
+    echo "Starting SadiqueOS..."
+  fi
+}
 set menu_color_normal=white/black
 set menu_color_highlight=light-cyan/blue
 menuentry "SadiqueOS Live Desktop" {
- echo "Starting SadiqueOS..."
+ sadique_loading
  linux /casper/vmlinuz boot=casper noswap systemd.gpt_auto=no systemd.swap=no username=sadique hostname=sadiqueos noprompt ignore_uuid quiet splash loglevel=3 systemd.show_status=false ---
  initrd /casper/initrd
 }
 menuentry "Install SadiqueOS" --hotkey=i {
- echo "Starting SadiqueOS..."
+ sadique_loading
  linux /casper/vmlinuz boot=casper noswap systemd.gpt_auto=no systemd.swap=no username=sadique hostname=sadiqueos noprompt ignore_uuid quiet splash sadique.install=1 ---
  initrd /casper/initrd
 }
 menuentry "SadiqueOS Basic Graphics" {
- echo "Starting SadiqueOS..."
+ sadique_loading
  linux /casper/vmlinuz boot=casper noswap systemd.gpt_auto=no systemd.swap=no username=sadique hostname=sadiqueos noprompt ignore_uuid nomodeset ---
  initrd /casper/initrd
 }

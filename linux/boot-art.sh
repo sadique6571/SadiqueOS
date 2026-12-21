@@ -29,3 +29,12 @@ convert -size 8x8 xc:none -fill '#8837ff' -draw 'circle 4,4 4,1' "PNG32:$share/v
 convert "$share/wall.jpg" -crop 1920x290+0+790 +repage -resize 1280x120! \
     -fill '#030419' -colorize 48% \( -size 1280x120 gradient:black-white \) \
     -alpha off -compose CopyOpacity -composite "PNG32:$share/edge.png"
+# GRUB can spend several seconds reading the initrd from optical media.
+# Render a still of the initial Plymouth state in that interval, after menu selection.
+convert -size 1920x1080 gradient:'#020312-#030419' \
+    \( "$share/edge.png" -resize 1920x167! \) -gravity south -geometry +0+0 -composite \
+    \( "$share/mark.png" -resize 388x388 \) -gravity north -geometry +0+225 -composite \
+    \( "$share/title.png" -resize 480x113! \) -gravity north -geometry +0+625 -composite \
+    -stroke '#06dff7' -strokewidth 6 -fill none -draw 'arc 915,841 1005,931 182,357' \
+    -stroke '#7241ff' -draw 'arc 915,841 1005,931 2,177' \
+    -strip -interlace none -sampling-factor 4:4:4 -quality 96 "$dir/loading.jpg"
