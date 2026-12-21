@@ -4,7 +4,11 @@ A lightweight PC desktop in early development. The interface uses SadiqueOS bran
 
 ## First development build
 
-Build only through the SadiqueOS Desktop workflow on GitHub Actions. It starts with a checksum-verified Ubuntu Base 26.04.1 amd64 filesystem, adds the artwork, identity, Notepad, GTK and Openbox, then tests the editor. The artifact is a development filesystem. Kernel, bootloader and session integration are pending.
+Build through the SadiqueOS Desktop workflow on GitHub Actions. It starts with a checksum-verified Ubuntu Base 26.04.1 amd64 filesystem, adds the kernel, Casper, GRUB and a LightDM/Openbox session, then produces a live ISO. The live session is temporary. There is no disk installer yet.
+
+The workflow uploads the ISO, SHA256SUMS and package list in the live artifact. Check the separate preview artifact for the QEMU boot log, two screen captures and a GTK editor test image. A successful workflow alone does not establish that the desktop loaded. Inspect the captures before testing on a PC.
+
+The dock launches Sadique Files, AbiWord, Gnumeric, MuPDF, feh, NetSurf, mpv and Settings. Use the SadiqueOS menu for Notepad and Terminal. The widget requests the forecast for fixed Okara coordinates from [Open-Meteo](https://open-meteo.com/) over HTTPS at startup and every 30 minutes. It retries when offline. No location detection is required.
 
 Run `python3 linux/notepad.py` on a graphical Linux machine with python3-gi and gir1.2-gtk-3.0. Run `xvfb-run -a python3 linux/test_editor.py` with xvfb and xauth for a headless test and screenshot.
 
