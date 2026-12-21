@@ -8,7 +8,7 @@ assets = Path('/usr/local/share/sadique')
 prefs = Path.home()/'.config/sadique/appearance.json'
 colors = ['#00def8','#588bff','#7262ff','#aa7aff','#ff76cf','#ff687e','#ffb954','#a5ef60','#42e5c3']
 defaults = dict(accent=0, glass=62, size=16, motion=True, contrast=False,
-                pointer=24, wallpaper=0, dock=44)
+                pointer=24, wallpaper=0, dock=44, theme=0)
 options = defaults.copy()
 provider = Gtk.CssProvider()
 stamp = None
@@ -122,6 +122,16 @@ def apply():
     css += '\n#creative {border:1px solid #4663ac;border-radius:18px;padding:24px;background-image:url("'+(assets/'creative.jpg').as_uri()+'");background-size:cover;background-position:center;}'
     if not options['contrast']:
         css += '\nwindow { background-image:url("'+(assets/'panel.jpg').as_uri()+'"); background-size:cover; }'
+    import time
+    if not options['contrast'] and (options['theme']==1 or options['theme']==2 and 7<=time.localtime().tm_hour<18):
+        css += '''
+        window, headerbar, #side {background:linear-gradient(125deg,#e9f3ff,#d7e3ff);color:#142651;}
+        button, entry, #card, #bar, #drive {background:#f5faff;color:#142651;border-color:#afc2ea;}
+        #heading, #muted, #tag, #hero, headerbar .title {color:#213a6c;}
+        button:hover, #side button:hover {background:#c3e3ff;}
+        #panel, #launcher, #creative, #desktop {color:white;}
+        #panel #heading, #panel #hero, #creative #hero, #launcher #heading {color:white;}
+        '''
     provider.load_from_data(css.replace('TINT',tint).replace('SURFACE',surface)
                            .replace('SIZE',str(size)).replace('ACCENT',accent).encode())
     settings = Gtk.Settings.get_default()

@@ -7,6 +7,7 @@ mv "$root/etc/resolv.conf" "$root/etc/resolv.conf.orig"
 cp -L /etc/resolv.conf "$root/etc/resolv.conf"
 install -m755 linux/office.py "$root/usr/local/bin/sadique-office"
 install -m755 linux/video.py "$root/usr/local/bin/sadique-player"
+install -m755 linux/viewer.py "$root/usr/local/bin/sadique-viewer"
 install -m755 linux/files.py "$root/usr/local/bin/sadique-files"
 install -m755 linux/session "$root/usr/local/bin/sadique-session"
 install -m755 linux/shell.py "$root/usr/local/bin/sadique-shell"
@@ -25,6 +26,7 @@ install -Dm644 linux/greeter.conf "$root/etc/lightdm/lightdm-gtk-greeter.conf.d/
 install -Dm644 linux/greeter.css "$root/usr/share/themes/Midnight/gtk-3.0/gtk.css"
 cp linux/{theme-setup.sh,splash.script} "$share/"
 cmp design/linux/assets/logo.svg "$share/logo.svg"
+cp linux/start.html "$share/"
 cp linux/creative.jpg "$share/"
 cp linux/hunza.jpg "$root/tmp/hunza.jpg"
 ffmpeg -loglevel error -y -loop 1 -framerate 12 -i linux/hunza.jpg -vf 'scale=960:540:force_original_aspect_ratio=increase,crop=960:540' -t 20 -c:v libx264 -pix_fmt yuv420p -threads 2 "$root/tmp/sample.mp4" 
@@ -50,7 +52,7 @@ apt-get install -y --no-install-recommends python3-gi gir1.2-gtk-3.0 fonts-dejav
 apt-get install -y --no-install-recommends librsvg2-common xterm xinput lightdm lightdm-gtk-greeter libgl1-mesa-dri systemd-sysv dbus-user-session linux-image-generic casper initramfs-tools sudo
 apt-get install -y --no-install-recommends console-setup keyboard-configuration systemd-resolved ca-certificates tzdata x11-xserver-utils fonts-lato alsa-utils rfkill libglib2.0-bin python3-gi-cairo python3-pil fonts-liberation python3-docx python3-openpyxl mupdf netsurf-gtk mpv
 apt-get install -y --no-install-recommends zstd grub2-common grub-pc-bin grub-efi-amd64-bin dosfstools gdisk parted squashfs-tools e2fsprogs util-linux plymouth plymouth-themes network-manager iproute2 procps x11-xkb-utils bluez accountsservice gparted ntfs-3g efibootmgr exfatprogs btrfs-progs xfsprogs
-apt-get install -y --no-install-recommends gir1.2-lightdm-1
+apt-get install -y --no-install-recommends gir1.2-lightdm-1 gir1.2-poppler-0.18
 python3 - <<'VERIFY'
 import gi
 gi.require_version('LightDM','1')
@@ -98,11 +100,11 @@ export PYTHONPATH=/usr/local/bin
 cd /tmp/test
 python3 -m py_compile /usr/local/bin/sadique-office /usr/local/bin/sadique-player /usr/local/bin/sadique-shell /usr/local/bin/sadique-files
 GDK_BACKEND=x11 GDK_GL=disable xvfb-run -a python3 test_editor.py
-for app in shell writer sheets player files installer center; do
-    GDK_BACKEND=x11 GDK_GL=disable xvfb-run -a -s '-screen 0 1920x1080x24' python3 app_test.py "$app"
+for app in shell writer sheets files installer center viewer player; do
+    GDK_BACKEND=x11 GDK_GL=disable timeout 75 xvfb-run -a -s '-screen 0 1920x1080x24' python3 app_test.py "$app"
 done
-for app in shell writer sheets player files installer center; do
-    GDK_BACKEND=x11 GDK_GL=disable xvfb-run -a -s '-screen 0 1366x768x24' python3 app_test.py "$app" compact
+for app in shell writer sheets files installer center viewer player; do
+    GDK_BACKEND=x11 GDK_GL=disable timeout 75 xvfb-run -a -s '-screen 0 1366x768x24' python3 app_test.py "$app" compact
 done
 rm -f /tmp/hunza.jpg /tmp/sample.mp4
 apt-get purge -y xvfb

@@ -109,19 +109,31 @@ def observe(proc,path):
             try:sock.connect(path);break
             except OSError:time.sleep(.03)
         else:return
-        def issue(args):
-            sock.sendall((json.dumps({'command':args})+'\n').encode())
+        def issue(args,request=0):
+            sock.sendall((json.dumps({'command':args,'request_id':request})+'\n').encode())
         try:
             for i,name in enumerate(['duration','time-pos','pause','vid','metadata']):
                 issue(['observe_property',i,name])
             buffer=b''
             sock.settimeout(.08)
             last=0
+            refresh_until=0
+            query_at=0
+            paused=False
+            position=0
             while proc is player:
                 while proc is player:
                     try:owner,args=commands.get_nowait()
                     except fifo.Empty:break
-                    if owner is proc:issue(args)
+                    if owner is proc:
+                        issue(args)
+                        if args[0]=='seek':
+                            refresh_until=time.monotonic()+1.2
+                            query_at=0
+                now=time.monotonic()
+                if query_at<=now<refresh_until:
+                    issue(['get_property','time-pos'],75)
+                    query_at=now+.15
                 try:data=sock.recv(16384)
                 except socket.timeout:continue
                 if not data:return
@@ -129,10 +141,18 @@ def observe(proc,path):
                 while b'\n' in buffer:
                     line,buffer=buffer.split(b'\n',1)
                     msg=json.loads(line)
+                    if msg.get('request_id')==75 and msg.get('error')=='success':
+                        GLib.idle_add(update,proc,'time-pos',msg.get('data'))
+                        continue
+                    if msg.get('event')=='playback-restart':
+                        issue(['get_property','time-pos'],75)
                     if msg.get('event')!='property-change':continue
+                    if msg['name']=='pause':paused=bool(msg.get('data'))
                     if msg['name']=='time-pos':
-                        if time.monotonic()-last<.22:continue
+                        value=msg.get('data') or 0
+                        if not paused and time.monotonic()-last<.18 and abs(value-position)<.44:continue
                         last=time.monotonic()
+                        position=value
                     GLib.idle_add(update,proc,msg['name'],msg.get('data'))
         except (OSError,ValueError):return
 
@@ -161,7 +181,7 @@ def play(i):
     if not 0<=i<len(tracks):return
     stop()
     index=i
-    path=Path(tracks[i])
+    path=Path(tracks[i]).resolve()
     queue.select_row(queue.get_row_at_index(i))
     title.set_text(path.stem)
     details.set_text(f'Now playing    ·    {i+1} / {len(tracks)}')

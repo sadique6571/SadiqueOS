@@ -181,9 +181,9 @@ def activate(_,index):
         elif (mimetypes.guess_type(p.name)[0] or '').startswith(('audio/','video/')) or p.suffix.lower() in ('.mkv','.m4a','.opus','.flac','.mov','.ts'):
             subprocess.Popen(['sadique-player',str(p)])
         elif p.suffix.lower() in ['.jpg','.png','.webp','.jpeg','.bmp']:
-            subprocess.Popen(['feh','--scale-down',str(p)])
+            subprocess.Popen(['sadique-viewer',str(p)])
         elif p.suffix.lower()=='.pdf':
-            subprocess.Popen(['mupdf',str(p)])
+            subprocess.Popen(['sadique-viewer',str(p)])
         elif p.suffix.lower() in ['.txt','.md','.log','.csv']:
             subprocess.Popen(['sadique-notepad',str(p)])
         else:

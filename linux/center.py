@@ -71,38 +71,63 @@ def toggle(title,key):
 def slider(title,key,low,high):
     s=Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL,low,high,1)
     s.set_value(ui.options[key])
-    s.set_size_request(280,-1)
+    s.set_size_request(px(366),-1)
     s.connect('value-changed',lambda w:ui.change(key,int(w.get_value())))
     card(title,s)
 
 def appearance():
     walls=card('Wallpaper')
-    from gi.repository import GdkPixbuf
+    choices=[]
+    def pick(n):
+        ui.change('wallpaper',n)
+        for j,widget in enumerate(choices):widget.set_name('selected' if j==n else 'wall')
     for i,name in enumerate(['Indigo','Midnight','Violet']):
-        b=button(name,lambda n=i:ui.change('wallpaper',n))
-        preview=GdkPixbuf.Pixbuf.new_from_file_at_scale(str(ui.assets/'wall.jpg'),112,62,True)
-        if i==1:preview=preview.flip(True)
-        if i==2:preview=GdkPixbuf.Pixbuf.new_from_file_at_scale(str(ui.assets/'violet.jpg'),112,62,True)
-        b.set_image(Gtk.Image.new_from_pixbuf(preview))
-        b.set_image_position(Gtk.PositionType.TOP)
-        b.set_always_show_image(True)
+        b=Gtk.Button(name='selected' if ui.options['wallpaper']==i else 'wall',tooltip_text=name)
+        b.connect('clicked',lambda _,n=i:pick(n))
+        preview=GdkPixbuf.Pixbuf.new_from_file_at_scale(str(ui.assets/('violet.jpg' if i==2 else 'wall.jpg')),px(138),px(78),True)
+        b.add(Gtk.Image.new_from_pixbuf(preview.flip(True) if i==1 else preview))
+        choices.append(b)
         walls.add(b)
+    theme=card('Theme')
+    style_buttons=[]
+    def select_style(key):
+        ui.change('theme',key)
+        for j,button in enumerate(style_buttons):button.set_name('selected' if j==key else 'theme')
+    for i,name in enumerate(['Dark','Light','Auto']):
+        b=button(name,lambda n=i:select_style(n),'selected' if ui.options['theme']==i else 'theme')
+        b.set_size_request(px(126),-1)
+        theme.add(b)
+        style_buttons.append(b)
     row=card('Accent color')
+    accents=[]
+    def swatch(n):
+        ui.change('accent',n)
+        for i,widget in enumerate(accents):widget.set_label('✓' if i==n else '')
     for i,color in enumerate(ui.colors):
-        b=button('',lambda n=i:ui.change('accent',n))
-        b.get_child().set_markup('<span foreground="'+color+'" size="large">●</span>')
+        b=button('✓' if i==ui.options['accent'] else '',lambda n=i:swatch(n))
+        b.set_size_request(px(29),px(29))
+        paint=Gtk.CssProvider()
+        paint.load_from_data(('button {background:'+color+';border-radius:8px;padding:2px;color:#041132;}').encode())
+        b.get_style_context().add_provider(paint,730)
         row.add(b)
-    slider('Dock glass tint','glass',30,95)
-    slider('Dock icon size','dock',32,52)
+        accents.append(b)
+    slider('Glass transparency','glass',30,95)
     toggle('Interface animations','motion')
+    slider('Dock icon size','dock',32,52)
 
 def accessibility():
+    page.add(label('Make SadiqueOS easier to see, hear and use.','muted'))
     slider('Text size','size',13,21)
-    card('The quick brown fox jumps over the lazy dog.')
-    toggle('High contrast panels','contrast')
-    slider('Pointer size','pointer',16,64)
+    card('Sample text',label('The quick brown fox jumps over the lazy dog.','tag'))
+    toggle('High contrast','contrast')
+    slider('Larger pointer','pointer',16,64)
     toggle('Interface animations','motion')
-    card('On-screen keyboard',button('Open',lambda:launch('onboard')) if shutil.which('onboard') else label('Not installed'))
+    for title,command in [('On-screen keyboard','onboard'),('Screen reader','orca')]:
+        def tool(program=command):
+            if shutil.which(program):launch(program)
+            elif confirm('Review installation of '+program+'?'):
+                launch('xterm','-hold','-e','sh','-c','sudo apt-get update && sudo apt-get install "$1"','accessibility',program)
+        card(title,button('Open' if shutil.which(command) else 'Install',tool))
 
 def banner_pc():
     cpu=next((l.split(':')[-1].strip() for l in Path('/proc/cpuinfo').read_text().splitlines() if l.startswith('model name')),'x86-64')
@@ -329,20 +354,69 @@ def settings():
     show(mode)
 
 def tasks():
-    model=Gtk.ListStore(int,str,float,float)
-    tree=Gtk.TreeView(model=model,name='process')
+    # Keep a short history in memory. Only the current user's own tasks can be stopped.
+    from collections import deque
+    import threading
+    nav=box()
+    nav.set_name('side')
+    nav.set_size_request(px(192),-1)
+    root.pack_start(nav,False,True,0)
+    root.reorder_child(nav,0)
     summary=box(False)
     summary.set_homogeneous(True)
     page.add(summary)
-    meters=[]
-    for name in ['CPU','Memory','Disk space']:
+    panels={}
+    content=Gtk.Stack()
+    content.set_homogeneous(False)
+    page.pack_start(content,True,True,0)
+    def section(title):
         panel=box()
+        content.add_named(panel,title)
+        panels[title]=panel
+        return panel
+    proc=section('Processes')
+    charts=section('Performance')
+    startup=section('Startup apps')
+    services=section('Services')
+    samples=[deque(maxlen=45) for _ in range(3)]
+    palette=[(.04,.91,1),(.64,.39,.99),(.03,.94,.8)]
+    def plot(widget,cr,index):
+        w,h=widget.get_allocated_width(),widget.get_allocated_height()
+        values=samples[index]
+        cr.set_source_rgba(.6,.8,1,.12)
+        cr.set_line_width(1)
+        for y in range(1,5):
+            cr.move_to(0,h*y/5)
+            cr.line_to(w,h*y/5)
+        cr.stroke()
+        if not values:return
+        cr.set_source_rgb(*palette[index])
+        cr.set_line_width(2.6)
+        pts=list(values)
+        if len(pts)==1:pts*=2
+        for j,v in enumerate(pts):cr.line_to(w*j/(len(pts)-1),h-4-(h-8)*v)
+        cr.stroke()
+    meters=[]
+    for i,name in enumerate(['CPU','Memory','Disk space']):
+        panel=box(False)
         panel.set_name('card')
-        panel.add(label(name,'muted'))
-        meter=Gtk.ProgressBar(show_text=True)
-        panel.add(meter)
+        desc=box()
+        desc.set_spacing(2)
+        desc.add(label(name,'tag'))
+        num=label('…','heading')
+        desc.add(num)
+        panel.add(desc)
+        small=Gtk.DrawingArea()
+        small.set_size_request(px(53),px(35))
+        small.connect('draw',plot,i)
+        panel.pack_start(small,True,True,0)
         summary.add(panel)
-        meters.append(meter)
+        detail=Gtk.DrawingArea()
+        detail.set_size_request(-1,px(67))
+        detail.connect('draw',plot,i)
+        charts.add(label(name,'muted'))
+        charts.pack_start(detail,True,True,0)
+        meters.append((num,small,detail))
     previous=[None]
     def measure():
         if not win.get_visible() and previous[0]:return False
@@ -352,26 +426,49 @@ def tasks():
         previous[0]=(total,idle)
         mem={l.split(':')[0]:int(l.split()[1]) for l in Path('/proc/meminfo').read_text().splitlines()}
         usage=shutil.disk_usage(Path.home())
-        for bar,value in zip(meters,[1-(idle-i0)/max(1,total-t0),1-mem['MemAvailable']/mem['MemTotal'],usage.used/usage.total]):
-            bar.set_fraction(max(0,min(1,value)))
-            bar.set_text(f'{value:.0%}')
+        for i,value in enumerate([1-(idle-i0)/max(1,total-t0),1-mem['MemAvailable']/mem['MemTotal'],usage.used/usage.total]):
+            samples[i].append(max(0,min(1,value)))
+            num,small,detail=meters[i]
+            num.set_text(f'{value:.0%}')
+            small.queue_draw()
+            detail.queue_draw()
         return True
     measure()
-    GLib.timeout_add_seconds(3,measure)
-    for i,title in enumerate(['PID','Process','CPU %','Memory %']):
-        col=Gtk.TreeViewColumn(title,Gtk.CellRendererText(ypad=6,xpad=12),text=i)
+    GLib.timeout_add(1600,measure)
+    model=Gtk.ListStore(int,str,float,float,GdkPixbuf.Pixbuf,str)
+    tree=Gtk.TreeView(model=model,name='process')
+    for i,title in [(1,'Name'),(0,'PID'),(2,'CPU'),(3,'Memory')]:
+        col=Gtk.TreeViewColumn(title)
+        renderer=Gtk.CellRendererText(ypad=8,xpad=12)
+        if i==1:
+            img=Gtk.CellRendererPixbuf()
+            col.pack_start(img,False)
+            col.add_attribute(img,'pixbuf',4)
+        col.pack_start(renderer,True)
+        if i<2:col.add_attribute(renderer,'text',i)
+        else:
+            def number(column,cell,rows,it,index):
+                cell.set_property('text',f'{rows[it][index]:.1f}'+('%' if index==2 else ' MiB'))
+            col.set_cell_data_func(renderer,number,i)
         col.set_sort_column_id(i)
         col.set_expand(i==1)
         tree.append_column(col)
+    scroll(proc,tree)
+    def marker(pid):
+        try:return Path('/proc',str(pid),'stat').read_text().rsplit(')',1)[1].split()[19]
+        except (IndexError,OSError):return ''
     def update():
-        import threading
         def collect():
-            rows=call('ps','-u',str(os.getuid()),'-o','pid=,pcpu=,pmem=,comm=','--sort=-pcpu').splitlines()
+            rows=call('ps','-u',str(os.getuid()),'-o','pid=,pcpu=,rss=,comm=','--sort=-pcpu').splitlines()
             def render():
+                if not tree.get_parent():return False
                 model.clear()
                 for row in rows:
-                    pid,cpu,mem,name=row.split(None,3)
-                    model.append([int(pid),name,float(cpu),float(mem)])
+                    fields=row.split(None,3)
+                    if len(fields)!=4:continue
+                    pid,cpu,rss,name=fields
+                    icon=next((asset for text,asset in [('files','folder'),('office','dock_writer'),('player','video'),('mpv','video'),('netsurf','browser'),('shell','logo'),('center','dock_control')] if text in name.lower()),'page')
+                    model.append([int(pid),name,float(cpu),float(rss)/1024,ui.pix(icon,px(23)),marker(pid)])
                 return False
             GLib.idle_add(render)
         threading.Thread(target=collect,daemon=True).start()
@@ -379,12 +476,39 @@ def tasks():
         rows,it=tree.get_selection().get_selected()
         if it is None:return
         pid,name=rows[it][:2]
-        if pid>1 and pid!=os.getpid() and confirm(f'End {name} ({pid})? Unsaved work may be lost.'):
-            try:os.kill(pid,signal.SIGTERM)
-            except OSError:pass
+        key=rows[it][5]
+        if pid>1 and pid!=os.getpid() and key and confirm(f'End {name} ({pid})? Unsaved work may be lost.'):
+            if key==marker(pid):
+                try:os.kill(pid,signal.SIGTERM)
+                except OSError:pass
             update()
-    card('Current user   ·   '+getpass.getuser(),button('Refresh',update)).add(button('End task',end,'danger'))
-    scroll(page,tree)
+    footer=box(False)
+    footer.pack_start(label('Current user   ·   '+getpass.getuser(),'tag'),True,True,0)
+    footer.add(button('Refresh',update))
+    footer.add(button('End task',end,'save'))
+    proc.add(footer)
+    links={}
+    svc=label('Reading services…')
+    scroll(services,svc)
+    def switch(name):
+        for title,link in links.items():link.set_name('selected' if name==title else 'section')
+        content.set_visible_child_name(name)
+        if name=='Services':
+            def read():
+                names=call('systemctl','list-units','--type=service','--plain','--no-pager','--no-legend')
+                GLib.idle_add(svc.set_text,'\n'.join('   '.join(line.split()[:4]) for line in names.splitlines()) or 'No services reported.')
+            threading.Thread(target=read,daemon=True).start()
+    for title,sym in zip(panels,['view-list','utilities-system-monitor','system-run','preferences-system']):
+        b=button(title,lambda t=title:switch(t))
+        b.set_image(ui.symbol(sym,px(20)))
+        b.set_always_show_image(True)
+        b.set_alignment(0,.5)
+        links[title]=b
+        nav.add(b)
+    startup.add(label('Desktop session','heading'))
+    startup.add(label('Openbox\nSadiqueOS desktop shell\nOkara weather service','card'))
+    startup.add(label('The installer opens only when selected in the live boot menu.','muted'))
+    links['Processes'].set_name('selected')
     update()
 
 def power():

@@ -75,7 +75,7 @@ def pick(kind):
     dlg=Gtk.FileChooserDialog(title='Open '+kind, action=Gtk.FileChooserAction.OPEN)
     dlg.add_buttons('Cancel',0,'Open',1)
     if dlg.run()==1:
-        launch({'PDF':'mupdf','Pictures':'feh','Video':'mpv'}[kind],dlg.get_filename())
+        launch({'PDF':'sadique-viewer','Pictures':'sadique-viewer','Video':'sadique-player'}[kind],dlg.get_filename())
     dlg.destroy()
 def window(title):
     w=Gtk.Window(title=title)
@@ -201,7 +201,7 @@ apps=[
     ('dock_writer','Writer',lambda:launch('sadique-office','writer')),
     ('store','Store',lambda:launch('sadique-center','Store')),
     ('photos','Pictures',lambda:pick('Pictures')),
-    ('browser','Browser',lambda:launch(shutil.which('netsurf-gtk') or 'netsurf')),
+    ('browser','Browser',lambda:launch(shutil.which('netsurf-gtk') or 'netsurf',(base/'start.html').as_uri())),
     ('video','Player',lambda:launch('sadique-player')),('dock_control','Settings',settings)]
 apps=[apps[i] for i in (0,1,5,4,3,2,6,7)]
 preview=None
@@ -311,10 +311,10 @@ def control(_):
     w.connect('destroy',lambda *_:globals().update(controls=None))
     w.set_name('panel')
     w.set_position(Gtk.WindowPosition.NONE)
-    w.set_default_size(px(377),px(501))
+    w.set_default_size(px(379),px(515))
     w.connect('size-allocate',lambda obj,a:obj.move(rect.width-a.width-px(14),px(61)))
     b.set_border_width(px(14))
-    b.set_spacing(px(12))
+    b.set_spacing(px(16))
     def pair():
         line=Gtk.Box(spacing=px(9),homogeneous=True)
         b.add(line)
@@ -325,8 +325,23 @@ def control(_):
     temp=str(round(current['temperature_2m']))+'°C' if current else '—°C'
     weatherbar=Gtk.Box(name='card',spacing=px(16))
     art='sun' if 6<=datetime.datetime.now(zone).hour<18 else 'moon0'
-    weathericon=Gtk.Image.new_from_pixbuf(GdkPixbuf.Pixbuf.new_from_file_at_scale(str(base/'nasa'/(art+'.jpg')),px(95),px(95),True))
-    weathericon.set_size_request(px(132),-1)
+    source=GdkPixbuf.Pixbuf.new_from_file_at_scale(str(base/'nasa'/(art+'.jpg')),px(103),px(103),True)
+    weathericon=Gtk.DrawingArea()
+    weathericon.set_size_request(px(132),px(106))
+    def paint_sky(widget,cr):
+        import cairo,math
+        x,y=widget.get_allocated_width()/2,widget.get_allocated_height()/2
+        radius=min(source.get_width(),source.get_height())*.46
+        shadow=cairo.RadialGradient(x,y,0,x,y,radius*1.4)
+        shadow.add_color_stop_rgba(.4,.62,.74,1,.62)
+        shadow.add_color_stop_rgba(1,.2,.25,.7,0)
+        cr.set_source(shadow)
+        cr.paint()
+        cr.arc(x,y,radius,0,2*math.pi)
+        cr.clip()
+        Gdk.cairo_set_source_pixbuf(cr,source,x-source.get_width()/2,y-source.get_height()/2)
+        cr.paint()
+    weathericon.connect('draw',paint_sky)
     weatherbar.add(weathericon)
     weatherbar.add(Gtk.Separator(orientation=Gtk.Orientation.VERTICAL))
     report=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=2)

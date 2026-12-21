@@ -109,6 +109,25 @@ if mode=='installer':
         assert data['start'].get_sensitive()==ok,mb
     data['select'].set_active(-1)
     for field in ['password','repeat','check']:data[field].set_text('')
+if mode=='viewer':
+    import cairo
+    data['read']('/tmp/hunza.jpg')
+    data['turn']()
+    data['zoom'](1.25)
+    assert data['turn'].__globals__['rotation']==1
+    data['read']('/tmp/hunza.jpg')
+    snapshot(data['win'],'photo')
+    pdf=cairo.PDFSurface('/tmp/test/sample.pdf',480,320)
+    surface=cairo.Context(pdf)
+    for word in ('SadiqueOS','PDF Reader'):
+        surface.set_font_size(32)
+        surface.move_to(90,120)
+        surface.show_text(word)
+        surface.show_page()
+    pdf.finish()
+    data['read']('/tmp/test/sample.pdf')
+    data['show'](1)
+    assert data['show'].__globals__['index']==1
 if mode=='player':
     assert data['clock'](90)=='01:30'
     if not compact:
@@ -134,8 +153,8 @@ if mode=='player':
             until(lambda:data['elapsed'].get_text()!='00:00')
             data['toggle']()
             until(lambda:data['pause'].get_tooltip_text()=='Play')
-            data['send']('seek',8,'absolute')
-            until(lambda:data['seek'].get_value()>=7.5)
+            data['send']('seek',8,'absolute+exact')
+            until(lambda:7.5<=data['seek'].get_value()<=8.5)
             snapshot(data['win'],'music')
             data['skip'](1)
             until(lambda:data['elapsed'].get_text()!='00:00' and data['stack'].get_visible_child_name()=='play')
