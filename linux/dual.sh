@@ -3,10 +3,8 @@
 set -euo pipefail
 mkdir -p work/dual
 cd work/dual
-accel=tcg
-cpu=max
-if [[ -w /dev/kvm ]]; then accel=kvm; cpu=host; fi
-echo "UEFI QEMU $accel" > timings.txt
+source ../../linux/accelerator.sh
+: > timings.txt
 truncate -s 26G scratch.raw
 sgdisk -n 1:2048:+256M -t 1:ef00 -n 2:0:+512M -t 2:0700 -n 3:0:+18G -t 3:8300 -n 4:0:+1024M -t 4:8200 scratch.raw
 sfdisk --dump scratch.raw > before.txt
@@ -44,8 +42,9 @@ cp /usr/share/OVMF/OVMF_VARS_4M.fd vars.fd
 guest=
 trap 'if [[ -n $guest ]]; then kill "$guest" 2>/dev/null || :; fi' EXIT
 boot() {
+    accelerator
     rm -f test.sock
-    qemu-system-x86_64 -machine q35 -accel "$accel" -cpu "$cpu" -m 4096 -smp 2 -display none \
+    qemu-system-x86_64 -machine q35 "${acceleration[@]}" -cpu max -m 4096 -smp 2 -display none \
         -drive if=pflash,format=raw,unit=0,file=/usr/share/OVMF/OVMF_CODE_4M.fd,readonly=on \
         -drive if=pflash,format=raw,unit=1,file=vars.fd \
         -drive file=scratch.raw,format=raw,if=virtio -nic none -vga none -device virtio-vga,xres=1920,yres=1080 \

@@ -9,8 +9,11 @@ sys.argv=['sadique-'+app]+([mode] if app=='office' else [])
 def load(name):
     return runpy.run_path('/usr/local/bin/sadique-'+name)
 def snapshot(win,name):
-    for _ in range(200):
+    import time
+    until=time.monotonic()+.28
+    while time.monotonic()<until:
         if Gtk.events_pending():Gtk.main_iteration()
+        else:time.sleep(.004)
     w=win.get_window()
     assert w and win.get_visible()
     image=Gdk.pixbuf_get_from_window(w,0,0,min(w.get_width(),Gdk.Screen.width()),min(w.get_height(),Gdk.Screen.height()))

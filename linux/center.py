@@ -9,7 +9,7 @@ ui.install()
 mode = sys.argv[1] if len(sys.argv)>1 else 'Home'
 win = Gtk.Window()
 screen = Gdk.Display.get_default().get_monitor(0).get_geometry()
-win.set_default_size(min(1340,screen.width-80),min(784,screen.height-176))
+win.set_default_size(min(1340,screen.width-80),min(718,screen.height-215))
 win.set_position(Gtk.WindowPosition.CENTER)
 ui.round_edges(win)
 head = Gtk.HeaderBar(show_close_button=True)

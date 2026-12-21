@@ -32,6 +32,8 @@ import sys, threading
 mode=sys.argv[1]
 dual=mode=='dual'
 started=time.monotonic()
+with open('timings.txt','a') as report:
+    print(mode,'KVM' if cmd('query-kvm')['enabled'] else 'TCG',file=report)
 def mark(label,base=None):
     now=time.monotonic()
     line=f'{mode}  {label}  {now-(started if base is None else base):.2f} s'

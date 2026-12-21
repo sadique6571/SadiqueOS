@@ -1,10 +1,8 @@
 #!/bin/bash
 set -euo pipefail
 cd work
-accel=tcg
-cpu=max
-if [[ -w /dev/kvm ]]; then accel=kvm; cpu=host; fi
-echo "BIOS QEMU $accel" > timings.txt
+source ../linux/accelerator.sh
+: > timings.txt
 truncate -s 24G scratch.raw
 guest=
 diagnose() {
@@ -24,8 +22,9 @@ trap diagnose EXIT
 for mode in live installed; do
     media=()
     if [[ $mode == live ]]; then media=(-cdrom SadiqueOS.iso -boot d); fi
+    accelerator
     rm -f test.sock
-    qemu-system-x86_64 -S -qmp unix:test.sock,server=on,wait=off -accel "$accel" -m 4096 -smp 2 -cpu "$cpu" \
+    qemu-system-x86_64 -S -qmp unix:test.sock,server=on,wait=off "${acceleration[@]}" -m 4096 -smp 2 -cpu max \
         -nic user,model=e1000 -vga none -device virtio-vga,xres=1920,yres=1080 -display none \
         -device qemu-xhci -device usb-tablet -serial "file:$mode-boot.log" \
         -drive file=scratch.raw,format=raw,if=virtio "${media[@]}" &
