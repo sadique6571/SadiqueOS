@@ -1,5 +1,8 @@
 #!/usr/bin/python3
-import gi, subprocess, datetime
+import gi, subprocess, datetime, json, threading, urllib.request, shutil
+from pathlib import Path
+from PIL import Image, ImageDraw, ImageFont, ImageOps
+from zoneinfo import ZoneInfo
 gi.require_version('Gtk','3.0')
 from gi.repository import Gtk, Gdk, GLib, GdkPixbuf
 css = Gtk.CssProvider()
@@ -20,6 +23,12 @@ row=Gtk.Box(spacing=10,border_width=9)
 dock.add(row)
 def launch(*args):
     subprocess.Popen(args)
+def pick(kind):
+    dlg=Gtk.FileChooserDialog(title='Open '+kind, action=Gtk.FileChooserAction.OPEN)
+    dlg.add_buttons('Cancel',0,'Open',1)
+    if dlg.run()==1:
+        launch({'PDF':'mupdf','Pictures':'feh','Video':'mpv'}[kind],dlg.get_filename())
+    dlg.destroy()
 def window(title):
     w=Gtk.Window(title=title)
     h=Gtk.HeaderBar(title=title,show_close_button=True)
@@ -53,29 +62,103 @@ def settings():
 def menu():
     w,b=window("SadiqueOS")
     b.add(Gtk.Label(label="Desktop",name="heading"))
-    for title,cmd in [('Terminal',['xterm']),('Restart',['systemctl','reboot']),('Power off',['systemctl','poweroff'])]:
+    for title,cmd in [('Notepad',['sadique-notepad']),('Terminal',['xterm']),('Restart',['systemctl','reboot']),('Power off',['systemctl','poweroff'])]:
         btn=Gtk.Button(label=title)
         btn.connect('clicked',lambda _,a=cmd: launch(*a))
         b.add(btn)
     w.show_all()
-for name,title,action in [('logo','SadiqueOS',menu),('folder','Files',lambda:launch('pcmanfm')),('dock_writer','Notepad',lambda:launch('sadique-notepad')),('dock_control','Settings',settings)]:
+apps=[
+    ('logo','SadiqueOS',menu),('folder','Files',lambda:launch('sadique-files')),
+    ('dock_writer','Writer',lambda:launch('abiword')),
+    ('dock_sheets','Sheets',lambda:launch('gnumeric')),
+    ('dock_pdf','PDF',lambda:pick('PDF')),
+    ('dock_pictures','Pictures',lambda:pick('Pictures')),
+    ('browser','Browser',lambda:launch(shutil.which('netsurf-gtk') or 'netsurf')),
+    ('video','Video',lambda:pick('Video')),('dock_control','Settings',settings)]
+for name,title,action in apps:
     button=Gtk.Button(tooltip_text=title)
-    pix=GdkPixbuf.Pixbuf.new_from_file_at_scale('/usr/local/share/sadique/'+name+'.svg',40,40,True)
+    pix=GdkPixbuf.Pixbuf.new_from_file_at_scale('/usr/local/share/sadique/'+name+'.svg',42,42,True)
     button.add(Gtk.Image.new_from_pixbuf(pix))
     button.connect('clicked',lambda _,f=action:f())
     row.add(button)
 clock=Gtk.Label()
 row.add(clock)
-def tick():
-    clock.set_text(datetime.datetime.now().strftime('  %H:%M  '))
+rect=Gdk.Display.get_default().get_monitor(0).get_geometry()
+base=Path('/usr/local/share/sadique')
+zone=ZoneInfo('Asia/Karachi')
+forecast=None
+def weather():
+    def fetch():
+        global forecast
+        url='https://api.open-meteo.com/v1/forecast?latitude=30.81&longitude=73.45&current=temperature_2m,weather_code&hourly=temperature_2m,weather_code&timezone=Asia%2FKarachi&forecast_days=2'
+        try:
+            with urllib.request.urlopen(url,timeout=10) as response:
+                data=json.load(response)
+            data['current']['temperature_2m']
+            forecast=data
+            GLib.idle_add(paint)
+        except (OSError,ValueError,KeyError,TypeError):
+            GLib.timeout_add_seconds(60, retry)
+    threading.Thread(target=fetch,daemon=True).start()
     return True
-tick()
-GLib.timeout_add_seconds(10,tick)
+def retry():
+    if forecast is None:
+        weather()
+    return False
+def paint():
+    now=datetime.datetime.now(zone)
+    canvas=ImageOps.fit(Image.open(base/'wall.jpg').convert('RGB'),(rect.width,rect.height))
+    draw=ImageDraw.Draw(canvas)
+    def label(x,y,t,size,color='white'):
+        font=ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf',size)
+        draw.text((rect.width-400+x,y),t,font=font,anchor='mm',fill=color)
+    def sky(x,y,w,hour,code=0):
+        name='sun' if 6<=hour<18 else 'moon4'
+        art=Image.open(base/'nasa'/(name+'.jpg')).convert('RGB').resize((w,w))
+        mask=Image.new('L',(w,w))
+        ImageDraw.Draw(mask).ellipse((1,1,w-2,w-2),fill=255)
+        canvas.paste(art,(rect.width-400+x-w//2,y-w//2),mask)
+        if code>=2:
+            label(x,y+4,'☁' if code<51 else '☂',max(18,w//2))
+    label(125,50,now.strftime('%H:%M'),58)
+    label(125,97,now.strftime('%A  ·  %d %B'),14)
+    sky(300,71,86,now.hour,forecast['current']['weather_code'] if forecast else 0)
+    if forecast:
+        data=forecast['hourly']
+        label(125,133,'Okara    '+str(round(forecast['current']['temperature_2m']))+'°C',22)
+        start=data['time'].index(now.strftime('%Y-%m-%dT%H:00'))+1 if now.strftime('%Y-%m-%dT%H:00') in data['time'] else 0
+        for i in range(6):
+            k=start+i
+            if k>=len(data['time']): break
+            x=56+i*57
+            hour=int(data['time'][k][11:13])
+            label(x,166,f'{hour:02}:00',12)
+            sky(x,191,26,hour,data['weather_code'][k])
+            label(x,216,str(round(data['temperature_2m'][k]))+'°',14)
+        label(200,242,'Open-Meteo   ·   '+forecast['current']['time'][11:16],12,'#bfcbeb')
+    else:
+        label(125,134,'Okara   ·   Weather offline',15,'#c5dbff')
+    target=Path.home()/'.sadique-desktop.png'
+    canvas.save(target,compress_level=1)
+    subprocess.run(['feh','--no-fehbg','--bg-fill',str(target)])
+    return False
+last=None
+def tick():
+    global last
+    t=datetime.datetime.now(zone).strftime('%H:%M')
+    if last!=t:
+        clock.set_text('  '+t+'  ')
+        last=t
+        paint()
+    return True
 def position(*_):
-    rect=Gdk.Display.get_default().get_monitor(0).get_geometry()
     width,height=dock.get_size()
     dock.move(rect.x+(rect.width-width)//2,rect.y+rect.height-height-12)
 dock.connect('size-allocate',position)
 dock.show_all()
 position()
+tick()
+weather()
+GLib.timeout_add_seconds(5,tick)
+GLib.timeout_add_seconds(1800,weather)
 Gtk.main()
