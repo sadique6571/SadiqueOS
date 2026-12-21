@@ -44,7 +44,9 @@ if mode=='sheets':
     data['edit'](2,1,'8')
     assert float(data['model'][3][1])==12
     data['new_sheet'](None)
-    assert len(data['book'].worksheets)==2
+    from openpyxl import load_workbook
+    data['export']('/tmp/test/tabs.xlsx')
+    assert len(load_workbook('/tmp/test/tabs.xlsx').worksheets)==2
     data['tabs'].set_active(0)
     assert float(data['model'][3][1])==12
 if mode=='installer':

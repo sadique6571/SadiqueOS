@@ -66,11 +66,13 @@ def ocr(name):
     return subprocess.check_output(['tesseract',name+'.png','stdout','--psm','11'],text=True,stderr=subprocess.DEVNULL).lower()
 def wait_text(name,terms,timeout):
     end=time.monotonic()+timeout
+    result=""
     while time.monotonic()<end:
         record(4 if name=="result" else 1.5)
         result=ocr(name)
         if any(s in result for s in terms):return
         if "installation failed" in result:raise RuntimeError(result)
+        if name=="result" and "installation" in result and "failed" in result:raise RuntimeError(result[:450])
     raise RuntimeError(name+' timed out: '+result[:400])
 def desktop():
     for _ in range(260):
@@ -124,7 +126,9 @@ try:
         shot('review')
         key('ret')
         record(2)
-        shot('confirmation')
+        confirmation=ocr('confirmation')
+        if 'cancel' not in confirmation and 'install now' not in confirmation and 'back up important' not in confirmation:
+            raise RuntimeError('Installer review missing: '+confirmation[:440])
         start_copy=time.monotonic()
         key('alt','i')
         wait_text('result',['installation complete','remove the live usb'],850)
