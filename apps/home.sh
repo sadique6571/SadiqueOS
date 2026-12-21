@@ -15,17 +15,25 @@ home_focused() {
     done <<WINDOWS
 $(hidumper -s WindowManagerService -a "-a")
 WINDOWS
+    # Prepare Home once under the real Keyguard. Never dismiss or draw over it.
+    if [ -n "$desktop" ] && [ -n "$locked" ] && [ "$prepared" = no ]; then
+        prepared=yes
+        aa start -a EntryAbility -b org.sadique.desktop
+        return 1
+    fi
     [ -n "$desktop" ] && [ "$focus" = "$desktop" ] && [ -z "$locked" ]
 }
 
+prepared=no
 attempts=0
-while sleep 1; do
+while :; do
     if ! home_focused; then
+        sleep 1
         attempts=0
         continue
     fi
     # Leave the recovery launcher accessible if the bundle cannot start.
-    [ "$attempts" -lt 2 ] || continue
+    [ "$attempts" -lt 2 ] || { sleep 2; continue; }
     attempts=$((attempts+1))
     aa start -a EntryAbility -b org.sadique.desktop
     sleep 2

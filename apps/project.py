@@ -39,7 +39,7 @@ export default class EntryAbility extends UIAbility {
 """)
     page=Path(app+'.ets').read_text()
     if app=='Desktop':
-        parts=['Weather','Welcome','Files','Controls','Office','Reader']
+        parts=['Weather','Files','Controls','Office','Reader']
         page=Path('Sky.ets').read_text()+'\n'+Path('Forecast.ets').read_text()+'\n'+Path('Csv.ets').read_text()+'\n'+page.replace('  // DESKTOP_COMPONENTS','\n'.join(Path(part+'.ets').read_text() for part in parts))
     write(entry+'ets/EntryAbility.ets',(root/(entry+'ets/EntryAbility.ets')).read_text().replace("    stage.loadContent", """    stage.getMainWindow().then((w: window.Window) => {
       w.setWindowLayoutFullScreen(true).then(() => w.setWindowSystemBarEnable([])).catch(() => {})

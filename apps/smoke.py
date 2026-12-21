@@ -77,6 +77,7 @@ try:
     def focus():
         return shell('hidumper -s WindowManagerService -a "-a" | head -35')
     # Wait for the test account's gesture lock, then swipe only while it has focus.
+    swiped=False
     for attempt in range(6):
         state=focus()
         locked=re.search(r'(?m)^SCBScreenLock\d*\s+\d+\s+\d+\s+(\d+)',state)
@@ -84,12 +85,21 @@ try:
         if locked and focused and locked[1]==focused[1]:
             shell("power-shell wakeup")
             time.sleep(.6)
-            shell("uinput -T -m 640 640 640 106 480")
+            swiped=True
+            send("uinput -T -m 640 640 640 106 480")
+            for frame in range(24):
+                with open('mon.in','w') as m:
+                    m.write("screendump unlock.ppm\n")
+                time.sleep(.12)
+                with Image.open("unlock.ppm") as im:
+                    im.save(out/f"Unlock-{attempt}-{frame:02}.jpg",quality=94)
         time.sleep(4)
-        capture("Welcome")
-        if tap_text("Enter desktop"): break
+        capture("Direct")
+        with Image.open(out/"Direct.png") as im:
+            r,g,b=im.getpixel((386,668))
+            if swiped and b>150 and r<95 and g<155: break
     else:
-        raise RuntimeError("Automatic Desktop welcome did not appear")
+        raise RuntimeError("Direct desktop did not appear after Keyguard")
     capture("home")
     focus()
     shell("hilog -x | grep -iE 'sadique_desktop|sadique.desktop' | tail -15")
