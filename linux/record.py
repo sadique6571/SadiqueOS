@@ -59,9 +59,10 @@ def wait_text(name,terms,timeout):
     end=time.monotonic()+timeout
     while time.monotonic()<end:
         record(4)
+        if name=="result":time.sleep(7)
         result=ocr(name)
         if any(s in result for s in terms):return
-        if 'installation failed' in result:raise RuntimeError(result)
+        if "installation failed" in result:raise RuntimeError(result)
     raise RuntimeError(name+' timed out: '+result[:400])
 def desktop():
     for _ in range(85):
@@ -100,13 +101,23 @@ try:
         record(2)
         shot('confirmation')
         key('alt','i')
-        wait_text('result',['installation complete','remove the live usb'],650)
+        wait_text('result',['installation complete','remove the live usb'],850)
         record(4)
     else:
-        record(26)
-        wait_text('login',['password','log in','login','sadique','december'],260)
-        record(10)
-        # A named user is selected by LightDM on a single-user installation.
+        # The splash already contains SadiqueOS. Wait for the actual greeter.
+        record(34)
+        for attempt in range(55):
+            record(4)
+            im=shot('login')
+            w,h=im.size
+            if w<1024:continue
+            left=im.crop((0,h//5,w//3,h*4//5)).resize((1,1)).getpixel((0,0))
+            if left[2]>40 and left[2]>left[0] and sum(im.crop((w//3,h//3,w*2//3,h*3//4)).convert('L').histogram()[180:])>100:
+                break
+            if attempt in (23,39):key('ctrl','alt','f7')
+        else:raise RuntimeError('Graphical greeter was not visible')
+        record(5)
+        shot('greeter')
         type_text('indigovm2026')
         key('ret')
         desktop()

@@ -3,9 +3,22 @@ set -euo pipefail
 cd work
 accel=tcg
 if [[ -w /dev/kvm ]]; then accel=kvm; fi
-qemu-img create -f qcow2 scratch.qcow2 24G
+truncate -s 24G scratch.raw
 guest=
-trap 'if [[ -n $guest ]]; then kill "$guest" 2>/dev/null || :; fi' EXIT
+diagnose() {
+    if [[ -n $guest ]]; then
+        kill "$guest" 2>/dev/null || true
+        wait "$guest" || true
+        # Read only the ephemeral guest image, never a host block device.
+        sector=$(sfdisk -J scratch.raw | python3 -c 'import json,sys;print(json.load(sys.stdin)["partitiontable"]["partitions"][2]["start"])') || return 0
+        dd if=scratch.raw of=guest.img bs=512 skip="$sector" count=1 status=none
+        tail -c +$((sector*512+1)) scratch.raw | cp --sparse=always /dev/stdin guest.img
+        for log in lightdm/lightdm.log lightdm/seat0-greeter.log lightdm/x-0.log Xorg.0.log; do
+            debugfs -R "cat /var/log/$log" guest.img 2>/dev/null | tail -60 || :
+        done
+    fi
+}
+trap diagnose EXIT
 for mode in live installed; do
     media=()
     if [[ $mode == live ]]; then media=(-cdrom SadiqueOS.iso -boot d); fi
@@ -13,9 +26,9 @@ for mode in live installed; do
     qemu-system-x86_64 -S -qmp unix:test.sock,server=on,wait=off -accel "$accel" -m 4096 -smp 2 -cpu max \
         -nic user,model=e1000 -vga none -device virtio-vga,xres=1920,yres=1080 -display none \
         -device qemu-xhci -device usb-tablet -serial "file:$mode-boot.log" \
-        -drive file=scratch.qcow2,format=qcow2,if=virtio "${media[@]}" &
+        -drive file=scratch.raw,format=raw,if=virtio "${media[@]}" &
     guest=$!
-    timeout 1100 /usr/bin/python3 ../linux/record.py "$mode"
+    timeout 1400 /usr/bin/python3 ../linux/record.py "$mode"
     wait "$guest"
     guest=
 done

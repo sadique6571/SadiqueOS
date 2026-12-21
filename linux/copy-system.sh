@@ -74,7 +74,9 @@ else
 fi
 mount -t ext4 "$root" "$target"
 unsquashfs -no-progress -f -d "$target" "$src/filesystem.squashfs"
+chmod 755 "$target"
 mkdir -p "$target"/{boot/efi,dev,sys,proc,run}
+chmod 1777 "$target/tmp" "$target/var/tmp"
 mount "$esp" "$target/boot/efi"
 uuid=$(blkid -s UUID -o value "$root")
 efi=$(blkid -s UUID -o value "$esp")
@@ -100,15 +102,26 @@ for dir in dev proc sys; do
 done
 mount -t tmpfs tmpfs "$target/run"
 rm -f "$target/etc/lightdm/lightdm.conf.d/99-sadique.conf" "$target/etc/sudoers.d/sadique-live"
-printf '[Seat:*]\nuser-session=sadique\ngreeter-session=lightdm-gtk-greeter\n' > "$target/etc/lightdm/lightdm.conf.d/90-installed.conf"
+mkdir -p "$target/etc/X11" "$target/etc/systemd/system"
+printf '/usr/sbin/lightdm\n' > "$target/etc/X11/default-display-manager"
+ln -sfn /usr/lib/systemd/system/graphical.target "$target/etc/systemd/system/default.target"
+ln -sfn /usr/lib/systemd/system/lightdm.service "$target/etc/systemd/system/display-manager.service"
+test -f "$target/usr/lib/systemd/system/lightdm.service"
+test -f "$target/usr/share/xgreeters/lightdm-gtk-greeter.desktop"
+printf '[Seat:*]\ngreeter-hide-users=false\ngreeter-show-manual-login=false\nuser-session=sadique\ngreeter-session=lightdm-gtk-greeter\n' > "$target/etc/lightdm/lightdm.conf.d/90-installed.conf"
 printf '127.0.0.1 localhost\n127.0.1.1 sadiqueos\n::1 localhost\n' > "$target/etc/hosts"
 : > "$target/etc/machine-id"
 rm -f "$target/usr/share/initramfs-tools/hooks/casper"
 rm -f "$target/usr/share/initramfs-tools/scripts/casper"
 mkdir -p "$target/boot/grub"
-chroot "$target" useradd -m -s /bin/bash -G sudo,audio,video sadique
+chroot "$target" useradd -c Sadique -m -s /bin/bash -G sudo,audio,video sadique
 printf 'sadique:%s\n' "$password" | chroot "$target" chpasswd
 unset password
+mkdir -p "$target/var/lib/AccountsService/users"
+printf '[User]\nSession=sadique\nXSession=sadique\nSystemAccount=false\n' > "$target/var/lib/AccountsService/users/sadique"
+chmod 600 "$target/var/lib/AccountsService/users/sadique"
+chroot "$target" runuser -u sadique -- test -x /usr/local/bin/sadique-session
+test -x "$target/usr/sbin/lightdm-gtk-greeter" || test -x "$target/usr/bin/lightdm-gtk-greeter"
 kernel=$(ls "$target/lib/modules" | sort -V | tail -1)
 test -n "$kernel"
 cp "$src/vmlinuz" "$target/boot/vmlinuz-$kernel"

@@ -75,9 +75,14 @@ def slider(title,key,low,high):
 
 def appearance():
     walls=card('Wallpaper')
+    from gi.repository import GdkPixbuf
     for i,name in enumerate(['Indigo','Midnight','Violet']):
         b=button(name,lambda n=i:ui.change('wallpaper',n))
-        b.set_image(ui.icon('logo',22))
+        preview=GdkPixbuf.Pixbuf.new_from_file_at_scale(str(ui.assets/'wall.jpg'),112,62,True)
+        if i==1:preview=preview.flip(True)
+        if i==2:preview=GdkPixbuf.Pixbuf.new_from_file_at_scale(str(ui.assets/'violet.jpg'),112,62,True)
+        b.set_image(Gtk.Image.new_from_pixbuf(preview))
+        b.set_image_position(Gtk.PositionType.TOP)
         b.set_always_show_image(True)
         walls.add(b)
     row=card('Accent color')
@@ -106,8 +111,11 @@ def home():
     card(f'Session storage     {free/2**30:.1f} GiB free',bar)
     grid=Gtk.Grid(column_spacing=12,row_spacing=12,column_homogeneous=True)
     page.add(grid)
+    art=["dock_control","wifi","dock_pictures","switches","drive","logo"]
     for i,(title,target) in enumerate([('Display & sound','System'),('Network','Network'),('Appearance','Appearance'),('Accessibility','Accessibility'),('Apps','Apps'),('System updates','Updates')]):
         b=button(title,lambda t=target:show(t))
+        b.set_image(ui.icon(art[i],34))
+        b.set_always_show_image(True)
         b.set_size_request(-1,54)
         grid.attach(b,i%2,i//2,1,1)
 
