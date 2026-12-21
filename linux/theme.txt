@@ -1,42 +1,37 @@
-desktop-image: "wall.jpg"
-desktop-color: "#070D28"
+desktop-image: "menu.jpg"
+desktop-color: "#04061B"
+desktop-image-scale-method: "stretch"
 title-text: ""
 terminal-font: "Unifont Regular 16"
-+ image {
-  left = 45%
-  top = 10%
-  width = 10%
-  height = 18%
-  file = "mark.png"
-}
-+ label {
-  top = 30%
-  left = 0%
-  width = 100%
-  align = "center"
-  color = "#FFFFFF"
-  text = "SadiqueOS"
-}
 + boot_menu {
-  left = 30%
-  top = 39%
-  width = 40%
-  height = 36%
+  left = 28%
+  top = 42%
+  width = 44%
+  height = 31%
   menu_pixmap_style = "panel_*.png"
   selected_item_pixmap_style = "active_*.png"
-  item_color = "#EAF4FF"
+  item_color = "#EDF4FF"
   selected_item_color = "#FFFFFF"
-  item_height = 38
-  item_spacing = 4
+  item_height = 32
+  item_spacing = 7
   item_padding = 6
   item_icon_space = 0
+  item_icon_size = 0
 }
 + label {
   id = "__timeout__"
   left = 0%
-  top = 82%
+  top = 79%
   width = 100%
   align = "center"
-  color = "#BADEFF"
+  color = "#DFEEFF"
   text = "Starting in %d seconds"
+}
++ label {
+  left = 0%
+  top = 87%
+  width = 100%
+  align = "center"
+  color = "#BCCDF4"
+  text = "Up / Down   Select       Enter   Boot       E   Edit"
 }

@@ -22,6 +22,9 @@ debugfs -R 'cat /boot/grub/grub.cfg' system.ext4 > boot.txt
 grep -q ' / ext4 ' fstab.txt
 grep -q ' /boot/efi vfat ' fstab.txt
 grep -q 'initrd.img-' boot.txt
+grep -q '/boot/grub/themes/midnight/theme.txt' boot.txt
+debugfs -R 'cat /boot/grub/themes/midnight/theme.txt' system.ext4 > theme.txt
+grep -q 'menu.jpg' theme.txt
 if [[ $1 == manual ]]; then
     if grep -q ' swap ' fstab.txt; then exit 1; fi
     echo "PASS manual 20000 MB, remaining free space and no swap" | tee validation.txt

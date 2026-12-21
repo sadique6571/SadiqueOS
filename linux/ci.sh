@@ -27,7 +27,7 @@ cmp design/linux/assets/logo.svg "$share/logo.svg"
 bash linux/surfaces.sh "$share"
 convert "$share/wall.jpg" -fill "#570a97" -colorize 35% "$share/violet.jpg"
 rsvg-convert -w 160 -h 160 "$share/logo.svg" -o "$share/mark.png"
-convert -size 7x12 gradient:'#17f4ff-#852bff' "$share/ray.png"
+bash linux/boot-art.sh "$share"
 mount --bind /dev "$root/dev"
 trap 'umount "$root/proc" || true; umount "$root/dev"' EXIT
 mount -t proc proc "$root/proc"

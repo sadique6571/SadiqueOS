@@ -9,11 +9,7 @@ rm "$iso/.disk/casper-uuid-generic"
 mv "$root"/tmp/installed-{kernel,initrd} "$iso/casper/"
 cp "$root"/boot/vmlinuz-* "$iso/casper/vmlinuz"
 cp "$root"/boot/initrd.img-* "$iso/casper/initrd"
-cp "$root/usr/local/share/sadique/wall.jpg" "$iso/boot/grub/wall.jpg"
-cp "$root/usr/local/share/sadique/mark.png" "$iso/boot/grub/"
-convert -size 8x8 xc:'#0a1539' "$iso/boot/grub/panel_c.png"
-convert -size 8x32 gradient:'#0bccea-#056db3' "$iso/boot/grub/active_c.png"
-cp linux/theme.txt "$iso/boot/grub/"
+cp -r "$root/usr/local/share/sadique/grub/." "$iso/boot/grub/"
 cat > "$iso/boot/grub/grub.cfg" <<'EOF'
 set default=0
 set timeout=4
@@ -25,13 +21,13 @@ if loadfont unicode; then
   terminal_output gfxterm
   insmod png
   insmod gfxmenu
-  background_image /boot/grub/wall.jpg
+  set gfxpayload=keep
   set theme=/boot/grub/theme.txt
   export theme
 fi
 set menu_color_normal=white/black
 set menu_color_highlight=light-cyan/blue
-menuentry "SadiqueOS   |   Live Desktop" {
+menuentry "SadiqueOS Live Desktop" {
  linux /casper/vmlinuz boot=casper noswap systemd.gpt_auto=no systemd.swap=no username=sadique hostname=sadiqueos noprompt ignore_uuid quiet splash loglevel=3 systemd.show_status=false ---
  initrd /casper/initrd
 }
@@ -39,7 +35,7 @@ menuentry "Install SadiqueOS" --hotkey=i {
  linux /casper/vmlinuz boot=casper noswap systemd.gpt_auto=no systemd.swap=no username=sadique hostname=sadiqueos noprompt ignore_uuid quiet splash sadique.install=1 ---
  initrd /casper/initrd
 }
-menuentry "SadiqueOS   |   Basic graphics" {
+menuentry "SadiqueOS Basic Graphics" {
  linux /casper/vmlinuz boot=casper noswap systemd.gpt_auto=no systemd.swap=no username=sadique hostname=sadiqueos noprompt ignore_uuid nomodeset ---
  initrd /casper/initrd
 }

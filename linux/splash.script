@@ -1,25 +1,31 @@
-Window.SetBackgroundTopColor(0.015, 0.023, 0.090);
-Window.SetBackgroundBottomColor(0.032, 0.040, 0.15);
-logo = Image("mark.png");
-brand = Sprite(logo);
+Window.SetBackgroundTopColor(0.008, 0.010, 0.071);
+Window.SetBackgroundBottomColor(0.012, 0.016, 0.098);
 cx = Window.GetWidth()/2;
 cy = Window.GetHeight()/2;
-brand.SetPosition(cx-logo.GetWidth()/2,cy-logo.GetHeight()/2-30,1);
-title = Image.Text("SadiqueOS",1,1,1,1,"Sans 26");
+size = Math.Int(cy*0.65);
+logo = Image("mark.png").Scale(size,size);
+brand = Sprite(logo);
+brand.SetPosition(cx-size/2,cy-size*0.84,1);
+title = Image.Text("SadiqueOS",1,1,1,1,"Sans 38");
 word = Sprite(title);
-word.SetPosition(cx-title.GetWidth()/2,cy+65,2);
-glow = Image("ray.png");
-for (i=0; i<28; i++) {
-    beam[i] = Sprite(glow);
-    beam[i].SetPosition(cx-112+i*8,cy+149,2);
+word.SetPosition(cx-title.GetWidth()/2,cy+size*0.18,2);
+edge = Image("edge.png").Scale(cx*2,Math.Int(cy*0.31));
+trace = Sprite(edge);
+trace.SetPosition(0,cy*2-edge.GetHeight(),0);
+light = Image("ray.png");
+violet = Image("violet.png");
+radius = Math.Int(cy*0.084);
+for (i=0; i<72; i++) {
+    angle = i*6.2831853/72;
+    if (i<36) beam[i] = Sprite(violet);
+    else beam[i] = Sprite(light);
+    beam[i].SetPosition(cx-4+radius*Math.Cos(angle),cy*1.64-4+radius*Math.Sin(angle),2);
 }
 phase = 0;
 fun pulse() {
-    global.phase = global.phase + 0.09;
-    for (j=0; j<28; j++) {
-        v = Math.Sin(global.phase-j*0.24);
-        beam[j].SetOpacity(0.55+0.44*v);
-        beam[j].SetY(cy+149+v*6);
+    global.phase = global.phase + 0.12;
+    for (j=0; j<72; j++) {
+        beam[j].SetOpacity(0.56+0.43*Math.Cos(global.phase-j*6.2831853/72));
     }
 }
 Plymouth.SetRefreshFunction(pulse);
