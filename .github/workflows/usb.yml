@@ -15,7 +15,7 @@ jobs:
       - shell: powershell
         run: |
           $compiler = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
-          & $compiler /nologo /target:winexe /platform:x64 /win32manifest:usb/usb.manifest /r:System.Management.dll /r:System.Windows.Forms.dll /r:System.Drawing.dll /out:SadiqueUSB.exe usb/Writer.cs
+          & $compiler /nologo /target:winexe /platform:x64 /win32manifest:usb\usb.manifest /r:System.Management.dll /r:System.Windows.Forms.dll /r:System.Drawing.dll /out:SadiqueUSB.exe usb\Writer.cs
           if ($LASTEXITCODE) { exit 1 }
           $test = Start-Process .\SadiqueUSB.exe -ArgumentList '--test' -Wait -PassThru
           if ($test.ExitCode -ne 0) { throw "USB writer tests failed" }
