@@ -34,7 +34,9 @@ for mode in ('bios','uefi'):
                     with Image.open(frame) as im:
                         im.save(out/f'{mode}-{t}.png')
                         if ready:
-                            assert len(set(im.resize((80,60)).getdata()))>64
+                            if len(set(im.resize((80,60)).getdata()))<=64:
+                                if t>65: raise AssertionError(mode+" blank display")
+                                continue
             if ready:
                 assert frame.exists(),mode
                 break

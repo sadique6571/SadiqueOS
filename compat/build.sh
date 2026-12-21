@@ -31,11 +31,13 @@ apt-get -o Acquire::Retries=4 install -y --no-install-recommends \
  firmware-iwlwifi firmware-realtek firmware-atheros firmware-brcm80211 firmware-mediatek \
  firmware-amd-graphics firmware-intel-graphics firmware-misc-nonfree firmware-sof-signed \
  xserver-xorg-core xserver-xorg-input-libinput xserver-xorg-video-fbdev xserver-xorg-video-vesa \
- xinit xauth x11-xserver-utils xkb-data openbox dbus-x11 fonts-dejavu-core libgl1-mesa-dri \
+ xinit xauth x11-utils x11-xserver-utils xkb-data openbox dbus-x11 fonts-dejavu-core libgl1-mesa-dri \
  qemu-system-x86 qemu-system-gui ovmf pulseaudio pulseaudio-module-bluetooth alsa-utils pavucontrol \
  network-manager wpasupplicant bluez blueman pciutils usbutils rfkill xterm \
  python3-gi gir1.2-gtk-3.0 adwaita-icon-theme polkitd tzdata
 rm /usr/sbin/policy-rc.d
+echo sadique-live >/etc/hostname
+echo "127.0.1.1 sadique-live" >>/etc/hosts
 ln -snf /usr/share/zoneinfo/Asia/Karachi /etc/localtime
 echo Asia/Karachi >/etc/timezone
 for g in kvm bluetooth netdev; do groupadd -f "$g"; done

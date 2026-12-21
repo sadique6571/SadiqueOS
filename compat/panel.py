@@ -92,7 +92,10 @@ button('Power off',Gtk.main_quit)
 label('Temporary session   ·   Changes are discarded on restart','note')
 window.connect('destroy',Gtk.main_quit)
 window.show_all()
-print('SAD_COMPAT_READY',flush=True)
+def painted():
+    print("SAD_COMPAT_READY",flush=True)
+    return False
+GLib.timeout_add(2500,painted)
 if fast and memory>=5.4 and 'sadique.check' not in Path('/proc/cmdline').read_text().split():
-    GLib.timeout_add_seconds(6,start)
+    GLib.timeout_add_seconds(10,start)
 Gtk.main()
