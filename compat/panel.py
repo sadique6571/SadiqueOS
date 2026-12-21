@@ -64,6 +64,7 @@ def monitor():
                     proc.booted=True
                     print('SAD_COMPAT_DISK_READY',flush=True)
         return True
+    print("SAD_GUEST_EXIT",proc.returncode,flush=True)
     status.set_text('Session ended. You may restart the desktop.' if proc.returncode==0 else 'Start failed. Try software mode or check hardware.')
     proc=None
     return False

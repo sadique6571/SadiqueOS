@@ -49,6 +49,7 @@ for mode in ('bios','uefi'):
                 p.stdin.write(b'sendkey ret\n')
                 p.stdin.flush()
             for t in range(180):
+                assert "SAD_GUEST_EXIT" not in log.read_text(errors="replace"),"Guest exited early"
                 assert p.poll() is None
                 if 'SAD_COMPAT_DISK_READY' in log.read_text(errors='replace'):
                     print('Live USB started the inner SadiqueOS disk',flush=True)

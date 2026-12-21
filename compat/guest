@@ -14,7 +14,7 @@ exec qemu-system-x86_64 -name 'SadiqueOS Desktop' -machine q35 "${accel[@]}" -sm
   -display gtk,gl=off,zoom-to-fit=on -full-screen -monitor none -serial file:/run/sadique/guest.log \
   -vga none -device virtio-gpu-pci,xres=1280,yres=720,addr=08.0,max_outputs=1 \
   -device virtio-keyboard-pci -device virtio-tablet-pci "${audio[@]}" \
-  -nic user,model=virtio-net-pci,romfile= \
+  -netdev user,id=n0 -device virtio-net-pci,netdev=n0,romfile= \
   -drive if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.fd \
   -drive if=pflash,format=raw,file=vars.fd \
   -drive if=ide,index=0,file=/run/live/medium/desktop.qcow2,format=qcow2,snapshot=on
