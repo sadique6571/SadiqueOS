@@ -30,6 +30,6 @@ bash "$k/build_kernel.sh" 2>&1 | tee ../kernel.log
 obj=out/emulator_x86_64/kernel/OBJ/linux-6.6
 cp "$obj/arch/x86/boot/bzImage" ../pc-kernel
 cp "$obj/.config" ../pc.config
-for opt in DRIVERS_HDF ACCESS_TOKENID ANDROID_BINDER_IPC DRM_I915 SATA_AHCI USB_HID USB_XHCI_PCI USB_EHCI_PCI SND_HDA_INTEL E1000E R8169; do
+for opt in DRIVERS_HDF ACCESS_TOKENID ANDROID_BINDER_IPC DRM_I915 DRM_VMWGFX DRM_VBOXVIDEO MOUSE_PS2 KEYBOARD_ATKBD E1000 SATA_AHCI USB_HID USB_XHCI_PCI USB_EHCI_PCI SND_HDA_INTEL E1000E R8169; do
   grep -x "CONFIG_$opt=y" ../pc.config
 done
