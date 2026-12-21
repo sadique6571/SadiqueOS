@@ -2,14 +2,14 @@ name: SadiqueOS Desktop
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, desktop/midnight-indigo]
     paths: ['linux/**', '.github/workflows/desktop.yml', 'design/linux/assets/**']
 permissions:
   contents: read
 jobs:
   filesystem:
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
         with:
@@ -22,6 +22,8 @@ jobs:
         run: bash linux/stage.sh
       - name: Install lightweight session and test Notepad inside target
         run: sudo bash linux/ci.sh
+      - name: Boot ISO in QEMU
+        run: bash linux/smoke.sh
       - uses: actions/upload-artifact@v4
         with:
           name: SadiqueOS-live-amd64
@@ -36,8 +38,6 @@ jobs:
 
 
 
-      - name: Boot ISO in QEMU
-        run: bash linux/smoke.sh
       - uses: actions/upload-artifact@v4
         if: always()
         with:
