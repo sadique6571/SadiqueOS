@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SadiqueOS · Icon preview</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0b1232 url(assets/wall.jpg) center/cover fixed;color:white;font:16px "Segoe UI",sans-serif}
+main{width:min(1050px,94vw);padding:32px 0}
+header{display:flex;align-items:center;gap:15px}header img{width:54px}
+h1{font-size:26px;letter-spacing:-.5px}small{color:#85ecff;letter-spacing:3px;font-weight:600}
+section,nav{border:1px solid #79b8ff55;box-shadow:0 0 32px #1c9fff33;background:linear-gradient(130deg,#211d56cc,#0e1b3ecc);backdrop-filter:blur(22px);border-radius:28px;padding:24px}
+section{display:grid;grid-template-columns:2fr 1fr;gap:24px;margin:24px 0 40px}
+#grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+button{display:grid;justify-items:center;align-content:center;gap:12px;border:1px solid transparent;color:inherit;background:#34437425;padding:16px 5px;cursor:pointer;border-radius:16px;font:inherit}
+button img{width:62px;transition:transform .2s}
+button:hover,button:focus-visible,button[aria-pressed=true]{background:#4853af55;border-color:#64dcff77}
+button:hover img{transform:translateY(-4px)}
+aside{display:grid;place-content:center;text-align:center;background:#09112b66;border-radius:20px;padding:14px}
+aside img{margin:auto;width:135px}
+h2{margin:22px 0 6px}p{color:#c4d6fc;margin:4px 0;line-height:1.55}
+nav{margin:auto;width:fit-content;display:flex;justify-content:center;flex-wrap:wrap;align-items:center;gap:12px;padding:10px 16px}
+nav button{padding:6px}nav img{width:44px}time{padding:6px;font-size:18px}
+@media(max-width:800px){section{grid-template-columns:1fr}#grid{grid-template-columns:repeat(3,1fr)}aside img{width:76px}}
+</style>
+<main>
+<header><img src="assets/logo.svg" alt=""><div><small>SADIQUEOS</small><h1 style="margin:0">Desktop icons</h1></div></header>
+<section><div id="grid"></div><aside aria-live="polite"><img id="large" alt=""><h2></h2><p></p></aside></section>
+<nav aria-label="Dock preview"></nav>
+</main>
+<script>
+const icons=[
+['logo','Start','Apps and power options'],['folder','Files','Folders and local storage'],['dock_writer','Writer','Documents and text formatting'],['dock_sheets','Sheets','Tables and formulas'],['dock_pdf','PDF','Read documents'],['dock_pictures','Pictures','Browse your photos'],['browser','Browser','Explore the web'],['video','Video','Play local videos'],['dock_control','Settings','Desktop and mouse preferences'],['drive','Storage','Space on your device'],['wifi','Wi-Fi','Wireless connections'],['bluetooth','Bluetooth','Nearby devices']]
+const select=s=>document.querySelector(s)
+function button([id,name,desc],dock){
+ const b=document.createElement('button'),img=document.createElement('img')
+ img.src=(['browser','video'].includes(id)?'../../linux/':'assets/')+id+'.svg'
+ img.alt='';b.title=name;b.setAttribute('aria-label',name);b.append(img)
+ if(!dock)b.append(name)
+ b.onclick=()=>{select('#large').src=img.src;select('h2').textContent=name;select('p').textContent=desc;document.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x.title===name))}
+ select(dock?'nav':'#grid').append(b)
+}
+icons.forEach((x,i)=>{button(x,false);if(i<9)button(x,true)})
+select('#grid button').click()
+const t=document.createElement('time');select('nav').append(t)
+function tick(){t.textContent=new Date().toTimeString().slice(0,5)}
+tick();setInterval(tick,10000)
+</script></html>
