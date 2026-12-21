@@ -25,16 +25,20 @@ export DEBIAN_FRONTEND=noninteractive
 apt-get -o Acquire::Retries=3 update
 apt-get install -y --no-install-recommends python3-gi gir1.2-gtk-3.0 fonts-dejavu-core adwaita-icon-theme openbox xserver-xorg-core xserver-xorg-input-libinput xinit xauth dbus-x11 feh xvfb
 apt-get install -y --no-install-recommends librsvg2-common xterm xinput lightdm lightdm-gtk-greeter libgl1-mesa-dri systemd-sysv dbus-user-session linux-image-generic casper initramfs-tools sudo
-apt-get install -y --no-install-recommends console-setup keyboard-configuration systemd-resolved ca-certificates tzdata python3-pil fonts-liberation abiword gnumeric mupdf netsurf-gtk mpv
+apt-get install -y --no-install-recommends console-setup keyboard-configuration systemd-resolved ca-certificates tzdata libglib2.0-bin python3-gi-cairo python3-pil fonts-liberation abiword gnumeric mupdf netsurf-gtk mpv
 mkdir -p /var/crash /etc/xdg/autostart /etc/systemd/network
 chmod 1777 /var/crash
 # Skip only live hooks for optional services absent in this image.
 hooks=/usr/share/initramfs-tools/scripts/casper-bottom
-for pair in 31disable_update_notifier:update-notifier-common 33enable_apport_crashes:apport 53disable_unattended_upgrades:unattended-upgrades 52gnome_initial_setup:gnome-initial-setup 59disable_mozc_autosetup:mozc-server; do
+for pair in 31disable_update_notifier:update-notifier-common 53disable_unattended_upgrades:unattended-upgrades 52gnome_initial_setup:gnome-initial-setup 59disable_mozc_autosetup:mozc-server; do
     if ! dpkg-query -W "${pair#*:}" >/dev/null 2>&1; then
         mv "$hooks/${pair%:*}" "/var/tmp/${pair%:*}.unused"
     fi
 done
+if [ ! -f /etc/default/apport ] && [ -f "$hooks/33enable_apport_crashes" ]; then
+    mv "$hooks/33enable_apport_crashes" /var/tmp/33enable_apport_crashes.unused
+fi
+command -v glib-compile-schemas
 ln -sf /usr/share/zoneinfo/Asia/Karachi /etc/localtime
 echo Asia/Karachi > /etc/timezone
 printf '[Match]\nName=en* eth*\n[Network]\nDHCP=yes\n' > /etc/systemd/network/20-wired.network

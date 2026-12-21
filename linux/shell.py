@@ -1,4 +1,5 @@
 #!/usr/bin/python3
+import math, cairo
 import gi, subprocess, datetime, json, threading, urllib.request, shutil
 from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont, ImageOps
@@ -8,7 +9,7 @@ from gi.repository import Gtk, Gdk, GLib, GdkPixbuf
 css = Gtk.CssProvider()
 css.load_from_data(b"""
 window {background: linear-gradient(115deg,#141634,#202256,#112955); color:white;}
-#dock {border:1px solid #4372a4;}
+#dock {border:1px solid #4372a4; border-radius:25px;}
 button {background:#232756; border:1px solid #384177; color:white; border-radius:11px; padding:7px; box-shadow:none;}
 button:hover {background:#46418c;}
 headerbar {background:#231e52;color:#7eefff;}
@@ -113,7 +114,7 @@ def paint():
         font=ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf',size)
         draw.text((rect.width-400+x,y),t,font=font,anchor='mm',fill=color)
     def sky(x,y,w,hour,code=0):
-        name='sun' if 6<=hour<18 else 'moon4'
+        name='sun' if 6<=hour<18 else 'moon0'
         art=Image.open(base/'nasa'/(name+'.jpg')).convert('RGB').resize((w,w))
         mask=Image.new('L',(w,w))
         ImageDraw.Draw(mask).ellipse((1,1,w-2,w-2),fill=255)
@@ -153,6 +154,13 @@ def tick():
     return True
 def position(*_):
     width,height=dock.get_size()
+    if dock.get_window() and width>60 and height>50:
+        shape=cairo.Region()
+        for y in range(height):
+            dy=max(0,24-y,y-height+25)
+            inset=round(24-math.sqrt(576-dy*dy))
+            shape.union(cairo.RectangleInt(inset,y,width-2*inset,1))
+        dock.get_window().shape_combine_region(shape,0,0)
     dock.move(rect.x+(rect.width-width)//2,rect.y+rect.height-height-12)
 dock.connect('size-allocate',position)
 dock.show_all()
