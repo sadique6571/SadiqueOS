@@ -57,6 +57,12 @@ proc=None
 def monitor():
     global proc
     if proc.poll() is None:
+        serial=Path('/run/sadique/guest.log')
+        if serial.exists() and GLib.get_monotonic_time() < proc.deadline and not getattr(proc,'booted',False):
+            with serial.open('rb') as f:
+                if b'SAD_MAP: sda5 mapped to dm-3' in f.read(4194304):
+                    proc.booted=True
+                    print('SAD_COMPAT_DISK_READY',flush=True)
         return True
     status.set_text('Session ended. You may restart the desktop.' if proc.returncode==0 else 'Start failed. Try software mode or check hardware.')
     proc=None
@@ -69,10 +75,12 @@ def start(software=False):
         status.set_text('Not enough RAM for the desktop. Hardware checks are available.')
     else:
         status.set_text('Starting desktop. Ctrl + Alt + F leaves full screen.')
+        Path('/run/sadique/guest.log').unlink(missing_ok=True)
         proc=sp.Popen(['/usr/local/bin/compat-guest']+(['software'] if software else []))
+        proc.deadline=GLib.get_monotonic_time()+240000000
         GLib.timeout_add_seconds(1,monitor)
     return False
-button('Start desktop',start)
+button('Start desktop',start).grab_focus()
 button('Software mode',lambda:start(True))
 button('Hardware',report)
 row=Gtk.Box(spacing=9)

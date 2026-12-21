@@ -1,5 +1,6 @@
 #!/bin/bash
 set -eu
+export PATH=/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin
 udevadm settle --timeout=12 || true
 install -d -o sadique -g sadique -m700 /run/sadique
 export XDG_RUNTIME_DIR=/run/sadique XDG_SESSION_TYPE=x11 HOME=/home/sadique
