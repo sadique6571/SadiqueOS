@@ -9,7 +9,7 @@ permissions:
 jobs:
   filesystem:
     runs-on: ubuntu-24.04
-    timeout-minutes: 40
+    timeout-minutes: 55
     steps:
       - uses: actions/checkout@v4
         with:
@@ -17,7 +17,9 @@ jobs:
       - name: Get image tools
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends imagemagick librsvg2-bin squashfs-tools grub-pc-bin grub-efi-amd64-bin xorriso mtools qemu-system-x86 seabios ffmpeg python3-pil
+          sudo apt-get install -y --no-install-recommends imagemagick librsvg2-bin squashfs-tools grub-pc-bin grub-efi-amd64-bin xorriso mtools qemu-system-x86 seabios ffmpeg python3-pil qemu-utils tesseract-ocr tesseract-ocr-eng grub-common
+      - name: Check installer safety
+        run: python3 linux/check.py
       - name: Assemble base
         run: bash linux/stage.sh
       - name: Install lightweight session and test Notepad inside target
@@ -26,7 +28,7 @@ jobs:
         run: bash linux/smoke.sh
       - uses: actions/upload-artifact@v4
         with:
-          name: SadiqueOS-live-amd64
+          name: SadiqueOS-live-installer-amd64
           path: |
             work/SadiqueOS.iso
             work/SHA256SUMS
@@ -44,6 +46,6 @@ jobs:
           name: SadiqueOS-preview
           path: |
             work/*.png
-            work/boot.log
+            work/*boot.log
             work/SadiqueOS-QEMU.mp4
           retention-days: 7

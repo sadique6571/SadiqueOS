@@ -40,6 +40,8 @@ window {{font-family:Lato; font-size:{px(16)}px;}}
 #panel #audio highlight {{background:#af85ff;}}
 """.encode())
 Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(),style,610)
+import midnight as ui
+ui.install()
 dock=Gtk.Window(name="dock",decorated=False,resizable=False)
 dock.set_type_hint(Gdk.WindowTypeHint.DOCK)
 dock.set_keep_above(True)
@@ -65,25 +67,7 @@ def window(title):
     w.set_default_size(480,310)
     return w,box
 def settings():
-    w,b=window("Sadique Settings")
-    b.add(Gtk.Label(label="Mouse & desktop",name="heading"))
-    ids=subprocess.check_output(['xinput','list','--id-only'],text=True).split()
-    mice=[]
-    for i in ids:
-        props=subprocess.run(['xinput','list-props',i],capture_output=True,text=True).stdout
-        if 'libinput Accel Speed (' in props and 'libinput Tapping Enabled' not in props:
-            mice.append(i)
-    b.add(Gtk.Label(label="Pointer speed" if mice else "No adjustable mouse detected"))
-    scale=Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL,-1,1,.05)
-    scale.set_sensitive(bool(mice))
-    scale.set_value(0)
-    def speed(s):
-        for i in mice:
-            subprocess.run(['xinput','set-prop',i,'libinput Accel Speed',str(s.get_value())])
-    scale.connect('value-changed',speed)
-    b.add(scale)
-    b.add(Gtk.Label(label="SadiqueOS   •   Live Desktop"))
-    w.show_all()
+    launch('sadique-center','Home')
 launcher=None
 def menu():
     global launcher
@@ -99,7 +83,7 @@ def menu():
     w.set_keep_above(True)
     w.set_skip_taskbar_hint(True)
     w.connect('key-press-event',lambda _,e:w.destroy() if e.keyval==Gdk.KEY_Escape else False)
-    body=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=px(13),border_width=px(22))
+    body=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=px(7),border_width=px(12))
     w.add(body)
     head=Gtk.Box(spacing=px(15))
     body.add(head)
@@ -110,7 +94,12 @@ def menu():
     close=Gtk.Button(label='×')
     close.connect('clicked',lambda _:w.destroy())
     head.add(close)
-    shortcuts=apps[1:]+[('page','Notepad',lambda:launch('sadique-notepad')),('switches','Controls',lambda:control(None)),('drive','Terminal',lambda:launch('xterm')),('folder','Documents',lambda:launch('sadique-files',str(Path.home()/'Documents')))]
+    shortcuts=apps[1:]+[
+        ('dock_sheets','Sheets',lambda:launch('sadique-office','sheets')),
+        ('dock_pdf','PDF',lambda:pick('PDF')),
+        ('drive','Tasks',lambda:launch('sadique-center','Tasks')),
+        ('drive','Install',lambda:launch('sadique-installer')),
+        ('page','Notepad',lambda:launch('sadique-notepad')),('switches','Controls',lambda:control(None)),('drive','Terminal',lambda:launch('xterm')),('folder','Documents',lambda:launch('sadique-files',str(Path.home()/'Documents')))]
     grid=Gtk.Grid(column_spacing=px(10),row_spacing=px(10),column_homogeneous=True)
     body.add(grid)
     def run(fn):
@@ -122,11 +111,11 @@ def menu():
         for i,(n,title,fn) in enumerate(visible):
             button=Gtk.Button(name='app')
             col=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=px(6))
-            col.add(Gtk.Image.new_from_pixbuf(GdkPixbuf.Pixbuf.new_from_file_at_scale(str(base/(n+'.svg')),px(39),px(39),True)))
+            col.add(Gtk.Image.new_from_pixbuf(GdkPixbuf.Pixbuf.new_from_file_at_scale(str(base/(n+'.svg')),px(32),px(32),True)))
             col.add(Gtk.Label(label=title))
             button.add(col)
             button.connect('clicked',lambda _,f=fn:run(f))
-            grid.attach(button,i%4,i//4,1,1)
+            grid.attach(button,i%5,i//5,1,1)
         if not visible:grid.attach(Gtk.Label(label='No matching applications'),0,0,4,1)
         grid.show_all()
     fill()
@@ -134,16 +123,10 @@ def menu():
     search.connect('activate',lambda _:next((b.clicked() for b in reversed(grid.get_children()) if isinstance(b,Gtk.Button)),None))
     bottom=Gtk.Box(spacing=px(12))
     body.add(bottom)
-    bottom.pack_start(Gtk.Label(label='Sadique    ·    Live session',xalign=0),True,True,0)
-    for label,action in [('Restart','reboot'),('Power off','poweroff')]:
-        def ask(_,action=action,label=label):
-            dlg=Gtk.MessageDialog(transient_for=w,modal=True,text=label+' now? Unsaved work will be lost.',buttons=Gtk.ButtonsType.OK_CANCEL)
-            result=dlg.run()
-            dlg.destroy()
-            if result==Gtk.ResponseType.OK:run(lambda:launch('systemctl',action))
-        button=Gtk.Button(label=label)
-        button.connect('clicked',ask)
-        bottom.add(button)
+    bottom.pack_start(Gtk.Label(label='SadiqueOS',xalign=0),True,True,0)
+    power=Gtk.Button(label='Power')
+    power.connect('clicked',lambda _:run(lambda:launch('sadique-center','Power')))
+    bottom.add(power)
     w.connect('size-allocate',lambda win,a:win.move((rect.width-a.width)//2,rect.height-px(108)-a.height))
     w.show_all()
     w.present()
@@ -151,15 +134,23 @@ def menu():
 apps=[
     ('logo','SadiqueOS',menu),('folder','Files',lambda:launch('sadique-files')),
     ('dock_writer','Writer',lambda:launch('sadique-office','writer')),
-    ('dock_sheets','Sheets',lambda:launch('sadique-office','sheets')),
-    ('dock_pdf','PDF',lambda:pick('PDF')),
+    ('drive','Store',lambda:launch('sadique-center','Store')),
     ('dock_pictures','Pictures',lambda:pick('Pictures')),
     ('browser','Browser',lambda:launch(shutil.which('netsurf-gtk') or 'netsurf')),
-    ('video','Video',lambda:launch('sadique-video')),('dock_control','Settings',settings)]
+    ('video','Player',lambda:launch('sadique-player')),('dock_control','Settings',settings)]
+dock_icons=[]
 for name,title,action in apps:
     button=Gtk.Button(tooltip_text=title)
     pix=GdkPixbuf.Pixbuf.new_from_file_at_scale('/usr/local/share/sadique/'+name+'.svg',px(44),px(44),True)
-    button.add(Gtk.Image.new_from_pixbuf(pix))
+    icon=Gtk.Image.new_from_pixbuf(pix)
+    dock_icons.append((name,icon))
+    def resize(_,event,n=name,image=icon):
+        size=px(ui.options['dock']+(6 if event.type==Gdk.EventType.ENTER_NOTIFY else 0))
+        image.set_from_pixbuf(GdkPixbuf.Pixbuf.new_from_file_at_scale('/usr/local/share/sadique/'+n+'.svg',size,size,True))
+        return False
+    button.connect('enter-notify-event',resize)
+    button.connect('leave-notify-event',resize)
+    button.add(icon)
     button.connect('clicked',lambda _,f=action:f())
     row.add(button)
 def control(_):
@@ -167,13 +158,20 @@ def control(_):
     w.set_name('panel')
     w.set_position(Gtk.WindowPosition.NONE)
     w.set_default_size(px(345),px(255))
-    w.move(rect.width-px(372),px(274))
+    w.move(rect.width-px(380),px(70))
     b.set_border_width(px(14))
     b.set_spacing(px(12))
     def pair():
         line=Gtk.Box(spacing=px(9),homogeneous=True)
         b.add(line)
         return line
+    current=forecast and forecast.get('current')
+    summary='Okara    ·    '+(str(round(current['temperature_2m']))+' °C' if current else 'Weather unavailable')
+    weatherbar=Gtk.Box(name='card',spacing=px(16))
+    art='sun' if 6<=datetime.datetime.now(zone).hour<18 else 'moon0'
+    weatherbar.add(Gtk.Image.new_from_pixbuf(GdkPixbuf.Pixbuf.new_from_file_at_scale(str(base/'nasa'/(art+'.jpg')),px(64),px(64),True)))
+    weatherbar.add(Gtk.Label(label=summary))
+    b.add(weatherbar)
     radios=pair()
     for kind,title in [('wlan','Wi-Fi'),('bluetooth','Bluetooth')]:
         btn=Gtk.Button(label=title)
@@ -223,7 +221,11 @@ def control(_):
     dim.connect('toggled',lambda a: brightness(60 if a.get_active() else 100))
     buttons.add(dim)
     b.add(Gtk.Label(label=f'SadiqueOS    ·    {rect.width} × {rect.height}'))
+    power=Gtk.Button(label='Power')
+    power.connect('clicked',lambda _:launch('sadique-center','Power'))
+    b.add(power)
     w.show_all()
+    return w
 clock=Gtk.Label()
 clockbtn=Gtk.Button(name='clock',tooltip_text='Control Center')
 clockbtn.add(clock)
@@ -256,13 +258,15 @@ dock.get_style_context().add_provider(glass,700)
 def paint():
     now=datetime.datetime.now(zone)
     canvas=ImageOps.fit(Image.open(base/'wall.jpg').convert('RGB'),(rect.width,rect.height))
+    if ui.options['wallpaper']==1:canvas=ImageOps.mirror(canvas)
+    if ui.options['wallpaper']==2:canvas=Image.blend(canvas,Image.new('RGB',canvas.size,'#570a97'),.35)
     width,height=dock.get_size()
     if width>100:
         x=(rect.width-width)//2
         y=rect.height-height-px(14)
         sample=canvas.crop((x,y,x+width,y+height)).filter(ImageFilter.GaussianBlur(9))
         glassfile=Path.home()/'.sadique-glass.png'
-        Image.blend(sample,Image.new('RGB',sample.size,'#091535'),.68).save(glassfile)
+        Image.blend(sample,Image.new('RGB',sample.size,'#091535'),ui.options['glass']/100).save(glassfile)
         glass.load_from_data(('#dock { background-image:url("'+glassfile.as_uri()+'"); background-size:cover; }').encode())
         halo=Image.new('L',canvas.size)
         ImageDraw.Draw(halo).rounded_rectangle((x,y,x+width,y+height),px(26),fill=82)
@@ -281,8 +285,12 @@ def paint():
         canvas.paste(art,(rect.width-px(400-x)-w//2,y-w//2),mask)
         if code>=2:
             label(x,round(y/scale)+4,'☁' if code<51 else '☂',max(18,round(w/scale/2)))
-    label(125 if forecast else 200,50,now.strftime('%I:%M %p').lstrip('0'),46)
-    label(125 if forecast else 200,97,now.strftime('%A  ·  %d %B'),14)
+    mark=Image.open(base/'mark.png').convert('RGBA').resize((px(48),px(48)))
+    canvas.paste(mark,(px(34),px(24)),mark)
+    for x,y,caption,size in [(91,48,'SadiqueOS',25),(36,113,now.strftime('%I:%M %p'),60),(39,169,now.strftime('%A, %d %B'),20)]:
+        face='Light' if size>40 else 'Regular'
+        font=ImageFont.truetype('/usr/share/fonts/truetype/lato/Lato-'+face+'.ttf',px(size))
+        draw.text((px(x),px(y)),caption,font=font,anchor='lm',fill='white')
     if forecast: sky(300,71,86,now.hour,forecast['current']['weather_code'] if forecast else 0)
     if forecast:
         data=forecast['hourly']
@@ -327,6 +335,16 @@ def position(*_):
 dock.connect('size-allocate',position)
 dock.show_all()
 position()
+def refresh_theme(force=False):
+    if ui.read() or force:
+        ui.apply()
+        for name,img in dock_icons:
+            size=px(max(32,min(52,ui.options['dock'])))
+            img.set_from_pixbuf(GdkPixbuf.Pixbuf.new_from_file_at_scale(str(base/(name+'.svg')),size,size,True))
+        GLib.timeout_add(180,paint)
+    return True
+refresh_theme(True)
+GLib.timeout_add_seconds(2,refresh_theme)
 GLib.timeout_add(500,lambda: (tick(),False)[1])
 weather()
 GLib.timeout_add_seconds(5,tick)

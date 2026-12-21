@@ -5,6 +5,8 @@ import subprocess, shutil, sys, cairo, math
 import gi
 gi.require_version('Gtk','3.0')
 from gi.repository import Gtk, Gdk, GdkPixbuf, Gio, GLib
+import midnight as ui
+ui.install()
 home=Path.home()
 css=Gtk.CssProvider()
 css.load_from_data(b"""
@@ -21,7 +23,7 @@ win=Gtk.Window(title='Sadique Files')
 rect=Gdk.Display.get_default().get_monitor(0).get_geometry()
 def px(n):return round(n*min(1.5,rect.width/1280,rect.height/720))
 win.set_default_size(px(830),px(509))
-win.move(px(51),px(22))
+win.set_position(Gtk.WindowPosition.CENTER)
 style=Gtk.CssProvider()
 style.load_from_data(f"""
 window {{background:linear-gradient(135deg,#252065,#101735); font: {px(16)}px Lato;}}
@@ -66,7 +68,8 @@ nav.add(search)
 drive=Gtk.Box(name='drive',spacing=16)
 drive.add(Gtk.Image.new_from_pixbuf(GdkPixbuf.Pixbuf.new_from_file_at_scale('/usr/local/share/sadique/drive.svg',px(54),px(54),True)))
 details=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=8)
-details.add(Gtk.Label(label='SadiqueOS    /    User data',xalign=0))
+volume=Gtk.Label(xalign=0)
+details.add(volume)
 used=Gtk.ProgressBar()
 details.add(used)
 space=Gtk.Label(xalign=0)
@@ -78,7 +81,7 @@ icons=Gtk.IconView.new_with_model(model)
 icons.set_pixbuf_column(0)
 icons.set_text_column(1)
 icons.set_item_width(px(115))
-icons.set_columns(4)
+icons.set_columns(-1)
 icons.set_row_spacing(px(22))
 scroll=Gtk.ScrolledWindow()
 scroll.add(icons)
@@ -99,13 +102,16 @@ def visit(p):
         return
     for child in side.get_children():
         child.set_name('selected' if getattr(child,'location',None)==p else 'shortcut')
+    volume.set_text('Storage    ·    '+str(p))
     stats=shutil.disk_usage(p)
     used.set_fraction(stats.used/max(1,stats.total))
     space.set_text(f'{stats.free/2**30:.2f} GiB free of {stats.total/2**30:.2f} GiB')
     if descending: entries.reverse()
     model.clear()
     for v in entries:
-        model.append([folder if v.is_dir() else fileicon,v.name,str(v)])
+        art={'Pictures':'dock_pictures','Videos':'video','Documents':'dock_writer','Music':'volume'}.get(v.name)
+        picture=ui.icon(art,px(54)).get_pixbuf() if v.is_dir() and art else folder if v.is_dir() else fileicon
+        model.append([picture,v.name,str(v)])
     current=p
     pathbar.set_text(('Home' if p==home else p.name or '/')+'     /     '+str(len(entries))+' items')
 def activate(_,index):
@@ -115,8 +121,8 @@ def activate(_,index):
             visit(p)
         elif p.suffix.lower() in ['.docx','.xlsx']:
             subprocess.Popen(['sadique-office','writer' if p.suffix.lower()=='.docx' else 'sheets',str(p)])
-        elif p.suffix.lower() in ['.mp4','.webm','.mkv']:
-            subprocess.Popen(['sadique-video',str(p)])
+        elif p.suffix.lower() in ['.mp4','.webm','.mkv','.mp3','.flac','.wav','.ogg','.m4a']:
+            subprocess.Popen(['sadique-player',str(p)])
         elif p.suffix.lower() in ['.txt','.md','.log','.csv']:
             subprocess.Popen(['sadique-notepad',str(p)])
         else:

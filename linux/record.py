@@ -28,41 +28,93 @@ def mouse(down):
     events(dict(type='btn',data=dict(button='left',down=down)))
 def close():
     cmd('send-key',keys=[dict(type='qcode',data=k) for k in ['alt','f4']])
-fps=4
-encoder=subprocess.Popen(['ffmpeg','-loglevel','error','-y','-f','rawvideo','-pix_fmt','rgb24','-s','1920x1080','-r',str(fps),'-i','-','-an','-c:v','libx264','-preset','ultrafast','-threads','2','-crf','18','-pix_fmt','yuv420p','-movflags','+faststart','SadiqueOS-QEMU.mp4'],stdin=subprocess.PIPE)
-shots={55:'start',65:'early',77:'middle',160:'desktop',174:'files',190:'control',206:'menu'}
-actions={192:close,194:close}
-for at,delta in [(162,-373),(178,465),(196,-488)]:
-    actions[at]=lambda dx=delta:move(.5+dx/w,1-80/h)
-    actions[at+1]=lambda:mouse(True)
-    actions[at+2]=lambda:mouse(False)
-    actions[at+3]=lambda:move(.68,.64)
-start=time.monotonic()
+import sys, threading
+mode=sys.argv[1]
+fps=5
+encoder=subprocess.Popen(['ffmpeg','-loglevel','error','-y','-f','rawvideo','-pix_fmt','rgb24','-s','1280x720','-r',str(fps),'-i','-','-an','-c:v','libx264','-preset','veryfast','-threads','2','-crf','16','-pix_fmt','yuv420p',mode+'.mp4'],stdin=subprocess.PIPE)
+def key(*names):
+    cmd('send-key',keys=[dict(type='qcode',data=n) for n in names],**{'hold-time':55})
+    time.sleep(.16)
+def type_text(value):
+    for ch in value:
+        if ch.isupper():key('shift',ch.lower())
+        else:key({' ':'spc','/':'slash'}.get(ch,ch))
+def shot(name=None):
+    cmd('screendump',filename=os.path.abspath('frame.ppm'))
+    with Image.open('frame.ppm') as raw:
+        frame=raw.convert('RGB')
+    if name:frame.save(name+'.png')
+    return frame
+def record(seconds):
+    stop=time.monotonic()+seconds
+    while time.monotonic()<stop:
+        before=time.monotonic()
+        frame=ImageOps.pad(shot(),(1280,720),method=Image.Resampling.BILINEAR)
+        encoder.stdin.write(frame.tobytes())
+        time.sleep(max(0,1/fps-(time.monotonic()-before)))
+def ocr(name):
+    shot(name)
+    return subprocess.check_output(['tesseract',name+'.png','stdout','--psm','11'],text=True,stderr=subprocess.DEVNULL).lower()
+def wait_text(name,terms,timeout):
+    end=time.monotonic()+timeout
+    while time.monotonic()<end:
+        record(4)
+        result=ocr(name)
+        if any(s in result for s in terms):return
+        if 'installation failed' in result:raise RuntimeError(result)
+    raise RuntimeError(name+' timed out: '+result[:400])
+def desktop():
+    for _ in range(85):
+        record(3)
+        im=shot(mode+'-desktop')
+        w,h=im.size
+        if w<1024:continue
+        region=im.crop((0,0,w//3,h//3)).convert('RGB')
+        r,g,b=im.getpixel((w//8,h//2))
+        if b>r+15 and b>35 and sum(region.convert('L').histogram()[200:])>600 and sum(im.crop((w//4,h*7//8,w*3//4,h)).convert('L').histogram()[185:])>400:
+            record(4)
+            return
+    raise RuntimeError('No desktop detected')
 cmd('cont')
 try:
-    for i in range(210*fps):
-        t=i/fps
-        time.sleep(max(0,start+t-time.monotonic()))
-        if t in actions:
-            actions[t]()
-        cmd('screendump',filename=os.path.abspath('frame.ppm'))
-        with Image.open('frame.ppm') as im:
-            w,h=im.size
-            if t in shots:
-                im.save(shots[t]+'.png')
-            frame=ImageOps.pad(im,(1920,1080)) if im.size!=(1920,1080) else im
-            data=frame.tobytes()
-        encoder.stdin.write(data)
+    if mode=='live':
+        desktop()
+        for keyname,name in [('f','files'),('s','settings')]:
+            key('ctrl','alt',keyname)
+            record(5)
+            shot(name)
+            close()
+            record(2)
+        key('ctrl','alt','i')
+        wait_text('installer',['choose a drive','select a disk','review installation'],70)
+        record(2)
+        key('down')
+        record(1)
+        for _ in range(2):
+            type_text('indigovm2026')
+            key('ret')
+        type_text('INSTALL /dev/vda')
+        record(2)
+        shot('review')
+        key('ret')
+        record(2)
+        shot('confirmation')
+        key('alt','i')
+        wait_text('result',['installation complete','remove the live usb'],650)
+        record(4)
+    else:
+        record(26)
+        wait_text('login',['password','log in','login','sadique','december'],260)
+        record(10)
+        # A named user is selected by LightDM on a single-user installation.
+        type_text('indigovm2026')
+        key('ret')
+        desktop()
+        key('ctrl','alt','s')
+        record(6)
+        shot('installed-settings')
+        print('Disk-only boot and graphical login passed')
 finally:
     encoder.stdin.close()
     assert encoder.wait()==0
     cmd('quit')
-print('Recorded seconds',round(time.monotonic()-start,1))
-with Image.open('desktop.png') as shot:
-    assert shot.size==(1920,1080),shot.size
-    r,g,b=shot.convert('RGB').getpixel((200,380))
-    assert b>r and b>35,'Desktop wallpaper did not load'
-with Image.open('menu.png') as menu, Image.open('desktop.png') as desktop:
-    from PIL import ImageChops
-    change=ImageChops.difference(menu.convert('RGB'),desktop.convert('RGB')).crop((650,380,1250,850)).convert('L')
-    assert sum(change.histogram()[25:])>10000,'Launcher did not open'

@@ -1,0 +1,5 @@
+@import url("resource:///org/gtk/libgtk/theme/Adwaita/gtk-contained-dark.css");
+#login_window, #shutdown_dialog {background:linear-gradient(120deg,#152862,#081330);color:white;border-radius:22px;border:1px solid #47dafa;padding:20px;}
+#login_window entry {background:#121f46;color:white;border-radius:12px;padding:12px;}
+#login_window button {background:#145db4;color:white;border-radius:12px;}
+#panel_window {background:#0a1534;color:white;}

@@ -1,0 +1,49 @@
+"""Only return whole blank disks or explicitly eligible Linux partitions."""
+import json, subprocess, re
+
+EFI='c12a7328-f81f-11d2-ba4b-00a0c93ec93b'
+BIOS='21686148-6449-6e6f-744e-656564454649'
+LINUX='0fc63daf-8483-4772-8e79-3d69d8477de4'
+SWAP='0657fd6d-a4ab-43c4-84e5-0933c84b4f4f'
+MS='ebd0a0a2-b9e5-4433-87c0-68b6b72699c7'
+GIB=1024**3
+
+def idle(d):
+    return not d.get('ro',True) and not any(d['mountpoints']) and not d.get('children')
+
+def safe_disk(d):
+    return bool(re.fullmatch(r'/dev/(sd[a-z]+|vd[a-z]+|nvme[0-9]+n[0-9]+)',d['path'])
+                and d['type']=='disk' and not d['rm'] and d.get('tran')!='usb'
+                and not d['ro'] and not any(d['mountpoints']) and not d.get('fstype')
+                and all(c['type']=='part' and idle(c) for c in d.get('children',[])))
+
+def eligible(d):
+    return safe_disk(d) and not d.get('children') and not d.get('pttype') and d['size']>=16*GIB
+
+def disks():
+    fields='PATH,TYPE,RM,RO,SIZE,MODEL,SERIAL,TRAN,FSTYPE,MOUNTPOINTS,PTTYPE,PARTTYPE,UUID,PARTUUID,MAJ:MIN'
+    data=subprocess.check_output(['lsblk','-Jbpo',fields])
+    return [d for d in json.loads(data)['blockdevices'] if safe_disk(d)]
+
+def kind(p):
+    return (p.get('parttype') or '').lower()
+
+def plans(d,uefi):
+    if not safe_disk(d):return []
+    if eligible(d):return [dict(disk=d,root='',efi='',dual=False)]
+    if d.get('pttype')!='gpt':return []
+    parts=d.get('children',[])
+    roots=[p for p in parts if kind(p)==LINUX and p['fstype'] in ('ext4',None,'') and p['size']>=16*GIB]
+    esps=[p for p in parts if kind(p)==EFI and p['fstype']=='vfat' and p['size']>=95*1024**2]
+    windows=any(kind(p)==MS or p.get('fstype') in ('ntfs','BitLocker') for p in parts)
+    if not uefi and (windows or not any(kind(p)==BIOS and p['size']>=1048576 for p in parts)):return []
+    return [dict(disk=d,root=p['path'],efi=e['path'],dual=dual)
+            for p in roots for e in esps for dual in ([False,True] if uefi else [False])]
+
+def swaps(plan):
+    return [p['path'] for p in plan['disk'].get('children',[])
+            if kind(p)==SWAP and p['fstype']=='swap' and p.get('uuid')]
+
+def available():
+    import os
+    return [plan for d in disks() for plan in plans(d,os.path.isdir('/sys/firmware/efi'))]

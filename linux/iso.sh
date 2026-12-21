@@ -9,21 +9,31 @@ rm "$iso/.disk/casper-uuid-generic"
 cp "$root"/boot/vmlinuz-* "$iso/casper/vmlinuz"
 cp "$root"/boot/initrd.img-* "$iso/casper/initrd"
 cp design/linux/assets/wall.jpg "$iso/boot/grub/wall.jpg"
+cp "$root/usr/local/share/sadique/mark.png" "$iso/boot/grub/"
+cp linux/theme.txt "$iso/boot/grub/"
 cat > "$iso/boot/grub/grub.cfg" <<'EOF'
 set default=0
-set timeout=4
+set timeout=6
 insmod all_video
 insmod gfxterm
 insmod jpeg
 set gfxmode=1920x1080,1280x720,1024x768,auto
 if loadfont unicode; then
   terminal_output gfxterm
+  insmod png
+  insmod gfxmenu
   background_image /boot/grub/wall.jpg
+  set theme=/boot/grub/theme.txt
+  export theme
 fi
 set menu_color_normal=white/black
 set menu_color_highlight=light-cyan/blue
 menuentry "SadiqueOS   |   Live Desktop" {
- linux /casper/vmlinuz boot=casper username=sadique hostname=sadiqueos noprompt ignore_uuid quiet console=ttyS0,115200 console=tty0 ---
+ linux /casper/vmlinuz boot=casper username=sadique hostname=sadiqueos noprompt ignore_uuid quiet splash console=ttyS0,115200 console=tty0 ---
+ initrd /casper/initrd
+}
+menuentry "Install SadiqueOS" --hotkey=i {
+ linux /casper/vmlinuz boot=casper username=sadique hostname=sadiqueos noprompt ignore_uuid quiet splash sadique.install=1 ---
  initrd /casper/initrd
 }
 menuentry "SadiqueOS   |   Basic graphics" {
@@ -32,6 +42,7 @@ menuentry "SadiqueOS   |   Basic graphics" {
 }
 menuentry "Restart" { reboot }
 EOF
+grub-script-check "$iso/boot/grub/grub.cfg"
 du -sb "$root" | cut -f1 > "$iso/casper/filesystem.size"
 cp work/packages.txt "$iso/casper/filesystem.manifest"
 mksquashfs "$root" "$iso/casper/filesystem.squashfs" -noappend -comp zstd -no-progress -e tmp/test var/lib/apt/lists boot

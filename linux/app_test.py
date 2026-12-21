@@ -1,14 +1,36 @@
-import gi, runpy, sys
+import gi,runpy,sys,os
 gi.require_version("Gtk","3.0")
 from gi.repository import Gtk,Gdk
 Gtk.main=lambda:None
 mode=sys.argv[1]
+compact=len(sys.argv)>2
 app='office' if mode in ('writer','sheets') else mode
-data=runpy.run_path('/usr/local/bin/sadique-'+app)
+sys.argv=['sadique-'+app]+([mode] if app=='office' else [])
+def load(name):
+    return runpy.run_path('/usr/local/bin/sadique-'+name)
+def snapshot(win,name):
+    for _ in range(200):
+        if Gtk.events_pending():Gtk.main_iteration()
+    w=win.get_window()
+    assert w and win.get_visible()
+    image=Gdk.pixbuf_get_from_window(w,0,0,min(w.get_width(),Gdk.Screen.width()),min(w.get_height(),Gdk.Screen.height()))
+    assert image
+    image.savev(name+('-small' if compact else '')+'-test.png','png',[],[])
+if mode=='center':
+    for section in ['Home','System','Network','Appearance','Apps','Language','Accessibility','Updates','Store','Tasks','Power']:
+        sys.argv=['sadique-center',section]
+        data=load('center')
+        snapshot(data['win'],section)
+        data['win'].hide()
+    print('Settings and tools PASS')
+    sys.exit(0)
+data=load(app)
 if mode=='shell':
+    snapshot(data['dock'],'dock')
     data['menu']()
     data['win']=data['menu'].__globals__['launcher']
     assert data['win'].get_visible()
+    snapshot(data['control'](None),'control')
 if mode=='writer':
     data['buf'].set_text('SadiqueOS\nField notes')
     data['export']('/tmp/test/check.docx')
@@ -19,8 +41,9 @@ if mode=='sheets':
     data['export']('/tmp/test/check.xlsx')
     data['read']('/tmp/test/check.xlsx')
     assert float(data['model'][3][1])==7
-for _ in range(100):
-    if Gtk.events_pending():Gtk.main_iteration()
-w=data['win'].get_window()
-Gdk.pixbuf_get_from_window(w,0,0,w.get_width(),w.get_height()).savev(mode+'-test.png','png',[],[])
+if mode=='installer':
+    assert not data['start'].get_sensitive()
+if mode=='player':
+    assert data['clock'](90)=='01:30'
+snapshot(data['win'],mode)
 print(mode,'PASS')

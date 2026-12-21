@@ -1,0 +1,142 @@
+#!/bin/bash
+# Root-only engine. The live frontend validates the disk twice before entering.
+set -euo pipefail
+umask 022
+disk=${1:?}
+src=/cdrom/casper
+test -s "$src/filesystem.squashfs"
+test -s "$src/vmlinuz"
+test -b "$disk"
+test -x /usr/sbin/grub-install
+test "$(blockdev --getsize64 "$disk")" -ge 17179869184
+for tool in grub-install sgdisk mkfs.vfat mkfs.ext4 unsquashfs chpasswd; do command -v "$tool"; done
+IFS= read -r password
+test "${#password}" -ge 10
+if lsblk -nrpo MOUNTPOINTS "$disk" | grep -q '[^[:space:]]'; then exit 1; fi
+trap 'echo "Installer failed at line $LINENO" >&2' ERR
+target=$(mktemp -d)
+cleanup() {
+    for point in run sys proc dev boot/efi ''; do
+        if mountpoint -q "$target/$point"; then umount -R "$target/$point" || true; fi
+    done
+    rmdir "$target" || true
+}
+trap cleanup EXIT
+root=$2
+esp=$3
+dual=$4
+swap=$5
+fmt=$6
+mb=$7
+blank=no
+if [[ -z $root ]]; then
+    # Do not replace existing partition maps or signatures.
+    test -z "$(wipefs --noheadings --output TYPE "$disk")"
+    test "$(lsblk -nrpo NAME "$disk" | wc -l)" -eq 1
+    blank=yes
+    end=0
+    if (( mb > 0 )); then end=+$((mb*1000000/$(blockdev --getss "$disk"))); fi
+    sgdisk -n 1:0:+2M -t 1:ef02 -n 2:0:+512M -t 2:ef00 -n 3:0:"$end" -t 3:8300 "$disk"
+    partprobe "$disk"
+    udevadm settle --timeout=30
+    prefix=$disk
+    if [[ $disk =~ [0-9]$ ]]; then prefix=${disk}p; fi
+    esp=${prefix}2
+    root=${prefix}3
+fi
+for dev in "$esp" "$root"; do
+    test -b "$dev"
+    test "$(lsblk -ndpo PKNAME "$dev")" = "$disk"
+    test -z "$(lsblk -nrpo MOUNTPOINTS "$dev" | tr -d '[:space:]')"
+done
+test "$esp" != "$root"
+if [[ $blank == yes ]]; then mkfs.vfat -F32 "$esp"; fi
+mount -t vfat -o ro,nosuid,nodev,noexec "$esp" "$target"
+if [[ $dual == 1 ]]; then
+    test -d /sys/firmware/efi/efivars
+    test -s "$target/EFI/Microsoft/Boot/bootmgfw.efi"
+    efibootmgr | grep -i 'Windows Boot Manager'
+fi
+if [[ $blank == no && -d /sys/firmware/efi ]]; then
+    test ! -e "$target/EFI/SadiqueOS"
+    test "$(df --output=avail -k "$target" | tail -1)" -gt 16384
+    efibootmgr >/dev/null
+fi
+umount "$target"
+if [[ $fmt == format ]]; then
+    mkfs.ext4 -F -L SadiqueOS "$root"
+else
+    test "$(blkid -s TYPE -o value "$root")" = ext4
+    mount -t ext4 -o ro,noload,nosuid,nodev,noexec "$root" "$target"
+    test -z "$(find "$target" -mindepth 1 -maxdepth 1 ! -name lost+found -print -quit)"
+    test ! -L "$target/lost+found"
+    umount "$target"
+fi
+mount -t ext4 "$root" "$target"
+unsquashfs -no-progress -f -d "$target" "$src/filesystem.squashfs"
+mkdir -p "$target"/{boot/efi,dev,sys,proc,run}
+mount "$esp" "$target/boot/efi"
+uuid=$(blkid -s UUID -o value "$root")
+efi=$(blkid -s UUID -o value "$esp")
+test -n "$uuid" && test -n "$efi"
+printf 'UUID=%s / ext4 defaults 0 1\nUUID=%s /boot/efi vfat umask=0077 0 2\n' "$uuid" "$efi" > "$target/etc/fstab"
+case "$swap" in
+    0) ;;
+    2|4|8)
+        test "$(df --output=avail -k "$target" | tail -1)" -gt $(((swap+3)*1048576))
+        (umask 077; fallocate -l "${swap}G" "$target/swapfile")
+        mkswap "$target/swapfile"
+        echo '/swapfile none swap sw 0 0' >> "$target/etc/fstab" ;;
+    /dev/*)
+        test "$(blkid -s TYPE -o value "$swap")" = swap
+        swapid=$(blkid -s UUID -o value "$swap")
+        test -n "$swapid"
+        echo "UUID=$swapid none swap sw 0 0" >> "$target/etc/fstab" ;;
+    *) exit 1 ;;
+esac
+for dir in dev proc sys; do
+    mount --rbind "/$dir" "$target/$dir"
+    mount --make-rslave "$target/$dir"
+done
+mount -t tmpfs tmpfs "$target/run"
+rm -f "$target/etc/lightdm/lightdm.conf.d/99-sadique.conf" "$target/etc/sudoers.d/sadique-live"
+printf '[Seat:*]\nuser-session=sadique\ngreeter-session=lightdm-gtk-greeter\n' > "$target/etc/lightdm/lightdm.conf.d/90-installed.conf"
+printf '127.0.0.1 localhost\n127.0.1.1 sadiqueos\n::1 localhost\n' > "$target/etc/hosts"
+: > "$target/etc/machine-id"
+rm -f "$target/usr/share/initramfs-tools/hooks/casper"
+rm -f "$target/usr/share/initramfs-tools/scripts/casper"
+mkdir -p "$target/boot/grub"
+chroot "$target" useradd -m -s /bin/bash -G sudo,audio,video sadique
+printf 'sadique:%s\n' "$password" | chroot "$target" chpasswd
+unset password
+kernel=$(ls "$target/lib/modules" | sort -V | tail -1)
+test -n "$kernel"
+cp "$src/vmlinuz" "$target/boot/vmlinuz-$kernel"
+chroot "$target" update-initramfs -c -k "$kernel"
+if [[ $blank == yes || ! -d /sys/firmware/efi ]]; then
+    chroot "$target" grub-install --target=i386-pc --no-floppy "$disk"
+fi
+if [[ $blank == yes ]]; then
+chroot "$target" grub-install --target=x86_64-efi --efi-directory=/boot/efi --removable --no-nvram 
+    test -s "$target/boot/efi/EFI/BOOT/BOOTX64.EFI"
+elif [[ -d /sys/firmware/efi ]]; then
+    chroot "$target" grub-install --target=x86_64-efi --efi-directory=/boot/efi --bootloader-id=SadiqueOS 
+    test -s "$target/boot/efi/EFI/SadiqueOS/grubx64.efi"
+fi
+if [[ $dual == 1 ]]; then
+    cat >> "$target/etc/grub.d/40_custom" <<EOF
+menuentry 'Windows Boot Manager' {
+    insmod part_gpt
+    insmod fat
+    insmod chain
+    search --no-floppy --fs-uuid --set=root $efi
+    chainloader /EFI/Microsoft/Boot/bootmgfw.efi
+}
+EOF
+fi
+mkdir -p "$target/etc/default/grub.d"
+printf 'GRUB_TIMEOUT=3\nGRUB_CMDLINE_LINUX_DEFAULT="quiet splash"\nGRUB_DISABLE_OS_PROBER=true\nGRUB_BACKGROUND=/usr/local/share/sadique/wall.jpg\n' > "$target/etc/default/grub.d/sadique.cfg"
+chroot "$target" update-grub
+if [[ $dual == 1 ]]; then grep -q bootmgfw.efi "$target/boot/grub/grub.cfg"; fi
+grep -q "$uuid" "$target/boot/grub/grub.cfg"
+sync

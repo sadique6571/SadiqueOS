@@ -5,7 +5,7 @@ tar -xpf work/sadique-stage1.tar.gz -C "$root"
 mv "$root/etc/resolv.conf" "$root/etc/resolv.conf.orig"
 cp -L /etc/resolv.conf "$root/etc/resolv.conf"
 install -m755 linux/office.py "$root/usr/local/bin/sadique-office"
-install -m755 linux/video.py "$root/usr/local/bin/sadique-video"
+install -m755 linux/video.py "$root/usr/local/bin/sadique-player"
 install -m755 linux/files.py "$root/usr/local/bin/sadique-files"
 install -m755 linux/session "$root/usr/local/bin/sadique-session"
 install -m755 linux/shell.py "$root/usr/local/bin/sadique-shell"
@@ -13,6 +13,18 @@ cp -r design/linux/assets/nasa "$root/usr/local/share/sadique/"
 cp linux/*.svg "$root/usr/local/share/sadique/"
 cp design/linux/assets/*.svg "$root/usr/local/share/sadique/"
 convert -background none design/linux/assets/logo.svg -resize 32x32 "$root/usr/local/share/sadique/note-icon.png"
+share="$root/usr/local/share/sadique"
+install -m644 linux/{midnight,disks}.py "$root/usr/local/bin/"
+install -m755 linux/center.py "$root/usr/local/bin/sadique-center"
+install -m755 linux/installer.py "$root/usr/local/bin/sadique-installer"
+install -Dm755 linux/deploy.py "$root/usr/local/sbin/sadique-deploy"
+install -Dm700 linux/copy-system.sh "$root/usr/local/sbin/sadique-copy"
+install -Dm644 linux/greeter.conf "$root/etc/lightdm/lightdm-gtk-greeter.conf.d/90-midnight.conf"
+install -Dm644 linux/greeter.css "$root/usr/share/themes/Midnight/gtk-3.0/gtk.css"
+cp linux/{theme-setup.sh,splash.script} "$share/"
+cmp design/linux/assets/logo.svg "$share/logo.svg"
+rsvg-convert -w 160 -h 160 "$share/logo.svg" -o "$share/mark.png"
+convert -size 7x12 gradient:'#17f4ff-#852bff' "$share/ray.png"
 mount --bind /dev "$root/dev"
 trap 'umount "$root/proc" || true; umount "$root/dev"' EXIT
 mount -t proc proc "$root/proc"
@@ -28,6 +40,9 @@ apt-get -o Acquire::Retries=3 update
 apt-get install -y --no-install-recommends python3-gi gir1.2-gtk-3.0 fonts-dejavu-core adwaita-icon-theme openbox xserver-xorg-core xserver-xorg-input-libinput xinit xauth dbus-x11 feh xvfb
 apt-get install -y --no-install-recommends librsvg2-common xterm xinput lightdm lightdm-gtk-greeter libgl1-mesa-dri systemd-sysv dbus-user-session linux-image-generic casper initramfs-tools sudo
 apt-get install -y --no-install-recommends console-setup keyboard-configuration systemd-resolved ca-certificates tzdata x11-xserver-utils fonts-lato alsa-utils rfkill libglib2.0-bin python3-gi-cairo python3-pil fonts-liberation python3-docx python3-openpyxl mupdf netsurf-gtk mpv
+apt-get install -y --no-install-recommends grub2-common grub-pc-bin grub-efi-amd64-bin dosfstools gdisk parted squashfs-tools e2fsprogs util-linux plymouth plymouth-themes network-manager iproute2 procps x11-xkb-utils gparted ntfs-3g efibootmgr exfatprogs btrfs-progs xfsprogs
+if apt-cache show arandr >/dev/null 2>&1; then apt-get install -y --no-install-recommends arandr; fi
+bash /usr/local/share/sadique/theme-setup.sh
 mkdir -p /var/crash /etc/xdg/autostart /etc/systemd/network
 chmod 1777 /var/crash
 # Skip only live hooks for optional services absent in this image.
@@ -43,19 +58,23 @@ fi
 command -v glib-compile-schemas
 ln -sf /usr/share/zoneinfo/Asia/Karachi /etc/localtime
 echo Asia/Karachi > /etc/timezone
-printf '[Match]\nName=en* eth*\n[Network]\nDHCP=yes\n' > /etc/systemd/network/20-wired.network
-systemctl enable systemd-networkd systemd-resolved
+systemctl enable NetworkManager systemd-resolved
 mkdir -p /etc/lightdm/lightdm.conf.d /usr/share/xsessions
 printf '[Desktop Entry]\nName=SadiqueOS\nExec=/usr/local/bin/sadique-session\nType=Application\n' > /usr/share/xsessions/sadique.desktop
 printf '[Seat:*]\nautologin-user=sadique\nautologin-session=sadique\nuser-session=sadique\n' > /etc/lightdm/lightdm.conf.d/99-sadique.conf
 systemctl enable lightdm || test -e /etc/systemd/system/display-manager.service
+printf 'sadique ALL=(root) NOPASSWD: /usr/local/sbin/sadique-deploy ""\n' > /etc/sudoers.d/sadique-live
+chmod 440 /etc/sudoers.d/sadique-live
+visudo -cf /etc/sudoers.d/sadique-live
 update-initramfs -u -k all
+export PYTHONPATH=/usr/local/bin
 cd /tmp/test
-python3 -m py_compile /usr/local/bin/sadique-office /usr/local/bin/sadique-video /usr/local/bin/sadique-shell /usr/local/bin/sadique-files
+python3 -m py_compile /usr/local/bin/sadique-office /usr/local/bin/sadique-player /usr/local/bin/sadique-shell /usr/local/bin/sadique-files
 GDK_BACKEND=x11 GDK_GL=disable xvfb-run -a python3 test_editor.py
-for app in shell writer sheets video files; do
+for app in shell writer sheets player files installer center; do
     GDK_BACKEND=x11 GDK_GL=disable xvfb-run -a -s '-screen 0 1920x1080x24' python3 app_test.py "$app"
 done
+GDK_BACKEND=x11 GDK_GL=disable xvfb-run -a -s '-screen 0 1366x768x24' python3 app_test.py center compact
 apt-get purge -y xvfb
 apt-get clean
 TARGET

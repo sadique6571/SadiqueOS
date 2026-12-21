@@ -4,6 +4,8 @@ import gi, sys, re, statistics, tempfile, os
 from pathlib import Path
 gi.require_version('Gtk','3.0')
 from gi.repository import Gtk, Gdk, Pango, GdkPixbuf
+import midnight as ui
+ui.install()
 sheet=sys.argv[1]=='sheets'
 kind='Sheets' if sheet else 'Writer'
 ext='.xlsx' if sheet else '.docx'
@@ -20,7 +22,8 @@ treeview.view:selected {background:#5943cf;}
 """)
 Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(),css,600)
 win=Gtk.Window(title='Sadique '+kind)
-win.set_default_size(1160,670)
+bounds=Gdk.Display.get_default().get_monitor(0).get_geometry()
+win.set_default_size(min(1540,bounds.width-80),min(812,bounds.height-175))
 win.set_position(Gtk.WindowPosition.CENTER)
 header=Gtk.HeaderBar(title='Sadique '+kind,show_close_button=True)
 header.set_decoration_layout(':minimize,maximize,close')
@@ -96,6 +99,16 @@ if not sheet:
         (buf.remove_tag if sel[0].has_tag(tag) else buf.apply_tag)(tag,*sel)
         changed()
     for key,tag in tags.items():button(key.title(),lambda b,t=tag:style(b,t))
+    def zoom(delta):
+        global points
+        points=max(12,min(40,points+delta))
+        css_zoom.load_from_data(f'textview text {{font-size:{points}px;}}'.encode())
+        status.set_text(f'Zoom   {points*5}%')
+    css_zoom=Gtk.CssProvider()
+    Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(),css_zoom,680)
+    points=20
+    button('−',lambda _:zoom(-2))
+    button('+',lambda _:zoom(2))
     def export(path):
         doc=Document()
         for i in range(buf.get_line_count()):
@@ -130,7 +143,24 @@ else:
     model=Gtk.ListStore(*([str]*17))
     grid.set_model(model)
     field=Gtk.Entry(placeholder_text='Enter a value or =SUM(A1:A5)')
+    address=Gtk.Label(label='A1   ƒx')
+    tools.add(address)
     tools.pack_start(field,True,True,0)
+    def chart(_):
+        from openpyxl.chart import BarChart, Reference
+        if cells.max_row<2 or cells.max_column<2:
+            dialog('Use column A for labels and row 1 for headings.')
+            return
+        last=min(100,cells.max_row)
+        cols=min(16,cells.max_column)
+        graph=BarChart()
+        graph.type='col'
+        graph.add_data(Reference(cells,min_col=2,max_col=cols,min_row=1,max_row=last),titles_from_data=True)
+        graph.set_categories(Reference(cells,min_col=1,min_row=2,max_row=last))
+        cells.add_chart(graph,get_column_letter(cols+2)+'2')
+        changed()
+        status.set_text('Chart added to workbook. Save a copy to view in an external reader.')
+    button('Add chart',chart)
     selected=[1,1]
     def display(value):
         if value is None:return ''
@@ -162,6 +192,7 @@ else:
         if p is None or not col:return
         selected[:]=[p.get_indices()[0]+1,max(1,grid.get_columns().index(col))]
         cell=cells.cell(*selected)
+        address.set_text(cell.coordinate+'   ƒx')
         field.set_text('' if cell.value is None else str(cell.value))
         status.set_text(cell.coordinate+'    ·    '+cells.title)
     grid.connect('cursor-changed',cursor)

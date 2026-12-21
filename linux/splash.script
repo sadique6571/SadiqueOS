@@ -1,0 +1,25 @@
+Window.SetBackgroundTopColor(0.015, 0.023, 0.090);
+Window.SetBackgroundBottomColor(0.032, 0.040, 0.15);
+logo = Image("mark.png");
+brand = Sprite(logo);
+cx = Window.GetWidth()/2;
+cy = Window.GetHeight()/2;
+brand.SetPosition(cx-logo.GetWidth()/2,cy-logo.GetHeight()/2-30,1);
+title = Image.Text("SadiqueOS",1,1,1,1,"Sans 26");
+word = Sprite(title);
+word.SetPosition(cx-title.GetWidth()/2,cy+65,2);
+glow = Image("ray.png");
+for (i=0; i<28; i++) {
+    beam[i] = Sprite(glow);
+    beam[i].SetPosition(cx-112+i*8,cy+149,2);
+}
+phase = 0;
+fun pulse() {
+    global.phase = global.phase + 0.09;
+    for (j=0; j<28; j++) {
+        v = Math.Sin(global.phase-j*0.24);
+        beam[j].SetOpacity(0.55+0.44*v);
+        beam[j].SetY(cy+149+v*6);
+    }
+}
+Plymouth.SetRefreshFunction(pulse);

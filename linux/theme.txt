@@ -1,0 +1,40 @@
+desktop-image: "wall.jpg"
+desktop-color: "#070D28"
+title-text: ""
+terminal-font: "Unifont Regular 16"
++ image {
+  left = 45%
+  top = 10%
+  width = 10%
+  height = 18%
+  file = "mark.png"
+}
++ label {
+  top = 30%
+  left = 0%
+  width = 100%
+  align = "center"
+  color = "#FFFFFF"
+  text = "SadiqueOS"
+}
++ boot_menu {
+  left = 28%
+  top = 39%
+  width = 44%
+  height = 36%
+  item_color = "#EAF4FF"
+  selected_item_color = "#33E6FF"
+  item_height = 38
+  item_spacing = 4
+  item_padding = 6
+  item_icon_space = 0
+}
++ label {
+  id = "__timeout__"
+  left = 0%
+  top = 82%
+  width = 100%
+  align = "center"
+  color = "#BADEFF"
+  text = "Starting in %d seconds"
+}
