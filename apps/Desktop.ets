@@ -75,7 +75,6 @@ struct SadiqueDesktop {
   }
   // DESKTOP_COMPONENTS
   onBackPress():boolean {
-    if(this.welcoming)return true
     if(this.hiddenPane){this.restorePane();return true}
     if(this.message){this.message='';return true}
     if(this.reading){this.reading=false;this.pdfData='';return true}
@@ -90,9 +89,6 @@ struct SadiqueDesktop {
   }
   build() {
     Stack({alignContent:Alignment.Bottom}) {
-      if(this.welcoming) {
-        this.welcome()
-      } else {
         Image($r('app.media.sky')).width('100%').height('100%').objectFit(ImageFit.Cover).opacity(this.dark?0.42:1)
         this.weatherPanel()
         if (this.explorer) { this.filesWindow() }
@@ -158,7 +154,6 @@ struct SadiqueDesktop {
           Text(this.message+'   ×').fontColor(ink).padding(16).backgroundColor('#FF233771')
             .borderRadius(15).margin({bottom:108}).onClick(()=>{this.message=''})
         }
-      }
     }.width('100%').height('100%').backgroundColor('#091231')
   }
 }

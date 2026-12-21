@@ -19,13 +19,23 @@ WINDOWS
 }
 
 attempts=0
-while sleep 1; do
+# During the first unlock sample the transition quickly. Never ask the shell
+# to start an ability while a visible Keyguard still owns the screen.
+startup=160
+while :; do
     if ! home_focused; then
+        if [ "$startup" -gt 0 ]; then
+            startup=$((startup-1))
+            sleep 0.1
+        else
+            sleep 1
+        fi
         attempts=0
         continue
     fi
     # Leave the recovery launcher accessible if the bundle cannot start.
-    [ "$attempts" -lt 2 ] || continue
+    startup=0
+    [ "$attempts" -lt 2 ] || { sleep 2; continue; }
     attempts=$((attempts+1))
     aa start -a EntryAbility -b org.sadique.desktop
     sleep 2
