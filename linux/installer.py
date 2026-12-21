@@ -120,7 +120,12 @@ def refresh():
             title='Windows dual boot' if p['dual'] else 'Linux partition' if p['root'] else 'Blank disk setup'
             select.append_text(f"{title}    {target(p)}    {part['size']/2**30:.1f} GiB   {d.get('model') or ''}   EFI {p['efi']}")
         choose()
-        status.set_text('Select a target or open the partition editor.' if live else 'Boot the live USB to install.')
+        if not live:status.set_text('Boot the live USB to install.')
+        elif devices:status.set_text('Select a target or open the partition editor.')
+        else:
+            layout=subprocess.run(['lsblk','-nlo','NAME,FSTYPE,MOUNTPOINTS'],capture_output=True,text=True).stdout
+            summary='   '.join(' '.join(l.split()) for l in layout.splitlines() if l.startswith(('sd','nvme','vd')))
+            status.set_text('No eligible target. Check partition types and mounted volumes. '+summary[:165])
     except (OSError,ValueError,subprocess.SubprocessError,KeyError):
         status.set_text('Unable to verify disks. Installation disabled.')
         devices=[]

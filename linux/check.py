@@ -11,6 +11,20 @@ class Safety(unittest.TestCase):
                       dict(children=[dict(type='part',mountpoints=['/'])]),
                       dict(children=[dict(type='part',mountpoints=[None],fstype='crypto_LUKS')])]:
             self.assertFalse(eligible(dict(disk,**props)))
+    def test_real_scan_requires_partition_tree(self):
+        import json
+        from unittest.mock import patch
+        from disks import available,EFI,LINUX,MS
+        def node(number,kind,fs):
+            return dict(type='part',path='/dev/vda'+str(number),parttype=kind,fstype=fs,
+                        ro=False,size=18*1024**3,mountpoints=[None])
+        layout=dict(disk,pttype='gpt',children=[node(1,EFI,'vfat'),node(2,MS,'ntfs'),node(3,LINUX,'ext4')])
+        def scan(args):
+            self.assertIn('--tree',args)
+            self.assertIn('NAME',args[-1].split(','))
+            return json.dumps({'blockdevices':[layout]})
+        with patch('disks.subprocess.check_output',side_effect=scan),patch('os.path.isdir',return_value=True):
+            self.assertTrue(available()[0]['dual'])
     def test_dual_boot(self):
         from disks import plans,EFI,LINUX,SWAP,MS,swaps
         def part(num,kind,fs):

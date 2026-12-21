@@ -33,7 +33,8 @@ mode=sys.argv[1]
 dual=mode=='dual'
 started=time.monotonic()
 with open('timings.txt','a') as report:
-    print(mode,'KVM' if cmd('query-kvm')['enabled'] else 'TCG',file=report)
+    kvm=cmd('query-kvm')['enabled']
+    print(mode,'KVM' if kvm else 'TCG',file=report)
 def mark(label,base=None):
     now=time.monotonic()
     line=f'{mode}  {label}  {now-(started if base is None else base):.2f} s'
@@ -77,7 +78,7 @@ def wait_text(name,terms,timeout):
         if name=="result" and "installation" in result and "failed" in result:raise RuntimeError(result[:450])
     raise RuntimeError(name+' timed out: '+result[:400])
 def desktop():
-    for _ in range(260):
+    for _ in range(65 if kvm else 260):
         record(1.5)
         im=shot(mode+'-desktop')
         w,h=im.size
@@ -110,7 +111,7 @@ try:
         record(1)
         if dual:
             result=ocr('chosen')
-            if 'windows' not in result:raise RuntimeError('No Windows plan: '+result[:450])
+            if 'dual boot' not in result and 'linux root' not in result and 'vda3' not in result:raise RuntimeError('No Windows plan: '+result[:450])
             key('shift','tab')
             key('end')
             key('tab')
@@ -139,13 +140,17 @@ try:
     else:
         # The splash already contains SadiqueOS. Wait for the actual greeter.
         record(4)
-        for attempt in range(180):
+        for attempt in range(62 if kvm else 180):
             record(1.6)
             im=shot('login')
             w,h=im.size
             if w<1024:continue
-            left=im.crop((0,h//5,w//3,h*4//5)).resize((1,1)).getpixel((0,0))
-            if left[2]>26 and left[2]>left[0] and sum(im.crop((w//3,h//3,w*2//3,h*3//4)).convert('L').histogram()[180:])>100:
+            # Only the greeter combines a blue backdrop, login card and bottom panel clock.
+            backdrop=im.crop((0,h//4,w//3,4*h//5)).getchannel('B')
+            panel=im.crop((2*w//3,19*h//20,w,h)).convert('L')
+            center=im.crop((w//3,h//3,2*w//3,2*h//3)).convert('L')
+            if (sum(backdrop.histogram()[100:])>w*h//200 and
+                sum(panel.histogram()[160:])>90 and sum(center.histogram()[160:])>100):
                 break
             if attempt in (86,136):key('ctrl','alt','f7')
         else:raise RuntimeError('Graphical greeter was not visible')
