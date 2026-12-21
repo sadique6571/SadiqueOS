@@ -17,7 +17,7 @@ jobs:
       - name: Get image tools
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends imagemagick squashfs-tools grub-pc-bin grub-efi-amd64-bin xorriso mtools
+          sudo apt-get install -y --no-install-recommends imagemagick librsvg2-bin squashfs-tools grub-pc-bin grub-efi-amd64-bin xorriso mtools qemu-system-x86 seabios
       - name: Assemble base
         run: bash linux/stage.sh
       - name: Install lightweight session and test Notepad inside target
@@ -34,4 +34,16 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+
+
+      - name: Boot ISO in QEMU
+        run: bash linux/smoke.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: SadiqueOS-preview
+          path: |
+            work/*.png
+            work/boot.log
+          retention-days: 7
 
