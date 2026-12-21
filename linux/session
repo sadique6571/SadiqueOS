@@ -1,0 +1,6 @@
+#!/bin/sh
+export XDG_CURRENT_DESKTOP=SadiqueOS
+export GTK_THEME=Adwaita:dark
+feh --bg-fill /usr/local/share/sadique/wall.jpg
+openbox &
+exec /usr/local/bin/sadique-shell

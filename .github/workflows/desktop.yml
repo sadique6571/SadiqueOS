@@ -14,18 +14,24 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - name: Get image tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends imagemagick squashfs-tools grub-pc-bin grub-efi-amd64-bin xorriso mtools
       - name: Assemble base
         run: bash linux/stage.sh
       - name: Install lightweight session and test Notepad inside target
         run: sudo bash linux/ci.sh
       - uses: actions/upload-artifact@v4
         with:
-          name: SadiqueOS-desktop-rootfs-amd64
+          name: SadiqueOS-live-amd64
           path: |
-            work/SadiqueOS.tar.gz
+            work/SadiqueOS.iso
             work/SHA256SUMS
             work/packages.txt
             work/notepad.png
           compression-level: 0
           if-no-files-found: error
           retention-days: 7
+
+

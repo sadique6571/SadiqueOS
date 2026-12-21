@@ -7,16 +7,22 @@ gi.require_version("Gtk", "3.0")
 from gi.repository import Gtk, Gdk, Gio
 
 CSS = b"""
-window, headerbar, #tools {background: #101937; color: #eef5ff;}
-headerbar {border-bottom: 1px solid #334575;}
-headerbar label.title, #status {color: #66edff;}
-#tools button, headerbar button {background: #23335e; color: white;
- border: 1px solid #394d7a; border-radius: 8px; box-shadow: none; text-shadow: none;}
-#tools button#save {background: linear-gradient(110deg,#3e49cc,#782fd4);}
-#tools button:hover, headerbar button:hover {background: #5046a3;}
-textview text {background: #f5f7ff; color: #152345; caret-color: #5135bb;}
+window, headerbar, #tools {background: #101431; color: #eef5ff;}
+headerbar {background: linear-gradient(115deg,#182351,#332369,#141c43);
+ border-bottom: 1px solid #46407b; padding: 8px 14px;}
+headerbar label.title, #status {color: #72edff;}
+headerbar label.subtitle {color: #d2d9ff;}
+button {background: #232d58; color: #eef2ff; border: 1px solid #39477b;
+ border-radius: 9px; box-shadow: none; text-shadow: none; padding: 6px 13px;}
+headerbar button {background: transparent; border: none; padding: 4px;}
+#tools button#save {background: linear-gradient(110deg,#385ce2,#7933d4); font-weight: bold;}
+button:hover, headerbar button:hover {background: #5046a3;}
+textview, textview text {background: linear-gradient(125deg,#211a4c,#131e43,#102648);
+ color: #e2edff; caret-color: #54f6ff; font: 16px "DejaVu Sans";}
 textview text selection {background: #6346cf; color: white;}
-#status {padding: 7px 16px;}
+#paper {border: 1px solid #3a4880; border-radius: 12px;}
+#status {padding: 12px 20px; font-size: 12px;}
+#brand {color: #85ecff; font-weight: bold; padding: 0 10px;}
 """
 
 class Editor(Gtk.Window):
@@ -28,9 +34,10 @@ class Editor(Gtk.Window):
         self.header = Gtk.HeaderBar(title="Sadique Notepad", show_close_button=True)
         self.header.set_decoration_layout(":minimize,maximize,close")
         self.set_titlebar(self.header)
+        self.header.pack_start(Gtk.Image.new_from_file("/usr/local/share/sadique/note-icon.png"))
         area = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
         self.add(area)
-        tools = Gtk.Box(spacing=8, border_width=10, name="tools")
+        tools = Gtk.Box(spacing=9, border_width=14, name="tools")
         area.pack_start(tools, False, False, 0)
         group = Gtk.AccelGroup()
         self.add_accel_group(group)
@@ -38,15 +45,21 @@ class Editor(Gtk.Window):
             ("New", "n", self.new), ("Open", "o", self.open),
             ("Save", "s", self.save), ("Save As", "<Shift>s", lambda: self.save(True))):
             button = Gtk.Button(label=label)
+            icon = {"New":"document-new", "Open":"document-open", "Save":"document-save", "Save As":"document-save-as"}[label]
+            button.set_image(Gtk.Image.new_from_icon_name(icon+"-symbolic", Gtk.IconSize.BUTTON))
+            button.set_always_show_image(True)
             if label == "Save":
                 button.set_name("save")
             button.connect("clicked", lambda _, f=action: f())
             key, mods = Gtk.accelerator_parse("<Control>" + shortcut)
             button.add_accelerator("clicked", group, key, mods, Gtk.AccelFlags.VISIBLE)
             tools.add(button)
+        focus = Gtk.ToggleButton(label="Focus")
+        focus.connect("toggled", lambda b: self.set_focus_mode(b.get_active()))
+        tools.pack_end(focus, False, False, 0)
         self.view = Gtk.TextView(wrap_mode=Gtk.WrapMode.WORD_CHAR, left_margin=22,
             right_margin=22, top_margin=20, bottom_margin=20, pixels_below_lines=3)
-        scroller = Gtk.ScrolledWindow()
+        scroller = Gtk.ScrolledWindow(name="paper", margin_start=14, margin_end=14)
         scroller.add(self.view)
         area.pack_start(scroller, True, True, 0)
         self.status = Gtk.Label(name="status", xalign=0)
@@ -58,11 +71,18 @@ class Editor(Gtk.Window):
         self.refresh()
         self.view.grab_focus()
 
+    def set_focus_mode(self, active):
+        margin = max(22, (self.get_allocated_width()-600)//2) if active else 22
+        self.view.set_left_margin(margin)
+        self.view.set_right_margin(margin)
+        self.status.set_visible(not active)
+        self.view.grab_focus()
+
     def refresh(self, *_):
         name = self.path.name if self.path else "Untitled"
         self.header.set_subtitle(("●  " if self.buf.get_modified() else "") + name)
         pos = self.buf.get_iter_at_mark(self.buf.get_insert())
-        self.status.set_text(f"Ln {pos.get_line()+1}    Col {pos.get_line_offset()+1}      ·      UTF-8")
+        self.status.set_text(f"SadiqueOS       ·       Ln {pos.get_line()+1}    Col {pos.get_line_offset()+1}      ·      UTF-8")
 
     def confirm(self):
         if not self.buf.get_modified():
@@ -146,3 +166,5 @@ if __name__ == "__main__":
     if len(sys.argv) > 1:
         editor.open(Path(sys.argv[1]))
     Gtk.main()
+
+
