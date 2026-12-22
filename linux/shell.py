@@ -91,7 +91,7 @@ dock=Gtk.Window(name="dock",decorated=False,resizable=False)
 dock.set_type_hint(Gdk.WindowTypeHint.DOCK)
 dock.set_keep_above(True)
 dock.stick()
-row=Gtk.Box(spacing=px(15),border_width=px(6))
+row=Gtk.Box(spacing=px(14),border_width=px(6))
 dock.add(row)
 def launch(*args):
     subprocess.Popen(args)
@@ -157,7 +157,7 @@ def menu():
     w.set_skip_taskbar_hint(True)
     dismiss_when_unfocused(w)
     w.connect('key-press-event',lambda _,e:w.destroy() if e.keyval==Gdk.KEY_Escape else False)
-    body=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=px(10),border_width=px(18))
+    body=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=px(14),border_width=px(18))
     w.add(body)
     head=Gtk.Box(spacing=px(15))
     body.add(head)
@@ -173,7 +173,7 @@ def menu():
         ('drive','Tasks',lambda:launch('sadique-center','Tasks')),
         ('drive','Install',lambda:launch('sadique-installer')),
         ('page','Notepad',lambda:launch('sadique-notepad')),('switches','Controls',lambda:control(None)),('drive','Terminal',lambda:launch('xterm')),('folder','Documents',lambda:launch('sadique-files',str(Path.home()/'Documents')))]
-    filters=Gtk.Box(spacing=10,homogeneous=True)
+    filters=Gtk.Box(spacing=px(20),homogeneous=True)
     body.add(filters)
     pinned=Gtk.Button(label='Pinned',name='selected')
     all_apps=Gtk.Button(label='All apps',name='filter')
@@ -182,7 +182,7 @@ def menu():
         button.set_always_show_image(True)
     filters.add(pinned)
     filters.add(all_apps)
-    grid=Gtk.Grid(column_spacing=px(5),row_spacing=px(12),column_homogeneous=True)
+    grid=Gtk.Grid(column_spacing=px(5),row_spacing=px(18),column_homogeneous=True)
     scroll=Gtk.ScrolledWindow()
     scroll.set_policy(Gtk.PolicyType.NEVER,Gtk.PolicyType.AUTOMATIC)
     scroll.set_min_content_height(px(185))
@@ -556,7 +556,7 @@ glass=Gtk.CssProvider()
 dock.get_style_context().add_provider(glass,700)
 def position(*_):
     width,height=dock.get_size()
-    dock.move(rect.x+(rect.width-width)//2,rect.y+rect.height-height-px(15))
+    dock.move(rect.x+(rect.width-width)//2,rect.y+rect.height-height-px(23))
 ui.round_edges(dock,px(22))
 dock.connect('size-allocate',position)
 def refresh_theme(force=False):

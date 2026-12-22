@@ -166,7 +166,7 @@ if mode=='sheets':
     data['border_cell'](None)
     assert data['border_cell'].__globals__['cells'].cell(*data['selected']).border.left.style=='thin'
     data['border_cell'](None)
-    data['chart'](None)
+    data['chart_button'].clicked()
     data['export']('/tmp/test/Expenses.xlsx')
     exported=load_workbook('/tmp/test/Expenses.xlsx')
     assert len(exported.active._charts)==1
@@ -305,11 +305,13 @@ if mode in ('writer','sheets'):
 if mode=='sheets':
     graph=data['graph_area']
     assert graph.get_mapped()
+    assert data['alignment_buttons']['right'].get_name()=='aligned'
+    assert data['chart_button'].get_mapped()
     split=data['split']
     w,h=split.get_allocated_width(),split.get_allocated_height()
     x,y=graph.translate_coordinates(split,0,0)
-    assert abs(graph.get_allocated_width()/w-.53)<.015 and abs(graph.get_allocated_height()/h-.758)<.015
-    assert abs(x/w-.429)<.015 and abs(y/h-.119)<.015,(x,y,w,h)
+    assert abs(graph.get_allocated_width()/w-.53)<.015 and abs(graph.get_allocated_height()/h-.772)<.015
+    assert abs(x/w-.429)<.015 and abs(y/h-.109)<.015,(x,y,w,h)
     data['toggle_plot'](None)
     assert not graph.get_visible()
     data['toggle_plot'](None)

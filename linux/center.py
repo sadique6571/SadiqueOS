@@ -11,8 +11,8 @@ win = Gtk.Window()
 screen = Gdk.Display.get_default().get_monitor(0).get_geometry()
 win.set_default_size(min(1340,screen.width-80),min(718,screen.height-215))
 def px(n):return round(n*min(1.5,screen.width/1280,screen.height/720))
-ui.place(win,*{'Store':(.79,.739,.402),'Tasks':(.70,.675,.393),'Power':(.511,.575,.48),
-              'Updates':(.68,.755,.39)}.get(mode,(.725,.755,.392)))
+ui.place(win,*{'Store':(.79,.745,.401),'Tasks':(.70,.675,.393),'Power':(.511,.575,.48),
+              'Updates':(.68,.755,.39)}.get(mode,(.725,.786,.402)))
 ui.round_edges(win)
 head = Gtk.HeaderBar(show_close_button=True)
 head.set_decoration_layout(':minimize,maximize,close')
@@ -275,14 +275,16 @@ def store():
     #market #tag {font-size:.82em;}
     #market #save, #creative #save {border-radius:24px;padding:5px 18px;background:linear-gradient(155deg,#0752ae,#01a9ca,#0a5dd1);}
     #market #save:disabled {background:#24375a;}
-    #creative {border:1px solid #714cce;padding:22px 34px;background-position:center 20%;}
+    #creative {border:1px solid #714cce;padding:22px 46px;background-position:center 20%;}
     #creative #hero {font-size:2.5em;font-weight:bold;}
     #market #caption {font-size:1.32em;font-weight:bold;}
     #market {border-color:#325994;box-shadow:inset 0 1px 10px rgba(76,143,232,.24);}
     #market #save {border-radius:23px;box-shadow:inset 0 1px 9px #09c5ef;}
-    #creative #hero {font-size:2.74em;}
-    #creative {background-position:center 43%;}
-    #side button {font-size:1.1em;}
+    #creative #hero {font-size:2.85em;font-weight:500;}
+    #creative {background-position:center 56%;border-radius:24px;}
+    #side button {font-size:1.13em;}
+    headerbar entry {border-radius:24px; padding:9px 18px;}
+    #market #tag {font-size:.87em;}
     '''+(b'''
     #market {padding:6px;}
     #market #caption {font-size:1.12em;}
@@ -294,14 +296,14 @@ def store():
     if mode=='Store':
         head.set_custom_title(search)
         head.set_size_request(-1,px(57))
-        search.set_size_request(px(452),-1)
+        search.set_size_request(px(480),-1)
     else:page.add(search)
     hero=box()
     hero.set_name('creative')
-    hero.set_size_request(-1,px(194 if compact else 225))
+    hero.set_size_request(-1,px(193 if compact else 218))
     hero.set_spacing(px(7 if compact else 11))
     hero_title=label('Creative tools','hero')
-    hero_title.set_margin_top(px(7 if compact else 14))
+    hero_title.set_margin_top(px(7 if compact else 22))
     hero.add(hero_title)
     hero.add(label('Design, create and bring your\nideas to life with powerful apps.'))
     explore=button('Explore',lambda:(categories.set_active(1),filter_apps('Categories')),'save')
@@ -342,8 +344,9 @@ def store():
     if mode=='Store':
         nav=box()
         nav.set_name('side')
-        nav.set_size_request(px(190),-1)
+        nav.set_size_request(px(199),-1)
         nav.set_spacing(px(6))
+        nav.set_margin_top(px(13))
         for title,art in [('Discover','starred'),('Categories','view-grid'),('Installed','folder-download'),('Updates','view-refresh')]:
             btn=button(title,lambda t=title:launch('sadique-center','Updates') if t=='Updates' else filter_apps(t))
             btn.set_always_show_image(True)
@@ -358,8 +361,8 @@ def store():
         panel=box()
         panel.set_name('market')
         panel.set_spacing(px(4 if compact else 5))
-        panel.set_size_request(-1,px(176 if compact else 188))
-        panel.add(ui.icon(icon,px(74 if compact else 83)))
+        panel.set_size_request(-1,px(176 if compact else 186))
+        panel.add(ui.icon(icon,px(74 if compact else 81)))
         panel.add(Gtk.Label(label=title,name='caption'))
         panel.add(Gtk.Label(label=description,name='tag',ellipsize=3))
         def install(p=pkg):

@@ -114,6 +114,7 @@ def apply():
     #mini {font-size:.85em;}
     #side button#selected {padding:8px;}
     #side button {font-size:1.03em;}
+    entry placeholder {color:#bac9e8;}
     #brandline {font-size:1.5em;}
     #hero {font-weight:500;font-size:1.94em;}
     #rail {padding:9px 12px;color:#bcd2f1;}
@@ -155,6 +156,7 @@ def apply():
         css += '''
         window, headerbar, #side {background:linear-gradient(125deg,#e9f3ff,#d7e3ff);color:#142651;}
         button, entry, #card, #bar, #drive {background:#f5faff;color:#142651;border-color:#afc2ea;}
+        entry placeholder {color:#445574;}
         #heading, #muted, #rail, #tag, #hero, headerbar .title {color:#213a6c;}
         button:hover, #side button:hover {background:#c3e3ff;}
         #panel, #launcher, #creative, #desktop, #market, #suite headerbar, #suite #ribbon, #suite #formula {color:white;}

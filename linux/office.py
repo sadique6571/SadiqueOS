@@ -44,6 +44,14 @@ css.load_from_data(b"""
 #suite #formula entry {padding:3px 12px;}
 #suite #ribbon combobox button {padding:3px 6px;}
 #suite #ribbon separator {margin:2px 3px;}
+#suite #ribbon #aligned {background:#254475;border-color:#4f759d;border-radius:7px;}
+#suite #formula button {font-size:1.08em;}
+#suite #ribbon #clipboard button {font-size:.86em;}
+#suite #ribbon #style, #suite #ribbon #styleactive {font-size:.9em;}
+#suite #tabs button {font-size:1.08em;}
+#suite headerbar #filename {font-size:1.09em;}
+#suite #ribbon #sheettools button {font-size:1.08em;}
+#suite #ribbon #sheettools combobox button {font-size:1em;}
 """)
 Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(),css,675)
 win=Gtk.Window(title='Sadique '+kind)
@@ -61,8 +69,9 @@ ui.title(header,'Sheets' if sheet else 'SadiqueOS Writer')
 header.pack_start(Gtk.Separator(orientation=Gtk.Orientation.VERTICAL))
 header.pack_start(ui.icon('dock_'+kind.lower(),px(24)))
 filename=Gtk.Label(xalign=0,ellipsize=Pango.EllipsizeMode.MIDDLE,max_width_chars=38)
+filename.set_name('filename')
 header.pack_start(filename)
-area=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=px(5),border_width=px(9 if sheet else 7))
+area=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=px(8 if sheet else 5),border_width=px(10 if sheet else 7))
 win.add(area)
 tabbar=Gtk.Box(name='tabs',spacing=px(3))
 area.add(tabbar)
@@ -74,7 +83,7 @@ def activate_tab(name):
     ribbon.set_visible_child_name(name)
     for k,b in selectors.items():b.set_name('selected' if name==k else 'tab')
 for name in (['File','Home','Insert','Formulas','Data','View'] if sheet else ['File','Home','Insert','Layout','Review','View']):
-    group=Gtk.Box(spacing=px(14 if sheet else 10),valign=Gtk.Align.CENTER)
+    group=Gtk.Box(spacing=px((18 if bounds.width>=1700 else 12) if sheet else 12),valign=Gtk.Align.CENTER)
     groups[name]=group
     ribbon.add_named(group,name)
     selector=Gtk.Button(label=name)
@@ -85,9 +94,9 @@ for name in (['File','Home','Insert','Formulas','Data','View'] if sheet else ['F
         selector.set_tooltip_text('File')
         header.pack_end(selector)
     else:tabbar.add(selector)
-header.set_size_request(-1,px(49 if sheet else 39))
-tabbar.set_size_request(-1,px(33 if sheet else 28))
-ribbon.set_size_request(-1,px(51 if sheet else 80))
+header.set_size_request(-1,px(47 if sheet else 38))
+tabbar.set_size_request(-1,px(32 if sheet else 28))
+ribbon.set_size_request(-1,px(50 if sheet else 80))
 tools=groups['File']
 home=groups['Home']
 scroll=Gtk.ScrolledWindow()
@@ -361,6 +370,9 @@ if not sheet:
         start=buf.get_iter_at_mark(buf.get_insert())
         start.set_line_offset(0)
         active=next((key for key,t in styles.items() if start.has_tag(t)),'Normal')
+        if 'writer_align' in globals():
+            direction=next((i for i,t in justification.items() if start.has_tag(t)),1 if active in ('Title','Subtitle') else 0)
+            for index,tool in enumerate(writer_align):tool.set_name('aligned' if index==direction else 'align')
         for key,widget in style_buttons.items():
             widget.set_name('styleactive' if key==active else 'style')
     buf.connect('notify::cursor-position',show_style)
@@ -395,6 +407,7 @@ if not sheet:
         if 0<=i<len(sizes):combo.set_active(i)
     for glyph,d in [('A⁺',1),('A⁻',-1)]:
         button(glyph,lambda _,v=d:step_size(v),formats).set_tooltip_text('Change font size')
+    writer_align=[]
     def align(_,code):
         a=buf.get_iter_at_mark(buf.get_insert())
         a.set_line_offset(0)
@@ -402,6 +415,7 @@ if not sheet:
         end.forward_to_line_end()
         for tag in justification.values():buf.remove_tag(tag,a,end)
         buf.apply_tag(justification[code],a,end)
+        for index,widget in enumerate(writer_align):widget.set_name('aligned' if index==code else 'align')
         changed()
     justification={}
     for i,code in enumerate(['left','center','right','fill']):
@@ -409,6 +423,7 @@ if not sheet:
         tool=Gtk.Button(tooltip_text=code.title())
         tool.add(ui.symbol('format-justify-'+code,20))
         tool.connect('clicked',align,i)
+        writer_align.append(tool)
         alignbar.add(tool)
     count=Gtk.Label(name='tag')
     foot.pack_start(count,False,False,0)
@@ -505,9 +520,9 @@ else:
     field=Gtk.Entry(placeholder_text='Enter a value or =SUM(A1:A5)')
     address=Gtk.Entry(text='A1',width_chars=5,max_length=4)
     grid.set_fixed_height_mode(False)
-    formula=Gtk.Box(spacing=px(9),name='formula')
+    formula=Gtk.Box(spacing=px(14),name='formula')
     address.set_name('cell')
-    address.set_size_request(px(95),-1)
+    address.set_size_request(px(102),-1)
     formula.set_size_request(-1,px(29))
     formula.add(address)
     button('×',lambda _:cursor(grid),formula)
@@ -517,6 +532,7 @@ else:
     area.add(formula)
     area.reorder_child(formula,2)
     filename.set_text('Untitled workbook   ·   XLSX')
+    home.set_name('sheettools')
     formatbar=home
     clipboard=Gtk.Clipboard.get(Gdk.SELECTION_CLIPBOARD)
     def paste_cell(*_):
@@ -577,16 +593,23 @@ else:
     for glyph,fill in [('A',False),('▰',True)]:
         button(glyph,lambda b,flag=fill:toggle_color(b,flag),home).set_name('highlight' if fill else 'ink')
     divider(home)
+    alignment_buttons={}
+    def indicate_alignment(cell):
+        side=cell.alignment.horizontal or ('right' if cell.value is not None and cell.data_type in ('n','f') else 'left')
+        for direction,btn in alignment_buttons.items():
+            btn.set_name('aligned' if side==direction else 'align')
     def align_cell(_,code):
         from copy import copy
         cell=cells.cell(*selected)
         a=copy(cell.alignment)
         a.horizontal=code
         cell.alignment=a
+        indicate_alignment(cell)
         grid.queue_draw()
         changed()
     for side in ['left','center','right']:
-        button('',lambda _,k=side:align_cell(_,k),home,'format-justify-'+side).set_tooltip_text(side)
+        alignment_buttons[side]=button('',lambda _,k=side:align_cell(_,k),home,'format-justify-'+side)
+        alignment_buttons[side].set_tooltip_text(side)
     divider(home)
     def border_cell(_):
         from openpyxl.styles import Side,Border
@@ -626,9 +649,9 @@ else:
     def fit_chart(_,a):
         # Proportions of the chart within the sheet, independent of display DPI.
         w=max(1,round(a.width*.53))
-        h=max(1,round(a.height*.758))
+        h=max(1,round(a.height*.772))
         graph_area.set_margin_end(round(a.width*.041))
-        graph_area.set_margin_top(round(a.height*.119))
+        graph_area.set_margin_top(round(a.height*.109))
         if graph_area.get_size_request()!=(w,h):graph_area.set_size_request(w,h)
     split.connect('size-allocate',fit_chart)
     area.pack_start(split,True,True,0)
@@ -751,7 +774,21 @@ else:
         status.set_text('Chart added to '+cells.title+'.')
     button('Add chart',chart,groups['Insert'],'view-grid')
     divider(home)
-    button('▂ ▆ ▄',chart,home).set_tooltip_text('Insert column chart')
+    chart_button=Gtk.Button(tooltip_text='Insert column chart')
+    chart_button.get_accessible().set_name('Insert column chart')
+    bars=Gtk.DrawingArea()
+    bars.set_size_request(px(26),px(22))
+    def chart_symbol(widget,context):
+        context.scale(widget.get_allocated_width()/26,widget.get_allocated_height()/22)
+        context.set_line_width(1.35)
+        context.set_source_rgb(.96,.98,1)
+        for i,h in enumerate((12,19,15)):context.rectangle(2+i*7,21-h,6,h)
+        context.stroke()
+        return False
+    bars.connect('draw',chart_symbol)
+    chart_button.add(bars)
+    chart_button.connect('clicked',chart)
+    home.add(chart_button)
     def toggle_plot(_):
         graph_area.set_visible(not graph_area.get_visible())
     button('Show or hide chart',toggle_plot,groups['View'])
@@ -869,7 +906,7 @@ else:
         renderer.connect('edited',lambda _,p,v,j=c:edit(int(p)+1,j,v))
         col=Gtk.TreeViewColumn(get_column_letter(c) if c else '',renderer,text=c)
         col.set_sizing(Gtk.TreeViewColumnSizing.FIXED)
-        col.set_fixed_width(round(bounds.width*(.098 if c==1 else .069 if c<=4 else .058)) if c else px(41))
+        col.set_fixed_width(round(bounds.width*(.097 if c==1 else .069 if c<=4 else .062)) if c else px(41))
         col.set_min_width(px(32))
         col.set_resizable(True)
         col.set_alignment(.5)
@@ -890,7 +927,7 @@ else:
             if not alignment:
                 if header and idx>1:alignment='center'
                 elif idx and cells.cell(n+1,idx).data_type in ('n','f'):alignment='right'
-            cell.set_property('ypad',px(8 if table_header==2 and n==0 else 5 if rows[it][idx] else 2))
+            cell.set_property('ypad',px(9 if table_header==2 and n==0 else 5 if rows[it][idx] else 2))
             cell.set_property('xpad',px(4 if table_header==2 and n==0 else 7))
             cell.set_property('xalign',{'center':.5,'right':1.0}.get(alignment,0.0))
             cell.set_property('family',font.name if font and font.name and font.name!='Calibri' else 'Lato')
@@ -937,6 +974,7 @@ else:
         if column>4 and graph_area.get_visible():graph_area.hide()
         grid.queue_draw()
         cell=cells.cell(*selected)
+        indicate_alignment(cell)
         address.set_text(cell.coordinate)
         field.set_text('' if cell.value is None else str(cell.value))
         status.set_text(cell.coordinate+'    ·    '+cells.title)
