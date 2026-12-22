@@ -36,7 +36,7 @@ win.set_default_size(min(1540,bounds.width-80),min(812,bounds.height-175))
 ui.round_edges(win)
 win.set_name('suite')
 def px(n):return round(n*min(1.5,bounds.width/1280,bounds.height/720))
-ui.place(win,.91,.82 if sheet else .85,.401 if sheet else .414)
+ui.place(win,.91,.765 if sheet else .825,.387 if sheet else .414)
 header=Gtk.HeaderBar(title='Sadique '+kind,show_close_button=True)
 header.set_decoration_layout(':minimize,maximize,close')
 win.set_titlebar(header)
@@ -65,6 +65,9 @@ for name in (['File','Home','Insert','Formulas','Data','View'] if sheet else ['F
     selector.connect('clicked',lambda _,n=name:activate_tab(n))
     selectors[name]=selector
     tabbar.add(selector)
+header.set_size_request(-1,px(54 if sheet else 43))
+tabbar.set_size_request(-1,px(37 if sheet else 30))
+ribbon.set_size_request(-1,px(50 if sheet else 81))
 tools=groups['File']
 home=groups['Home']
 scroll=Gtk.ScrolledWindow()
@@ -200,7 +203,7 @@ if not sheet:
     def zoom(delta):
         global points
         points=max(12,min(40,points+delta))
-        css_zoom.load_from_data(f'#suite textview text {{font-size:{points}px;}}'.encode())
+        css_zoom.load_from_data(f'#suite textview text {{font-size:{round(points*bounds.height/960)}px;}}'.encode())
         zoom_label.set_text(f'{points*5}%')
         zoom_scale.set_value(points*5)
     css_zoom=Gtk.CssProvider()
@@ -216,6 +219,7 @@ if not sheet:
     button('+',lambda _:zoom(2),foot)
     zoom_label=Gtk.Label(label='100%')
     foot.add(zoom_label)
+    zoom(0)
     button('Actual size',lambda _:zoom(20-points),groups['View'])
     button('Toggle ruler',lambda _:ruler.set_visible(not ruler.get_visible()),groups['View'])
     button('Word count',lambda _:status.set_text(str(len(buf.get_text(*buf.get_bounds(),True).split()))+' words'),groups['Review'])
@@ -225,8 +229,8 @@ if not sheet:
     import math
     images={}
     styles={
-        'Title':buf.create_tag('Title',weight=Pango.Weight.BOLD,scale=2.84,family='Liberation Serif',pixels_below_lines=10,justification=Gtk.Justification.CENTER),
-        'Subtitle':buf.create_tag('Subtitle',style=Pango.Style.ITALIC,scale=1.21,pixels_below_lines=15,justification=Gtk.Justification.CENTER),
+        'Title':buf.create_tag('Title',weight=Pango.Weight.BOLD,scale=3.40,family='Liberation Serif',pixels_below_lines=10,justification=Gtk.Justification.CENTER),
+        'Subtitle':buf.create_tag('Subtitle',style=Pango.Style.ITALIC,family='Liberation Serif',scale=1.29,pixels_below_lines=15,justification=Gtk.Justification.CENTER),
         'Heading 1':buf.create_tag('Heading 1',weight=Pango.Weight.BOLD,scale=1.45)}
     def format_paragraph(name):
         it=buf.get_iter_at_mark(buf.get_insert())
@@ -293,7 +297,7 @@ if not sheet:
     for name in ['Normal','Heading 1','Title','Subtitle']:
         b=button('AaBbCc\n'+name,lambda _,k=name:format_paragraph(k),home)
         b.set_name('style')
-        b.set_size_request(px(76),px(56))
+        b.set_size_request(px(79),px(60))
     for i in range(4):
         tool=Gtk.Button(tooltip_text=['Left','Center','Right','Justify'][i])
         tool.add(ui.symbol('format-justify-'+['left','center','right','fill'][i],px(15)))
@@ -337,8 +341,17 @@ if not sheet:
     count=Gtk.Label(name='tag')
     foot.pack_start(count,False,False,0)
     foot.reorder_child(count,0)
+    stats_pending=False
+    def update_stats():
+        global stats_pending
+        count.set_text(str(len(buf.get_text(*buf.get_bounds(),True).split()))+' words')
+        stats_pending=False
+        return False
     def text_stats(*_):
-        count.set_text(f'{buf.get_char_count():,} characters')
+        global stats_pending
+        if not stats_pending:
+            stats_pending=True
+            GLib.idle_add(update_stats)
     buf.connect('changed',text_stats)
     text_stats()
     def export(path):
@@ -405,6 +418,7 @@ else:
     formula=Gtk.Box(spacing=px(6),name='formula')
     address.set_name('cell')
     address.set_size_request(px(86),-1)
+    formula.set_size_request(-1,px(34))
     formula.add(address)
     button('×',lambda _:cursor(grid),formula)
     button('✓',lambda _:field.emit('activate'),formula)
@@ -480,7 +494,7 @@ else:
     button('Percent',lambda b:number(b,'0%'),groups['Data'])
     graph_area=Gtk.DrawingArea()
     graph_area.set_no_show_all(True)
-    graph_area.set_size_request(round(bounds.width*.47),px(285))
+    graph_area.set_size_request(round(bounds.width*.47),px(265))
     graph_area.set_valign(Gtk.Align.CENTER)
     graph_area.set_margin_end(px(20))
     split=Gtk.Box(spacing=5)
@@ -490,6 +504,10 @@ else:
     split.add(graph_area)
     area.pack_start(split,True,True,0)
     area.reorder_child(foot,-1)
+    def heading_row():
+        # A title above a table occupies A1 alone, followed by text headings.
+        return 2 if (isinstance(cells['A1'].value,str) and cells['B1'].value is None and
+                     isinstance(cells['A2'].value,str) and isinstance(cells['B2'].value,str)) else 1
     def extent():
         populated=[cell for row in cells.iter_rows(min_row=1,max_row=100,max_col=16) for cell in row if cell.value is not None]
         return max((c.row for c in populated),default=0),max((c.column for c in populated),default=0)
@@ -498,6 +516,10 @@ else:
         height=widget.get_allocated_height()
         context.set_source_rgb(1,1,1)
         context.paint()
+        context.set_source_rgb(.81,.84,.92)
+        context.set_line_width(1.5)
+        context.rectangle(1,1,width-2,height-2)
+        context.stroke()
         last,cols=extent()
         if last<2 or cols<2:return
         context.select_font_face('Lato')
@@ -511,7 +533,9 @@ else:
                 num=float(display(cells.cell(r,c).value))
                 return num if math.isfinite(num) else 0
             except (ValueError,TypeError):return 0
-        rows=list(range(2,last+1))
+        first=heading_row()
+        rows=list(range(first+1,last+1))
+        if not rows:return
         values=[[calc(r,c) for c in range(2,cols+1)] for r in rows]
         low=min(0,min(min(row) for row in values))
         high=max(0,max(max(row) for row in values))
@@ -519,7 +543,7 @@ else:
             quantum=10**math.floor(math.log10(high))/2
             high=math.ceil(high/quantum)*quantum
         span=high-low or 1
-        caption(width/2,36,cells.title+' by '+str(cells.cell(1,1).value or 'category'),21)
+        caption(width/2,36,cells.title+' by '+str(cells.cell(first,1).value or 'category'),21)
         start=76
         bottom=height-75
         step=(width-start-15)/len(rows)
@@ -540,31 +564,33 @@ else:
                 context.rectangle(start+step*(i+.15)+j*bar,y(value),bar*.94,y(0)-y(value))
                 context.fill()
             if step>=32 or i%max(1,round(60/step))==0:
-                caption(start+step*(i+.5),bottom+24,str(cells.cell(i+2,1).value or i+1)[:11])
+                caption(start+step*(i+.5),bottom+24,str(cells.cell(i+first+1,1).value or i+1)[:11])
         for j in range(min(cols-1,6)):
             left=(width-80*min(cols-1,6))/2+j*80
             context.set_source_rgb(*colors[j%len(colors)])
             context.rectangle(left,height-31,12,12)
             context.fill()
-            caption(left+41,height-20,str(cells.cell(1,j+2).value or '')[:7],12)
+            caption(left+41,height-20,str(cells.cell(first,j+2).value or '')[:7],12)
     graph_area.connect('draw',draw)
     def chart(_):
         from openpyxl.chart import BarChart, Reference
         last,cols=extent()
-        if last<2 or cols<2:
+        first=heading_row()
+        if last<=first or cols<2:
             dialog('Use column A for labels and row 1 for headings.')
             return
         graph=BarChart()
         graph.type='col'
-        graph.title=cells.title+' by '+str(cells.cell(1,1).value or 'category')
-        graph.add_data(Reference(cells,min_col=2,max_col=cols,min_row=1,max_row=last),titles_from_data=True)
-        graph.set_categories(Reference(cells,min_col=1,min_row=2,max_row=last))
+        graph.title=cells.title+' by '+str(cells.cell(first,1).value or 'category')
+        graph.add_data(Reference(cells,min_col=2,max_col=cols,min_row=first,max_row=last),titles_from_data=True)
+        graph.set_categories(Reference(cells,min_col=1,min_row=first+1,max_row=last))
         cells.add_chart(graph,get_column_letter(cols+2)+'2')
         changed()
         graph_area.show()
         graph_area.queue_draw()
         status.set_text('Chart added to '+cells.title+'.')
     button('Add chart',chart,groups['Insert'],'view-grid')
+    home.pack_start(Gtk.Box(),True,True,0)
     button('Chart',chart,home,'view-grid')
     button('Plot',lambda _:graph_area.set_visible(not graph_area.get_visible()),groups['View'])
     selected=[1,1]
@@ -599,6 +625,7 @@ else:
         for name in book.sheetnames[:3]:
             b=button(name,lambda _,n=name:tabs.set_active_id(n),sheet_buttons)
             b.set_name('selected' if name==cells.title else 'tab')
+        sheet_buttons.show_all()
         tabs.remove_all()
         for title in book.sheetnames:tabs.append(title,title)
         tabs.set_active_id(cells.title)
@@ -644,7 +671,10 @@ else:
         try:value=float(text)
         except (ValueError,TypeError):return text
         return {'#,##0':f'{value:,.0f}','0.00':f'{value:.2f}','0%':f'{value:.0%}'}.get(cell.number_format,text)
+    table_header=1
     def refresh():
+        global table_header
+        table_header=heading_row()
         formulas.clear()
         for r in range(1,101):
             formulas.update((r,c) for c in range(1,17) if cells.cell(r,c).data_type=='f')
@@ -652,10 +682,12 @@ else:
             if len(model)<r:model.append(row)
             else:model[r-1]=row
     def edit(r,c,v):
+        global table_header
         try:n=float(v)
         except ValueError:n=v or None
         cell=cells.cell(r,c)
         cell.value=n
+        if r<=2 and c<=2:table_header=heading_row()
         formulas.discard((r,c))
         if cell.data_type=='f':formulas.add((r,c))
         for row,col in formulas | {(r,c)}:
@@ -672,9 +704,10 @@ else:
         col.set_alignment(.5)
         def paint(column,cell,rows,it,idx):
             n=rows.get_path(it).get_indices()[0]
-            header=n==0 and bool(rows[it][idx]) and idx!=0
-            cell.set_property('cell-background','#24217b' if header else '#eaeaf9' if n%2==0 or not idx else 'white')
-            cell.set_property('foreground','white' if header else '#172149')
+            header=n+1==table_header and bool(rows[it][idx]) and idx!=0
+            focus=idx and selected==[n+1,idx]
+            cell.set_property('cell-background','#c5f2ff' if focus else '#24217b' if header else '#eaeaf9' if (n%2==0 and rows[it][idx]) or not idx else 'white')
+            cell.set_property('foreground','white' if header and not focus else '#172149')
             font=cells.cell(n+1,idx).font if idx else None
             alignment=cells.cell(n+1,idx).alignment.horizontal if idx else 'center'
             cell.set_property('xalign',{'center':.5,'right':1.0}.get(alignment,0.0))
@@ -688,6 +721,7 @@ else:
         grid.append_column(col)
     def display_cell(row,column):
         selected[:]=[row,max(1,column)]
+        grid.queue_draw()
         cell=cells.cell(*selected)
         address.set_text(cell.coordinate)
         field.set_text('' if cell.value is None else str(cell.value))
@@ -722,7 +756,9 @@ else:
             pending_cursor=GLib.idle_add(settle_cursor,priority=GLib.PRIORITY_HIGH_IDLE)
     grid.connect('cursor-changed',schedule_cursor)
     field.connect('activate',lambda _:edit(*selected,field.get_text()))
-    def export(path):book.save(path)
+    def export(path):
+        book.active=book.sheetnames.index(cells.title)
+        book.save(path)
     def read(path):
         global book,cells
         book=load_workbook(path)

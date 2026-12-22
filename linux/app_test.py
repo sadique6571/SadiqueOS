@@ -67,10 +67,14 @@ if mode=='shell':
     for name in ui.indigo:
         icon=ui.pix(name,48)
         assert icon.get_height()==48 and icon.get_has_alpha()
-    snapshot(data['dock'],'dock')
     data['file_preview'](data['files_button'])
     snapshot(data['file_preview'].__globals__['preview'],'hover')
     data['hide_preview']()
+    for doc in ('Expenses.xlsx','Hunza Valley.docx'):
+        path=Path('/tmp/test')/doc
+        assert path.is_file()
+        Gtk.RecentManager.get_default().add_item(path.as_uri())
+    snapshot(data['dock'],'dock')
     data['menu']()
     data['win']=data['menu'].__globals__['launcher']
     assert data['win'].get_visible()
@@ -95,7 +99,7 @@ if mode=='writer':
     data['read']('/tmp/test/check.docx')
     assert data['buf'].get_line_count()==2 and data['buf'].get_start_iter().has_tag(data['tags']['bold'])
     text=data['buf']
-    text.set_text('Hunza Valley\nA journey through northern Pakistan\n\nOn an autumn morning, the first sunlight reaches the snowy peaks above Hunza. Along the Karakoram Highway the poplars turn gold and the river runs far below the road.\n\nThe path between the villages follows old water channels through terraced orchards.')
+    text.set_text('Hunza Valley\nA journey through northern Pakistan\n\nHunza Valley, in the Gilgit-Baltistan region of Pakistan, is a breathtaking mountain valley known for its towering peaks, glaciers, and vibrant orchards. Often called a paradise on earth, it offers a rare blend of natural beauty, rich culture, and warm hospitality.\nThe valley is especially famous in autumn, when apricot, apple, and cherry orchards turn brilliant shades of gold, orange, and red against the backdrop of snow-capped mountains, creating a truly unforgettable scene.')
     for i,style in enumerate(['Title','Subtitle']):
         start=text.get_iter_at_line(i)
         end=start.copy()
@@ -135,24 +139,31 @@ if mode=='sheets':
     from openpyxl import Workbook
     demo=Workbook()
     demo.active.title='Expenses'
+    demo.active.append(['Expenses (PKR)'])
+    from openpyxl.styles import Font
+    demo.active['A1'].font=Font(bold=True,size=11)
     for row in [('Category','April','May','June'),('Rent',42000,42000,42000),('Food',18500,20300,19900),('Travel',7200,9500,8900),('Utilities',5400,6100,6400)]:
         demo.active.append(row)
-    for row in demo.active.iter_rows(min_row=2,min_col=2):
+    for row in demo.active.iter_rows(min_row=3,min_col=2):
         for cell in row:cell.number_format='#,##0'
     demo.create_sheet('Summary')
     demo.save('/tmp/test/Expenses.xlsx')
     data['read']('/tmp/test/Expenses.xlsx')
+    assert data['heading_row']()==2
     data['chart'](None)
     data['export']('/tmp/test/Expenses.xlsx')
-    assert len(load_workbook('/tmp/test/Expenses.xlsx').active._charts)==1
+    exported=load_workbook('/tmp/test/Expenses.xlsx')
+    assert len(exported.active._charts)==1
+    series=exported.active._charts[0].series[0]
+    assert series.val.numRef.f.endswith('$B$3:$B$6'),series.val.numRef.f
     data['filename'].set_text('Expenses.xlsx')
-    data['address'].set_text('c2')
+    data['address'].set_text('c3')
     data['address'].emit('activate')
     observed=(data['address'].get_text(),data['field'].get_text(),data['selected'])
-    assert observed==('C2','42000',[2,3]),observed
+    assert observed==('C3','42000',[3,3]),observed
     data['address'].set_text('Z8')
     data['address'].emit('activate')
-    assert data['address'].get_text()=='C2'
+    assert data['address'].get_text()=='C3'
     data['address'].emit('activate')
 if mode=='installer':
     assert not data['start'].get_sensitive()
@@ -270,13 +281,14 @@ if mode=='player':
         subprocess.Popen=real
 snapshot(data['win'],mode)
 if mode=='sheets':
-    data['grid'].set_cursor(Gtk.TreePath.new_from_indices([2]),data['grid'].get_columns()[2],False)
+    data['grid'].set_cursor(Gtk.TreePath.new_from_indices([3]),data['grid'].get_columns()[2],False)
     settle_selection()
     observed=(data['address'].get_text(),data['field'].get_text())
-    assert observed==('B3','18500'),observed
-    data['grid'].set_cursor(Gtk.TreePath.new_from_indices([2]),data['grid'].get_columns()[3],False)
+    assert observed==('B4','18500'),observed
+    data['grid'].set_cursor(Gtk.TreePath.new_from_indices([3]),data['grid'].get_columns()[3],False)
     settle_selection()
-    assert data['address'].get_text()=='C3' and data['field'].get_text()=='20300'
+    assert data['address'].get_text()=='C4' and data['field'].get_text()=='20300'
+    assert all(b.get_mapped() for b in data['sheet_buttons'].get_children())
     data['sheet_buttons'].get_children()[1].clicked()
     assert data['tabs'].get_active_id()=='Summary'
 print(mode,'PASS')

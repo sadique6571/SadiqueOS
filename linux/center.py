@@ -11,7 +11,7 @@ win = Gtk.Window()
 screen = Gdk.Display.get_default().get_monitor(0).get_geometry()
 win.set_default_size(min(1340,screen.width-80),min(718,screen.height-215))
 def px(n):return round(n*min(1.5,screen.width/1280,screen.height/720))
-ui.place(win,*{'Store':(.79,.764,.437),'Tasks':(.70,.69),'Power':(.515,.57,.5)}.get(mode,(.735,.79)))
+ui.place(win,*{'Store':(.79,.734,.392),'Tasks':(.70,.69),'Power':(.515,.57,.5)}.get(mode,(.735,.79)))
 ui.round_edges(win)
 head = Gtk.HeaderBar(show_close_button=True)
 head.set_decoration_layout(':minimize,maximize,close')
@@ -234,19 +234,23 @@ def store():
     #market #tag {font-size:.82em;}
     #market #save, #creative #save {border-radius:24px;padding:5px 18px;background:linear-gradient(155deg,#0752ae,#01a9ca,#0a5dd1);}
     #market #save:disabled {background:#24375a;}
-    #creative {border:1px solid #714cce;padding:26px;}
+    #creative {border:1px solid #714cce;padding:22px 34px;background-position:center 20%;}
     #creative #hero {font-size:2.5em;font-weight:bold;}
-    #market #caption {font-weight:bold;}
+    #market #caption {font-size:1.26em;font-weight:bold;}
     ''')
     Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(),style,675)
-    search=Gtk.SearchEntry(placeholder_text='Search apps, tools and more',width_chars=48)
-    if mode=='Store':head.set_custom_title(search)
+    search=Gtk.SearchEntry(placeholder_text='Search apps, tools and more',width_chars=54)
+    if mode=='Store':
+        head.set_custom_title(search)
+        head.set_size_request(-1,px(57))
     else:page.add(search)
     hero=box()
     hero.set_name('creative')
-    hero.set_size_request(-1,px(232))
+    hero.set_size_request(-1,px(225))
     hero.set_spacing(px(11))
-    hero.add(label('Creative tools','hero'))
+    hero_title=label('Creative tools','hero')
+    hero_title.set_margin_top(px(14))
+    hero.add(hero_title)
     hero.add(label('Design, create and bring your\nideas to life with powerful apps.'))
     explore=button('Explore',lambda:(categories.set_active(1),filter_apps('Categories')),'save')
     explore.set_size_request(px(116),px(37))
@@ -302,7 +306,7 @@ def store():
         panel=box()
         panel.set_name('market')
         panel.set_spacing(px(5))
-        panel.set_size_request(-1,px(184))
+        panel.set_size_request(-1,px(188))
         panel.add(ui.icon(icon,px(83)))
         panel.add(Gtk.Label(label=title,name='caption'))
         panel.add(Gtk.Label(label=description,name='tag',ellipsize=3))
@@ -314,7 +318,7 @@ def store():
         buttons[pkg]=button('Install',install,'save')
         buttons[pkg].set_size_request(px(98),px(31))
         buttons[pkg].set_halign(Gtk.Align.CENTER)
-        panel.add(buttons[pkg])
+        panel.pack_end(buttons[pkg],False,False,px(4))
         panels.append((title+' '+description,pkg,panel))
         grid.attach(panel,i%4,i//4,1,1)
     search.connect('changed',lambda _:filter_apps(active[0]))
@@ -593,7 +597,7 @@ else:
     head.set_title({'Tasks':'Task Manager','Power':'Power','Store':'App Store'}[mode])
     if mode=='Store':
         brand=Gtk.Label(xalign=0)
-        brand.set_markup('<b><big>SadiqueOS</big></b>\n<small>App Store</small>')
+        brand.set_markup('<span size="x-large">SadiqueOS</span>\n<small>App Store</small>')
         head.pack_start(brand)
     else:ui.title(head,'SadiqueOS    │    Task Manager' if mode=='Tasks' else head.get_title())
     {'Tasks':tasks,'Power':power,'Store':store}[mode]()

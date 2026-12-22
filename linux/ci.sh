@@ -101,10 +101,10 @@ export PYTHONPATH=/usr/local/bin
 cd /tmp/test
 python3 -m py_compile /usr/local/bin/sadique-office /usr/local/bin/sadique-player /usr/local/bin/sadique-shell /usr/local/bin/sadique-files
 GDK_BACKEND=x11 GDK_GL=disable xvfb-run -a python3 test_editor.py
-for app in shell writer sheets files installer center viewer player; do
+for app in writer sheets shell files installer center viewer player; do
     GDK_BACKEND=x11 GDK_GL=disable timeout 75 xvfb-run -a -s '-screen 0 1920x1080x24' python3 app_test.py "$app"
 done
-for app in shell writer sheets files installer center viewer player; do
+for app in writer sheets shell files installer center viewer player; do
     GDK_BACKEND=x11 GDK_GL=disable timeout 75 xvfb-run -a -s '-screen 0 1366x768x24' python3 app_test.py "$app" compact
 done
 rm -f /tmp/hunza.jpg /tmp/sample.mp4
