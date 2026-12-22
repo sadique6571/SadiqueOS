@@ -376,9 +376,9 @@ def store():
     for i,(title,description,pkg,icon) in enumerate(catalog):
         panel=box()
         panel.set_name('market')
-        panel.set_spacing(px(4 if compact else 5))
-        panel.set_size_request(-1,px(176 if compact else 186))
-        panel.add(ui.icon(icon,px(74 if compact else 84)))
+        panel.set_spacing(px(3 if compact else 4))
+        panel.set_size_request(-1,px(176 if compact else 189))
+        panel.add(ui.icon(icon,px(66 if compact else 72)))
         panel.add(Gtk.Label(label=title,name='caption'))
         panel.add(Gtk.Label(label=description,name='tag',ellipsize=3))
         def install(p=pkg):

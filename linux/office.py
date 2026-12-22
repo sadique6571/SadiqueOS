@@ -1046,15 +1046,19 @@ else:
             cell.set_property('cell-background','#c5f2ff' if focus else '#24217b' if header else '#eaeaf9' if (n%2==0 and rows[it][idx]) or not idx else 'white')
             cell.set_property('foreground','white' if header and not focus else '#172149')
             font=cells.cell(n+1,idx).font if idx else None
-            # The first heading may extend across empty cells like a spreadsheet title.
-            if idx==1 and n==0 and title_overflow():
-                cell.set_property('foreground-rgba',Gdk.RGBA(red=0,green=0,blue=0,alpha=0))
             if idx:
                 fill=cells.cell(n+1,idx).fill
                 if fill.patternType=='solid' and fill.fgColor.type=='rgb':
                     cell.set_property('cell-background','#'+fill.fgColor.rgb[-6:])
                 if font.color and font.color.type=='rgb':
                     cell.set_property('foreground','#'+font.color.rgb[-6:])
+            # The first heading may extend across empty cells like a spreadsheet title.
+            # Hide the native A1 text after applying its font color; mark_selection()
+            # draws the full title once across A1:B1.
+            if idx==1 and n==0 and title_overflow():
+                cell.set_property('text','' if not cell.get_property('editing') else rows[it][idx])
+            if idx==2 and n==0 and title_overflow():
+                cell.set_property('cell-background','#eaeaf9')
             alignment=cells.cell(n+1,idx).alignment.horizontal if idx else 'center'
             if not alignment:
                 if header and idx>1:alignment='center'

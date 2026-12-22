@@ -18,8 +18,8 @@ style=Gtk.CssProvider()
 style.load_from_data(b'''
 #installClose {padding:4px;min-width:24px;min-height:24px;}
 #side {background:transparent;border:0;border-right:1px solid #304877;border-radius:0;}
-#side #rail, #side #selected {font-size:1.19em;padding:6px 14px;}
-#side #done {font-size:1.19em;color:#35e3ff;padding:6px 14px;}
+#side #rail, #side #selected, #side #done {font-size:1.19em;padding:2px 14px 2px 6px;border-radius:16px;}
+#side #done {color:#35e3ff;}
 #hero {font-size:2.39em;}
 #drive {border-radius:17px;background:linear-gradient(110deg,#162e5e,#101736,#132752);border-color:#3c6498;color:white;}
 #drive:hover {border-color:#26eaff;}
@@ -38,11 +38,43 @@ brand.add(brand_text)
 rail.add(brand)
 rail.add(Gtk.Separator())
 stages=[]
-for name in ['Welcome','Language','Disk','Account','Review','Install']:
-    step=Gtk.Label(xalign=0,margin=4,name='rail')
-    step.set_size_request(-1,px(42))
-    stages.append((step,name))
-    rail.add(step)
+step_names=['Welcome','Language','Disk','Account','Review','Install']
+for index,name in enumerate(step_names):
+    row=Gtk.Box(name='rail',spacing=px(10),margin=4)
+    row.set_size_request(-1,px(42))
+    marker=Gtk.DrawingArea()
+    marker.set_size_request(ref_px(34),-1)
+    marker.state='todo'
+    def draw_step(widget,cr,index=index):
+        width,height=widget.get_allocated_width(),widget.get_allocated_height()
+        cx,cy=width/2,height/2
+        radius=ref_px(16)
+        cr.set_line_width(max(2,ref_px(2)))
+        cr.set_source_rgba(.35,.55,.85,.75)
+        if index:
+            cr.move_to(cx,0);cr.line_to(cx,cy-radius);cr.stroke()
+        if index<len(step_names)-1:
+            cr.move_to(cx,cy+radius);cr.line_to(cx,height);cr.stroke()
+        if widget.state=='done':
+            cr.set_source_rgb(0,.78,.95)
+            cr.arc(cx,cy,radius,0,6.2832);cr.fill()
+            cr.set_source_rgb(1,1,1);cr.set_line_width(max(2,ref_px(3)));cr.set_line_cap(1);cr.set_line_join(1)
+            cr.move_to(cx-ref_px(7),cy);cr.line_to(cx-ref_px(2),cy+ref_px(5));cr.line_to(cx+ref_px(8),cy-ref_px(6));cr.stroke()
+        elif widget.state=='current':
+            cr.set_source_rgb(0,.82,.96)
+            cr.arc(cx,cy,radius,0,6.2832);cr.fill()
+            cr.set_source_rgb(1,1,1)
+            cr.arc(cx,cy,ref_px(6),0,6.2832);cr.fill()
+        else:
+            cr.set_source_rgba(.55,.68,.92,.95)
+            cr.arc(cx,cy,radius,0,6.2832);cr.stroke()
+        return False
+    marker.connect('draw',draw_step)
+    row.add(marker)
+    step=Gtk.Label(label=name,xalign=0,valign=Gtk.Align.CENTER)
+    row.pack_start(step,True,True,0)
+    stages.append((row,marker,name))
+    rail.add(row)
 rail.pack_end(Gtk.Label(label='English (US)\nAsia/Karachi',name='tag',xalign=0,margin=px(12)),False,False,0)
 frame.add(rail)
 body=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,border_width=12,spacing=12)
@@ -152,9 +184,10 @@ cards=[]
 def stage(n):
     global page_index
     page_index=n
-    for i,(label,title) in enumerate(stages,-2):
-        label.set_text(('✓' if i<n else '◉' if i==n else '○')+'    '+title)
-        label.set_name('selected' if i==n else 'done' if i<n else 'rail')
+    for i,(row,marker,title) in enumerate(stages,-2):
+        marker.state='done' if i<n else 'current' if i==n else 'todo'
+        marker.queue_draw()
+        row.set_name('selected' if i==n else 'done' if i<n else 'rail')
     status.set_visible(n>=0)
     if n<0:
         heading.set_text('Welcome to SadiqueOS' if n==-2 else 'Language and region')
