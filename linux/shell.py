@@ -47,7 +47,8 @@ style.load_from_data(f"""
 #brand {{font-size:{px(30)}px;}}
 #time {{font-family:Lato;font-weight:300;font-size:{px(65)}px;}}
 #date {{font-size:{px(23)}px;}}
-#dock {{border-radius:{px(22)}px;}}
+#dock {{border-color:#26a2db;border-radius:{px(22)}px;}}
+#dock separator {{background:#527399;min-width:1px;}}
 #dock button {{padding:{px(4)}px;border-radius:{px(12)}px;}}
 #launcher, #panel {{background:linear-gradient(135deg,#112755,#071131,#141747);}}
 #app {{padding:7px;}}
@@ -60,7 +61,7 @@ style.load_from_data(f"""
 #panel #heading {{font-size:{px(23)}px;}}
 #panel #hero {{font-weight:normal;font-size:{px(37)}px;}}
 #panel button:checked, #panel #selected {{background:linear-gradient(135deg,#014ca0,#0096b5,#0073c1);border-color:#64efff;}}
-#launcher entry {{padding:{px(9)}px;border-radius:{px(14)}px;}}
+#launcher entry {{background:linear-gradient(115deg,#213963,#162047);color:white;border-color:#385784;padding:{px(9)}px;border-radius:{px(14)}px;}}
 #launcher #filter, #launcher #selected {{padding:{px(9)}px;}}
 #launcher #user {{padding:{px(8)}px;border-radius:50%;background:#192e57;}}
 """.encode())
@@ -200,7 +201,8 @@ def menu():
         btn=Gtk.Button(label=item.get_display_name()[:40])
         btn.connect('clicked',lambda _,v=item:run(lambda:launch('sadique-files',v.get_uri_display())))
         recent.add(btn)
-    search.connect('search-changed',fill)
+    # Enter must launch the current result even during SearchEntry's debounce.
+    search.connect('changed',fill)
     search.connect('activate',lambda _:next((b.clicked() for b in reversed(grid.get_children()) if isinstance(b,Gtk.Button)),None))
     bottom=Gtk.Box(spacing=px(12))
     body.add(Gtk.Separator())
@@ -223,7 +225,17 @@ def menu():
     w.connect('size-allocate',lambda win,a:win.move((rect.width-a.width)//2,max(0,rect.height-px(130)-a.height)))
     w.show_all()
     w.present()
-    search.grab_focus()
+    pinned.grab_focus()
+    def type_to_search(_,event):
+        if search.has_focus() or event.state & (Gdk.ModifierType.CONTROL_MASK|Gdk.ModifierType.MOD1_MASK|Gdk.ModifierType.SUPER_MASK):return False
+        char=Gdk.keyval_to_unicode(event.keyval)
+        if char and chr(char).isprintable() and not chr(char).isspace():
+            search.grab_focus()
+            search.set_text(search.get_text()+chr(char))
+            search.set_position(-1)
+            return True
+        return False
+    w.connect('key-press-event',type_to_search)
 apps=[
     ('logo','SadiqueOS',menu),('folder','Files',lambda:launch('sadique-files')),
     ('dock_writer','Writer',lambda:launch('sadique-office','writer')),

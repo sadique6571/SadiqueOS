@@ -17,7 +17,7 @@ style.load_from_data(f"""
 #shortcutTile {{padding:3px;border-color:transparent;background:transparent;font-size:{px(14)}px;}}\n#shortcutTile:hover {{background:#19437a;}}\n#filesview {{background:transparent;color:white;font-size:{px(14)}px;}}
 #filesview:selected {{background:#066db0;border-radius:8px;}}
 #path {{border-radius:10px;border:1px solid #425889;padding:7px 14px;background:rgba(6,10,36,.5);}}
-#diskbar {{min-width:{px(220)}px;}}
+#diskbar {{min-width:{px(312)}px;}}
 """.encode())
 Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(),style,675)
 header=Gtk.HeaderBar(show_close_button=True)
@@ -119,9 +119,12 @@ def volumes():
         except OSError:continue
         btn=Gtk.Button()
         bar=Gtk.Box(spacing=12)
-        bar.add(ui.icon('drive',px(32)))
-        bar.add(Gtk.Label(label=m.get_name()+'    '+f'{stats.free/2**30:.1f} GiB free'))
-        bar.pack_end(Gtk.ProgressBar(fraction=stats.used/max(1,stats.total),valign=Gtk.Align.CENTER),True,True,0)
+        bar.add(ui.icon('drive',px(58)))
+        labels=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=4,valign=Gtk.Align.CENTER)
+        labels.add(Gtk.Label(label=m.get_name(),xalign=0,ellipsize=3))
+        labels.add(Gtk.Label(label=f'{stats.free/2**30:.2f} GiB free of {stats.total/2**30:.2f} GiB',xalign=0,name='tag'))
+        bar.pack_start(labels,True,True,0)
+        bar.pack_end(Gtk.ProgressBar(name='diskbar',fraction=stats.used/max(1,stats.total),valign=Gtk.Align.CENTER),False,True,0)
         btn.add(bar)
         btn.connect('clicked',lambda _,v=path:visit(Path(v)))
         mounts.add(btn)

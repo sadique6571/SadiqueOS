@@ -13,7 +13,7 @@ ui.place(win,.704,.75,.45)
 scale=min(1.5,Gdk.Screen.width()/1280,Gdk.Screen.height()/720)
 def px(n):return round(n*scale)
 head=Gtk.HeaderBar(title='SadiqueOS Installer',show_close_button=True)
-head.pack_start(ui.icon('logo',34))
+head.set_decoration_layout(':minimize,maximize,close')
 win.set_titlebar(head)
 frame=Gtk.Box(spacing=12,border_width=12)
 win.add(frame)
@@ -114,7 +114,7 @@ def stage(n):
     page_index=n
     for i,(label,title) in enumerate(stages):
         label.set_text(('✓' if i<n else '◉' if i==n else '○')+'    '+title)
-        label.set_name('selected' if i==n else 'muted')
+        label.set_name('selected' if i==n else 'rail')
     heading.set_text(['Choose a drive.','Set your password','Review installation','Installing SadiqueOS'][n])
     stack.set_visible_child_name(str(n))
     back.set_visible(0<n<3)
@@ -184,6 +184,7 @@ def validate(*_):
     start.set_sensitive(bool(ready and credentials and check.get_text()=='INSTALL '+target(p)))
 def drive_card(i,p,title,part):
     card=Gtk.Button(name='drive')
+    card.get_accessible().set_name(title+' '+target(p))
     line=Gtk.Box(spacing=18,border_width=12)
     line.add(ui.icon('drive',px(77)))
     col=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=4)
@@ -230,6 +231,7 @@ def choose(*_):
     swap.set_active(0)
     validate()
     if p:(swap if p['root'] else size).grab_focus()
+    else:status.set_text('Select a target or open the partition editor.' if devices else 'No drive selected.')
 def refresh():
     global devices
     for c in drives.get_children():drives.remove(c)
@@ -252,8 +254,12 @@ def refresh():
             summary='   '.join(' '.join(l.split()) for l in layout.splitlines() if l.startswith(('sd','nvme','vd')))
             status.set_text('No eligible target. Check partition types and mounted volumes. '+summary[:165])
     except (OSError,ValueError,subprocess.SubprocessError,KeyError):
-        status.set_text('Unable to verify disks. Installation disabled.')
         devices=[]
+        for c in drives.get_children():c.destroy()
+        cards.clear()
+        select.remove_all()
+        choose()
+        status.set_text('Unable to verify disks. Installation disabled.')
     stage(0)
     edit.set_sensitive(live)
     rescan.set_sensitive(live)

@@ -108,16 +108,29 @@ if mode=='sheets':
     data['header'].set_subtitle('Expenses.xlsx')
 if mode=='installer':
     assert not data['start'].get_sensitive()
-    data['devices'].append(dict(root='',efi='',dual=False,disk=dict(path='/dev/vda',size=24*1024**3)))
-    data['select'].append_text('Unused test device')
-    data['select'].set_active(0)
+    # Use the same enumeration, card rendering and click handlers as the live image.
+    scope=data['refresh'].__globals__
+    assert not scope['live']
+    scope['available']=lambda:[dict(root='',efi='',dual=False,disk=dict(path=path,size=gib*1024**3,model=model))
+        for path,gib,model in [('/dev/vda',24,'Test SSD'),('/dev/vdb',64,'Test HDD')]]
+    scope['live']=True
+    data['refresh']()
+    assert len(data['cards'])==2 and not data['forward'].get_sensitive()
+    data['cards'][0][0].clicked()
+    assert data['active']()['disk']['path']=='/dev/vda'
     assert data['swap'].get_active_id()=='0'
     for field in ['password','repeat']:data[field].set_text('testPassword')
     data['check'].set_text('INSTALL /dev/vda')
     for mb,ok in [('15999',False),('24000',True),('0',False),('abc',False),('26000',False),('',True)]:
         data['size'].set_text(mb)
         assert data['start'].get_sensitive()==ok,mb
-    data['select'].set_active(-1)
+    data['cards'][1][0].clicked()
+    assert data['active']()['disk']['path']=='/dev/vdb'
+    assert not data['check'].get_text() and not data['start'].get_sensitive()
+    data['refresh']()
+    assert not data['forward'].get_sensitive() and not data['options'].get_visible()
+    assert 'Select a target' in data['status'].get_text()
+    scope['live']=False
     for field in ['password','repeat','check']:data[field].set_text('')
 if mode=='viewer':
     import cairo

@@ -65,9 +65,9 @@ def apply():
       background:linear-gradient(128deg,TINT,SURFACE,SURFACE,#131748);
       color:white; font-family:Lato; font-size:SIZEpx;
     }
-    window {border:1px solid #2276aa; border-radius:16px;}
+    window {border:1px solid #269bd0; border-radius:18px;box-shadow:inset 0 1px 6px rgba(22,195,255,.26);}
     decoration {box-shadow:none; border:0; background:transparent;}
-    headerbar {padding:9px 14px;background:linear-gradient(132deg,#122955,#0b1130,#161846); border-bottom:1px solid #33467a;border-radius:16px 16px 0 0;}
+    headerbar {padding:9px 14px;background:linear-gradient(132deg,#163669,#0c1538,#1b2052); border-bottom:1px solid #33467a;border-radius:16px 16px 0 0;}
     headerbar button.titlebutton {min-width:26px;min-height:26px;padding:3px;border-radius:8px;}
     headerbar button.close:hover {background:#b33868;}
     #side {padding:9px; border-radius:14px; background:rgba(4,10,35,.65);}
@@ -95,7 +95,9 @@ def apply():
     #side button {font-size:.98em;}
     #brandline {font-size:1.5em;}
     #hero {font-weight:500;font-size:1.94em;}
-    #rail {padding:12px 16px;}
+    #rail {padding:9px 12px;color:#bcd2f1;}
+    #side label#selected, #side label#rail {font-size:1.14em;}
+    button:disabled, #save:disabled {background:rgba(70,86,132,.27);border-color:#425277;color:#909bb3;box-shadow:none;}
     #selected {padding:9px;border-radius:12px;}
     #subtle {background:transparent;border:0;padding:5px;}
     #badge {padding:6px;border-radius:10px;color:ACCENT;background:rgba(0,159,255,.12);}
@@ -118,6 +120,7 @@ def apply():
     }
     scale trough, progressbar trough {background:#314878;min-height:9px;border-radius:8px;}
     scale highlight, progressbar progress {background:linear-gradient(105deg,#008bff,ACCENT);min-height:9px;border-radius:8px;}
+    #diskbar trough, #diskbar progress {min-height:14px;border-radius:9px;}
     scale slider {background:white;min-width:16px;min-height:16px;}
     #muted {color:#c3d6f9;}
     #danger {color:#ff8997;}
@@ -132,7 +135,7 @@ def apply():
         css += '''
         window, headerbar, #side {background:linear-gradient(125deg,#e9f3ff,#d7e3ff);color:#142651;}
         button, entry, #card, #bar, #drive {background:#f5faff;color:#142651;border-color:#afc2ea;}
-        #heading, #muted, #tag, #hero, headerbar .title {color:#213a6c;}
+        #heading, #muted, #rail, #tag, #hero, headerbar .title {color:#213a6c;}
         button:hover, #side button:hover {background:#c3e3ff;}
         #panel, #launcher, #creative, #desktop {color:white;}
         #panel #heading, #panel #hero, #creative #hero, #launcher #heading {color:white;}
