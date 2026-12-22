@@ -101,10 +101,11 @@ def appearance():
     walls=card('Wallpaper')
     choices=[]
     def pick(n):
+        if ui.daylight():select_style(0)
         ui.change('wallpaper',n)
         for j,widget in enumerate(choices):widget.set_name('selected' if j==n else 'wall')
     for i,name in enumerate(['Indigo','Midnight','Violet']):
-        b=Gtk.Button(name='selected' if ui.options['wallpaper']==i else 'wall',tooltip_text=name)
+        b=Gtk.Button(name='selected' if ui.options['wallpaper']==i and not ui.daylight() else 'wall',tooltip_text=name+' · Dark theme')
         b.connect('clicked',lambda _,n=i:pick(n))
         preview=GdkPixbuf.Pixbuf.new_from_file_at_scale(str(ui.assets/('violet.jpg' if i==2 else 'wall.jpg')),px(138),px(78),True)
         b.add(Gtk.Image.new_from_pixbuf(preview.flip(True) if i==1 else preview))
@@ -114,6 +115,7 @@ def appearance():
     style_buttons=[]
     def select_style(key):
         ui.change('theme',key)
+        for j,choice in enumerate(choices):choice.set_name('selected' if not ui.daylight() and ui.options['wallpaper']==j else 'wall')
         for j,button in enumerate(style_buttons):button.set_name('selected' if j==key else 'theme')
     for i,name in enumerate(['Dark','Light','Auto']):
         b=button(name,lambda n=i:select_style(n),'selected' if ui.options['theme']==i else 'theme')
@@ -289,14 +291,14 @@ def store():
     #market #save:disabled {background:#24375a;}
     #creative {border:1px solid #714cce;padding:22px 46px;background-position:center 20%;}
     #creative #hero {font-size:2.5em;font-weight:bold;}
-    #market #caption {font-size:1.32em;font-weight:bold;}
+    #market #caption {font-size:1.36em;font-weight:500;}
     #market {border-color:#325994;box-shadow:inset 0 1px 10px rgba(76,143,232,.24);}
     #market #save {border-radius:23px;box-shadow:inset 0 1px 9px #09c5ef;}
-    #creative #hero {font-size:2.85em;font-weight:500;}
-    #creative {background-position:center 40%;border-radius:24px;}
-    #side button {font-size:1.13em;}
+    #creative #hero {font-size:2.92em;font-weight:500;}
+    #creative {background-position:center 20%;border-radius:24px;}
+    #side button {font-size:1.19em;}
     headerbar entry {border-radius:24px; padding:9px 18px;}
-    #market #tag {font-size:.87em;}
+    #market #tag {font-size:.90em;}
     '''+(b'''
     #market {padding:6px;}
     #market #caption {font-size:1.12em;}
@@ -315,7 +317,7 @@ def store():
     hero.set_size_request(-1,px(193 if compact else 222))
     hero.set_spacing(px(7 if compact else 11))
     hero_title=label('Creative tools','hero')
-    hero_title.set_margin_top(px(7 if compact else 17))
+    hero_title.set_margin_top(px(7 if compact else 15))
     hero.add(hero_title)
     hero.add(label('Design, create and bring your\nideas to life with powerful apps.'))
     explore=button('Explore',lambda:(categories.set_active(1),filter_apps('Categories')),'save')
@@ -374,7 +376,7 @@ def store():
         panel.set_name('market')
         panel.set_spacing(px(4 if compact else 5))
         panel.set_size_request(-1,px(176 if compact else 186))
-        panel.add(ui.icon(icon,px(74 if compact else 85)))
+        panel.add(ui.icon(icon,px(74 if compact else 84)))
         panel.add(Gtk.Label(label=title,name='caption'))
         panel.add(Gtk.Label(label=description,name='tag',ellipsize=3))
         def install(p=pkg):
@@ -445,7 +447,7 @@ def settings():
     nav=box()
     nav.set_name('side')
     nav.set_size_request(px(209),-1)
-    nav.set_spacing(px(6))
+    nav.set_spacing(px(4))
     search=Gtk.SearchEntry(placeholder_text='Search settings')
     nav.add(search)
     for key,icon in zip(pages,['go-home','computer','network-wireless','bluetooth','applications-graphics','view-grid','avatar-default','preferences-desktop-keyboard','preferences-desktop-accessibility','changes-prevent','view-refresh']):

@@ -3,7 +3,8 @@
 import math, gi, sys, re, statistics, tempfile, os
 from pathlib import Path
 gi.require_version('Gtk','3.0')
-from gi.repository import Gtk, Gdk, Pango, GdkPixbuf, GLib
+gi.require_version('PangoCairo','1.0')
+from gi.repository import Gtk, Gdk, Pango, PangoCairo, GdkPixbuf, GLib
 import midnight as ui
 ui.install()
 sheet=sys.argv[1]=='sheets'
@@ -49,9 +50,20 @@ css.load_from_data(b"""
 #suite #ribbon #clipboard button {font-size:.86em;}
 #suite #ribbon #style, #suite #ribbon #styleactive {font-size:.9em;}
 #suite #tabs button {font-size:1.08em;}
-#suite headerbar #filename {font-size:1.09em;}
+#suite headerbar #filename {font-size:1.16em;}
 #suite #ribbon #sheettools button {font-size:1.08em;}
 #suite #ribbon #sheettools combobox button {font-size:1em;}
+#suite #tabs button {font-size:1.1em;padding:1px 24px;}
+#suite #ribbon #styleactive {background:linear-gradient(140deg,#185277,#0a1842);border-radius:9px;}
+#suite #ribbon #clipboard button {font-size:.93em;}
+#suite #ribbon #clipboard button image {margin-right:4px;}
+#suite #ribbon #emphasis button {font-size:1.11em;}
+#suite #ruler {border:1px solid #2f4975;background:#0a1634;border-radius:5px;}
+#suite #ribbon #sheettools #bold {font-size:1.22em;}
+#suite headerbar {border:0;box-shadow:none;}
+#suite headerbar #caption {font-size:1.34em;}
+#suite #tabs {padding-left:12px;}
+#suite #formula entry {font-size:1.05em;}
 """)
 Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(),css,675)
 win=Gtk.Window(title='Sadique '+kind)
@@ -62,12 +74,55 @@ win.set_name('suite')
 def px(n):return round(n*min(1.5,bounds.width/1280,bounds.height/720))
 ui.place(win,.906,.803 if sheet else .84,.397 if sheet else .42)
 header=Gtk.HeaderBar(title='Sadique '+kind,show_close_button=True)
+if header.find_property('spacing'):header.set_property('spacing',px(14))
 header.set_decoration_layout(':minimize,maximize,close')
 win.set_titlebar(header)
 header.pack_start(ui.icon('logo',px(29)))
 ui.title(header,'Sheets' if sheet else 'SadiqueOS Writer')
-header.pack_start(Gtk.Separator(orientation=Gtk.Orientation.VERTICAL))
-header.pack_start(ui.icon('dock_'+kind.lower(),px(24)))
+header.pack_start(Gtk.Separator(orientation=Gtk.Orientation.VERTICAL,margin_start=px(9),margin_end=px(9)))
+def document_icon():
+    page=Gtk.DrawingArea()
+    page.set_size_request(px(25),px(29))
+    def draw(widget,cr):
+        cr.scale(widget.get_allocated_width()/25,widget.get_allocated_height()/29)
+        cr.move_to(4,1)
+        cr.line_to(17,1)
+        cr.line_to(24,8)
+        cr.line_to(24,28)
+        cr.line_to(4,28)
+        cr.close_path()
+        cr.set_source_rgb(*((.02,.72,.39) if sheet else (.03,.55,.99)))
+        cr.fill()
+        cr.set_source_rgba(1,1,1,.56)
+        cr.move_to(17,1)
+        cr.line_to(17,8)
+        cr.line_to(24,8)
+        cr.fill()
+        cr.set_source_rgba(1,1,1,.96)
+        cr.set_line_width(1.3)
+        for y in (12,16,20,24):
+            cr.move_to(8,y)
+            cr.line_to(21 if sheet or y<24 else 16,y)
+        cr.stroke()
+        if sheet:
+            for x in (8,14,21):
+                cr.move_to(x,12)
+                cr.line_to(x,24)
+            cr.stroke()
+            cr.set_source_rgb(.01,.42,.23)
+            cr.rectangle(0,8,13,15)
+            cr.fill()
+            cr.set_source_rgb(1,1,1)
+            cr.set_line_width(2)
+            cr.move_to(3,11)
+            cr.line_to(10,20)
+            cr.move_to(10,11)
+            cr.line_to(3,20)
+            cr.stroke()
+        return False
+    page.connect('draw',draw)
+    return page
+header.pack_start(document_icon())
 filename=Gtk.Label(xalign=0,ellipsize=Pango.EllipsizeMode.MIDDLE,max_width_chars=38)
 filename.set_name('filename')
 header.pack_start(filename)
@@ -168,20 +223,27 @@ def shortcut(_,event):
 win.connect('key-press-event',shortcut)
 if not sheet:
     from docx import Document
-    text=Gtk.TextView(wrap_mode=Gtk.WrapMode.WORD_CHAR,left_margin=px(68),right_margin=px(64),top_margin=px(16),bottom_margin=48)
-    ruler=Gtk.DrawingArea()
+    text=Gtk.TextView(wrap_mode=Gtk.WrapMode.WORD_CHAR,left_margin=px(66),right_margin=px(65),top_margin=px(16),bottom_margin=48)
+    ruler=Gtk.DrawingArea(name='ruler')
     ruler.set_size_request(-1,px(16))
     def draw_ruler(widget,cr):
         width=widget.get_allocated_width()
         cr.set_source_rgba(.8,.88,1,.9)
         cr.set_font_size(px(9))
-        for i in range(161):
-            x=px(6)+(width-px(12))*i/160
+        for i in range(181):
+            x=px(6)+(width-px(12))*i/180
             cr.rectangle(x,px(12 if i%5 else 9),1,px(3 if i%5 else 6))
-            if i%10==0 and i<160:
+            if i%10==0 and 0<i<180:
                 cr.move_to(x+3,px(9))
                 cr.show_text(str(i//10))
         cr.fill()
+        for x in (text.get_left_margin(),width-text.get_right_margin()):
+            for y,dy in [(1,px(6)),(px(15),-px(6))]:
+                cr.move_to(x-px(4),y)
+                cr.line_to(x+px(4),y)
+                cr.line_to(x,y+dy)
+                cr.close_path()
+                cr.fill()
     ruler.connect('draw',draw_ruler)
     area.add(ruler)
     area.reorder_child(ruler,2)
@@ -246,7 +308,7 @@ if not sheet:
     fontbox=pair()
     formats=Gtk.Box(spacing=px(7))
     fontbox.add(formats)
-    emphasis=Gtk.Box(spacing=px(8))
+    emphasis=Gtk.Box(name='emphasis',spacing=px(11 if bounds.width>1650 else 6))
     fontbox.add(emphasis)
     for key,tag in tags.items():
         b=button(key[0].upper(),lambda b,t=tag:style(b,t),emphasis)
@@ -298,10 +360,38 @@ if not sheet:
     import math
     images={}
     styles={
-        'Title':buf.create_tag('Title',weight=Pango.Weight.BOLD,scale=3.65,family='Liberation Serif',pixels_below_lines=px(6),justification=Gtk.Justification.CENTER),
-        'Subtitle':buf.create_tag('Subtitle',style=Pango.Style.ITALIC,family='Liberation Serif',scale=1.36,pixels_below_lines=px(10),justification=Gtk.Justification.CENTER),
+        'Title':buf.create_tag('Title',weight=Pango.Weight.BOLD,scale=3.71,family='Liberation Serif',pixels_below_lines=px(6),justification=Gtk.Justification.CENTER),
+        'Subtitle':buf.create_tag('Subtitle',style=Pango.Style.ITALIC,family='Liberation Serif',scale=1.32,pixels_below_lines=px(9),justification=Gtk.Justification.CENTER),
         'Heading 2':buf.create_tag('Heading 2',weight=Pango.Weight.BOLD,scale=1.26),
         'Heading 1':buf.create_tag('Heading 1',weight=Pango.Weight.BOLD,scale=1.45)}
+    def subtitle_rules(view,cr):
+        # Limit decoration to visible single-line, centered subtitle paragraphs.
+        visible=view.get_visible_rect()
+        it=view.get_line_at_y(visible.y)[0]
+        it.set_line_offset(0)
+        for _ in range(80):
+            start=view.get_iter_location(it)
+            if start.y>visible.y+visible.height:break
+            if it.has_tag(styles['Subtitle']):
+                end=it.copy()
+                end.forward_to_line_end()
+                last=view.get_iter_location(end)
+                if last.y==start.y and last.x>start.x:
+                    y=start.y-visible.y+start.height*.55
+                    left,right=start.x-visible.x,last.x-visible.x
+                    gap=px(16)
+                    length=min(px(82),left-view.get_left_margin()-gap,visible.width-right-view.get_right_margin()-gap)
+                    if length>px(12):
+                        cr.set_line_width(1.6)
+                        cr.set_source_rgb(.28,.39,.66)
+                        cr.move_to(left-gap-length,y)
+                        cr.line_to(left-gap,y)
+                        cr.move_to(right+gap,y)
+                        cr.line_to(right+gap+length,y)
+                        cr.stroke()
+            if not it.forward_line():break
+        return False
+    text.connect_after('draw',subtitle_rules)
     def format_paragraph(name):
         it=buf.get_iter_at_mark(buf.get_insert())
         a=buf.get_iter_at_line(it.get_line())
@@ -342,7 +432,7 @@ if not sheet:
     paragraph=pair()
     alignbar=Gtk.Box(spacing=px(12))
     paragraph.add(alignbar)
-    listbar=Gtk.Box(spacing=px(10))
+    listbar=Gtk.Box(spacing=px(16 if bounds.width>=1700 else 6))
     paragraph.add(listbar)
     def prefix_lines(marker):
         selection=buf.get_selection_bounds()
@@ -355,15 +445,32 @@ if not sheet:
         buf.end_user_action()
     button('• ☰',lambda _:prefix_lines('• '),listbar).set_tooltip_text('Bulleted list')
     button('1 ☰',lambda _:prefix_lines(''),listbar).set_tooltip_text('Numbered list')
-    button('',choose_image,listbar,'insert-image').set_tooltip_text('Insert picture')
+    indent_tags={i:buf.create_tag('indent-'+str(i),indent=px(24*i)) for i in range(1,7)}
+    def change_indent(delta):
+        a,b=buf.get_selection_bounds() or (buf.get_iter_at_mark(buf.get_insert()),)*2
+        first,last=a.get_line(),b.get_line()
+        if last>first and b.starts_line():last-=1
+        for line in range(first,last+1):
+            start=buf.get_iter_at_line(line)
+            if start.ends_line():continue
+            end=start.copy()
+            end.forward_to_line_end()
+            level=next((i for i,tag in indent_tags.items() if start.has_tag(tag)),0)
+            if level:buf.remove_tag(indent_tags[level],start,end)
+            level=max(0,min(6,level+delta))
+            if level:buf.apply_tag(indent_tags[level],start,end)
+        changed()
+    for delta,direction in [(-1,'less'),(1,'more')]:
+        button('',lambda _,v=delta:change_indent(v),listbar,'format-indent-'+direction).set_tooltip_text('Decrease indent' if delta<0 else 'Increase indent')
     button('¶',lambda _:text.set_pixels_below_lines(0 if text.get_pixels_below_lines() else px(5)),listbar).set_tooltip_text('Toggle paragraph spacing')
     divider(home)
     home.pack_start(Gtk.Box(),True,True,0)
     style_buttons={}
     for name in ['Normal','Heading 1','Heading 2','Title']:
         b=button('AaBbCc\n'+name,lambda _,k=name:format_paragraph(k),home)
+        b.get_child().set_justify(Gtk.Justification.CENTER)
         b.set_name('style')
-        b.set_size_request(px(81),px(56))
+        b.set_size_request(px(81 if bounds.width>=1700 else 74),px(54))
         style_buttons[name]=b
     button('Subtitle',lambda _:format_paragraph('Subtitle'),groups['Layout'])
     def show_style(*_):
@@ -421,7 +528,7 @@ if not sheet:
     for i,code in enumerate(['left','center','right','fill']):
         justification[i]=buf.create_tag('align-'+code,justification=getattr(Gtk.Justification,code.upper()))
         tool=Gtk.Button(tooltip_text=code.title())
-        tool.add(ui.symbol('format-justify-'+code,20))
+        tool.add(ui.symbol('format-justify-'+code,px(16)))
         tool.connect('clicked',align,i)
         writer_align.append(tool)
         alignbar.add(tool)
@@ -456,6 +563,8 @@ if not sheet:
             p=doc.add_paragraph()
             for sty,tag in styles.items():
                 if a.has_tag(tag):p.style=sty
+            for level,tag in indent_tags.items():
+                if a.has_tag(tag):p.paragraph_format.first_line_indent=Inches(level*.25)
             for i_align,tag in justification.items():
                 if a.has_tag(tag):p.alignment=i_align
             while not a.ends_line() and not a.is_end():
@@ -495,6 +604,8 @@ if not sheet:
                 flags.extend(extra_tags[k] for k in ('strike','subscript','superscript') if getattr(r.font,k))
                 if r.font.highlight_color is not None and int(r.font.highlight_color)==7:flags.append(extra_tags['highlight'])
                 if str(r.font.color.rgb)=='8B1FEC':flags.append(extra_tags['ink'])
+                indent=p.paragraph_format.first_line_indent
+                if indent and indent.inches>0:flags.append(indent_tags[min(6,max(1,round(indent.inches*4)))])
                 if p.style and p.style.name in styles:flags.append(styles[p.style.name])
                 if r.font.name in family_tags:flags.append(family_tags[r.font.name])
                 if r.font.size and r.font.size.pt in size_tags:flags.append(size_tags[r.font.size.pt])
@@ -708,23 +819,27 @@ else:
             high=math.ceil(high/quantum)*quantum
         span=high-low or 1
         caption(width/2,34,cells.title+' by '+str(cells.cell(first,1).value or 'category'),24,740,True)
-        start=93
+        start=104
         bottom=273
-        step=(width-start-24)/len(rows)
+        step=(width-start-26)/len(rows)
         def y(v):return bottom-219*(v-low)/span
         ticks=9
         for tick in range(ticks+1):
             value=low+span*tick/ticks
             yy=y(value)
-            caption(47,yy+6,f'{value:,.0f}' if span>=9 else f'{value:.2g}',17,86)
+            caption(60,yy+6,f'{value:,.0f}' if span>=9 else f'{value:.2g}',17,86)
             context.set_source_rgb(.87,.89,.95)
-            context.rectangle(start,yy,width-start-24,1.5)
+            context.rectangle(start,yy,width-start-26,1.5)
             context.fill()
+        context.set_source_rgb(.63,.69,.79)
+        context.rectangle(start,54,1.6,219)
+        context.rectangle(start,y(0),width-start-26,1.6)
+        context.fill()
         def color(j):
             c=palette[j%len(palette)]
             return tuple(int(c[i:i+2],16)/255 for i in (0,2,4))
         for i,row in enumerate(values):
-            bar=step*.80/len(row)
+            bar=step*.79/len(row)
             for j,value in enumerate(row):
                 x=start+step*(i+.10)+j*bar
                 top=min(y(value),y(0))
@@ -740,7 +855,7 @@ else:
             if step>=44 or i%max(1,math.ceil(64/step))==0:
                 caption(start+step*(i+.5),301,cells.cell(i+first+1,1).value or i+1,18,max(40,step-6))
         count=min(cols-1,6)
-        stride=min(119,710/count)
+        stride=min(104,710/count)
         for j in range(count):
             left=(width-stride*count)/2+j*stride+9
             context.set_source_rgb(*color(j))
@@ -762,7 +877,7 @@ else:
         graph.width=21
         graph.height=9.4
         graph.legend.position='b'
-        graph.gapWidth=95
+        graph.gapWidth=80
         for i,series in enumerate(graph.series):
             series.graphicalProperties.solidFill=palette[i%len(palette)]
             series.graphicalProperties.line.noFill=True
@@ -901,12 +1016,18 @@ else:
         changed()
         graph_area.queue_draw()
         field.set_text(v)
+    def title_overflow():
+        if table_header!=2 or cells['B1'].value is not None:return False
+        cell=cells['A1']
+        font=cell.font
+        return bool(font.bold and not font.italic and not font.underline and not font.strike and
+                    not (font.color and font.color.type=='rgb') and cell.alignment.horizontal in (None,'left','general'))
     for c in range(17):
         renderer=Gtk.CellRendererText(editable=bool(c),ypad=px(4),xpad=px(8))
         renderer.connect('edited',lambda _,p,v,j=c:edit(int(p)+1,j,v))
         col=Gtk.TreeViewColumn(get_column_letter(c) if c else '',renderer,text=c)
         col.set_sizing(Gtk.TreeViewColumnSizing.FIXED)
-        col.set_fixed_width(round(bounds.width*(.097 if c==1 else .069 if c<=4 else .062)) if c else px(41))
+        col.set_fixed_width(round(bounds.width*(.076 if c<=4 else .063)) if c else px(41))
         col.set_min_width(px(32))
         col.set_resizable(True)
         col.set_alignment(.5)
@@ -917,6 +1038,9 @@ else:
             cell.set_property('cell-background','#c5f2ff' if focus else '#24217b' if header else '#eaeaf9' if (n%2==0 and rows[it][idx]) or not idx else 'white')
             cell.set_property('foreground','white' if header and not focus else '#172149')
             font=cells.cell(n+1,idx).font if idx else None
+            # The first heading may extend across empty cells like a spreadsheet title.
+            if idx==1 and n==0 and title_overflow():
+                cell.set_property('foreground-rgba',Gdk.RGBA(red=0,green=0,blue=0,alpha=0))
             if idx:
                 fill=cells.cell(n+1,idx).fill
                 if fill.patternType=='solid' and fill.fgColor.type=='rgb':
@@ -927,7 +1051,7 @@ else:
             if not alignment:
                 if header and idx>1:alignment='center'
                 elif idx and cells.cell(n+1,idx).data_type in ('n','f'):alignment='right'
-            cell.set_property('ypad',px(9 if table_header==2 and n==0 else 5 if rows[it][idx] else 2))
+            cell.set_property('ypad',px(10 if table_header==2 and n==0 else 4 if rows[it][idx] else 1))
             cell.set_property('xpad',px(4 if table_header==2 and n==0 else 7))
             cell.set_property('xalign',{'center':.5,'right':1.0}.get(alignment,0.0))
             cell.set_property('family',font.name if font and font.name and font.name!='Calibri' else 'Lato')
@@ -942,6 +1066,29 @@ else:
         if not view.get_realized():return False
         visible=view.get_visible_range()
         if visible:
+            if title_overflow() and visible[0].get_indices()[0]==0:
+                path=Gtk.TreePath.new_from_indices([0])
+                col=view.get_columns()[1]
+                area=view.get_background_area(path,col)
+                x,y=view.convert_bin_window_to_widget_coords(area.x,area.y)
+                first=cells['A1']
+                desc=Pango.FontDescription()
+                desc.set_family(first.font.name if first.font.name and first.font.name!='Calibri' else 'Lato')
+                desc.set_weight(Pango.Weight.BOLD if first.font.bold else Pango.Weight.NORMAL)
+                desc.set_absolute_size(px(max(15,(first.font.sz or 11)*1.55))*Pango.SCALE*sheet_zoom.get_value()/100)
+                layout=view.create_pango_layout(str(first.value))
+                layout.set_font_description(desc)
+                layout.set_ellipsize(Pango.EllipsizeMode.END)
+                layout.set_width(max(1,area.width+view.get_columns()[2].get_width()-px(17))*Pango.SCALE)
+                # Keep the native editor, cell backgrounds, selection and grid accessible.
+                if not col.get_cells()[0].get_property('editing') and y>=0:
+                    cr.save()
+                    cr.rectangle(x,y,area.width+view.get_columns()[2].get_width(),area.height)
+                    cr.clip()
+                    cr.set_source_rgb(.05,.07,.14)
+                    cr.move_to(x+px(11),y+(area.height-layout.get_pixel_size()[1])/2)
+                    PangoCairo.show_layout(cr,layout)
+                    cr.restore()
             for rid in range(visible[0].get_indices()[0],visible[1].get_indices()[0]+1):
                 path=Gtk.TreePath.new_from_indices([rid])
                 for j,column in enumerate(view.get_columns()[1:],1):

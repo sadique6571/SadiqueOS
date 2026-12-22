@@ -9,39 +9,36 @@ ui.install()
 win=Gtk.Window(title='SadiqueOS Installer')
 ui.round_edges(win)
 win.set_default_size(min(1190,Gdk.Screen.width()-50),min(754,Gdk.Screen.height()-128))
-ui.place(win,.696,.774,.485)
+ui.place(win,.696,.785,.488)
 scale=min(1.5,Gdk.Screen.width()/1280,Gdk.Screen.height()/720)
 def px(n):return round(n*scale)
-head=Gtk.HeaderBar(show_close_button=True,has_subtitle=False)
-head.set_size_request(-1,px(36))
-head.set_decoration_layout(':close')
+win.set_decorated(False)
 style=Gtk.CssProvider()
 style.load_from_data(b'''
-headerbar {background:transparent;border:0;padding:1px 12px;}
+#installClose {padding:4px;min-width:24px;min-height:24px;}
 #side {background:transparent;border:0;border-right:1px solid #304877;border-radius:0;}
 #side #rail, #side #selected {font-size:1.19em;padding:6px 14px;}
 #side #done {font-size:1.19em;color:#35e3ff;padding:6px 14px;}
-#hero {font-size:2.1em;}
+#hero {font-size:2.39em;}
 #drive {border-radius:17px;background:linear-gradient(110deg,#162e5e,#101736,#132752);border-color:#3c6498;color:white;}
 #drive:hover {border-color:#26eaff;}
 #warning {background:linear-gradient(100deg,#49283d,#191834);border:1px solid #e39225;border-radius:13px;padding:9px;color:#ffd480;}
 #toolbox button {font-size:.92em;padding:5px 8px;}
 ''')
 Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(),style,677)
-win.set_titlebar(head)
 frame=Gtk.Box(spacing=12,border_width=12)
 win.add(frame)
 rail=Gtk.Box(name='side',width_request=round(Gdk.Screen.width()*.181),orientation=Gtk.Orientation.VERTICAL,spacing=px(3))
 brand=Gtk.Box(spacing=4,border_width=12)
 brand.add(ui.icon('logo',px(52)))
 brand_text=Gtk.Label(xalign=0)
-brand_text.set_markup('<big><b>SadiqueOS</b></big>\nInstaller')
+brand_text.set_markup('<span size="x-large" weight="medium">SadiqueOS</span>\nInstaller')
 brand.add(brand_text)
 rail.add(brand)
 rail.add(Gtk.Separator())
 stages=[]
 for name in ['Welcome','Language','Disk','Account','Review','Install']:
-    step=Gtk.Label(xalign=0,margin=6,name='rail')
+    step=Gtk.Label(xalign=0,margin=4,name='rail')
     step.set_size_request(-1,px(42))
     stages.append((step,name))
     rail.add(step)
@@ -50,7 +47,21 @@ frame.add(rail)
 body=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,border_width=12,spacing=12)
 frame.pack_start(body,True,True,0)
 heading=Gtk.Label(name='hero',xalign=0)
-body.add(heading)
+caption=Gtk.Box(spacing=px(7),margin_top=px(10),margin_bottom=px(7))
+drag=Gtk.EventBox(visible_window=False)
+drag.add(heading)
+def move(_,event):
+    if event.button!=1:return False
+    win.begin_move_drag(event.button,int(event.x_root),int(event.y_root),event.time)
+    return True
+drag.connect('button-press-event',move)
+caption.pack_start(drag,True,True,0)
+close=Gtk.Button(name='installClose',tooltip_text='Close installer',valign=Gtk.Align.CENTER)
+close.add(ui.symbol('window-close',px(15)))
+close.get_accessible().set_name('Close installer')
+close.connect('clicked',lambda *_:win.close())
+caption.add(close)
+body.add(caption)
 stack=Gtk.Stack()
 stack.set_homogeneous(False)
 body.pack_start(stack,True,True,0)
@@ -225,7 +236,7 @@ def validate(*_):
 def drive_card(i,p,title,part):
     card=Gtk.Button(name='drive')
     card.get_accessible().set_name(title+' '+target(p))
-    line=Gtk.Box(spacing=px(17),border_width=px(7))
+    line=Gtk.Box(spacing=px(17),border_width=px(5))
     line.add(ui.icon('drive',px(81)))
     line.add(Gtk.Separator(orientation=Gtk.Orientation.VERTICAL))
     col=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=4,valign=Gtk.Align.CENTER)

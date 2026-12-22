@@ -171,13 +171,13 @@ def visit(p,history=False):
     used.set_fraction(stats.used/max(1,stats.total))
     space.set_text(f'{stats.free/2**30:.2f} GiB free of {stats.total/2**30:.2f} GiB')
     if p==home:
-        pinned=['Documents','Downloads','Pictures','Music','Videos','Projects']
+        pinned=['Documents','Downloads','Pictures','Music','Videos','Games']
         entries.sort(key=lambda v:pinned.index(v.name) if v.name in pinned else 999)
     if descending:entries.reverse()
     search.set_placeholder_text('Search This PC' if p==home else 'Search folder')
     model.clear()
     for v in entries:
-        art={'Pictures':'images','Videos':'movies','Documents':'documents','Music':'audio','Downloads':'downloads','Projects':'projects'}.get(v.name)
+        art={'Pictures':'images','Videos':'movies','Documents':'documents','Music':'audio','Downloads':'downloads','Games':'games','Projects':'projects'}.get(v.name)
         picture=ui.icon(art,px(84)).get_pixbuf() if v.is_dir() and art else folder if v.is_dir() else fileicon
         model.append([picture,v.name,str(v)])
     current=p

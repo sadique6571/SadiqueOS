@@ -325,7 +325,7 @@ def file_preview(button):
     else:
         grid=Gtk.Grid(column_spacing=px(8),row_spacing=px(6),column_homogeneous=True)
         i=0
-        for folder,art in [('Documents','documents'),('Downloads','downloads'),('Pictures','images'),('Music','audio'),('Videos','movies'),('Projects','projects')]:
+        for folder,art in [('Documents','documents'),('Downloads','downloads'),('Pictures','images'),('Music','audio'),('Videos','movies'),('Games','games')]:
             if not (Path.home()/folder).is_dir():continue
             tile=Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
             tile.add(ui.icon(art,px(36)))

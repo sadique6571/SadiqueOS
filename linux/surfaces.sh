@@ -9,10 +9,10 @@ folder() {
     cat >"$dest/$1.svg" <<SVG
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
 <defs><linearGradient id="bg" x2=".22" y2="1"><stop stop-color="$2"/><stop offset="1" stop-color="$3"/></linearGradient></defs>
-<path d="M3 20Q3 11 10 11H23L29 16H54Q61 16 61 24V47Q61 55 53 55H11Q3 55 3 47Z" fill="$2"/>
-<rect x="6" y="19" width="52" height="22" rx="4" fill="#fff" opacity=".89"/>
-<rect x="2" y="22" width="60" height="34" rx="7" fill="url(#bg)" stroke="$2"/>
-<path stroke="white" stroke-width="2.8" fill="none" stroke-linecap="round" stroke-linejoin="round" d="$4"/></svg>
+<path d="M2 19Q2 8 10 8H22Q25 8 30 14H55Q62 14 62 23V49Q62 58 53 58H10Q2 58 2 50Z" fill="$2"/>
+<rect x="6" y="17" width="52" height="22" rx="4" fill="#fff" opacity=".89"/>
+<rect x="2" y="19" width="60" height="39" rx="9" fill="url(#bg)" stroke="$2"/>
+<path stroke="white" stroke-width="2.45" fill="none" stroke-linecap="round" stroke-linejoin="round" d="$4"/></svg>
 SVG
 }
 folder folder '#ffe876' '#ff8908' 'M10 25h44'
@@ -21,6 +21,7 @@ folder downloads '#10dcff' '#0769fa' 'M32 29v15m-7-6 7 6 7-6M23 49h18'
 folder images '#ff83ef' '#9b25f4' 'M20 45l9-12 6 7 4-5 6 10ZM38 31h1'
 folder audio '#33f3dc' '#017897' 'M27 44V33l11-3v12m-11 2a3 2 0 1 1-6 0 3 2 0 1 1 6 0m11-2a3 2 0 1 1-6 0 3 2 0 1 1 6 0'
 folder movies '#c778ff' '#6c22e6' 'M27 31v16l14-8Z'
+folder games '#49ff93' '#04954b' 'M19 43L21 34Q22 30 26 30L32 32L38 30Q42 30 43 34L45 43Q45 49 41 47L36 42H28L23 47Q19 49 19 43ZM24 36H30M27 33V39M38 35H39M35 38H36'
 folder projects '#57ffa4' '#059a5f' 'M26 34l-5 5 5 5m12-10 5 5-5 5m-4-12-4 14'
 cat >"$dest/store.svg" <<'SVG'
 <svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><defs><linearGradient id="b" x2=".28" y2="1"><stop stop-color="#19faff"/><stop offset=".54" stop-color="#354bfc"/><stop offset="1" stop-color="#bd32ed"/></linearGradient></defs><path d="M21 22V16a11 11 0 0 1 22 0v6" fill="none" stroke="#57eaff" stroke-width="4"/><rect x="5" y="16" width="54" height="44" rx="11" fill="url(#b)"/><path fill="white" d="M22 28h9v9h-9zm11 0h9v9h-9zM22 39h9v9h-9zm11 0h9v9h-9z"/></svg>
@@ -66,4 +67,4 @@ glyph network '#02eafd' '#1476ff' '<g fill="none" stroke="url(#s)" stroke-width=
 glyph speaker '#ef74ff' '#6d38e2' '<path d="M6 30h15L42 11v58L21 51H6Z" fill="url(#b)" stroke="#dc94ff" stroke-width="2"/><path d="M52 27Q66 40 52 53M62 16Q85 40 62 64" fill="none" stroke="#ad8aff" stroke-width="6" stroke-linecap="round"/>'
 glyph power '#00fdf9' '#02a2ff' '<path d="M40 7v30M24 19a28 28 0 1 0 32 0" stroke="url(#s)" stroke-width="8" fill="none" stroke-linecap="round"/>'
 glyph update '#0beafd' '#06158c' '<rect x="3" y="3" width="74" height="74" rx="19" fill="url(#b)" stroke="#1a9ce6" stroke-width="2"/><path d="M17 36Q26 8 59 27L50 27M63 44Q54 72 21 53L31 53" fill="none" stroke="url(#s)" stroke-linecap="round" stroke-width="7"/><path fill="#35ecff" d="M64 15v18H46ZM16 65V47H34Z"/>'
-glyph drive '#e3f2fb' '#809dd7' '<path d="M14 18H66L78 50H2Z" fill="url(#b)" stroke="#c1d5ff"/><rect x="2" y="48" rx="6" width="76" height="15" fill="#466594"/><rect x="4" y="51" rx="4" width="72" height="10" fill="#10254c"/><circle cx="65" cy="56" r="2.7" fill="#00ffff"/><path d="M10 56h13" stroke="#6e84a7" stroke-width="3"/>'
+glyph drive '#e3f2fb' '#859ab8' '<path d="M17 18H63Q67 18 68 23L78 50H2L12 23Q13 18 17 18Z" fill="url(#b)" stroke="#c1d5ff"/><rect x="2" y="48" rx="6" width="76" height="15" fill="#466594"/><rect x="4" y="51" rx="4" width="72" height="10" fill="#10254c"/><circle cx="65" cy="56" r="2.7" fill="#00ffff"/><path d="M10 56h24" stroke="#12efff" stroke-linecap="round" stroke-width="3"/><path d="M22 46H58" stroke="#c7d7ec" stroke-width="2"/>'

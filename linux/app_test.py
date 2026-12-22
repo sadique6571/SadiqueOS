@@ -9,7 +9,7 @@ sys.argv=['sadique-'+app]+([mode] if app=='office' else [])
 from pathlib import Path
 if mode in ('files','shell'):
     os.environ['HOME']='/tmp/test/desktop'
-    for sub in ['Pictures','Videos','Music','Downloads','Documents','Projects','.local/share/Trash/files']:
+    for sub in ['Pictures','Videos','Music','Downloads','Documents','Games','.local/share/Trash/files']:
         (Path.home()/sub).mkdir(exist_ok=True,parents=True)
 def load(name):
     return runpy.run_path('/usr/local/bin/sadique-'+name)
@@ -115,6 +115,7 @@ if mode=='writer':
     data['buf'].set_text('SadiqueOS\nField notes')
     data['buf'].select_range(*data['buf'].get_bounds())
     data['emphasis'].get_children()[0].clicked()
+    data['change_indent'](1)
     data['apply_effect'](None,'strike')
     data['apply_effect'](None,'highlight')
     data['apply_effect'](None,'superscript')
@@ -122,6 +123,7 @@ if mode=='writer':
     data['read']('/tmp/test/check.docx')
     assert data['buf'].get_line_count()==2 and data['buf'].get_start_iter().has_tag(data['tags']['bold'])
     text=data['buf']
+    assert text.get_start_iter().has_tag(data['indent_tags'][1])
     for key in ('strike','highlight','superscript'):
         assert text.get_start_iter().has_tag(data['extra_tags'][key]),key
     text.set_text('Hunza Valley\nA journey through northern Pakistan\n\nHunza Valley, in the Gilgit-Baltistan region of Pakistan, is a breathtaking mountain valley known for its towering peaks, glaciers, and vibrant orchards. Often called a paradise on earth, it offers a rare blend of natural beauty, rich culture, and warm hospitality.\nThe valley is especially famous in autumn, when apricot, apple, and cherry orchards turn brilliant shades of gold, orange, and red against the backdrop of snow-capped mountains, creating a truly unforgettable scene.')
@@ -176,6 +178,11 @@ if mode=='sheets':
     demo.save('/tmp/test/Expenses.xlsx')
     data['read']('/tmp/test/Expenses.xlsx')
     assert data['heading_row']()==2
+    assert data['title_overflow']()
+    cells=data['title_overflow'].__globals__['cells']
+    cells['B1']='Occupied'
+    assert not data['title_overflow']()
+    cells['B1']=None
     data['border_cell'](None)
     assert data['border_cell'].__globals__['cells'].cell(*data['selected']).border.left.style=='thin'
     data['border_cell'](None)
@@ -196,6 +203,10 @@ if mode=='sheets':
     data['address'].emit('activate')
     assert data['address'].get_text()=='C3'
     data['address'].emit('activate')
+if mode=='files':
+    assert data['tiles'].get_visible()
+    assert [row[1] for row in data['model']]==['Documents','Downloads','Pictures','Music','Videos','Games']
+    assert data['ui'].pix('games',64).get_has_alpha()
 if mode=='installer':
     assert not data['start'].get_sensitive()
     # Use the same enumeration, card rendering and click handlers as the live image.

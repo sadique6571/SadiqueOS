@@ -6,7 +6,7 @@ if [ -n "$out" ]; then
     xrandr --output "$out" --auto
 fi
 mkdir -p "$HOME"/Documents "$HOME"/Downloads "$HOME"/Music "$HOME"/Pictures "$HOME"/Videos
-mkdir -p "$HOME"/Projects "$HOME"/.local/share/Trash/files
+mkdir -p "$HOME"/Games "$HOME"/.local/share/Trash/files
 if [ ! -f "$HOME/.config/openbox/rc.xml" ]; then
     mkdir -p "$HOME/.config/openbox"
     sed '/<keyboard>/a\
