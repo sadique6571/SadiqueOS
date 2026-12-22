@@ -436,7 +436,8 @@ def music_layout(enabled):
     music_menu.set_active(False)
     music_menu.set_visible(enabled)
     music_title.set_visible(enabled)
-    head.set_title('' if enabled else 'Sadique Player')
+    # GTK mirrors the window title into the header unless a custom title is set.
+    head.set_custom_title(Gtk.Label(label='',visible=True) if enabled else None)
     win.set_title('Music' if enabled else 'Sadique Player')
     if enabled:head.set_subtitle(None)
     if not win.is_maximized():

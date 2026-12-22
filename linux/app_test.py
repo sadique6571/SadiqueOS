@@ -130,6 +130,11 @@ if mode=='installer':
     data['refresh']()
     assert not data['forward'].get_sensitive() and not data['options'].get_visible()
     assert 'Select a target' in data['status'].get_text()
+    data['stage'](1)
+    assert not data['tools'].get_visible()
+    data['stage'](0)
+    assert data['edit'].get_parent().get_parent()==data['nav']
+    assert data['tools'].get_visible()
     scope['live']=False
     for field in ['password','repeat','check']:data[field].set_text('')
 if mode=='viewer':
@@ -184,6 +189,7 @@ if mode=='player':
         assert data['timeline'].get_parent()==data['info'] and not data['footer'].get_visible()
         snapshot(data['win'],'music')
         assert data['art'].get_pixbuf().get_width()==data['art'].get_pixbuf().get_height()==round(Gdk.Screen.width()*.196)
+        assert data['head'].get_custom_title().get_text()=='' and data['music_title'].get_mapped()
         assert data['pause'].get_mapped() and data['music_menu'].get_visible()
         data['skip'](1)
         until(lambda:data['elapsed'].get_text()!='00:00' and data['stack'].get_visible_child_name()=='play')
