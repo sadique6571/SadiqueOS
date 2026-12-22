@@ -132,7 +132,11 @@ win.add(area)
 tabbar=Gtk.Box(name='tabs',spacing=px(3))
 area.add(tabbar)
 ribbon=Gtk.Stack(name='ribbon')
-area.add(ribbon)
+ribbon_scroll=Gtk.ScrolledWindow()
+ribbon_scroll.set_policy(Gtk.PolicyType.AUTOMATIC,Gtk.PolicyType.NEVER)
+ribbon_scroll.set_overlay_scrolling(True)
+ribbon_scroll.add(ribbon)
+area.add(ribbon_scroll)
 groups={}
 selectors={}
 def activate_tab(name):
@@ -153,6 +157,7 @@ for name in (['File','Home','Insert','Formulas','Data','View'] if sheet else ['F
 header.set_size_request(-1,px(47 if sheet else 38))
 tabbar.set_size_request(-1,px(32 if sheet else 28))
 ribbon.set_size_request(-1,px(50 if sheet else 80))
+ribbon_scroll.set_size_request(-1,px(50 if sheet else 80))
 tools=groups['File']
 home=groups['Home']
 scroll=Gtk.ScrolledWindow()
@@ -472,6 +477,8 @@ if not sheet:
         b.get_child().set_justify(Gtk.Justification.CENTER)
         b.set_name('style')
         b.set_size_request(ref_px(110 if bounds.width>=1500 else 84),ref_px(74 if bounds.width>=1500 else 62))
+        b.set_no_show_all(bounds.width<1100)
+        b.set_visible(bounds.width>=1100)
         style_buttons[name]=b
     button('Subtitle',lambda _:format_paragraph('Subtitle'),groups['Layout'])
     def show_style(*_):
