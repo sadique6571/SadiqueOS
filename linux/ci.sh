@@ -117,6 +117,19 @@ done
 for app in writer sheets shell installer center; do
     GDK_BACKEND=x11 GDK_GL=disable timeout 75 xvfb-run -a -s '-screen 0 2560x1440x24' python3 app_test.py "$app"
 done
+# Every resolution offered by the user's Windows display panel, from the
+# 800x600 fallback through 1680x1050.  Compact assertions run at and below
+# 1366x768; larger modes use the normal functional assertions.
+for resolution in 800x600 1024x768 1280x720 1280x1024; do
+  for app in writer sheets shell files installer center viewer player; do
+    GDK_BACKEND=x11 GDK_GL=disable timeout 75 xvfb-run -a -s "-screen 0 ${resolution}x24" python3 app_test.py "$app" compact
+  done
+done
+for resolution in 1440x900 1680x1050; do
+  for app in writer sheets shell files installer center viewer player; do
+    GDK_BACKEND=x11 GDK_GL=disable timeout 75 xvfb-run -a -s "-screen 0 ${resolution}x24" python3 app_test.py "$app"
+  done
+done
 rm -f /tmp/hunza.jpg /tmp/sample.mp4
 apt-get purge -y xvfb
 # Build the disk initrd once, with the same generic kernel and no live hooks.

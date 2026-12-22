@@ -50,12 +50,12 @@ def ui_scale(width=None, height=None):
     content windows still gain usable workspace instead of becoming posters.
     """
     width, height = _screen_size(width, height)
-    return max(.72, min(MAX_UI_SCALE, width / LEGACY_WIDTH, height / LEGACY_HEIGHT))
+    return max(.45, min(MAX_UI_SCALE, width / LEGACY_WIDTH, height / LEGACY_HEIGHT))
 
 def reference_scale(width=None, height=None):
     """Scale for measurements taken directly from the 1672x941 references."""
     width, height = _screen_size(width, height)
-    return max(.55, min(MAX_UI_SCALE * LEGACY_WIDTH / DESIGN_WIDTH,
+    return max(.35, min(MAX_UI_SCALE * LEGACY_WIDTH / DESIGN_WIDTH,
                          width / DESIGN_WIDTH, height / DESIGN_HEIGHT))
 
 def px(value, width=None, height=None):
@@ -155,7 +155,7 @@ def apply():
     # Preserve the established text size at 1672x941 and 1920x1080, then let
     # type continue growing gently on 1440p/4K instead of stopping at 1080p.
     size = round(max(13, min(options['size'], 21)) *
-                 max(1, min(1.9, reference_scale() * DESIGN_WIDTH / LEGACY_WIDTH)))
+                 max(.68, min(1.9, reference_scale() * DESIGN_WIDTH / LEGACY_WIDTH)))
     radius_window=token_px('radius_window')
     radius_panel=token_px('radius_panel')
     radius_card=token_px('radius_card')

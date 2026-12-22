@@ -46,7 +46,7 @@ scrollbar slider {background: rgba(91,139,205,.72); border-radius: 999px; min-wi
 class Editor(Gtk.Window):
     def __init__(self):
         super().__init__(title="Sadique Notepad")
-        self.set_default_size(860, 540)
+        self.set_default_size(min(860, Gdk.Screen.width()-32), min(540, Gdk.Screen.height()-32))
         self.path = None
         self.etag = None
         self.header = Gtk.HeaderBar(title="Sadique Notepad", show_close_button=True)
