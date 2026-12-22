@@ -8,15 +8,15 @@ from gi.repository import Gtk, Gdk, Gio
 
 CSS = b"""
 window, headerbar, #tools {background: #101431; color: #eef5ff;}
-headerbar {background: linear-gradient(115deg,#182351,#332369,#141c43);
- border-bottom: 1px solid #46407b; padding: 8px 14px;}
+headerbar {background: linear-gradient(132deg,rgba(28,64,124,.58),rgba(8,18,58,.52));
+ border-bottom: 1px solid rgba(69,200,242,.10); box-shadow: inset 0 2px 0 rgba(120,240,255,.85); padding: 8px 14px;}
 headerbar label.title, #status {color: #72edff;}
 headerbar label.subtitle {color: #d2d9ff;}
-button {background: #232d58; color: #eef2ff; border: 1px solid #39477b;
- border-radius: 9px; box-shadow: none; text-shadow: none; padding: 6px 13px;}
+button {background: linear-gradient(115deg,rgba(34,59,113,.77),rgba(12,23,57,.78)); color: white; border: 1px solid #40588a;
+ border-radius: 12px; box-shadow: inset 0 1px 0 rgba(190,240,255,.28),0 4px 12px rgba(0,8,36,.35); text-shadow: none; padding: 6px 13px;}
 headerbar button {background: transparent; border: none; padding: 4px;}
 #tools button#save {background: linear-gradient(110deg,#385ce2,#7933d4); font-weight: bold;}
-button:hover, headerbar button:hover {background: #5046a3;}
+button:hover, headerbar button:hover {background: linear-gradient(135deg,rgba(70,140,230,.55),rgba(20,50,130,.65)); border-color:#45c8f2;}
 textview, textview text {background: linear-gradient(125deg,#211a4c,#131e43,#102648);
  color: #e2edff; caret-color: #54f6ff; font: 16px "DejaVu Sans";}
 textview text selection {background: #6346cf; color: white;}
@@ -172,6 +172,9 @@ class Editor(Gtk.Window):
         return True
 
 def theme():
+    try:
+        import midnight as ui;ui.apply()
+    except Exception:pass
     css = Gtk.CssProvider()
     css.load_from_data(CSS)
     Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(), css, 600)

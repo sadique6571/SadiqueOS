@@ -135,7 +135,7 @@ options.add(line)
 warning=Gtk.Box(name='warning',spacing=px(16),border_width=px(10))
 warning.set_size_request(ref_px(742),ref_px(105))
 warning.add(ui.symbol('dialog-warning',px(38)))
-warning.add(Gtk.Label(label='Back up your files before installing.\nSelecting a drive makes no changes.',xalign=0,wrap=True,max_width_chars=42))
+warning.add(Gtk.Label(label='Back up your files before installing.\nNo changes have been made.',xalign=0,wrap=True,max_width_chars=42))
 disk.add(warning)
 tools=Gtk.Box(spacing=px(8),name='toolbox')
 edit=Gtk.Button(label='Manual partitioning')
@@ -374,10 +374,14 @@ def finish(ok,reason=''):
     if ok:progress.set_fraction(1)
     status.set_text('Installation complete. Shut down and remove the live USB before booting.' if ok else
                     'Installation failed. '+reason+' Do not boot the target. Inspect /var/log/sadique-install.log.')
-    start.set_sensitive(False)
+    start.set_label('Restart now' if ok else 'Try again');start.set_sensitive(True)
     for widget in (select,size,swap,fmt,check,edit,password,repeat):widget.set_sensitive(False)
 def install(_):
     global busy
+    if start.get_label()=='Restart now':
+        subprocess.Popen(['systemctl','reboot']);return
+    if start.get_label()=='Try again':
+        start.set_label('Install now');stage(0);return
     if busy or page_index!=2 or not live or not start.get_sensitive():return
     plan=active()
     summary='Target: '+target(plan)+'\n'

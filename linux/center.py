@@ -64,7 +64,7 @@ def launch(*args):
     subprocess.Popen(args)
 
 def confirm(message):
-    d=Gtk.MessageDialog(transient_for=win,modal=True,text=message,buttons=Gtk.ButtonsType.OK_CANCEL)
+    d=Gtk.MessageDialog(transient_for=win,modal=True,text=message,buttons=Gtk.ButtonsType.OK_CANCEL);d.set_default_response(Gtk.ResponseType.CANCEL)
     ok=d.run()==Gtk.ResponseType.OK
     d.destroy()
     return ok
@@ -92,7 +92,7 @@ def toggle(title,key):
     card(title,s)
 
 def slider(title,key,low,high):
-    s=Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL,low,high,1)
+    s=Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL,low,high,1);s.set_draw_value(False)
     s.set_value(ui.options[key])
     s.set_size_request(px(366),-1)
     value=Gtk.Label(label=str(ui.options[key])+('%' if key=='glass' else ''))
@@ -111,7 +111,7 @@ def appearance():
     for i,name in enumerate(['Indigo','Midnight','Violet']):
         b=Gtk.Button(name='selected' if ui.options['wallpaper']==i and not ui.daylight() else 'wall',tooltip_text=name+' · Dark theme')
         b.connect('clicked',lambda _,n=i:pick(n))
-        preview=GdkPixbuf.Pixbuf.new_from_file_at_scale(str(ui.assets/('crystal.jpg' if i==2 else 'creative.jpg' if i==1 else 'wall.jpg')),px(138),px(78),True)
+        preview=GdkPixbuf.Pixbuf.new_from_file_at_scale(str(ui.assets/('crystal.jpg' if i==2 else 'creative.jpg' if i==1 else 'wall.jpg')),px(138),px(68),True)
         b.add(Gtk.Image.new_from_pixbuf(preview))
         choices.append(b)
         walls.add(b)
@@ -143,8 +143,8 @@ def appearance():
         row.add(b)
         accents.append(b)
     slider('Glass transparency','glass',30,95)
-    toggle('Interface animations','motion')
-    slider('Dock icon size','dock',32,52)
+    toggle('Reduce motion','motion')
+    card('Dock',label('Centered, medium size','badge'))
 
 def accessibility():
     page.add(label('Make SadiqueOS easier to see, hear and use.','muted'))
@@ -174,7 +174,7 @@ def accessibility():
     page.add(textrow)
     toggle('High contrast','contrast')
     slider('Larger pointer','pointer',16,64)
-    toggle('Interface animations','motion')
+    toggle('Reduce motion','motion')
     for title,command in [('On-screen keyboard','onboard'),('Screen reader','orca')]:
         def tool(program=command):
             if shutil.which(program):launch(program)
@@ -278,7 +278,7 @@ def updates():
 
 def store():
     import threading
-    catalog=[('Firefox','Fast, private browser','firefox','firefox'),
+    catalog=[('Firefox','A fast, private web browser','firefox','firefox'),
              ('VLC','Play almost any media','vlc','vlc'),('GIMP','Powerful image editing','gimp','gimp'),
              ('LibreOffice','A complete office suite','libreoffice','libreoffice'),
              ('Inkscape','Vector graphics','inkscape','images'),('Onboard','Keyboard','onboard','switches'),
@@ -310,7 +310,7 @@ def store():
     #creative #hero {font-size:2.15em;}
     ''' if compact else b''))
     Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(),style,675)
-    search=Gtk.SearchEntry(placeholder_text='Search apps, tools and more',width_chars=54)
+    search=Gtk.SearchEntry(placeholder_text='Search apps, tools, and more',width_chars=54)
     if mode=='Store':
         head.set_custom_title(search)
         head.set_size_request(-1,px(57))
@@ -366,13 +366,13 @@ def store():
         nav.set_size_request(ref_px(279),-1)
         nav.set_spacing(px(6))
         nav.set_margin_top(px(13))
-        for title,art in [('Discover','starred'),('Categories','view-grid'),('Installed','folder-download'),('Updates','update')]:
+        for title,art in [('Discover','non-starred'),('Categories','view-app-grid'),('Installed','folder-download'),('Updates','view-refresh')]:
             btn=button('',lambda t=title:launch('sadique-center','Updates') if t=='Updates' else filter_apps(t))
             btn.set_size_request(-1,ref_px(50))
             if btn.get_child():btn.remove(btn.get_child())
             line=Gtk.Box(spacing=px(12))
-            line.add(ui.icon(art,px(24)) if title=='Updates' else ui.symbol(art,px(22)))
-            line.pack_start(Gtk.Label(label=title,xalign=0),True,True,0)
+            line.add(ui.symbol(art,px(22)))
+            line.pack_start(Gtk.Label(label=title,xalign=0),title!='Updates',True,0)
             if title=='Updates':
                 badge=Gtk.Label(label='3',name='badge')
                 badge.set_size_request(px(24),px(24))
@@ -523,7 +523,7 @@ def tasks():
         for j,v in enumerate(pts):cr.line_to(w*j/(len(pts)-1),h-4-(h-8)*v)
         cr.stroke()
     meters=[]
-    for i,name in enumerate(['CPU','Memory','Disk space']):
+    for i,name in enumerate(['CPU','Memory','Disk']):
         panel=box(False)
         panel.set_name('card')
         desc=box()
@@ -563,7 +563,7 @@ def tasks():
     GLib.timeout_add(1600,measure)
     model=Gtk.ListStore(int,str,float,float,GdkPixbuf.Pixbuf,str)
     tree=Gtk.TreeView(model=model,name='process')
-    for i,title in [(1,'Name'),(0,'PID'),(2,'CPU'),(3,'Memory')]:
+    for i,title in [(1,'Name'),(2,'CPU'),(3,'Memory')]:
         col=Gtk.TreeViewColumn(title)
         renderer=Gtk.CellRendererText(ypad=px(9),xpad=12)
         if i==1:
@@ -574,7 +574,7 @@ def tasks():
         if i<2:col.add_attribute(renderer,'text',i)
         else:
             def number(column,cell,rows,it,index):
-                cell.set_property('text',f'{rows[it][index]:.1f}'+('%' if index==2 else ' MiB'))
+                cell.set_property('text',f'{rows[it][index]:.1f}'+('%' if index==2 else ' MB'))
             col.set_cell_data_func(renderer,number,i)
         col.set_sort_column_id(i)
         col.set_expand(i==1)
@@ -673,6 +673,8 @@ def power():
         lock.set_image_position(Gtk.PositionType.TOP)
         lock.set_image(ui.symbol('system-lock-screen',px(38)))
         row.add(lock)
+        out=button('Log out',lambda:(launch('openbox','--exit'),win.destroy()) if confirm('Log out now? Save open documents first.') else None)
+        out.set_name('action');out.set_always_show_image(True);out.set_image_position(Gtk.PositionType.TOP);out.set_image(ui.symbol('system-log-out',px(38)));row.add(out)
     cancel=button('Cancel',win.destroy,'cancel')
     cancel.set_halign(Gtk.Align.CENTER)
     cancel.set_size_request(px(172),px(45))
@@ -692,6 +694,7 @@ else:
     else:ui.title(head,'SadiqueOS    │    Task Manager' if mode=='Tasks' else head.get_title())
     {'Tasks':tasks,'Power':power,'Store':store}[mode]()
 win.show_all()
+if mode=='Power':head.hide()
 if mode=='Store':store_controls[3]['Discover'].grab_focus()
 elif mode in pages:links[mode].grab_focus()
 Gtk.main()

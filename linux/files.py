@@ -182,7 +182,7 @@ def visit(p,history=False):
         pinned=['Documents','Downloads','Pictures','Music','Videos','Games']
         entries.sort(key=lambda v:pinned.index(v.name) if v.name in pinned else 999)
     if descending:entries.reverse()
-    search.set_placeholder_text('Search This PC' if p==home else 'Search folder')
+    search.set_placeholder_text('Search in This PC' if p==home else 'Search in '+p.name)
     model.clear()
     for v in entries:
         art={'Pictures':'images','Videos':'movies','Documents':'documents','Music':'audio','Downloads':'downloads','Games':'games','Projects':'projects'}.get(v.name)

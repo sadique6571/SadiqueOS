@@ -53,7 +53,7 @@ style.load_from_data(f"""
 #date {{font-size:{px(23)}px;}}
 #dock {{border-color:#26a2db;border-radius:{px(22)}px;}}
 #dock separator {{background:#527399;min-width:1px;}}
-#dock button {{padding:{px(4)}px;border-radius:{px(12)}px;}} #dock button:hover {{background:radial-gradient(circle at 50% 78%,rgba(255,190,60,.55),rgba(0,220,255,.28) 55%,transparent 78%);border-color:#ffd27a;box-shadow:0 6px 22px rgba(255,170,0,.55),0 0 18px rgba(0,220,255,.45),inset 0 1px 8px rgba(255,255,255,.5);}}
+#dock button {{padding:{px(4)}px;border-radius:{px(12)}px;}} #runDot {{color:#19f6ff;font-size:10px;text-shadow:0 0 6px #19f6ff;}} #dock button:hover {{background:radial-gradient(circle at 50% 78%,rgba(255,190,60,.55),rgba(0,220,255,.28) 55%,transparent 78%);border-color:#ffd27a;box-shadow:0 6px 22px rgba(255,170,0,.55),0 0 18px rgba(0,220,255,.45),inset 0 1px 8px rgba(255,255,255,.5);}}
 #launcher, #panel {{background:linear-gradient(135deg,#112755,#071131,#141747);}}
 #app {{padding:7px;}}
 #launcher #app:hover {{background:rgba(37,92,154,.32);border-color:#298fd4;}}
@@ -82,10 +82,10 @@ style.load_from_data(f"""
 #panel button {{border-radius:{px(12)}px;padding:5px;}}
 #panel #bar {{border:1px solid #314675; padding:4px {px(16)}px;}}
 #panel scale trough, #panel scale highlight {{min-height:{px(13)}px;border-radius:{px(8)}px;}}
-#panel scale slider {{min-width:{px(20)}px;min-height:{px(20)}px;}}
+#panel scale slider {{min-width:{ref_px(26)}px;min-height:{ref_px(26)}px;}}
 #panel #heading {{font-size:{px(27)}px;}}
 #panel #hero {{font-weight:normal;font-size:{px(43)}px;}}
-#panel button:checked, #panel #selected {{background:linear-gradient(135deg,#014ca0,#0096b5,#0073c1);border-color:#64efff;}}
+#panel button:checked, #panel #selected {{background:linear-gradient(135deg,#0098ff,#0a5cff,#224aff);border-color:#64efff;color:white;box-shadow:inset 0 1px 0 rgba(220,250,255,.6),0 0 18px rgba(0,140,255,.55);}}
 #launcher entry {{background:linear-gradient(115deg,#213963,#162047);color:white;border-color:#385784;padding:{px(9)}px;border-radius:{px(14)}px;}}
 #launcher #filter, #launcher #selected {{padding:{px(9)}px;}}
 #launcher #user {{padding:{px(8)}px;border-radius:50%;background:#192e57;}}
@@ -191,7 +191,7 @@ def menu():
     body.add(filters)
     pinned=Gtk.Button(label='Pinned',name='selected')
     all_apps=Gtk.Button(label='All apps',name='filter')
-    for button,asset in [(pinned,'starred'),(all_apps,'view-grid')]:
+    for button,asset in [(pinned,'pin'),(all_apps,'view-app-grid')]:
         button.set_image(ui.symbol(asset,px(19)))
         button.set_always_show_image(True)
     filters.add(pinned)
@@ -268,7 +268,7 @@ def menu():
     w.connect('size-allocate',lambda win,a:win.move((rect.width-a.width)//2,max(0,rect.height-px(118)-a.height)))
     w.show_all()
     w.present()
-    pinned.grab_focus()
+    search.grab_focus()
     def type_to_search(_,event):
         if search.has_focus() or event.state & (Gdk.ModifierType.CONTROL_MASK|Gdk.ModifierType.MOD1_MASK|Gdk.ModifierType.SUPER_MASK):return False
         char=Gdk.keyval_to_unicode(event.keyval)
@@ -355,17 +355,17 @@ def schedule_preview(button,event):
     return False
 
 dock_icons=[]
+dock_dots={}
 for name,title,action in apps:
     button=Gtk.Button(tooltip_text=title,name='tile' if name=='logo' else 'appicon')
-    pix=ui.pix(name,ref_px(56))
-    button.set_size_request(ref_px(68),ref_px(68))
+    pix=ui.pix(name,ref_px(58))
+    button.set_size_request(ref_px(76),ref_px(80))
     icon=Gtk.Image.new_from_pixbuf(pix)
     dock_icons.append((name,icon))
     def resize(btn,event,n=name,image=icon):
         hover=event.type==Gdk.EventType.ENTER_NOTIFY
         if ui.options['motion']:
-            image.set_from_pixbuf(ui.pix(n,ref_px(76 if hover else 56)))
-            btn.set_size_request(ref_px(88 if hover else 68),ref_px(88 if hover else 68))
+            image.set_from_pixbuf(ui.pix(n,ref_px(68 if hover else 58)))
         return False
     button.connect('enter-notify-event',resize)
     button.connect('leave-notify-event',resize)
@@ -374,9 +374,26 @@ for name,title,action in apps:
         button.set_has_tooltip(False)
         button.connect('enter-notify-event',schedule_preview)
         button.connect('leave-notify-event',hide_preview)
-    button.add(icon)
+    cell=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=0)
+    cell.add(icon)
+    dot=Gtk.Label(label='●',name='runDot')
+    dot.set_size_request(-1,ref_px(12));dot.set_opacity(0)
+    cell.add(dot)
+    dock_dots[title]=dot
+    button.add(cell)
     button.connect('clicked',lambda _,f=action:(hide_preview(),f()))
     row.add(button)
+def refresh_dots():
+    cmds=[]
+    for proc in Path('/proc').glob('[0-9]*/cmdline'):
+        try:cmds.append(proc.read_bytes().replace(b'\0',b' ').decode(errors='ignore'))
+        except OSError:pass
+    joined='\n'.join(cmds)
+    checks={'Files':'sadique-files','Browser':'netsurf','Store':'sadique-center Store','Photos':'sadique-viewer','Writer':'sadique-office writer','Player':'sadique-player','Settings':'sadique-center Home'}
+    for title,needle in checks.items():
+        if title in dock_dots:dock_dots[title].set_opacity(1 if needle in joined else 0)
+    return True
+refresh_dots();GLib.timeout_add(2000,refresh_dots)
 controls=None
 active_modes=[False,False]
 def control(_):
@@ -394,8 +411,8 @@ def control(_):
     w.add(b)
     hdr=Gtk.Box(spacing=px(12),margin_start=px(9))
     hdr.pack_start(Gtk.Label(label='Control Center',name='heading',xalign=0),True,True,0)
-    power=Gtk.Button(tooltip_text='Power')
-    power.add(ui.symbol('system-shutdown',px(21)))
+    power=Gtk.Button(tooltip_text='Power',name='subtle')
+    power.add(ui.symbol('system-shutdown',px(26)))
     power.connect('clicked',lambda _:launch('sadique-center','Power'))
     hdr.add(power)
     b.add(hdr)
@@ -405,7 +422,7 @@ def control(_):
     if ui.daylight():w.get_style_context().add_class('light')
     w.set_position(Gtk.WindowPosition.NONE)
     w.set_default_size(ref_px(503),ref_px(661))
-    w.connect('size-allocate',lambda obj,a:obj.move(rect.width-a.width-ref_px(12),max(ref_px(16),(rect.height-a.height)//2)))
+    w.connect('size-allocate',lambda obj,a:obj.move(rect.width-a.width-ref_px(16),ref_px(132)))
     b.set_border_width(px(14))
     b.set_spacing(px(12))
     def pair():
@@ -597,11 +614,11 @@ def control(_):
         def ready(raw):
             if name=='audio':
                 value=re.search(r'\[(\d+)%\]',raw)
-                if not value:label.set_text('N/A');return
+                if not value:label.hide();return
                 n=int(value[1])
             else:
                 monitor[0]=next((l.split()[0] for l in raw.splitlines() if ' connected ' in l),None)
-                if not monitor[0]:label.set_text('N/A');return
+                if not monitor[0]:label.hide();return
                 match=re.search(r'Brightness: ([0-9.]+)',raw)
                 n=round(float(match[1])*100) if match else 100
             slider.set_value(n)

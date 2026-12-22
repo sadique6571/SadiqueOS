@@ -66,7 +66,7 @@ def ref_px(value, width=None, height=None):
 
 def token_px(name, width=None, height=None):
     return ref_px(TOKENS[name], width, height)
-colors = ['#00def8','#588bff','#7262ff','#aa7aff','#ff76cf','#ff687e','#ffb954','#a5ef60','#42e5c3']
+colors = ['#00def8','#588bff','#7262ff','#aa7aff','#ff76cf','#ff687e','#ff8a3d','#ffd23d','#8fe33d','#2ee66b','#12d8c8']
 defaults = dict(accent=0, glass=62, size=16, motion=True, contrast=False,
                 pointer=24, wallpaper=0, dock=44, theme=0)
 options = defaults.copy()
@@ -184,10 +184,10 @@ def apply():
       background:linear-gradient(128deg,TINT,SURFACE,SURFACE,#131748);
       color:white; font-family:Lato; font-size:SIZEpx;
     }
-    window {border:1px solid #45c8f2; border-radius:__RADIUS_WINDOW__px;box-shadow:inset 0 1px 10px rgba(69,200,242,.38),inset 0 0 0 1px rgba(120,220,255,.10),0 0 18px rgba(0,174,255,.16);}
+    window {border:1px solid #45c8f2;border-top:2px solid #7ff4ff; border-radius:__RADIUS_WINDOW__px;box-shadow:inset 0 1px 10px rgba(69,200,242,.38),inset 0 0 0 1px rgba(120,220,255,.10),0 0 18px rgba(0,174,255,.16);}
     decoration {margin:0; padding:0; box-shadow:none; border:0; border-radius:__RADIUS_WINDOW__px; background:transparent;} window > box, window > scrolledwindow {border-radius:0 0 __RADIUS_WINDOW__px __RADIUS_WINDOW__px;}
-    headerbar {margin:0;padding:__PAD_SM__px __PAD_MD__px;background:linear-gradient(132deg,rgba(28,64,124,.58),rgba(8,18,58,.52),rgba(28,42,102,.54));border:0;border-bottom:1px solid rgba(69,200,242,.24);border-radius:__RADIUS_WINDOW__px __RADIUS_WINDOW__px 0 0;box-shadow:inset 0 1px 10px rgba(69,200,242,.24);} #windowShell {border-radius:__RADIUS_WINDOW__px;}
-    headerbar button.titlebutton {min-width:__REF_48__px;min-height:__REF_40__px;padding:0;margin-left:__REF_8__px;border-radius:__REF_11__px;background:linear-gradient(145deg,rgba(32,58,112,.88),rgba(13,27,70,.92));border:1px solid #416da8;box-shadow:inset 0 1px 5px rgba(130,210,255,.22);} headerbar button.titlebutton:hover {background:linear-gradient(145deg,#24569a,#17366f);border-color:#62d8ff;} headerbar button.titlebutton.close:hover {background:linear-gradient(145deg,#b33868,#7d1f4c);border-color:#ff8fab;}
+    headerbar {margin:0;padding:__PAD_SM__px __PAD_MD__px;background:linear-gradient(132deg,rgba(28,64,124,.58),rgba(8,18,58,.52),rgba(28,42,102,.54));border:0;border-bottom:1px solid rgba(69,200,242,.10);border-radius:__RADIUS_WINDOW__px __RADIUS_WINDOW__px 0 0;box-shadow:inset 0 2px 0 rgba(120,240,255,.85),inset 0 1px 14px rgba(69,200,242,.45),0 1px 0 rgba(0,220,255,.25);} #windowShell {border-radius:__RADIUS_WINDOW__px;}
+    headerbar button.titlebutton {min-width:__REF_48__px;min-height:__REF_40__px;padding:0;margin-left:__REF_8__px;border-radius:__REF_11__px;background:linear-gradient(145deg,rgba(32,58,112,.88),rgba(13,27,70,.92));border:1px solid rgba(90,140,200,.45);box-shadow:inset 0 1px 5px rgba(130,210,255,.14);} headerbar button.titlebutton:hover {background:linear-gradient(145deg,#24569a,#17366f);border-color:#62d8ff;} headerbar button.titlebutton.close:hover {background:linear-gradient(145deg,#b33868,#7d1f4c);border-color:#ff8fab;}
 
     #side {padding:__PAD_SM__px; border:1px solid #273c69;border-radius:__RADIUS_CARD__px;background:linear-gradient(145deg,rgba(13,28,66,.8),rgba(5,9,32,.76));}
     #side button {background:transparent;border-color:transparent;padding:8px;}
@@ -212,7 +212,7 @@ def apply():
     #mini {font-size:.85em;}
     #side button#selected {padding:8px;}
     #side button {font-size:1.03em;}
-    entry placeholder {color:#bac9e8;}
+    entry placeholder {color:#e8f2ff;}
     #brandline {font-size:1.5em;}
     #hero {font-weight:500;font-size:1.94em;}
     #rail {padding:9px 12px;color:#bcd2f1;}
@@ -222,17 +222,17 @@ def apply():
     #subtle {background:transparent;border:0;padding:5px;}
     #badge {padding:2px 7px;border-radius:999px;color:white;background:linear-gradient(130deg,#008fd2,#20d8f2);font-weight:bold;}
     #tag {font-size:.85em;color:#bdccf0;}
-    #card, #drive, #bar {box-shadow:inset 0 1px 2px rgba(117,174,255,.16);}
+    #card, #drive, #bar {box-shadow:inset 0 1px 0 rgba(190,240,255,.35),inset 0 -8px 16px rgba(0,10,40,.35),inset 0 8px 16px rgba(90,170,255,.12),0 6px 18px rgba(0,8,36,.45),0 0 12px rgba(0,180,255,.10);}
     #panel, #launcher, #dock {border:1px solid #45b9e8; border-radius:__RADIUS_PANEL__px;box-shadow:inset 0 1px 8px rgba(45,220,255,.34);}
     #dock button, #app {background:transparent; border:1px solid transparent;}
     button, #panel button, entry, #drive, #card {
       background:linear-gradient(115deg,rgba(34,59,113,.77),rgba(12,23,57,.78));
       color:white; border:1px solid #40588a; border-radius:__RADIUS_CONTROL__px;
-      padding:__REF_10__px __REF_17__px; box-shadow:none; text-shadow:none;
+      padding:__REF_10__px __REF_17__px; box-shadow:inset 0 1px 0 rgba(190,240,255,.28),inset 0 -6px 12px rgba(0,10,40,.28),0 4px 12px rgba(0,8,36,.35); text-shadow:none;
     }
     #card {padding:__PAD_MD__px;border-radius:__RADIUS_CARD__px;} #side button image {margin-right:14px;} #dock, #launcher, #panel {box-shadow:inset 0 1px 6px rgba(16,200,255,.26);}
-    button:hover, #panel button:hover, #dock button:hover, #app:hover {
-      background:#293f86; border-color:ACCENT;
+    button:hover, #panel button:hover, #app:hover {
+      background:linear-gradient(135deg,rgba(70,140,230,.55),rgba(20,50,130,.65)); border-color:ACCENT; box-shadow:inset 0 1px 0 rgba(210,250,255,.5),inset 0 -8px 16px rgba(0,20,70,.3),0 0 16px rgba(0,205,255,.35);
     }
     button:focus, entry:focus {border-color:ACCENT;}
     #side button#selected, #selected, #save, button:checked, switch:checked {
@@ -241,7 +241,7 @@ def apply():
     scale trough, progressbar trough {background:#2b4476;min-height:12px;border-radius:999px;border:1px solid rgba(98,160,220,.35);}
     scale highlight, progressbar progress {background:linear-gradient(105deg,#008bff,#00d8f2);min-height:12px;border-radius:999px;}
     #diskbar trough, #diskbar progress {min-height:14px;border-radius:9px;}
-    scale slider {background:white;min-width:24px;min-height:24px;border-radius:50%;border:2px solid #bdefff;box-shadow:0 0 10px rgba(0,216,242,.75);margin:-7px;} switch {background:#2b4476;border:1px solid #5277ad;border-radius:999px;min-width:52px;min-height:28px;} switch slider {background:white;border-radius:50%;min-width:24px;min-height:24px;margin:1px;box-shadow:0 1px 5px rgba(0,0,0,.35);} switch:checked {background:linear-gradient(120deg,#008bff,#00c8ec);}
+    scale slider {background:white;min-width:26px;min-height:26px;border-radius:50%;border:2px solid #bdefff;box-shadow:0 0 10px rgba(0,216,242,.75);margin:-7px;} switch {background:#2b4476;border:1px solid #5277ad;border-radius:999px;min-width:52px;min-height:28px;} switch slider {background:white;border-radius:50%;min-width:24px;min-height:24px;margin:1px;box-shadow:0 1px 5px rgba(0,0,0,.35);} switch:checked {background:linear-gradient(120deg,#008bff,#00c8ec);}
     #muted {color:#c3d6f9;}
     #danger {color:#ff8997;}
     treeview.view, textview text {background:white;color:#101e42;border-color:#d3def1;}
@@ -277,7 +277,7 @@ def apply():
         css += '\nwindow { background-image:linear-gradient(128deg,rgba(24,58,118,.58),rgba(7,14,48,.62),rgba(24,34,92,.58)),url("'+(assets/'panel.jpg').as_uri()+'"); background-size:cover; }'
     if not options['contrast']:
         css += """
-        headerbar {background:linear-gradient(118deg,rgba(30,68,132,.56),rgba(9,20,62,.52),rgba(30,44,108,.52));border:0;border-bottom:1px solid rgba(69,200,242,.24);border-radius:__RADIUS_WINDOW__px __RADIUS_WINDOW__px 0 0;}
+        headerbar {background:linear-gradient(118deg,rgba(30,68,132,.56),rgba(9,20,62,.52),rgba(30,44,108,.52));border:0;border-bottom:1px solid rgba(69,200,242,.10);border-radius:__RADIUS_WINDOW__px __RADIUS_WINDOW__px 0 0;}
 
         #side {background:rgba(6,14,44,.32);border:0;border-right:1px solid #253e6b;border-radius:0;}
         #side button {font-size:1.12em;}
@@ -326,7 +326,7 @@ def window_controls(header,win):
         button.get_style_context().add_class('titlebutton')
         if name=='close':button.get_style_context().add_class('close')
         button.set_size_request(ref_px(48),ref_px(40))
-        button.add(icon(name,ref_px(19)))
+        button.add(icon(name,ref_px(22)))
         button.connect('clicked',lambda *_:callback())
         header.pack_end(button)
         buttons[name]=button
@@ -340,7 +340,7 @@ def window_controls(header,win):
     def state_changed(*_):
         image=maximize.get_child()
         if image:image.destroy()
-        maximize.add(icon('restore' if win.is_maximized() else 'maximize',ref_px(19)))
+        maximize.add(icon('restore' if win.is_maximized() else 'maximize',ref_px(22)))
         maximize.show_all()
         return False
     win.connect('window-state-event',state_changed)

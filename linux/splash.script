@@ -13,7 +13,6 @@ edge = Image("edge.png").Scale(cx*2,Math.Int(cy*0.31));
 trace = Sprite(edge);
 trace.SetPosition(0,cy*2-edge.GetHeight(),0);
 light = Image("ray.png").Scale(18,18);
-violet = Image("violet.png").Scale(18,18);
 radius = Math.Int(cy*0.084);
 ring = Sprite(Image("ring.png").Scale(radius*2,radius*2));
 ring.SetPosition(cx-radius,cy*1.64-radius,2);

@@ -466,7 +466,7 @@ if not sheet:
         button('',lambda _,v=delta:change_indent(v),listbar,'format-indent-'+direction).set_tooltip_text('Decrease indent' if delta<0 else 'Increase indent')
     button('¶',lambda _:text.set_pixels_below_lines(0 if text.get_pixels_below_lines() else px(5)),listbar).set_tooltip_text('Toggle paragraph spacing')
     divider(home)
-    home.pack_start(Gtk.Box(),True,True,0)
+    home.pack_start(Gtk.Box(),False,False,0)
     style_buttons={}
     for name in ['Normal','Heading 1','Heading 2','Title']:
         b=button('AaBbCc\n'+name,lambda _,k=name:format_paragraph(k),home)
@@ -559,9 +559,577 @@ if not sheet:
             GLib.idle_add(update_stats)
     buf.connect('changed',text_stats)
     text_stats()
+    # ---- Word-like tools: undo, find/replace, insert, print, spellcheck ----
+    import datetime
+    doc_state={'path':None,'margin':1.0,'landscape':False,'header':'','footer':'','page_number':False}
+    tables={}
+    link_tags={}
+    def link_tag(url):
+        if url not in link_tags:
+            link_tags[url]=buf.create_tag('link-'+str(len(link_tags)),foreground='#0563c1',underline=Pango.Underline.SINGLE)
+        return link_tags[url]
+    def link_url_at(it):
+        for tag in it.get_tags():
+            for url,t in link_tags.items():
+                if t==tag:return url
+        return None
+    color_tags={}
+    def color_tag(hexcode,background=False):
+        key=('bg-' if background else 'fg-')+hexcode
+        if key not in color_tags:
+            color_tags[key]=buf.create_tag(key,**({'background':hexcode} if background else {'foreground':hexcode}))
+        return color_tags[key]
+    # Undo/redo: snapshots of text, tag ranges and pictures.
+    undo_stack=[];redo_stack=[];restoring=[False];snap_pending=[False]
+    def snapshot():
+        text_all=buf.get_text(*buf.get_bounds(),True)
+        ranges=[]
+        table=buf.get_tag_table()
+        def collect(tag):
+            name=tag.get_property('name')
+            if not name:return
+            it=buf.get_start_iter()
+            while it:
+                start=it.copy()
+                if not start.forward_to_tag_toggle(tag):break
+                if start.starts_tag(tag):
+                    end=start.copy()
+                    end.forward_to_tag_toggle(tag)
+                    ranges.append((name,start.get_offset(),end.get_offset()))
+                    it=end
+                else:it=start
+        table.foreach(collect)
+        pics=[]
+        it=buf.get_start_iter()
+        while not it.is_end():
+            if it.get_pixbuf():pics.append((it.get_offset(),it.get_pixbuf()))
+            if not it.forward_char():break
+        return (text_all,ranges,pics,buf.get_iter_at_mark(buf.get_insert()).get_offset())
+    def restore(state):
+        restoring[0]=True
+        text_all,ranges,pics,cursor=state
+        buf.set_text(text_all)
+        for offset,pic in reversed(pics):
+            a=buf.get_iter_at_offset(offset);b=buf.get_iter_at_offset(offset+1)
+            buf.delete(a,b)
+            buf.insert_pixbuf(buf.get_iter_at_offset(offset),pic)
+        table=buf.get_tag_table()
+        for name,start,end in ranges:
+            tag=table.lookup(name)
+            if tag:buf.apply_tag(tag,buf.get_iter_at_offset(start),buf.get_iter_at_offset(end))
+        buf.place_cursor(buf.get_iter_at_offset(min(cursor,buf.get_char_count())))
+        restoring[0]=False
+        changed()
+    def push_snapshot():
+        snap_pending[0]=False
+        if restoring[0]:return False
+        state=snapshot()
+        if undo_stack and undo_stack[-1][:3]==state[:3]:return False
+        undo_stack.append(state)
+        del undo_stack[:-100]
+        redo_stack.clear()
+        return False
+    def queue_snapshot(*_):
+        if restoring[0] or snap_pending[0]:return
+        snap_pending[0]=True
+        GLib.timeout_add(700,push_snapshot)
+    buf.connect('changed',queue_snapshot)
+    undo_stack.append(snapshot())
+    def undo(*_):
+        push_snapshot()
+        if len(undo_stack)<2:
+            status.set_text('Nothing to undo.');return
+        redo_stack.append(undo_stack.pop())
+        restore(undo_stack[-1])
+        status.set_text('Undo')
+    def redo(*_):
+        if not redo_stack:
+            status.set_text('Nothing to redo.');return
+        state=redo_stack.pop()
+        undo_stack.append(state)
+        restore(state)
+        status.set_text('Redo')
+    # New / Open / Save / Save as with a remembered path.
+    def write_doc(path):
+        with tempfile.NamedTemporaryFile(dir=Path(path).parent,delete=False) as tmp:name=tmp.name
+        export(name)
+        os.replace(name,path)
+        Gtk.RecentManager.get_default().add_item(Path(path).resolve().as_uri())
+    def save_as(*_):
+        global dirty
+        path=choose(True)
+        if not path:return
+        if not path.lower().endswith(ext):path+=ext
+        if Path(path).exists() and dialog('Replace '+path+'?',Gtk.ButtonsType.YES_NO)!=Gtk.ResponseType.YES:return
+        try:
+            write_doc(path);doc_state['path']=path;dirty=False
+            filename.set_text(Path(path).name);status.set_text('Saved   ·   '+path)
+        except Exception as exc:dialog(str(exc))
+    def save_doc(*_):
+        global dirty
+        if not doc_state['path']:
+            save_as();return
+        try:
+            write_doc(doc_state['path']);dirty=False
+            status.set_text('Saved   ·   '+doc_state['path'])
+        except Exception as exc:dialog(str(exc))
+    def reset_history():
+        undo_stack.clear();redo_stack.clear();undo_stack.append(snapshot())
+    def open_doc(*_):
+        global dirty
+        if dirty and dialog('Discard changes?',Gtk.ButtonsType.YES_NO)!=Gtk.ResponseType.YES:return
+        path=choose(False)
+        if not path:return
+        try:
+            read(path);doc_state['path']=path;dirty=False;reset_history()
+            filename.set_text(Path(path).name);status.set_text('Opened   ·   '+path)
+        except Exception as exc:dialog(str(exc))
+    def new_doc(*_):
+        global dirty
+        if dirty and dialog('Discard changes?',Gtk.ButtonsType.YES_NO)!=Gtk.ResponseType.YES:return
+        buf.set_text('');tables.clear();doc_state.update(path=None,header='',footer='',page_number=False)
+        filename.set_text('Untitled document   ·   DOCX');dirty=False;reset_history()
+        status.set_text('New document');text.grab_focus()
+    for child in tools.get_children():child.hide()
+    button('New',new_doc,tools,'document-new')
+    button('Open',open_doc,tools,'document-open')
+    button('Save',save_doc,tools,'document-save')
+    button('Save as',save_as,tools,'document-save-as')
+    divider(tools)
+    button('Undo',undo,tools,'edit-undo').set_tooltip_text('Undo (Ctrl+Z)')
+    button('Redo',redo,tools,'edit-redo').set_tooltip_text('Redo (Ctrl+Y)')
+    # Print and print preview through Gtk.PrintOperation.
+    def print_doc(action):
+        op=Gtk.PrintOperation()
+        op.set_job_name(filename.get_text())
+        layout_holder={}
+        def begin(operation,context):
+            layout=context.create_pango_layout()
+            layout.set_font_description(Pango.FontDescription('Liberation Serif 12'))
+            layout.set_width(int(context.get_width()*Pango.SCALE))
+            layout.set_wrap(Pango.WrapMode.WORD_CHAR)
+            layout.set_text(buf.get_text(*buf.get_bounds(),False),-1)
+            layout_holder['layout']=layout
+            pages=max(1,math.ceil(layout.get_pixel_size()[1]/context.get_height()))
+            operation.set_n_pages(pages)
+        def draw(operation,context,page):
+            cr=context.get_cairo_context()
+            cr.save()
+            cr.rectangle(0,0,context.get_width(),context.get_height());cr.clip()
+            cr.translate(0,-page*context.get_height())
+            cr.set_source_rgb(0,0,0)
+            PangoCairo.show_layout(cr,layout_holder['layout'])
+            cr.restore()
+            cr.set_source_rgb(.35,.35,.35);cr.set_font_size(10)
+            if doc_state['header']:cr.move_to(36,24);cr.show_text(doc_state['header'])
+            if doc_state['footer']:cr.move_to(36,context.get_height()-22);cr.show_text(doc_state['footer'])
+            if doc_state.get('watermark'):
+                cr.save();cr.translate(context.get_width()/2,context.get_height()/2);cr.rotate(-0.6)
+                cr.set_source_rgba(.75,.75,.75,.45);cr.set_font_size(64)
+                ext=cr.text_extents(doc_state['watermark']);cr.move_to(-ext.width/2,0);cr.show_text(doc_state['watermark']);cr.restore()
+            if doc_state['page_number']:
+                cr.set_font_size(10);cr.set_source_rgb(.3,.3,.3)
+                label=str(page+1)
+                cr.move_to((context.get_width()-cr.text_extents(label).width)/2,context.get_height()-6)
+                cr.show_text(label)
+        op.connect('begin-print',begin)
+        op.connect('draw-page',draw)
+        try:op.run(action,win)
+        except GLib.Error as exc:dialog(str(exc))
+    button('Print',lambda _:print_doc(Gtk.PrintOperationAction.PRINT_DIALOG),tools,'document-print')
+    button('Print preview',lambda _:print_doc(Gtk.PrintOperationAction.PREVIEW),tools,'document-print-preview')
+    # Find and replace.
+    find_tag=buf.create_tag('find-highlight',background='#ffe45e')
+    def find_dialog(replace_mode=False):
+        win2=Gtk.Window(title='Find and Replace' if replace_mode else 'Find',transient_for=win)
+        win2.set_default_size(px(430),px(210 if replace_mode else 150))
+        box=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=px(8),border_width=px(12))
+        win2.add(box)
+        find_entry=Gtk.Entry(placeholder_text='Find')
+        sel=buf.get_selection_bounds()
+        if sel:find_entry.set_text(buf.get_text(*sel,True))
+        box.add(find_entry)
+        repl_entry=Gtk.Entry(placeholder_text='Replace with')
+        if replace_mode:box.add(repl_entry)
+        case=Gtk.CheckButton(label='Match case');box.add(case)
+        row=Gtk.Box(spacing=px(8));box.add(row)
+        def matches():
+            hay=buf.get_text(*buf.get_bounds(),True)
+            needle=find_entry.get_text()
+            if not needle:return []
+            flags=0 if case.get_active() else re.IGNORECASE
+            return [(m.start(),m.end()) for m in re.finditer(re.escape(needle),hay,flags)]
+        def highlight():
+            buf.remove_tag(find_tag,*buf.get_bounds())
+            found=matches()
+            for start,end in found:buf.apply_tag(find_tag,buf.get_iter_at_offset(start),buf.get_iter_at_offset(end))
+            status.set_text(str(len(found))+' match(es)')
+            return found
+        def find_next(*_):
+            found=highlight()
+            if not found:
+                status.set_text('Not found: '+find_entry.get_text());return
+            cursor=buf.get_iter_at_mark(buf.get_insert()).get_offset()
+            start,end=next(((s,e) for s,e in found if s>=cursor),found[0])
+            buf.select_range(buf.get_iter_at_offset(start),buf.get_iter_at_offset(end))
+            text.scroll_to_iter(buf.get_iter_at_offset(start),0,False,0,0)
+        def replace_one(*_):
+            sel=buf.get_selection_bounds()
+            if sel and buf.get_text(*sel,True).lower()==find_entry.get_text().lower():
+                buf.begin_user_action();buf.delete(*sel);buf.insert_at_cursor(repl_entry.get_text());buf.end_user_action()
+                changed()
+            find_next()
+        def replace_all(*_):
+            found=matches()
+            buf.begin_user_action()
+            for start,end in reversed(found):
+                buf.delete(buf.get_iter_at_offset(start),buf.get_iter_at_offset(end))
+                buf.insert(buf.get_iter_at_offset(start),repl_entry.get_text())
+            buf.end_user_action();changed();highlight()
+            status.set_text('Replaced '+str(len(found))+' occurrence(s)')
+        for label,fn in [('Find next',find_next)]+([('Replace',replace_one),('Replace all',replace_all)] if replace_mode else []):
+            b=Gtk.Button(label=label);b.connect('clicked',fn);row.add(b)
+        find_entry.connect('activate',find_next)
+        find_entry.connect('changed',lambda _:highlight())
+        win2.connect('destroy',lambda _:buf.remove_tag(find_tag,*buf.get_bounds()))
+        win2.show_all();find_entry.grab_focus()
+    button('Find',lambda _:find_dialog(False),groups['Review'],'edit-find')
+    button('Replace',lambda _:find_dialog(True),groups['Review'],'edit-find-replace')
+    # Insert: table (real DOCX table), link, page break, date/time, line.
+    def insert_table_grid(data):
+        anchor=buf.create_child_anchor(buf.get_iter_at_mark(buf.get_insert()))
+        grid=Gtk.Grid(row_spacing=2,column_spacing=2)
+        entries=[]
+        for r,row_data in enumerate(data):
+            row_entries=[]
+            for c,value in enumerate(row_data):
+                entry=Gtk.Entry(text=value,width_chars=14)
+                entry.connect('changed',changed)
+                grid.attach(entry,c,r,1,1);row_entries.append(entry)
+            entries.append(row_entries)
+        grid.show_all()
+        text.add_child_at_anchor(grid,anchor)
+        tables[anchor]=entries
+        buf.insert_at_cursor('\n')
+        changed()
+        return anchor
+    def table_dialog(*_):
+        d=Gtk.Dialog(title='Insert table',transient_for=win,modal=True)
+        d.add_buttons('Cancel',0,'Insert',1)
+        area2=d.get_content_area()
+        spins=[]
+        for label in ('Rows','Columns'):
+            row=Gtk.Box(spacing=px(8));row.add(Gtk.Label(label=label))
+            spin=Gtk.SpinButton.new_with_range(1,20,1);spin.set_value(3)
+            row.add(spin);area2.add(row);spins.append(spin)
+        area2.show_all()
+        if d.run()==1:
+            rows,cols=(int(s.get_value()) for s in spins)
+            insert_table_grid([['']*cols for _ in range(rows)])
+        d.destroy()
+    button('Table',table_dialog,groups['Insert'],'insert-table')
+    def link_dialog(*_):
+        d=Gtk.Dialog(title='Insert link',transient_for=win,modal=True)
+        d.add_buttons('Cancel',0,'Insert',1)
+        area2=d.get_content_area()
+        sel=buf.get_selection_bounds()
+        text_entry=Gtk.Entry(placeholder_text='Text to display',text=buf.get_text(*sel,True) if sel else '')
+        url_entry=Gtk.Entry(placeholder_text='https://example.com')
+        area2.add(text_entry);area2.add(url_entry);area2.show_all()
+        if d.run()==1 and url_entry.get_text().strip():
+            url=url_entry.get_text().strip()
+            label=text_entry.get_text().strip() or url
+            if sel:buf.delete(*sel)
+            buf.insert_with_tags(buf.get_iter_at_mark(buf.get_insert()),label,link_tag(url))
+            changed()
+        d.destroy()
+    button('Link',link_dialog,groups['Insert'],'insert-link')
+    button('Page break',lambda _:(buf.insert_at_cursor('\n— Page Break —\n'),changed()),groups['Insert'])
+    button('Date and time',lambda _:(buf.insert_at_cursor(datetime.datetime.now().strftime('%d %B %Y, %I:%M %p')),changed()),groups['Insert'])
+    button('Horizontal line',lambda _:(buf.insert_at_cursor('\n'+'─'*60+'\n'),changed()),groups['Insert'])
+    # Heading 3, line spacing, margins, orientation, header/footer.
+    styles['Heading 3']=buf.create_tag('Heading 3',weight=Pango.Weight.BOLD,scale=1.12)
+    button('Heading 3',lambda _:format_paragraph('Heading 3'),groups['Layout'])
+    spacing_tags={v:buf.create_tag('linespacing-'+str(v),pixels_below_lines=int(px(5)*v)) for v in (1.0,1.15,1.5,2.0)}
+    def line_spacing(value):
+        a,b=buf.get_selection_bounds() or (buf.get_iter_at_mark(buf.get_insert()),)*2
+        first,last=a.get_line(),b.get_line()
+        for line in range(first,last+1):
+            start=buf.get_iter_at_line(line);end=start.copy();end.forward_to_line_end()
+            for tag in spacing_tags.values():buf.remove_tag(tag,start,end)
+            buf.apply_tag(spacing_tags[value],start,end)
+        changed()
+    for value in spacing_tags:
+        button('Line spacing '+str(value),lambda _,v=value:line_spacing(v),groups['Layout'])
+    def set_margins(inches):
+        doc_state['margin']=inches
+        margin=int(px(66)*inches)
+        text.set_left_margin(margin);text.set_right_margin(margin)
+        ruler.queue_draw();status.set_text('Margins: '+str(inches)+' inch')
+    for label,inches in [('Narrow margins',0.5),('Normal margins',1.0),('Wide margins',1.5)]:
+        button(label,lambda _,v=inches:set_margins(v),groups['Layout'])
+    def toggle_orientation(*_):
+        doc_state['landscape']=not doc_state['landscape']
+        status.set_text('Orientation: '+('Landscape' if doc_state['landscape'] else 'Portrait'))
+    button('Portrait / Landscape',toggle_orientation,groups['Layout'])
+    def header_footer_dialog(*_):
+        d=Gtk.Dialog(title='Header and footer',transient_for=win,modal=True)
+        d.add_buttons('Cancel',0,'Apply',1)
+        area2=d.get_content_area()
+        header_entry=Gtk.Entry(placeholder_text='Header text',text=doc_state['header'])
+        footer_entry=Gtk.Entry(placeholder_text='Footer text',text=doc_state['footer'])
+        page_check=Gtk.CheckButton(label='Page number in footer',active=doc_state['page_number'])
+        for w in (header_entry,footer_entry,page_check):area2.add(w)
+        area2.show_all()
+        if d.run()==1:
+            doc_state.update(header=header_entry.get_text(),footer=footer_entry.get_text(),page_number=page_check.get_active())
+            changed();status.set_text('Header and footer updated')
+        d.destroy()
+    button('Header and footer',header_footer_dialog,groups['Insert'])
+    # Font color and highlight color pickers.
+    def apply_color(widget,background):
+        sel=buf.get_selection_bounds()
+        if not sel:
+            status.set_text('Select text first.');return
+        hexcode='#%02x%02x%02x'%tuple(int(v*255) for v in (widget.get_rgba().red,widget.get_rgba().green,widget.get_rgba().blue))
+        for key,tag in list(color_tags.items()):
+            if key.startswith('bg-' if background else 'fg-'):buf.remove_tag(tag,*sel)
+        buf.apply_tag(color_tag(hexcode,background),*sel)
+        changed()
+    for label,background in [('Font color',False),('Highlight color',True)]:
+        picker=Gtk.ColorButton(title=label)
+        picker.set_tooltip_text(label)
+        picker.connect('color-set',apply_color,background)
+        picker.set_size_request(px(44),px(30))
+        groups['Review'].add(picker)
+    # Change case.
+    def change_case(mode):
+        sel=buf.get_selection_bounds()
+        if not sel:
+            status.set_text('Select text first.');return
+        value=buf.get_text(*sel,True)
+        value={'upper':value.upper(),'lower':value.lower(),'title':value.title(),
+               'sentence':value[:1].upper()+value[1:].lower()}[mode]
+        start=sel[0].get_offset()
+        buf.begin_user_action();buf.delete(*sel);buf.insert(buf.get_iter_at_offset(start),value);buf.end_user_action()
+        buf.select_range(buf.get_iter_at_offset(start),buf.get_iter_at_offset(start+len(value)))
+        changed()
+    for label,mode in [('UPPERCASE','upper'),('lowercase','lower'),('Title Case','title'),('Sentence case','sentence')]:
+        button(label,lambda _,m=mode:change_case(m),groups['Review'])
+    # Spellcheck using a system hunspell/word list when present.
+    spell_tag=buf.create_tag('spell-error',underline=Pango.Underline.ERROR)
+    session_words=set()
+    def load_dictionary():
+        for path in ('/usr/share/hunspell/en_US.dic','/usr/share/hunspell/en_GB.dic','/usr/share/dict/words'):
+            try:
+                words=set()
+                for line in Path(path).read_text(errors='ignore').splitlines():
+                    word=line.split('/')[0].strip().lower()
+                    if word.isalpha():words.add(word)
+                if words:return words
+            except OSError:pass
+        return None
+    def spellcheck(*_):
+        words=load_dictionary()
+        if words is None:
+            status.set_text('Spellcheck dictionary not installed (hunspell-en-us needed).')
+            dialog('No spellcheck dictionary found.\nInstall hunspell-en-us to enable spellcheck.')
+            return
+        buf.remove_tag(spell_tag,*buf.get_bounds())
+        text_all=buf.get_text(*buf.get_bounds(),True)
+        bad=[]
+        for m in re.finditer(r"[A-Za-z][A-Za-z']+",text_all):
+            word=m.group().lower().strip("'")
+            if word not in words and word not in session_words and not word.endswith("'s"):
+                bad.append((m.start(),m.end(),m.group()))
+                buf.apply_tag(spell_tag,buf.get_iter_at_offset(m.start()),buf.get_iter_at_offset(m.end()))
+        status.set_text('Spellcheck: '+str(len(bad))+' possible mistake(s)')
+        if not bad:return
+        win2=Gtk.Window(title='Spelling',transient_for=win)
+        win2.set_default_size(px(380),px(300))
+        box=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=px(8),border_width=px(12))
+        win2.add(box)
+        box.add(Gtk.Label(label='Possible mistakes — click to jump, double-click to ignore:',xalign=0))
+        store=Gtk.ListStore(str,int,int)
+        for start,end,word in bad:store.append([word,start,end])
+        view=Gtk.TreeView(model=store,headers_visible=False)
+        view.append_column(Gtk.TreeViewColumn('Word',Gtk.CellRendererText(),text=0))
+        scroll2=Gtk.ScrolledWindow();scroll2.add(view);box.pack_start(scroll2,True,True,0)
+        def jump(view2,path,*_):
+            row=store[path]
+            buf.select_range(buf.get_iter_at_offset(row[1]),buf.get_iter_at_offset(row[2]))
+            text.scroll_to_iter(buf.get_iter_at_offset(row[1]),0,False,0,0)
+        def ignore(view2,path,*_):
+            session_words.add(store[path][0].lower())
+            buf.remove_tag(spell_tag,buf.get_iter_at_offset(store[path][1]),buf.get_iter_at_offset(store[path][2]))
+            del store[path]
+        view.connect('row-activated',ignore)
+        view.get_selection().connect('changed',lambda sel:jump(view,sel.get_selected()[1]) if sel.get_selected()[1] else None)
+        win2.show_all()
+    button('Spelling',spellcheck,groups['Review'],'tools-check-spelling')
+    # Live count with characters and paragraphs too.
+    def rich_stats(*_):
+        value=buf.get_text(*buf.get_bounds(),True)
+        count.set_text(str(len(value.split()))+' words · '+str(len(value))+' characters')
+    buf.connect_after('changed',lambda *_:GLib.idle_add(rich_stats))
+    rich_stats()
+    # Word keyboard shortcuts.
+    def writer_keys(_,event):
+        key=Gdk.keyval_name(event.keyval).lower()
+        if key=='f7':
+            spellcheck();return True
+        if not event.state & Gdk.ModifierType.CONTROL_MASK:return False
+        shift=bool(event.state & Gdk.ModifierType.SHIFT_MASK)
+        actions={'s':save_as if shift else save_doc,'o':open_doc,'n':new_doc,'z':redo if shift else undo,
+                 'y':redo,'f':lambda:find_dialog(False),'h':lambda:find_dialog(True),'k':link_dialog,
+                 'p':lambda:print_doc(Gtk.PrintOperationAction.PRINT_DIALOG)}
+        if key in actions:
+            actions[key]();return True
+        if key in ('b','i','u'):
+            style(None,tags[{'b':'bold','i':'italic','u':'underline'}[key]]);return True
+        if key in ('e','l','r','j'):
+            align(None,{'l':0,'e':1,'r':2,'j':3}[key]);return True
+        return False
+    text.connect('key-press-event',writer_keys)
+
+    # ---- AbiWord/ONLYOFFICE-inspired: comments, track, TOC, notes, merge ----
+    import csv, shutil, subprocess
+    doc_state.update(columns=1,watermark='',track=False)
+    comments=[];footnotes=[];endnotes=[]
+    comment_tag=buf.create_tag('comment',background='#fff3b0',foreground='#7a5b00')
+    track_tag=buf.create_tag('track-ins',foreground='#0a7d2c',underline=Pango.Underline.SINGLE)
+    note_tag=buf.create_tag('note-ref',rise=6000,scale=.75,foreground='#0563c1')
+    def ask_text(title,placeholder):
+        d=Gtk.Dialog(title=title,transient_for=win,modal=True);d.add_buttons('Cancel',0,'OK',1)
+        e=Gtk.Entry(placeholder_text=placeholder,width_chars=48);d.get_content_area().add(e);d.get_content_area().show_all()
+        value=e.get_text() if d.run()==1 else None;d.destroy();return value
+    def add_comment(*_):
+        value=ask_text('New comment','Comment text')
+        if not value:return
+        sel=buf.get_selection_bounds()
+        if sel:buf.apply_tag(comment_tag,*sel)
+        comments.append(value)
+        buf.insert_with_tags(buf.get_iter_at_mark(buf.get_insert()),' [Comment: '+value+'] ',comment_tag);changed()
+        status.set_text(str(len(comments))+' comment(s)')
+    button('Comment',add_comment,groups['Review'],'insert-text')
+    def list_comments(*_):
+        dialog('\n'.join(str(i+1)+'. '+c for i,c in enumerate(comments)) or 'No comments yet.')
+    button('Comments',list_comments,groups['Review'])
+    def on_insert(_,location,text_inserted,length):
+        if doc_state['track'] and not restoring[0]:
+            start=location.copy();start.backward_chars(length)
+            GLib.idle_add(lambda:buf.apply_tag(track_tag,start,location.copy()))
+    buf.connect_after('insert-text',on_insert)
+    def toggle_track(*_):
+        doc_state['track']=not doc_state['track']
+        status.set_text('Track changes '+('on — new text is green' if doc_state['track'] else 'off'))
+    button('Track changes',toggle_track,groups['Review'])
+    def tracked_ranges():
+        found=[];it=buf.get_start_iter()
+        while True:
+            start=it.copy()
+            if not start.forward_to_tag_toggle(track_tag):break
+            if start.starts_tag(track_tag):
+                end=start.copy();end.forward_to_tag_toggle(track_tag)
+                found.append((start.get_offset(),end.get_offset()));it=end
+            else:it=start
+        return found
+    def accept_changes(*_):
+        buf.remove_tag(track_tag,*buf.get_bounds());changed();status.set_text('All changes accepted')
+    def reject_changes(*_):
+        for start,end in reversed(tracked_ranges()):
+            buf.delete(buf.get_iter_at_offset(start),buf.get_iter_at_offset(end))
+        changed();status.set_text('Tracked insertions rejected')
+    button('Accept changes',accept_changes,groups['Review'])
+    button('Reject changes',reject_changes,groups['Review'])
+    def insert_toc(*_):
+        lines=['Table of Contents']
+        for i in range(buf.get_line_count()):
+            a=buf.get_iter_at_line(i);b=a.copy();b.forward_to_line_end()
+            value=buf.get_text(a,b,True).strip()
+            level=next((n for n in (1,2,3) if a.has_tag(styles.get('Heading '+str(n),styles['Title']))),None)
+            if value and (level or a.has_tag(styles['Title'])):
+                lines.append('  '*((level or 1)-1)+value+' '+'·'*max(3,60-len(value))+' '+str(i//45+1))
+        if len(lines)==1:lines.append('(Add Heading 1/2/3 styles first)')
+        buf.insert_at_cursor('\n'.join(lines)+'\n');changed();status.set_text('Table of contents inserted')
+    button('Table of contents',insert_toc,groups['Insert'])
+    def add_note(end=False):
+        value=ask_text('Endnote' if end else 'Footnote','Note text')
+        if not value:return
+        notes=endnotes if end else footnotes;notes.append(value)
+        buf.insert_with_tags(buf.get_iter_at_mark(buf.get_insert()),str(len(notes)),note_tag)
+        heading='Endnotes' if end else 'Footnotes'
+        buf.insert(buf.get_end_iter(),'\n'+heading+'\n'+'\n'.join(str(i+1)+'. '+n for i,n in enumerate(notes))+'\n')
+        changed();status.set_text(heading+': '+str(len(notes)))
+    button('Footnote',lambda _:add_note(False),groups['Insert'])
+    button('Endnote',lambda _:add_note(True),groups['Insert'])
+    def mail_merge(*_):
+        path=choose(False)
+        if not path:return
+        try:
+            with open(path,newline='',encoding='utf-8-sig') as f:rows=list(csv.DictReader(f))
+        except Exception as exc:dialog(str(exc));return
+        if not rows or not rows[0]:
+            dialog('CSV file mein header row aur data chahiye.');return
+        template=buf.get_text(*buf.get_bounds(),True)
+        merged=[]
+        for row in rows:
+            value=template
+            for key,val in row.items():value=value.replace('{{'+key+'}}',val or '')
+            merged.append(value)
+        buf.set_text('\n— Page Break —\n'.join(merged));changed()
+        status.set_text('Mail merge: '+str(len(rows))+' document(s), fields: '+', '.join(rows[0]))
+    button('Mail merge (CSV)',mail_merge,groups['Review'])
+    def set_columns(n):
+        doc_state['columns']=n;changed();status.set_text('Columns: '+str(n)+' (DOCX/print mein apply)')
+    for n in (1,2,3):button(str(n)+' column'+('s' if n>1 else ''),lambda _,v=n:set_columns(v),groups['Layout'])
+    def set_watermark(*_):
+        value=ask_text('Watermark','e.g. DRAFT')
+        if value is None:return
+        doc_state['watermark']=value;changed();status.set_text('Watermark: '+(value or 'none'))
+    button('Watermark',set_watermark,groups['Layout'])
+    def export_pdf(*_):
+        tool=next((t for t in ('onlyoffice-desktopeditors','abiword','soffice','libreoffice') if shutil.which(t)),None)
+        if not tool:
+            dialog('PDF export ke liye AbiWord ya ONLYOFFICE installed nahi hai.\nOS image mein abiword ya onlyoffice-desktopeditors package add karein.')
+            status.set_text('PDF engine not installed');return
+        path=choose(True)
+        if not path:return
+        if not path.lower().endswith('.pdf'):path+='.pdf'
+        with tempfile.TemporaryDirectory() as tmp:
+            src=os.path.join(tmp,'document.docx');export(src)
+            cmd=[tool,'--to=pdf','--to-name='+path,src] if tool=='abiword' else [tool,'--headless','--convert-to','pdf','--outdir',tmp,src]
+            try:
+                result=subprocess.run(cmd,capture_output=True,text=True,timeout=120)
+                made=os.path.join(tmp,'document.pdf')
+                if tool!='abiword' and os.path.exists(made):shutil.move(made,path)
+                if result.returncode or not os.path.exists(path):raise RuntimeError(result.stderr.strip() or 'PDF nahi bana')
+                status.set_text('PDF saved   ·   '+path)
+            except Exception as exc:dialog('PDF export failed: '+str(exc))
+    button('Export PDF',export_pdf,tools,'document-print-preview')
     def export(path):
-        from docx.shared import Pt
+        from docx.shared import Pt, RGBColor
+        from docx.enum.text import WD_BREAK
+        from docx.enum.section import WD_ORIENT
+        from docx.oxml import OxmlElement
         doc=Document()
+        section=doc.sections[0]
+        section.top_margin=section.bottom_margin=section.left_margin=section.right_margin=Inches(doc_state['margin'])
+        if doc_state['landscape']:
+            section.orientation=WD_ORIENT.LANDSCAPE
+            section.page_width,section.page_height=section.page_height,section.page_width
+        if doc_state.get('columns',1)>1:
+            cols=OxmlElement('w:cols');cols.set(qn('w:num'),str(doc_state['columns']));cols.set(qn('w:space'),'360')
+            section._sectPr.append(cols)
+        if doc_state['header']:section.header.paragraphs[0].text=doc_state['header']
+        if doc_state.get('watermark'):
+            wp=section.header.add_paragraph();wr=wp.add_run(doc_state['watermark'])
+            wr.font.size=Pt(48);wr.font.color.rgb=RGBColor.from_string('D9D9D9');wp.alignment=1
+        if doc_state['footer']:section.footer.paragraphs[0].text=doc_state['footer']
+        if doc_state['page_number']:
+            run=section.footer.add_paragraph().add_run()
+            fld=OxmlElement('w:fldSimple');fld.set(qn('w:instr'),' PAGE ')
+            run._r.append(fld)
         for i in range(buf.get_line_count()):
             a=buf.get_iter_at_line(i)
             p=doc.add_paragraph()
@@ -571,7 +1139,23 @@ if not sheet:
                 if a.has_tag(tag):p.paragraph_format.first_line_indent=Inches(level*.25)
             for i_align,tag in justification.items():
                 if a.has_tag(tag):p.alignment=i_align
+            for value,tag in spacing_tags.items():
+                if a.has_tag(tag):p.paragraph_format.line_spacing=value
+            line_end=a.copy();line_end.forward_to_line_end()
+            if buf.get_text(a,line_end,True).strip()=='— Page Break —':
+                p.add_run().add_break(WD_BREAK.PAGE)
+                continue
             while not a.ends_line() and not a.is_end():
+                anchor=a.get_child_anchor()
+                if anchor is not None and anchor in tables:
+                    entries=tables[anchor]
+                    table=doc.add_table(rows=len(entries),cols=len(entries[0]))
+                    table.style='Table Grid'
+                    for r,row_entries in enumerate(entries):
+                        for c,entry in enumerate(row_entries):
+                            table.cell(r,c).text=entry.get_text()
+                    a.forward_char()
+                    continue
                 image=a.get_pixbuf()
                 if image:
                     p.add_run().add_picture(io.BytesIO(images[image]),width=Inches(6.0))
@@ -580,8 +1164,19 @@ if not sheet:
                 b=a.copy()
                 while not b.ends_line() and not b.is_end():
                     b.forward_char()
-                    if b.toggles_tag(None) or b.get_pixbuf():break
-                run=p.add_run(buf.get_text(a,b,True))
+                    if b.toggles_tag(None) or b.get_pixbuf() or b.get_child_anchor():break
+                segment=buf.get_text(a,b,True)
+                url=link_url_at(a)
+                if url:
+                    rel=p.part.relate_to(url,'http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink',is_external=True)
+                    link_el=OxmlElement('w:hyperlink');link_el.set(qn('r:id'),rel)
+                    p._p.append(link_el)
+                    run_el=OxmlElement('w:r');link_el.append(run_el)
+                    from docx.text.run import Run
+                    run=Run(run_el,p);run.text=segment
+                    run.font.color.rgb=RGBColor.from_string('0563C1');run.underline=True
+                else:
+                    run=p.add_run(segment)
                 for key,tag in tags.items():setattr(run,key,a.has_tag(tag))
                 for name in ('strike','subscript','superscript'):
                     if a.has_tag(extra_tags[name]):setattr(run.font,name,True)
@@ -589,8 +1184,13 @@ if not sheet:
                     from docx.enum.text import WD_COLOR_INDEX
                     run.font.highlight_color=WD_COLOR_INDEX.YELLOW
                 if a.has_tag(extra_tags['ink']):
-                    from docx.shared import RGBColor
                     run.font.color.rgb=RGBColor.from_string('8B1FEC')
+                for key,tag in color_tags.items():
+                    if a.has_tag(tag):
+                        if key.startswith('fg-'):run.font.color.rgb=RGBColor.from_string(key[4:].upper())
+                        else:
+                            shd=OxmlElement('w:shd');shd.set(qn('w:fill'),key[4:].upper());shd.set(qn('w:val'),'clear')
+                            run._r.get_or_add_rPr().append(shd)
                 for font,tag in family_tags.items():
                     if a.has_tag(tag):run.font.name=font
                 for pt,tag in size_tags.items():
@@ -600,24 +1200,47 @@ if not sheet:
     def read(path):
         doc=Document(path)
         buf.set_text('')
-        images.clear()
+        images.clear();tables.clear()
+        if doc.sections:
+            section=doc.sections[0]
+            if section.left_margin:doc_state['margin']=round(section.left_margin.inches,2)
+            doc_state['landscape']=section.page_width>section.page_height
+            doc_state['header']=section.header.paragraphs[0].text if section.header.paragraphs else ''
+            doc_state['footer']=section.footer.paragraphs[0].text if section.footer.paragraphs else ''
+            doc_state['page_number']=bool(section.footer._element.xpath('.//w:fldSimple'))
         for i,p in enumerate(doc.paragraphs):
             if i:buf.insert(buf.get_end_iter(),'\n')
-            for r in p.runs:
+            if p._p.xpath('.//w:br[@w:type="page"]'):
+                buf.insert(buf.get_end_iter(),'— Page Break —')
+                continue
+            items=p.iter_inner_content() if hasattr(p,'iter_inner_content') else p.runs
+            for item in items:
+             link_url=getattr(item,'address',None)
+             for r in (item.runs if link_url else [item]):
                 flags=[t for k,t in tags.items() if getattr(r,k)]
                 flags.extend(extra_tags[k] for k in ('strike','subscript','superscript') if getattr(r.font,k))
                 if r.font.highlight_color is not None and int(r.font.highlight_color)==7:flags.append(extra_tags['highlight'])
                 if str(r.font.color.rgb)=='8B1FEC':flags.append(extra_tags['ink'])
+                elif r.font.color.rgb:flags.append(color_tag('#'+str(r.font.color.rgb).lower()))
+                for shd in r._r.xpath('.//w:shd'):
+                    fill=shd.get(qn('w:fill'))
+                    if fill and fill!='auto':flags.append(color_tag('#'+fill.lower(),True))
+                if link_url:flags.append(link_tag(link_url))
                 indent=p.paragraph_format.first_line_indent
                 if indent and indent.inches>0:flags.append(indent_tags[min(6,max(1,round(indent.inches*4)))])
                 if p.style and p.style.name in styles:flags.append(styles[p.style.name])
                 if r.font.name in family_tags:flags.append(family_tags[r.font.name])
                 if r.font.size and r.font.size.pt in size_tags:flags.append(size_tags[r.font.size.pt])
                 if p.alignment is not None and int(p.alignment) in justification:flags.append(justification[int(p.alignment)])
+                if p.paragraph_format.line_spacing in spacing_tags:flags.append(spacing_tags[p.paragraph_format.line_spacing])
                 buf.insert_with_tags(buf.get_end_iter(),r.text,*flags)
                 for node in r._r.xpath('.//a:blip'):
                     rel=node.get(qn('r:embed'))
                     if rel:insert_image(doc.part.related_parts[rel].blob,buf.get_end_iter())
+        buf.place_cursor(buf.get_end_iter())
+        for table in doc.tables:
+            buf.insert(buf.get_end_iter(),'\n');buf.place_cursor(buf.get_end_iter())
+            insert_table_grid([[cell.text for cell in row.cells] for row in table.rows])
         buf.place_cursor(buf.get_start_iter())
     buf.connect('changed',changed)
     text.grab_focus()
@@ -635,14 +1258,20 @@ else:
     field=Gtk.Entry(placeholder_text='Enter a value or =SUM(A1:A5)')
     address=Gtk.Entry(text='A1',width_chars=5,max_length=4)
     grid.set_fixed_height_mode(False)
-    formula=Gtk.Box(spacing=px(14),name='formula')
+    formula=Gtk.Box(spacing=px(8),name='formula')
     address.set_name('cell')
     address.set_size_request(px(102),-1)
-    formula.set_size_request(-1,px(29))
+    formula.set_size_request(-1,px(32))
+    seg=Gtk.CssProvider();seg.load_from_data(b"#formula entry{border-radius:8px;} #formula #seg{background:#14284c;border:1px solid #3f6394;border-radius:8px;padding:0 4px;} #formula #seg button{padding:2px 7px;}")
+    Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(),seg,680)
     formula.add(address)
-    button('×',lambda _:cursor(grid),formula)
-    button('✓',lambda _:field.emit('activate'),formula)
-    formula.add(Gtk.Label(label='ƒx'))
+    segment=Gtk.Box(spacing=0,name='seg')
+    button('×',lambda _:cursor(grid),segment)
+    segment.add(Gtk.Separator(orientation=Gtk.Orientation.VERTICAL))
+    button('✓',lambda _:field.emit('activate'),segment)
+    segment.add(Gtk.Separator(orientation=Gtk.Orientation.VERTICAL))
+    segment.add(Gtk.Label(label=' ƒx '))
+    formula.add(segment)
     formula.pack_start(field,True,True,0)
     area.add(formula)
     area.reorder_child(formula,2)
@@ -734,6 +1363,15 @@ else:
         grid.queue_draw()
         changed()
     button('',border_cell,home,'view-grid').set_tooltip_text('Toggle outside borders')
+    def wrap_cell(_):
+        from copy import copy
+        cell=cells.cell(*selected);a=copy(cell.alignment);a.wrap_text=not a.wrap_text;cell.alignment=a;grid.queue_draw();changed()
+    button('Wrap',wrap_cell,home).set_tooltip_text('Wrap text')
+    def valign_cell(_,code):
+        from copy import copy
+        cell=cells.cell(*selected);a=copy(cell.alignment);a.vertical=code;cell.alignment=a;grid.queue_draw();changed()
+    for code in ['top','center','bottom']:
+        button(code.title(),lambda _,k=code:valign_cell(_,k),home).set_tooltip_text('Vertical '+code)
     def number(_,style):
         cells.cell(*selected).number_format=style
         refresh()
@@ -746,6 +1384,8 @@ else:
     button('General',lambda b:number(b,'General'),groups['Data'])
     button('Thousands',lambda b:number(b,'#,##0'),groups['Data'])
     button('Percent',lambda b:number(b,'0%'),groups['Data'])
+    button('Currency',lambda b:number(b,'"Rs" #,##0'),groups['Data'])
+    button('2 decimals',lambda b:number(b,'#,##0.00'),groups['Data'])
     graph_area=Gtk.DrawingArea()
     graph_area.set_no_show_all(True)
     graph_area.set_halign(Gtk.Align.END)
@@ -823,6 +1463,20 @@ else:
             high=math.ceil(high/quantum)*quantum
         span=high-low or 1
         caption(width/2,34,cells.title+' by '+str(cells.cell(first,1).value or 'category'),24,740,True)
+        try:kind=chart_kind[0]
+        except Exception:kind='bar'
+        def rgb_of(j):
+            c=palette[j%len(palette)];return tuple(int(c[i:i+2],16)/255 for i in (0,2,4))
+        if kind=='pie':
+            vals=[max(0,row[0]) for row in values];total=sum(vals) or 1;ang=-math.pi/2
+            for i,v in enumerate(vals):
+                sweep=2*math.pi*v/total
+                context.set_source_rgb(*rgb_of(i));context.move_to(300,195)
+                context.arc(300,195,128,ang,ang+sweep);context.close_path();context.fill()
+                mid=ang+sweep/2
+                caption(300+158*math.cos(mid),195+148*math.sin(mid),cells.cell(i+first+1,1).value or i+1,17,120)
+                ang+=sweep
+            return
         start=104
         bottom=273
         step=(width-start-26)/len(rows)
@@ -842,7 +1496,19 @@ else:
         def color(j):
             c=palette[j%len(palette)]
             return tuple(int(c[i:i+2],16)/255 for i in (0,2,4))
-        for i,row in enumerate(values):
+        if kind=='line':
+            for j in range(len(values[0])):
+                context.set_source_rgb(*rgb_of(j));context.set_line_width(3)
+                for i,row in enumerate(values):
+                    x=start+step*(i+.5)
+                    context.line_to(x,y(row[j])) if i else context.move_to(x,y(row[j]))
+                context.stroke()
+                for i,row in enumerate(values):
+                    context.arc(start+step*(i+.5),y(row[j]),4.5,0,2*math.pi);context.fill()
+            for i in range(len(values)):
+                if step>=44 or i%max(1,math.ceil(64/step))==0:
+                    caption(start+step*(i+.5),301,cells.cell(i+first+1,1).value or i+1,18,max(40,step-6))
+        for i,row in enumerate(values if kind!='line' else []):
             bar=step*.79/len(row)
             for j,value in enumerate(row):
                 x=start+step*(i+.10)+j*bar
@@ -867,31 +1533,48 @@ else:
             context.fill()
             caption(left+54,336,cells.cell(first,j+2).value or '',18,stride-31)
     graph_area.connect('draw',draw)
-    def chart(_):
-        from openpyxl.chart import BarChart, Reference
+    chart_kind=['bar']
+    def chart(_,kind='bar'):
+        chart_kind[0]=kind
+        from openpyxl.chart import BarChart, LineChart, PieChart, Reference
         last,cols=extent()
         first=heading_row()
         if last<=first or cols<2:
             dialog('Use column A for labels and row 1 for headings.')
             return
-        graph=BarChart()
-        graph.type='col'
+        graph={'bar':BarChart,'line':LineChart,'pie':PieChart}[kind]()
+        if kind=='bar':graph.type='col'
         graph.title=cells.title+' by '+str(cells.cell(first,1).value or 'category')
-        graph.add_data(Reference(cells,min_col=2,max_col=cols,min_row=first,max_row=last),titles_from_data=True)
+        graph.add_data(Reference(cells,min_col=2,max_col=2 if kind=='pie' else cols,min_row=first,max_row=last),titles_from_data=True)
         graph.width=21
         graph.height=9.4
         graph.legend.position='b'
         graph.gapWidth=80
         for i,series in enumerate(graph.series):
-            series.graphicalProperties.solidFill=palette[i%len(palette)]
-            series.graphicalProperties.line.noFill=True
+            if kind=='line':
+                from openpyxl.chart.marker import DataPoint
+                series.graphicalProperties.line.solidFill=palette[i%len(palette)]
+                series.graphicalProperties.line.width=28000
+                series.smooth=True
+            elif kind=='pie':
+                from openpyxl.chart.marker import DataPoint
+                from openpyxl.drawing.fill import PatternFillProperties, ColorChoice
+                pts=[]
+                for j in range(max(0,last-first)):
+                    pt=DataPoint(idx=j);pt.graphicalProperties.solidFill=palette[j%len(palette)];pts.append(pt)
+                series.data_points=pts
+            else:
+                series.graphicalProperties.solidFill=palette[i%len(palette)]
+                series.graphicalProperties.line.noFill=True
         graph.set_categories(Reference(cells,min_col=1,min_row=first+1,max_row=last))
+        cells._charts.clear()
         cells.add_chart(graph,get_column_letter(cols+2)+'2')
         changed()
         graph_area.show()
         graph_area.queue_draw()
         status.set_text('Chart added to '+cells.title+'.')
-    button('Add chart',chart,groups['Insert'],'view-grid')
+    for _k in ('bar','line','pie'):
+        button(_k.title()+' chart',lambda _,k=_k:chart(_,k),groups['Insert'],'view-grid')
     divider(home)
     chart_button=Gtk.Button(tooltip_text='Insert column chart')
     chart_button.get_accessible().set_name('Insert column chart')
@@ -913,6 +1596,29 @@ else:
     button('Show or hide chart',toggle_plot,groups['View'])
     button('',toggle_plot,foot,'view-grid').set_tooltip_text('Show or hide chart')
     selected=[1,1]
+    spark_data={}
+    undo_stack=[];redo_stack=[];suppress_undo=[False]
+    def snapshot():
+        import io
+        buf=io.BytesIO();book.save(buf);return buf.getvalue()
+    def restore(data):
+        global book,cells
+        import io
+        title=cells.title
+        book=load_workbook(io.BytesIO(data))
+        cells=book[title] if title in book.sheetnames else book.active
+        sync_tabs();refresh();graph_area.queue_draw();changed()
+    def push_undo():
+        if suppress_undo[0]:return
+        undo_stack.append(snapshot());del undo_stack[:-50];redo_stack.clear()
+    def undo(*_):
+        if not undo_stack:status.set_text('Nothing to undo');return
+        redo_stack.append(snapshot());restore(undo_stack.pop());status.set_text('Undo')
+    def redo(*_):
+        if not redo_stack:status.set_text('Nothing to redo');return
+        undo_stack.append(snapshot());restore(redo_stack.pop());status.set_text('Redo')
+    button('Undo',undo,tools,'edit-undo').set_tooltip_text('Undo (Ctrl+Z)')
+    button('Redo',redo,tools,'edit-redo').set_tooltip_text('Redo (Ctrl+Y)')
     def calculate(_,function):
         r,c=selected
         if r<=1:
@@ -941,7 +1647,7 @@ else:
     sheet_buttons=Gtk.Box(spacing=px(5))
     def sync_tabs():
         for b in sheet_buttons.get_children():b.destroy()
-        for name in book.sheetnames[:3]:
+        for name in book.sheetnames:
             b=button(name,lambda _,n=name:tabs.set_active_id(n),sheet_buttons)
             b.set_name('selected' if name==cells.title else 'tab')
         sheet_buttons.show_all()
@@ -984,18 +1690,233 @@ else:
     foot.add(sheet_zoom)
     button('+',lambda _:sheet_zoom.set_value(sheet_zoom.get_value()+10),foot)
     foot.add(scale_label)
+    class FormulaError(Exception):pass
+    class Table(list):
+        def __init__(self,rows):super().__init__([v for row in rows for v in row]);self.rows=rows
+    def cell_value(r,c,seen):
+        if (r,c) in seen:raise FormulaError('#CIRC!')
+        v=cells.cell(r,c).value
+        if isinstance(v,str) and v.startswith('='):return evaluate(v[1:],seen|{(r,c)})
+        return 0 if v is None else v
+    def evaluate(src,seen=frozenset()):
+        toks=re.findall(r'\s*(?:(\d+(?:\.\d*)?|\.\d+)|("(?:[^"]|"")*")|(\$?[A-Za-z]{1,2}\$?\d+:\$?[A-Za-z]{1,2}\$?\d+)|(\$?[A-Za-z]{1,2}\$?\d+)|([A-Za-z_][A-Za-z0-9_.]*)|(<=|>=|<>|[-+*/^%(),<>=&]))',src)
+        pos=[0]
+        def peek():return toks[pos[0]] if pos[0]<len(toks) else ('',)*6
+        def take():
+            t=peek();pos[0]+=1;return t
+        def num(v):
+            if isinstance(v,bool):return int(v)
+            if isinstance(v,(int,float)):return v
+            try:return float(str(v).replace(',','').rstrip('%'))/(100 if str(v).endswith('%') else 1)
+            except ValueError:raise FormulaError('#VALUE!')
+        def ref_rc(ref):
+            m=re.fullmatch(r'\$?([A-Za-z]{1,2})\$?(\d+)',ref)
+            col=0
+            for ch in m[1].upper():col=col*26+ord(ch)-64
+            return int(m[2]),col
+        def flat(args):
+            out=[]
+            for a in args:out.extend(a if isinstance(a,list) else [a])
+            return out
+        def nums(args):
+            out=[]
+            for v in flat(args):
+                if v in ('',None):continue
+                try:out.append(num(v))
+                except FormulaError:
+                    if isinstance(v,(int,float,bool)):raise
+            return out
+        def call(name,args):
+            n=name.upper()
+            if n=='IF':return args[1] if len(args)>1 and num(args[0]) else (args[2] if len(args)>2 else False)
+            if n=='IFERROR':return args[0]
+            if n in ('SUM','AVERAGE','MIN','MAX','COUNT','COUNTA','PRODUCT'):
+                vals=flat(args);ns=nums(args)
+                if n=='SUM':return sum(ns)
+                if n=='PRODUCT':
+                    p=1
+                    for v in ns:p*=v
+                    return p
+                if n=='COUNT':return len(ns)
+                if n=='COUNTA':return len([v for v in vals if v not in ('',None)])
+                if not ns:raise FormulaError('#DIV/0!' if n=='AVERAGE' else '#VALUE!')
+                return {'AVERAGE':statistics.mean,'MIN':min,'MAX':max}[n](ns)
+            if n=='ROUND':return round(num(args[0]),int(num(args[1])) if len(args)>1 else 0)
+            if n=='ABS':return abs(num(args[0]))
+            if n=='SQRT':
+                if num(args[0])<0:raise FormulaError('#NUM!')
+                return math.sqrt(num(args[0]))
+            if n=='POWER':return num(args[0])**num(args[1])
+            if n=='MOD':return num(args[0])%num(args[1])
+            if n=='INT':return math.floor(num(args[0]))
+            if n=='LEN':return len(str(args[0]))
+            if n=='UPPER':return str(args[0]).upper()
+            if n=='LOWER':return str(args[0]).lower()
+            if n=='CONCAT':return ''.join(str(v) for v in flat(args))
+            if n=='AND':return all(num(v) for v in flat(args))
+            if n=='OR':return any(num(v) for v in flat(args))
+            if n=='NOT':return not num(args[0])
+            if n=='TODAY':
+                import datetime;return datetime.date.today().isoformat()
+            if n in ('VLOOKUP','HLOOKUP','INDEX','MATCH'):
+                def table(a):
+                    if isinstance(a,Table):return a.rows
+                    return [[a]]
+                def same(a,b):
+                    try:return num(a)==num(b)
+                    except FormulaError:return str(a).lower()==str(b).lower()
+                if n=='MATCH':
+                    vals=flat([args[1]]);mode=int(num(args[2])) if len(args)>2 else 1
+                    hits=[i+1 for i,v in enumerate(vals) if same(v,args[0])]
+                    if hits:return hits[0]
+                    if mode==0:raise FormulaError('#N/A')
+                    cand=[i+1 for i,v in enumerate(vals) if num(v)<=num(args[0])]
+                    if not cand:raise FormulaError('#N/A')
+                    return cand[-1] if mode>0 else cand[0]
+                rows=table(args[1]) if n!='INDEX' else table(args[0])
+                if n=='INDEX':
+                    r=int(num(args[1]));c=int(num(args[2])) if len(args)>2 else 1
+                    if len(rows)==1 and len(args)>2 and r>1 and c==1:r,c=1,r
+                    if not (1<=r<=len(rows) and 1<=c<=len(rows[0])):raise FormulaError('#REF!')
+                    return rows[r-1][c-1]
+                idx=int(num(args[2]));exact=len(args)>3 and not num(args[3])
+                if n=='VLOOKUP':
+                    if not 1<=idx<=len(rows[0]):raise FormulaError('#REF!')
+                    hit=None
+                    for row in rows:
+                        if same(row[0],args[0]):hit=row;break
+                        if not exact:
+                            try:
+                                if num(row[0])<=num(args[0]):hit=row
+                            except FormulaError:pass
+                    if hit is None:raise FormulaError('#N/A')
+                    return hit[idx-1]
+                if not 1<=idx<=len(rows):raise FormulaError('#REF!')
+                hit=None
+                for j in range(len(rows[0])):
+                    if same(rows[0][j],args[0]):hit=j;break
+                    if not exact:
+                        try:
+                            if num(rows[0][j])<=num(args[0]):hit=j
+                        except FormulaError:pass
+                if hit is None:raise FormulaError('#N/A')
+                return rows[idx-1][hit]
+            raise FormulaError('#NAME?')
+        def primary():
+            t=take()
+            if t[0]:return float(t[0])
+            if t[1]:return t[1][1:-1].replace('""','"')
+            if t[2]:
+                a,b=t[2].split(':');r1,c1=ref_rc(a);r2,c2=ref_rc(b)
+                return Table([[cell_value(r,c,seen) for c in range(min(c1,c2),max(c1,c2)+1)] for r in range(min(r1,r2),max(r1,r2)+1)])
+            if t[3]:
+                r,c=ref_rc(t[3]);return cell_value(r,c,seen)
+            if t[4]:
+                if peek()[5]!='(':
+                    if t[4].upper() in ('TRUE','FALSE'):return t[4].upper()=='TRUE'
+                    dn=book.defined_names.get(t[4]) if hasattr(book.defined_names,'get') else None
+                    if dn is None:raise FormulaError('#NAME?')
+                    m=re.search(r'\$?([A-Za-z]{1,2})\$?(\d+)(?::\$?([A-Za-z]{1,2})\$?(\d+))?$',dn.attr_text)
+                    if not m:raise FormulaError('#REF!')
+                    r1,c1=ref_rc(m[1]+m[2])
+                    if not m[3]:return cell_value(r1,c1,seen)
+                    r2,c2=ref_rc(m[3]+m[4])
+                    return Table([[cell_value(r,c,seen) for c in range(min(c1,c2),max(c1,c2)+1)] for r in range(min(r1,r2),max(r1,r2)+1)])
+
+                take();args=[]
+                if peek()[5]!=')':
+                    while True:
+                        # IF/IFERROR need lazy-ish handling via try for IFERROR
+                        try:args.append(expr())
+                        except FormulaError as e:
+                            if t[4].upper()=='IFERROR' and not args:args.append(e)
+                            else:raise
+                        if peek()[5]==',':take();continue
+                        break
+                if take()[5]!=')':raise FormulaError('#VALUE!')
+                if t[4].upper()=='IFERROR' and args and isinstance(args[0],FormulaError):
+                    return args[1] if len(args)>1 else ''
+                return call(t[4],args)
+            if t[5]=='(':
+                v=expr()
+                if take()[5]!=')':raise FormulaError('#VALUE!')
+                return v
+            if t[5]=='-':return -num(primary())
+            if t[5]=='+':return num(primary())
+            raise FormulaError('#VALUE!')
+        def power():
+            v=primary()
+            while peek()[5]=='%':take();v=num(v)/100
+            if peek()[5]=='^':take();v=num(v)**num(power())
+            return v
+        def term():
+            v=power()
+            while peek()[5] in ('*','/'):
+                op=take()[5];rhs=num(power())
+                if op=='/' and rhs==0:raise FormulaError('#DIV/0!')
+                v=num(v)*rhs if op=='*' else num(v)/rhs
+            return v
+        def arith():
+            v=term()
+            while peek()[5] in ('+','-','&'):
+                op=take()[5];rhs=term()
+                v=str(v)+str(rhs) if op=='&' else num(v)+num(rhs) if op=='+' else num(v)-num(rhs)
+            return v
+        def expr():
+            v=arith()
+            while peek()[5] in ('<','>','<=','>=','=','<>'):
+                op=take()[5];rhs=arith()
+                try:a,b=num(v),num(rhs)
+                except FormulaError:a,b=str(v),str(rhs)
+                v={'<':a<b,'>':a>b,'<=':a<=b,'>=':a>=b,'=':a==b,'<>':a!=b}[op]
+            return v
+        if not toks:raise FormulaError('#VALUE!')
+        result=expr()
+        if pos[0]!=len(toks):raise FormulaError('#VALUE!')
+        return result
     def display(value):
         if value is None:return ''
-        m=re.fullmatch(r'=(SUM|AVERAGE|MIN|MAX|COUNT)\(([A-P][1-9][0-9]{0,2}):([A-P][1-9][0-9]{0,2})\)',str(value).upper())
-        if not m:return str(value)
-        values=[c.value for row in cells[m[2]+':'+m[3]] for c in row if isinstance(c.value,(int,float))]
-        return str(dict(SUM=sum,AVERAGE=statistics.mean,MIN=min,MAX=max,COUNT=len)[m[1]](values)) if values else '0'
+        if isinstance(value,bool):return 'TRUE' if value else 'FALSE'
+        if isinstance(value,str) and value.startswith('='):
+            try:result=evaluate(value[1:])
+            except FormulaError as e:return str(e)
+            except Exception:return '#VALUE!'
+            if isinstance(result,bool):return 'TRUE' if result else 'FALSE'
+            if isinstance(result,float) and result==int(result):result=int(result)
+            return str(result)
+        return str(value)
     formulas=set()
     def formatted(cell):
         text=display(cell.value)
         try:value=float(text)
         except (ValueError,TypeError):return text
-        return {'#,##0':f'{value:,.0f}','0.00':f'{value:.2f}','0%':f'{value:.0%}'}.get(cell.number_format,text)
+        return {'#,##0':f'{value:,.0f}','#,##0.00':f'{value:,.2f}','0.00':f'{value:.2f}','0.0':f'{value:.1f}','0%':f'{value:.0%}','0.00%':f'{value:.2%}','"Rs" #,##0':f'Rs {value:,.0f}'}.get(cell.number_format,text)
+    def cond_fill(r,c):
+        try:rules=list(cells.conditional_formatting._cf_rules.items())
+        except Exception:return None
+        try:value=float(display(cells.cell(r,c).value))
+        except (ValueError,TypeError):return None
+        for sqref,rs in rules:
+            inside=False
+            for part in str(getattr(sqref,'sqref',sqref)).split():
+                m=re.fullmatch(r'\$?([A-Z]+)\$?(\d+)(?::\$?([A-Z]+)\$?(\d+))?',part)
+                if not m:continue
+                def colof(x):
+                    n=0
+                    for ch in x:n=n*26+ord(ch)-64
+                    return n
+                r1,c1=int(m[2]),colof(m[1]);r2,c2=(int(m[4]),colof(m[3])) if m[3] else (r1,c1)
+                if min(r1,r2)<=r<=max(r1,r2) and min(c1,c2)<=c<=max(c1,c2):inside=True
+            if not inside:continue
+            for rule in rs:
+                if rule.type!='cellIs' or not rule.formula:continue
+                try:
+                    a=float(rule.formula[0]);b=float(rule.formula[1]) if len(rule.formula)>1 else None
+                except (ValueError,TypeError):continue
+                ok={'greaterThan':value>a,'lessThan':value<a,'greaterThanOrEqual':value>=a,'lessThanOrEqual':value<=a,'equal':value==a,'notEqual':value!=a,'between':b is not None and a<=value<=b,'notBetween':b is not None and not a<=value<=b}.get(rule.operator,False)
+                if ok and rule.dxf and rule.dxf.fill and rule.dxf.fill.fgColor and rule.dxf.fill.fgColor.rgb:
+                    return '#'+str(rule.dxf.fill.fgColor.rgb)[-6:]
+        return None
     table_header=1
     def refresh():
         global table_header
@@ -1006,10 +1927,26 @@ else:
             row=[str(r)]+[formatted(cells.cell(r,c)) for c in range(1,17)]
             if len(model)<r:model.append(row)
             else:model[r-1]=row
+    def validation_list(r,c):
+        for dv in cells.data_validations.dataValidation:
+            if dv.type=='list' and dv.formula1:
+                coord=cells.cell(r,c).coordinate
+                try:
+                    if coord in dv.sqref:
+                        raw=str(dv.formula1).strip('"')
+                        return [x.strip() for x in raw.split(',') if x.strip()]
+                except Exception:pass
+        return None
     def edit(r,c,v):
         global table_header
-        try:n=float(v)
-        except ValueError:n=v or None
+        allowed=validation_list(r,c)
+        if allowed and str(v).strip() and str(v).strip() not in allowed:
+            dialog('Choose one of: '+', '.join(allowed));refresh();return
+        push_undo()
+        text=str(v).strip()
+        try:n=float(text.replace(',','').rstrip('%'))/(100 if text.endswith('%') and not text.startswith('=') else 1)
+        except ValueError:n=text or None
+        if isinstance(n,float) and n==int(n) and '.' not in text:n=int(n)
         cell=cells.cell(r,c)
         cell.value=n
         if r<=2 and c<=2:table_header=heading_row()
@@ -1019,7 +1956,7 @@ else:
             model[row-1][col]=formatted(cells.cell(row,col))
         changed()
         graph_area.queue_draw()
-        field.set_text(v)
+        if [r,c]==selected:field.set_text(str(v))
     def title_overflow():
         if table_header!=2 or cells['B1'].value is not None:return False
         cell=cells['A1']
@@ -1039,13 +1976,15 @@ else:
             n=rows.get_path(it).get_indices()[0]
             header=n+1==table_header and bool(rows[it][idx]) and idx!=0
             focus=idx and selected==[n+1,idx]
-            cell.set_property('cell-background','#c5f2ff' if focus else '#24217b' if header else '#eaeaf9' if (n%2==0 and rows[it][idx]) or not idx else 'white')
+            cell.set_property('cell-background','#24217b' if header and focus else 'white' if focus else '#24217b' if header else '#eaeaf9' if (n%2==0 and rows[it][idx]) or not idx else 'white')
             cell.set_property('foreground','white' if header and not focus else '#172149')
             font=cells.cell(n+1,idx).font if idx else None
             if idx:
                 fill=cells.cell(n+1,idx).fill
                 if fill.patternType=='solid' and fill.fgColor.type=='rgb':
                     cell.set_property('cell-background','#'+fill.fgColor.rgb[-6:])
+                cf=cond_fill(n+1,idx)
+                if cf and not focus:cell.set_property('cell-background',cf)
                 if font.color and font.color.type=='rgb':
                     cell.set_property('foreground','#'+font.color.rgb[-6:])
             # The first heading may extend across empty cells like a spreadsheet title.
@@ -1059,7 +1998,9 @@ else:
             if not alignment:
                 if header and idx>1:alignment='center'
                 elif idx and cells.cell(n+1,idx).data_type in ('n','f'):alignment='right'
-            cell.set_property('ypad',px(10 if table_header==2 and n==0 else 4 if rows[it][idx] else 1))
+            hidden='hidden_rows' in globals() and n+1 in hidden_rows
+            if hidden:cell.set_property('cell-background','white');cell.set_property('foreground','white')
+            cell.set_property('ypad',0 if hidden else px(10 if table_header==2 and n==0 else 4 if rows[it][idx] else 1))
             cell.set_property('xpad',px(4 if table_header==2 and n==0 else 7))
             cell.set_property('xalign',{'center':.5,'right':1.0}.get(alignment,0.0))
             cell.set_property('family',font.name if font and font.name and font.name!='Calibri' else 'Lato')
@@ -1112,6 +2053,26 @@ else:
                             cr.move_to(x+a*box.width,y+b*box.height)
                             cr.line_to(x+c*box.width,y+d*box.height)
                     cr.stroke()
+        if 'sel_range' in globals():
+            r1,c1,r2,c2=sel_range()
+            if (r1,c1)!=(r2,c2):
+                a=view.get_background_area(Gtk.TreePath.new_from_indices([r1-1]),view.get_columns()[c1])
+                b=view.get_background_area(Gtk.TreePath.new_from_indices([r2-1]),view.get_columns()[c2])
+                x1,y1=view.convert_bin_window_to_widget_coords(a.x,a.y)
+                x2,y2=view.convert_bin_window_to_widget_coords(b.x+b.width,b.y+b.height)
+                cr.set_source_rgba(.0,.76,.91,.10);cr.rectangle(x1,y1,x2-x1,y2-y1);cr.fill()
+                cr.set_source_rgb(.0,.76,.91);cr.set_line_width(2);cr.rectangle(x1+1,y1+1,x2-x1-2,y2-y1-2);cr.stroke()
+        for (sr,sc),vals in list(spark_data.items()):
+            if len(vals)<2:continue
+            box=view.get_background_area(Gtk.TreePath.new_from_indices([sr-1]),view.get_columns()[sc])
+            bx,by=view.convert_bin_window_to_widget_coords(box.x,box.y)
+            if by<0:continue
+            lo,hi=min(vals),max(vals);span=(hi-lo) or 1
+            cr.set_source_rgb(.0,.62,.78);cr.set_line_width(2)
+            for i,v in enumerate(vals):
+                px_=bx+6+(box.width-12)*i/(len(vals)-1);py_=by+box.height-6-(box.height-12)*(v-lo)/span
+                cr.line_to(px_,py_) if i else cr.move_to(px_,py_)
+            cr.stroke()
         row,col=selected
         rect=view.get_background_area(Gtk.TreePath.new_from_indices([row-1]),view.get_columns()[col])
         x,y=view.convert_bin_window_to_widget_coords(rect.x,rect.y)
@@ -1143,6 +2104,10 @@ else:
     def jump(entry):
         match=re.fullmatch(r'([A-P])([1-9][0-9]?|100)',entry.get_text().strip().upper())
         if not match:
+            dn=book.defined_names.get(entry.get_text().strip()) if hasattr(book.defined_names,'get') else None
+            if dn is not None:
+                m=re.search(r'\$?([A-P])\$?(\d+)',dn.attr_text)
+                if m:grid.grab_focus();go_to(int(m[2]),ord(m[1])-64);return
             entry.set_text(cells.cell(*selected).coordinate)
             status.set_text('Enter a cell from A1 to P100.')
             return
@@ -1163,11 +2128,295 @@ else:
             pending_cursor=GLib.idle_add(settle_cursor,priority=GLib.PRIORITY_HIGH_IDLE)
     grid.connect('cursor-changed',schedule_cursor)
     field.connect('activate',lambda _:edit(*selected,field.get_text()))
+    anchor=[1,1]
+    def sel_range():
+        return (min(anchor[0],selected[0]),min(anchor[1],selected[1]),max(anchor[0],selected[0]),max(anchor[1],selected[1]))
+    def batch(fn):
+        push_undo();suppress_undo[0]=True
+        try:fn()
+        finally:suppress_undo[0]=False
+        refresh();changed();graph_area.queue_draw()
+    def copy_range(cut=False):
+        r1,c1,r2,c2=sel_range()
+        lines=['\t'.join('' if cells.cell(r,c).value is None else str(cells.cell(r,c).value) for c in range(c1,c2+1)) for r in range(r1,r2+1)]
+        clipboard.set_text('\n'.join(lines),-1)
+        if cut:batch(lambda:[edit(r,c,'') for r in range(r1,r2+1) for c in range(c1,c2+1)])
+        status.set_text(f'Copied {r2-r1+1}x{c2-c1+1} cells')
+    def paste_range(*_):
+        def receive(_,value):
+            if value is None:return
+            rows=[line.split('\t') for line in value.rstrip('\n').split('\n')]
+            r0,c0=selected
+            batch(lambda:[edit(r0+i,c0+j,v) for i,row in enumerate(rows) for j,v in enumerate(row) if r0+i<=100 and c0+j<=16])
+        clipboard.request_text(receive)
+    def fill(direction):
+        r1,c1,r2,c2=sel_range()
+        def work():
+            if direction=='down':
+                for c in range(c1,c2+1):
+                    src=cells.cell(r1,c).value
+                    for r in range(r1+1,r2+1):edit(r,c,'' if src is None else str(src))
+            else:
+                for r in range(r1,r2+1):
+                    src=cells.cell(r,c1).value
+                    for c in range(c1+1,c2+1):edit(r,c,'' if src is None else str(src))
+        batch(work);status.set_text('Filled '+direction)
+    def clear_range():
+        r1,c1,r2,c2=sel_range()
+        batch(lambda:[edit(r,c,'') for r in range(r1,r2+1) for c in range(c1,c2+1)])
+    def insert_delete(kind):
+        r,c=selected
+        def work():
+            if kind=='ins_row':cells.insert_rows(r)
+            elif kind=='del_row':cells.delete_rows(r)
+            elif kind=='ins_col':cells.insert_cols(c)
+            elif kind=='del_col':cells.delete_cols(c)
+        batch(work);status.set_text(kind.replace('_',' ').title()+' done')
+    def sort_column(descending):
+        first=heading_row();last,cols=extent();c=selected[1]
+        if last<=first:status.set_text('No data rows to sort');return
+        def work():
+            rows=[[cells.cell(r,j).value for j in range(1,cols+1)] for r in range(first+1,last+1)]
+            def key(row):
+                v=row[c-1]
+                return (v is None, float(v) if isinstance(v,(int,float)) else str(v).lower())
+            rows.sort(key=key,reverse=descending)
+            for i,row in enumerate(rows):
+                for j,v in enumerate(row,1):edit(first+1+i,j,'' if v is None else str(v))
+        batch(work);status.set_text('Sorted '+('Z to A' if descending else 'A to Z'))
+    hidden_rows=set()
+    def filter_column(*_):
+        d=Gtk.Dialog(title='Filter',transient_for=win,modal=True)
+        d.add_buttons('Clear filter',2,'Cancel',0,'Apply',1)
+        entry=Gtk.Entry(placeholder_text='Show rows containing...')
+        d.get_content_area().add(entry);d.show_all()
+        result=d.run();text=entry.get_text().lower();d.destroy()
+        hidden_rows.clear()
+        if result==1 and text:
+            first=heading_row();last,cols=extent()
+            for r in range(first+1,last+1):
+                if text not in ' '.join(str(cells.cell(r,j).value or '') for j in range(1,cols+1)).lower():hidden_rows.add(r)
+        refresh();grid.queue_draw()
+        status.set_text(f'Filter: {len(hidden_rows)} rows hidden' if hidden_rows else 'Filter cleared')
+    def freeze(*_):
+        cells.freeze_panes=cells.cell(*selected).coordinate if cells.freeze_panes is None else None
+        changed();status.set_text('Freeze panes: '+str(cells.freeze_panes or 'off'))
+    def rename_sheet(*_):
+        d=Gtk.Dialog(title='Rename sheet',transient_for=win,modal=True)
+        d.add_buttons('Cancel',0,'Rename',1)
+        entry=Gtk.Entry(text=cells.title);d.get_content_area().add(entry);d.show_all()
+        if d.run()==1 and entry.get_text().strip() and entry.get_text().strip() not in book.sheetnames:
+            push_undo();cells.title=entry.get_text().strip()[:31];sync_tabs();changed()
+        d.destroy()
+    def delete_sheet(*_):
+        global cells
+        if len(book.sheetnames)<2:status.set_text('Workbook needs at least one sheet');return
+        push_undo();book.remove(cells);cells=book.active;sync_tabs();refresh();changed()
+    def export_csv(*_):
+        import csv
+        path=choose(True)
+        if not path:return
+        if not path.lower().endswith('.csv'):path+='.csv'
+        last,cols=extent()
+        with open(path,'w',newline='') as f:
+            w=csv.writer(f)
+            for r in range(1,last+1):w.writerow([display(cells.cell(r,c).value) for c in range(1,cols+1)])
+        status.set_text('Saved CSV   ·   '+path)
+    for label,fn,group in [('Copy range',lambda _:copy_range(),groups['Home']),('Paste range',paste_range,groups['Home']),
+            ('Fill down',lambda _:fill('down'),groups['Home']),('Fill right',lambda _:fill('right'),groups['Home']),
+            ('Insert row',lambda _:insert_delete('ins_row'),groups['Insert']),('Delete row',lambda _:insert_delete('del_row'),groups['Insert']),
+            ('Insert column',lambda _:insert_delete('ins_col'),groups['Insert']),('Delete column',lambda _:insert_delete('del_col'),groups['Insert']),
+            ('Sort A-Z',lambda _:sort_column(False),groups['Data']),('Sort Z-A',lambda _:sort_column(True),groups['Data']),
+            ('Filter',filter_column,groups['Data']),('Freeze panes',freeze,groups['View']),
+            ('Rename sheet',rename_sheet,groups['View']),('Delete sheet',delete_sheet,groups['View']),
+            ('Export CSV',export_csv,groups['File'])]:
+        button(label,fn,group)
+    for name in ['IF','ROUND','ABS','SQRT','POWER','MOD','COUNT','COUNTA','PRODUCT','CONCAT','LEN','UPPER','LOWER','AND','OR','NOT','IFERROR','TODAY']:
+        btn=Gtk.Button(label=name.title())
+        btn.connect('clicked',lambda _,n=name:(field.set_text('='+n+'()'),field.grab_focus(),field.set_position(len(n)+2)))
+        groups['Formulas'].add(btn)
+    def ask(title,fields):
+        d=Gtk.Dialog(title=title,transient_for=win,modal=True)
+        d.add_buttons('Cancel',0,'Apply',1)
+        entries=[]
+        for label,initial in fields:
+            row=Gtk.Box(spacing=8);row.add(Gtk.Label(label=label,xalign=0))
+            e=Gtk.Entry(text=initial);row.pack_start(e,True,True,0)
+            d.get_content_area().add(row);entries.append(e)
+        d.show_all()
+        ok=d.run()==1;vals=[e.get_text().strip() for e in entries];d.destroy()
+        return vals if ok else None
+    def range_ref(r1,c1,r2,c2):
+        return f'{get_column_letter(c1)}{r1}:{get_column_letter(c2)}{r2}'
+    def cond_format(*_):
+        vals=ask('Conditional formatting',[('Rule (>, <, >=, <=, =, between)','>'),('Value','0'),('Second value (between)',''),('Color hex','FFC7CE')])
+        if not vals:return
+        ops={'>':'greaterThan','<':'lessThan','>=':'greaterThanOrEqual','<=':'lessThanOrEqual','=':'equal','between':'between'}
+        if vals[0] not in ops:dialog('Use >, <, >=, <=, = or between.');return
+        from openpyxl.formatting.rule import CellIsRule
+        from openpyxl.styles import PatternFill
+        push_undo()
+        formula=[vals[1]]+([vals[2]] if vals[0]=='between' and vals[2] else [])
+        cells.conditional_formatting.add(range_ref(*sel_range()),
+            CellIsRule(operator=ops[vals[0]],formula=formula,fill=PatternFill('solid',fgColor='FF'+vals[3].lstrip('#')[-6:].upper())))
+        refresh();grid.queue_draw();changed();status.set_text('Conditional formatting applied to '+range_ref(*sel_range()))
+    def data_validation(*_):
+        vals=ask('Data validation dropdown',[('Choices (comma separated)','Yes, No')])
+        if not vals or not vals[0]:return
+        from openpyxl.worksheet.datavalidation import DataValidation
+        push_undo()
+        dv=DataValidation(type='list',formula1='"'+vals[0].replace('"','')+'"',allow_blank=True,
+                          showDropDown=False,showErrorMessage=True,errorTitle='Choose from list',error='Pick a value from the dropdown list.')
+        cells.add_data_validation(dv);dv.add(range_ref(*sel_range()))
+        changed();status.set_text('Dropdown validation on '+range_ref(*sel_range()))
+    def pick_value(*_):
+        allowed=validation_list(*selected)
+        if not allowed:status.set_text('Selected cell has no dropdown list');return
+        d=Gtk.Dialog(title='Choose value',transient_for=win,modal=True)
+        d.add_buttons('Cancel',0,'Choose',1)
+        combo=Gtk.ComboBoxText()
+        for item in allowed:combo.append_text(item)
+        combo.set_active(0);d.get_content_area().add(combo);d.show_all()
+        if d.run()==1 and combo.get_active_text():edit(*selected,combo.get_active_text())
+        d.destroy()
+    def pivot_table(*_):
+        global cells
+        first=heading_row();last,cols=extent()
+        if last<=first or cols<2:dialog('Pivot needs headings and data rows.');return
+        vals=ask('Pivot summary',[('Group column letter','A'),('Value column letter','B'),('Function (sum/count/average)','sum')])
+        if not vals:return
+        def colof(x):
+            n=0
+            for ch in x.upper():
+                if ch.isalpha():n=n*26+ord(ch)-64
+            return max(1,min(16,n or 1))
+        gc,vc=colof(vals[0]),colof(vals[1]);fn=vals[2].lower()
+        groups={}
+        for r in range(first+1,last+1):
+            key=display(cells.cell(r,gc).value)
+            try:num=float(display(cells.cell(r,vc).value))
+            except (ValueError,TypeError):num=0
+            groups.setdefault(key,[]).append(num)
+        push_undo()
+        title='Pivot'
+        n=2
+        while title in book.sheetnames:title=f'Pivot {n}';n+=1
+        src=cells;cells=book.create_sheet(title)
+        cells.cell(1,1).value=str(src.cell(first,gc).value or 'Group')
+        cells.cell(1,2).value=f'{fn.title()} of {src.cell(first,vc).value or "value"}'
+        for i,(key,nums) in enumerate(sorted(groups.items()),2):
+            cells.cell(i,1).value=key
+            cells.cell(i,2).value=len(nums) if fn=='count' else (sum(nums)/len(nums) if fn=='average' and nums else sum(nums))
+        sync_tabs();refresh();changed();status.set_text('Pivot summary created: '+title)
+    def sparkline(*_):
+        r1,c1,r2,c2=sel_range()
+        vals=[]
+        for r in range(r1,r2+1):
+            for c in range(c1,c2+1):
+                try:vals.append(float(display(cells.cell(r,c).value)))
+                except (ValueError,TypeError):pass
+        if len(vals)<2:dialog('Select at least two numbers for a sparkline.');return
+        target=(r1,c2+1) if c2<16 else (r1,c1)
+        spark_data[target]=vals
+        grid.queue_draw();changed();status.set_text(f'Sparkline in {get_column_letter(target[1])}{target[0]} ({len(vals)} points)')
+    def page_setup(*_):
+        vals=ask('Page setup',[('Orientation (portrait/landscape)',cells.page_setup.orientation or 'portrait'),
+                               ('Paper (A4/A3/Letter)',str(cells.page_setup.paperSize or 'A4')),
+                               ('Fit to width (0=off)',str(cells.page_setup.fitToWidth or 0)),
+                               ('Print titles row (blank=none)',str(cells.print_title_rows or ''))])
+        if not vals:return
+        push_undo()
+        cells.print_area=range_ref(*sel_range())
+        cells.page_setup.orientation='landscape' if vals[0].lower().startswith('land') else 'portrait'
+        cells.page_setup.paperSize={'A4':9,'A3':8,'LETTER':1}.get(vals[1].upper(),9)
+        try:fit=int(vals[2])
+        except ValueError:fit=0
+        cells.page_setup.fitToWidth=fit;cells.sheet_properties.pageSetUpPr.fitToPage=bool(fit)
+        cells.print_title_rows=vals[3] or None
+        changed();status.set_text('Print area '+cells.print_area+' · '+cells.page_setup.orientation)
+    def named_range(*_):
+        vals=ask('Named range',[('Name','Sales')])
+        if not vals or not re.fullmatch(r'[A-Za-z_][A-Za-z0-9_]*',vals[0]):dialog('Name must start with a letter or underscore.');return
+        from openpyxl.workbook.defined_name import DefinedName
+        push_undo()
+        ref=f"'{cells.title}'!${get_column_letter(sel_range()[1])}${sel_range()[0]}:${get_column_letter(sel_range()[3])}${sel_range()[2]}"
+        book.defined_names[vals[0]]=DefinedName(vals[0],attr_text=ref)
+        changed();status.set_text(f'Named range {vals[0]} = {range_ref(*sel_range())}')
+    def text_to_columns(*_):
+        vals=ask('Text to columns',[('Delimiter (comma, semicolon, tab, space)',',')])
+        if not vals:return
+        delim={'tab':'\t','space':' '}.get(vals[0].lower(),vals[0][:1] or ',')
+        r1,c1,r2,c2=sel_range()
+        def work():
+            for r in range(r1,r2+1):
+                parts=str(cells.cell(r,c1).value or '').split(delim)
+                for j,part in enumerate(parts):
+                    if c1+j<=16:edit(r,c1+j,part.strip())
+        batch(work);status.set_text('Text split into columns')
+    def remove_duplicates(*_):
+        first=heading_row();last,cols=extent()
+        seen=set();keep=[]
+        for r in range(first+1,last+1):
+            key=tuple(display(cells.cell(r,c).value) for c in range(1,cols+1))
+            if key not in seen:seen.add(key);keep.append(key)
+        removed=(last-first)-len(keep)
+        def work():
+            for i,key in enumerate(keep):
+                for j,v in enumerate(key,1):edit(first+1+i,j,v)
+            for r in range(first+1+len(keep),last+1):
+                for c in range(1,cols+1):edit(r,c,'')
+        batch(work);status.set_text(f'Removed {removed} duplicate rows')
+    for label,fn,group in [('Conditional formatting',cond_format,groups['Home']),
+            ('Data validation',data_validation,groups['Data']),('Pick value',pick_value,groups['Data']),
+            ('Pivot table',pivot_table,groups['Insert']),('Sparkline',sparkline,groups['Insert']),
+            ('Page setup',page_setup,groups['File']),('Named range',named_range,groups['Formulas']),
+            ('Text to columns',text_to_columns,groups['Data']),('Remove duplicates',remove_duplicates,groups['Data'])]:
+        button(label,fn,group)
+    for name in ['VLOOKUP','HLOOKUP','INDEX','MATCH']:
+        btn=Gtk.Button(label=name.title())
+        btn.connect('clicked',lambda _,n=name:(field.set_text('='+n+'()'),field.grab_focus(),field.set_position(len(n)+2)))
+        groups['Formulas'].add(btn)
+    def sheet_keys(_,event):
+        key=Gdk.keyval_name(event.keyval) or ''
+        ctrl=bool(event.state & Gdk.ModifierType.CONTROL_MASK)
+        shift=bool(event.state & Gdk.ModifierType.SHIFT_MASK)
+        if ctrl and key.lower()=='z':undo();return True
+        if ctrl and key.lower()=='y':redo();return True
+        if grid.get_focus_child() is None and not grid.is_focus():return False
+        if ctrl and key.lower()=='c':copy_range();return True
+        if ctrl and key.lower()=='x':copy_range(True);return True
+        if ctrl and key.lower()=='v':paste_range();return True
+        if ctrl and key.lower()=='d':fill('down');return True
+        if ctrl and key.lower()=='r':fill('right');return True
+        if key=='Delete':clear_range();return True
+        if shift and key in ('Up','Down','Left','Right'):
+            r,c=selected
+            r+= {'Up':-1,'Down':1}.get(key,0);c+= {'Left':-1,'Right':1}.get(key,0)
+            go_to(max(1,min(100,r)),max(1,min(16,c)));grid.queue_draw();return True
+        return False
+    win.connect('key-press-event',sheet_keys)
+    def grid_press(_,event):
+        if event.button!=1:return False
+        pos=grid.get_path_at_pos(int(event.x),int(event.y))
+        if pos and pos[1]:
+            col=grid.get_columns().index(pos[1])
+            if col and not (event.state & Gdk.ModifierType.SHIFT_MASK):anchor[:]=[pos[0].get_indices()[0]+1,col]
+        return False
+    grid.connect('button-press-event',grid_press)
     def export(path):
         book.active=book.sheetnames.index(cells.title)
         book.save(path)
     def read(path):
         global book,cells
+        if str(path).lower().endswith('.csv'):
+            import csv
+            book=Workbook();cells=book.active
+            with open(path,newline='') as f:
+                for r,row in enumerate(csv.reader(f),1):
+                    for c,v in enumerate(row,1):
+                        try:cells.cell(r,c).value=float(v)
+                        except ValueError:cells.cell(r,c).value=v or None
+            sync_tabs();refresh();return
         book=load_workbook(path)
         cells=book.active
         sync_tabs()
