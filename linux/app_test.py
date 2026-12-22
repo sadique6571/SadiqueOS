@@ -238,6 +238,7 @@ if mode=='installer':
     assert data['swap'].get_active_id()=='0'
     for field in ['password','repeat']:data[field].set_text('testPassword')
     data['check'].set_text('INSTALL /dev/vda')
+    scope['backup_check'].set_active(True)
     for mb,ok in [('15999',False),('24000',True),('0',False),('abc',False),('26000',False),('',True)]:
         data['size'].set_text(mb)
         assert data['start'].get_sensitive()==ok,mb
