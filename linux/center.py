@@ -13,13 +13,12 @@ win.set_default_size(min(1340,screen.width-80),min(718,screen.height-215))
 def px(n):return ui.px(n,screen.width,screen.height)
 def ref_px(n):return ui.ref_px(n,screen.width,screen.height)
 ui.place(win,*{'Store':(.79,.745,.401),'Tasks':(.70,.668,.413),'Power':(.511,.575,.487),
-              'Updates':(.68,.755,.39)}.get(mode,(.725,.786,.402)))
+              'Updates':(.68,.755,.39)}.get(mode,(.725,.786,.402)),header=72)
 ui.round_edges(win)
 head = Gtk.HeaderBar(show_close_button=True,has_subtitle=False)
 head.set_size_request(-1,px(52))
-head.set_decoration_layout(':minimize,maximize,close')
+ui.window_controls(head,win)
 head.pack_start(ui.icon('logo',px(37) if mode=='Store' else 36))
-win.set_titlebar(head)
 win.connect('destroy', Gtk.main_quit)
 root = Gtk.Box(spacing=px(15),border_width=px(13) if mode!='Store' else px(11))
 style=Gtk.CssProvider()
@@ -30,7 +29,7 @@ style.load_from_data(b'''
 #homeCard {border-radius:17px;}
 #appname {font-weight:bold;font-size:1.12em;}
 #action {font-size:1.32em;border-radius:23px;}
-#action.destructive-action image {color:#ff1a3b;}
+#action.poweroff image {color:#ff3355;} #action.poweroff {background:linear-gradient(145deg,rgba(34,59,113,.77),rgba(12,23,57,.78));}
 #powerTitle {font-size:2.36em;}
 #powerBrand {font-size:1.65em;}
 #cancel {border-radius:30px;}
@@ -41,9 +40,10 @@ style.load_from_data(b'''
 ''')
 Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(),style,661)
 win.add(root)
+ui.integrate_header(win,head)
 
 def box(vertical=True):
-    return Gtk.Box(orientation=Gtk.Orientation.VERTICAL if vertical else Gtk.Orientation.HORIZONTAL,spacing=10)
+    return Gtk.Box(orientation=Gtk.Orientation.VERTICAL if vertical else Gtk.Orientation.HORIZONTAL,spacing=px(10))
 
 def label(s,name=''):
     return Gtk.Label(label=s,xalign=0,name=name,wrap=True)
@@ -95,8 +95,11 @@ def slider(title,key,low,high):
     s=Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL,low,high,1)
     s.set_value(ui.options[key])
     s.set_size_request(px(366),-1)
-    s.connect('value-changed',lambda w:ui.change(key,int(w.get_value())))
-    card(title,s)
+    value=Gtk.Label(label=str(ui.options[key])+('%' if key=='glass' else ''))
+    def changed(w):
+        ui.change(key,int(w.get_value()));value.set_text(str(int(w.get_value()))+('%' if key=='glass' else ''))
+    s.connect('value-changed',changed)
+    row=card(title,s);row.add(value)
 
 def appearance():
     walls=card('Wallpaper')
@@ -108,8 +111,8 @@ def appearance():
     for i,name in enumerate(['Indigo','Midnight','Violet']):
         b=Gtk.Button(name='selected' if ui.options['wallpaper']==i and not ui.daylight() else 'wall',tooltip_text=name+' · Dark theme')
         b.connect('clicked',lambda _,n=i:pick(n))
-        preview=GdkPixbuf.Pixbuf.new_from_file_at_scale(str(ui.assets/('violet.jpg' if i==2 else 'wall.jpg')),px(138),px(78),True)
-        b.add(Gtk.Image.new_from_pixbuf(preview.flip(True) if i==1 else preview))
+        preview=GdkPixbuf.Pixbuf.new_from_file_at_scale(str(ui.assets/('crystal.jpg' if i==2 else 'creative.jpg' if i==1 else 'wall.jpg')),px(138),px(78),True)
+        b.add(Gtk.Image.new_from_pixbuf(preview))
         choices.append(b)
         walls.add(b)
     theme=card('Theme')
@@ -133,7 +136,7 @@ def appearance():
         for i,widget in enumerate(accents):widget.set_label('✓' if i==n else '')
     for i,color in enumerate(ui.colors):
         b=button('✓' if i==ui.options['accent'] else '',lambda n=i:swatch(n))
-        b.set_size_request(px(29),px(29))
+        b.set_size_request(px(36),px(36))
         paint=Gtk.CssProvider()
         paint.load_from_data(('button {background:'+color+';border-radius:8px;padding:2px;color:#041132;}').encode())
         b.get_style_context().add_provider(paint,730)
@@ -261,12 +264,12 @@ def network():
     card('Wi-Fi and wired connections',button('Manage',lambda:launch('xterm','-e','nmtui')))
 
 def updates():
-    page.add(ui.icon('update',px(111)))
+    page.add(ui.icon('update',px(82)))
     result=Gtk.Label(label='Review available updates',name='result')
     page.add(result)
     check=button('Check for updates',lambda:launch('xterm','-hold','-e','sh','-c','sudo apt-get update && apt list --upgradable'),'save')
     check.set_halign(Gtk.Align.CENTER)
-    check.set_size_request(px(194),px(39))
+    check.set_size_request(px(170),px(36))
     page.add(check)
     card('Installed kernel   '+os.uname().release,ui.symbol('computer'))
     card('Review and install available packages',button('Review',lambda:launch('xterm','-hold','-e','sh','-c','sudo apt-get update && sudo apt-get upgrade')))
@@ -275,7 +278,7 @@ def updates():
 
 def store():
     import threading
-    catalog=[('Firefox','A fast, private web browser','firefox','firefox'),
+    catalog=[('Firefox','Fast, private browser','firefox','firefox'),
              ('VLC','Play almost any media','vlc','vlc'),('GIMP','Powerful image editing','gimp','gimp'),
              ('LibreOffice','A complete office suite','libreoffice','libreoffice'),
              ('Inkscape','Vector graphics','inkscape','images'),('Onboard','Keyboard','onboard','switches'),
@@ -320,7 +323,7 @@ def store():
     hero_title=label('Creative tools','hero')
     hero_title.set_margin_top(px(7 if compact else 15))
     hero.add(hero_title)
-    hero.add(label('Design, create and bring your\nideas to life with powerful apps.'))
+    hero.add(label('Design, create, and bring your\nideas to life with powerful apps.'))
     explore=button('Explore',lambda:(categories.set_active(1),filter_apps('Categories')),'save')
     explore.set_size_request(px(116),px(37))
     explore.set_halign(Gtk.Align.START)
@@ -363,12 +366,18 @@ def store():
         nav.set_size_request(ref_px(279),-1)
         nav.set_spacing(px(6))
         nav.set_margin_top(px(13))
-        for title,art in [('Discover','starred'),('Categories','view-grid'),('Installed','folder-download'),('Updates','view-refresh')]:
-            btn=button(title,lambda t=title:launch('sadique-center','Updates') if t=='Updates' else filter_apps(t))
-            btn.set_always_show_image(True)
+        for title,art in [('Discover','starred'),('Categories','view-grid'),('Installed','folder-download'),('Updates','update')]:
+            btn=button('',lambda t=title:launch('sadique-center','Updates') if t=='Updates' else filter_apps(t))
             btn.set_size_request(-1,ref_px(50))
-            btn.set_image(ui.symbol(art,px(22)))
-            btn.set_alignment(0,.5)
+            if btn.get_child():btn.remove(btn.get_child())
+            line=Gtk.Box(spacing=px(12))
+            line.add(ui.icon(art,px(24)) if title=='Updates' else ui.symbol(art,px(22)))
+            line.pack_start(Gtk.Label(label=title,xalign=0),True,True,0)
+            if title=='Updates':
+                badge=Gtk.Label(label='3',name='badge')
+                badge.set_size_request(px(24),px(24))
+                line.add(badge)
+            btn.add(line)
             nav.add(btn)
             tabs[title]=btn
         root.pack_start(nav,False,True,0)
@@ -449,13 +458,13 @@ def settings():
     nav=box()
     nav.set_name('side')
     nav.set_size_request(px(209),-1)
-    nav.set_spacing(px(4))
+    nav.set_spacing(px(2))
     search=Gtk.SearchEntry(placeholder_text='Search settings')
     nav.add(search)
     for key,icon in zip(pages,['go-home','computer','network-wireless','bluetooth','applications-graphics','view-grid','avatar-default','preferences-desktop-keyboard','preferences-desktop-accessibility','changes-prevent','view-refresh']):
         links[key]=button(key,lambda k=key:show(k))
-        links[key].set_image(ui.symbol(icon,px(20)))
-        links[key].set_size_request(-1,px(34))
+        links[key].set_image(ui.symbol(icon,px(18)))
+        links[key].set_size_request(-1,px(27))
         links[key].set_always_show_image(True)
         links[key].set_alignment(0,.5)
         nav.add(links[key])
@@ -651,7 +660,7 @@ def power():
                 launch('systemctl',a)
                 win.destroy()
         b=button(title,run,'action')
-        if action=='poweroff':b.get_style_context().add_class('destructive-action')
+        if action=='poweroff':b.get_style_context().add_class('poweroff')
         b.set_image(ui.symbol({'poweroff':'system-shutdown','reboot':'view-refresh','suspend':'weather-clear-night'}[action],px(38)))
         b.set_always_show_image(True)
         b.set_image_position(Gtk.PositionType.TOP)

@@ -37,11 +37,24 @@ headerbar, .titlebar, dialog headerbar, filechooser headerbar {
   padding: 10px 16px;
 }
 
+headerbar, .titlebar { border-radius: 24px 24px 0 0; }
+headerbar .title, .titlebar .title { color: white; font-weight: bold; }
 headerbar button.titlebutton, .titlebar button.titlebutton {
-  min-width: 34px;
-  min-height: 34px;
-  padding: 4px;
-  border-radius: 10px;
+  min-width: 48px;
+  min-height: 40px;
+  padding: 0;
+  margin-left: 8px;
+  border-radius: 11px;
+  background-image: linear-gradient(145deg, #20396d, #0d1b46);
+  border: 1px solid #416da8;
+}
+headerbar button.titlebutton image, .titlebar button.titlebutton image {
+  -gtk-icon-size: 19px;
+  color: white;
+}
+headerbar button.titlebutton.close:hover, .titlebar button.titlebutton.close:hover {
+  background-image: linear-gradient(145deg, #b33868, #7d1f4c);
+  border-color: #ff8fab;
 }
 
 popover, menu, .menu, combobox window, tooltip, .tooltip {

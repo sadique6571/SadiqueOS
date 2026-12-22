@@ -77,7 +77,7 @@ style.load_from_data(f"""
 #panel.light button:disabled {{color:#435377;}}
 #panel button image {{margin-right:{px(8)}px;}}
 #panel.light #bar label {{color:#112451;}}
-#dock #tile {{background:linear-gradient(145deg,#25396c,#060c2c,#1a2553);border:1px solid #32467c;}}
+#dock #tile {{background:linear-gradient(145deg,#2b4a8f,#101d4d,#2a1d63);border:1px solid #4d76b8;box-shadow:inset 0 1px 7px rgba(120,220,255,.35);}} #launcher #app:focus {{border-color:transparent;box-shadow:none;outline:none;}}
 #launcher, #panel {{background:linear-gradient(125deg,rgba(5,47,98,.54),rgba(8,13,46,.74),rgba(42,23,104,.55)),url("{(base/'panel.jpg').as_uri()}");background-size:cover;}}
 #panel button {{border-radius:{px(12)}px;padding:5px;}}
 #panel #bar {{border:1px solid #314675; padding:4px {px(16)}px;}}
@@ -105,7 +105,7 @@ dock=Gtk.Window(name="dock",decorated=False,resizable=False)
 dock.set_type_hint(Gdk.WindowTypeHint.DOCK)
 dock.set_keep_above(True)
 dock.stick()
-row=Gtk.Box(spacing=px(13),border_width=px(6))
+row=Gtk.Box(spacing=ref_px(24),border_width=ref_px(14))
 dock.add(row)
 def launch(*args):
     subprocess.Popen(args)
@@ -124,11 +124,11 @@ def window(title):
     w=Gtk.Window(title=title)
     ui.round_edges(w)
     h=Gtk.HeaderBar(title=title,show_close_button=True)
-    h.set_decoration_layout(':minimize,maximize,close')
-    w.set_titlebar(h)
+    ui.window_controls(h,w)
     w.set_position(Gtk.WindowPosition.CENTER)
-    box=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=16,border_width=28)
+    box=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=px(16),border_width=px(28))
     w.add(box)
+    ui.integrate_header(w,h)
     w.set_default_size(480,310)
     return w,box
 def settings():
@@ -219,7 +219,7 @@ def menu():
         for i,(n,title,fn) in enumerate(visible):
             button=Gtk.Button(name='app')
             col=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=px(6))
-            col.add(ui.icon(n,px(54)))
+            col.add(ui.icon(n,ref_px(64)))
             col.add(Gtk.Label(label=title))
             button.add(col)
             button.connect('clicked',lambda _,f=fn:run(f))
@@ -265,7 +265,7 @@ def menu():
     power.add(ui.symbol('system-shutdown',px(21)))
     power.connect('clicked',lambda _:run(lambda:launch('sadique-center','Power')))
     bottom.add(power)
-    w.connect('size-allocate',lambda win,a:win.move((rect.width-a.width)//2,max(0,rect.height-px(130)-a.height)))
+    w.connect('size-allocate',lambda win,a:win.move((rect.width-a.width)//2,max(0,rect.height-px(118)-a.height)))
     w.show_all()
     w.present()
     pinned.grab_focus()
@@ -305,9 +305,9 @@ def file_preview(button):
     card=Gtk.Window(type=Gtk.WindowType.POPUP,name='panel',decorated=False,resizable=False)
     card.set_accept_focus(False)
     ui.round_edges(card,px(16))
-    box=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=6,border_width=px(8))
+    box=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=px(6),border_width=px(8))
     card.add(box)
-    header=Gtk.Box(spacing=9)
+    header=Gtk.Box(spacing=px(9))
     header.add(ui.icon('folder',px(24)))
     header.add(Gtk.Label(label='Files'))
     box.add(header)
@@ -353,13 +353,13 @@ def schedule_preview(button,event):
 dock_icons=[]
 for name,title,action in apps:
     button=Gtk.Button(tooltip_text=title,name='tile' if name=='logo' else 'appicon')
-    pix=ui.pix(name,px(44))
-    button.set_size_request(px(61),px(59))
+    pix=ui.pix(name,ref_px(56))
+    button.set_size_request(ref_px(68),ref_px(68))
     icon=Gtk.Image.new_from_pixbuf(pix)
     dock_icons.append((name,icon))
     def resize(_,event,n=name,image=icon):
-        size=px(ui.options['dock']+(6 if event.type==Gdk.EventType.ENTER_NOTIFY else 0))
-        if ui.options['motion']:image.set_from_pixbuf(ui.pix(n,min(px(56),size)))
+        size=ref_px(ui.options['dock']+(6 if event.type==Gdk.EventType.ENTER_NOTIFY else 0))
+        if ui.options['motion']:image.set_from_pixbuf(ui.pix(n,min(ref_px(58),size)))
         return False
     button.connect('enter-notify-event',resize)
     button.connect('leave-notify-event',resize)
@@ -407,83 +407,129 @@ def control(_):
         b.add(line)
         return line
     current=forecast and forecast.get('current')
+    air=forecast and forecast.get('air') or {}
     code=current['weather_code'] if current else -1
-    summary='Offline' if not current else ('Clear' if code==0 else 'Cloudy' if code<=3 else 'Fog' if code<=48 else 'Rain' if code<=67 else 'Snow' if code<=77 else 'Showers' if code<95 else 'Storm')
+    aqi=air.get('us_aqi') or air.get('european_aqi')
+    pm25=air.get('pm2_5')
+    visibility=current.get('visibility') if current else None
+    cloud_cover=current.get('cloud_cover',0) if current else 0
+    smog=bool((aqi is not None and aqi>=150) or (pm25 is not None and pm25>=55))
+    fog=bool(code in (45,48) or (visibility is not None and visibility<1000))
+    if not current:summary='Offline'
+    elif smog:summary='Smog'
+    elif fog:summary='Fog'
+    elif code==0:summary='Clear'
+    elif code<=3:summary='Cloudy'
+    elif code<=67:summary='Rain'
+    elif code<=77:summary='Snow'
+    elif code<95:summary='Showers'
+    else:summary='Storm'
+    if aqi is not None:summary+=f'  ·  AQI {round(aqi)}'
     temp=str(round(current['temperature_2m']))+'°C' if current else '—°C'
     weatherbar=Gtk.Box(name='weather',spacing=px(16))
-    daytime=6<=datetime.datetime.now(zone).hour<18
-    source=None if daytime else GdkPixbuf.Pixbuf.new_from_file_at_scale(
-        str(base/'nasa/moon0.jpg'),px(103),px(103),True)
+    daytime=bool(current.get('is_day',1)) if current else 6<=datetime.datetime.now(zone).hour<18
+    # Original NASA artwork: yellow SDO sun by day, real moon phase by night.
+    if daytime:
+        artwork='sun.jpg'
+    else:
+        known_new=datetime.datetime(2000,1,6,18,14,tzinfo=datetime.timezone.utc)
+        age=(datetime.datetime.now(datetime.timezone.utc)-known_new).total_seconds()/86400
+        phase=(age%29.53058867)/29.53058867
+        artwork=f"moon{(4+round(phase*8))%8}.jpg"
+    source=GdkPixbuf.Pixbuf.new_from_file_at_scale(str(base/'nasa'/artwork),px(150),px(150),True)
     weathericon=Gtk.DrawingArea()
     weathericon.set_size_request(px(168),px(121))
+    frame=[0]
     def paint_sky(widget,cr):
         import cairo,math
         width,height=widget.get_allocated_width(),widget.get_allocated_height()
         x,y=width/2,height/2
-        radius=min(width,height)*.34
+        radius=min(width,height)*.36
+        t=frame[0]/20.0
+        pulse=.5+.5*math.sin(t*1.7)
+        # Sky glow: warm for the NASA sun, cool for the moon.
+        glow=cairo.RadialGradient(x,y,radius*.2,x,y,radius*(1.9+.12*pulse))
         if daytime:
-            # Draw the sun as vector artwork at the widget's final size.  The
-            # previous NASA/SDO texture looked like a dull orange ball; this
-            # version has a white-hot centre, warm rim, rays and outer glow
-            # and remains sharp at every display resolution.
-            glow=cairo.RadialGradient(x,y,radius*.25,x,y,radius*1.85)
-            glow.add_color_stop_rgba(0,1,.91,.48,.72)
-            glow.add_color_stop_rgba(.42,1,.68,.16,.38)
-            glow.add_color_stop_rgba(1,1,.48,.05,0)
-            cr.set_source(glow)
-            cr.paint()
+            glow.add_color_stop_rgba(0,1,.82,.25,.62)
+            glow.add_color_stop_rgba(.48,1,.58,.08,.34)
+            glow.add_color_stop_rgba(1,1,.42,.02,0)
+        else:
+            glow.add_color_stop_rgba(0,.78,.88,1,.48)
+            glow.add_color_stop_rgba(.55,.42,.58,1,.22)
+            glow.add_color_stop_rgba(1,.25,.35,.9,0)
+            for i in range(26):
+                sx=(i*47)%max(1,int(width));sy=(i*29)%max(1,int(height))
+                tw=.35+.65*abs(math.sin(t*1.3+i))
+                cr.set_source_rgba(1,1,1,.55*tw)
+                cr.arc(sx,sy,1.15,0,2*math.pi);cr.fill()
+        cr.set_source(glow);cr.paint()
+        if daytime:
+            # Slowly rotating corona rays around the original NASA sun.
             cr.set_line_cap(cairo.LINE_CAP_ROUND)
-            for index in range(12):
-                angle=index*math.pi/6
-                inner=radius*1.13
-                outer=radius*(1.48 if index%2==0 else 1.34)
-                cr.set_source_rgba(1,.76,.25,.82 if index%2==0 else .58)
-                cr.set_line_width(max(2,radius*.075))
+            for index in range(16):
+                angle=index*math.pi/8+t*.12
+                inner=radius*1.04
+                outer=radius*(1.34+.10*math.sin(t*2+index) if index%2==0 else 1.22)
+                cr.set_source_rgba(1,.72,.16,.72 if index%2==0 else .42)
+                cr.set_line_width(max(2,radius*.055))
                 cr.move_to(x+math.cos(angle)*inner,y+math.sin(angle)*inner)
                 cr.line_to(x+math.cos(angle)*outer,y+math.sin(angle)*outer)
                 cr.stroke()
-            core=cairo.RadialGradient(x-radius*.28,y-radius*.32,radius*.08,x,y,radius)
-            core.add_color_stop_rgb(0,1,1,.96)
-            core.add_color_stop_rgb(.34,1,.94,.58)
-            core.add_color_stop_rgb(.72,1,.72,.16)
-            core.add_color_stop_rgb(1,.98,.43,.05)
-            cr.set_source(core)
-            cr.arc(x,y,radius,0,2*math.pi)
-            cr.fill_preserve()
-            cr.set_source_rgba(1,.88,.42,.9)
-            cr.set_line_width(max(1.5,radius*.035))
-            cr.stroke()
-            highlight=cairo.RadialGradient(x-radius*.34,y-radius*.38,0,
-                                           x-radius*.34,y-radius*.38,radius*.62)
-            highlight.add_color_stop_rgba(0,1,1,1,.78)
-            highlight.add_color_stop_rgba(1,1,1,1,0)
-            cr.set_source(highlight)
-            cr.arc(x,y,radius,0,2*math.pi)
-            cr.fill()
-        else:
-            radius=min(source.get_width(),source.get_height())*.46
-            shadow=cairo.RadialGradient(x,y,0,x,y,radius*1.4)
-            shadow.add_color_stop_rgba(.4,.62,.74,1,.62)
-            shadow.add_color_stop_rgba(1,.2,.25,.7,0)
-            cr.set_source(shadow)
-            cr.paint()
-            cr.save()
-            cr.arc(x,y,radius,0,2*math.pi)
-            cr.clip()
-            Gdk.cairo_set_source_pixbuf(cr,source,x-source.get_width()/2,y-source.get_height()/2)
-            cr.paint()
-            cr.restore()
-        if code>0:
-            for dx,dy,r in [(-.58,.62,.25),(-.1,.58,.42),(.33,.68,.28),(.76,.76,.18)]:
-                mist=cairo.RadialGradient(x+radius*dx,y+radius*dy,0,x+radius*dx,y+radius*dy,radius*r*1.8)
-                mist.add_color_stop_rgba(0,.92,.97,1,.88)
-                mist.add_color_stop_rgba(1,.59,.79,1,0)
-                cr.set_source(mist)
-                cr.paint()
+        # Clip the square NASA image to the disc; never replace its texture.
+        cr.save();cr.arc(x,y,radius,0,2*math.pi);cr.clip()
+        scale=(radius*2)/min(source.get_width(),source.get_height())
+        cr.translate(x,y);cr.scale(scale,scale)
+        Gdk.cairo_set_source_pixbuf(cr,source,-source.get_width()/2,-source.get_height()/2)
+        cr.paint();cr.restore()
+        cr.set_source_rgba(1,.78,.25,.85) if daytime else cr.set_source_rgba(.82,.90,1,.75)
+        cr.set_line_width(max(1.5,radius*.028));cr.arc(x,y,radius,0,2*math.pi);cr.stroke()
+        def cloud(cx,cy,scale,alpha,tone=(.93,.97,1)):
+            for dx,dy,r in [(-.62,.10,.42),(-.25,-.12,.58),(.18,-.16,.66),(.58,.08,.46),(0,.16,.72)]:
+                grad=cairo.RadialGradient(cx+dx*radius*scale,cy+dy*radius*scale,0,cx+dx*radius*scale,cy+dy*radius*scale,r*radius*scale)
+                grad.add_color_stop_rgba(0,*tone,alpha)
+                grad.add_color_stop_rgba(1,*tone,0)
+                cr.set_source(grad);cr.paint()
+        cloudy=code in (1,2,3) or cloud_cover>=35 or code>=51
+        if cloudy and not fog and not smog:
+            drift=((t*9)%(width+radius*2))-radius
+            cloud(drift,y+radius*.48,1.05,.82)
+            cloud(width-drift*.72,y+radius*.68,.78,.58)
+        if fog or smog:
+            tone=(.72,.64,.52) if smog else (.88,.93,1)
+            for row in range(5):
+                yy=y-radius*.25+row*radius*.34
+                offset=math.sin(t*.8+row*1.7)*radius*.28
+                for cx in (x-radius*.85+offset,x+offset,x+radius*.85-offset):
+                    cloud(cx,yy,1.15,.62 if smog else .72,tone)
+            if smog:
+                for i in range(42):
+                    px_=(i*37+t*(12+i%5)*3)%max(1,int(width))
+                    py_=(i*23+math.sin(t+i)*5)%max(1,int(height))
+                    cr.set_source_rgba(.86,.72,.48,.38)
+                    cr.arc(px_,py_,1.5,0,2*math.pi);cr.fill()
+        if 51<=code<=67 or 80<=code<=82 or code>=95:
+            cr.set_line_cap(cairo.LINE_CAP_ROUND)
+            for i in range(34):
+                rx=(i*31)%max(1,int(width));ry=((i*43)+t*95)%max(1,int(height))
+                cr.set_source_rgba(.62,.86,1,.78);cr.set_line_width(2)
+                cr.move_to(rx,ry);cr.line_to(rx-5,ry+13);cr.stroke()
+        if 71<=code<=77 or code in (85,86):
+            for i in range(38):
+                sx=(i*29+math.sin(t*1.4+i)*8)%max(1,int(width));sy=((i*37)+t*34)%max(1,int(height))
+                cr.set_source_rgba(1,1,1,.92);cr.arc(sx,sy,2.2,0,2*math.pi);cr.fill()
+        if code>=95 and int(t*2)%4==0:
+            cr.set_source_rgba(1,.88,.25,.96);cr.set_line_width(4);cr.set_line_join(cairo.LINE_JOIN_ROUND)
+            cr.move_to(x+radius*.55,y+radius*.05);cr.line_to(x+radius*.28,y+radius*.55)
+            cr.line_to(x+radius*.52,y+radius*.55);cr.line_to(x+radius*.18,y+radius*1.08);cr.stroke()
     weathericon.connect('draw',paint_sky)
+    if ui.options['motion']:
+        def animate():
+            if not weathericon.get_visible():return False
+            frame[0]+=1;weathericon.queue_draw();return True
+        GLib.timeout_add(50,animate)
     weatherbar.add(weathericon)
     weatherbar.pack_start(Gtk.Box(),True,True,0)
-    report=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=2,valign=Gtk.Align.CENTER)
+    report=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=px(2),valign=Gtk.Align.CENTER)
     for line,style in [('Okara','normal'),(temp,'hero'),(summary,'muted')]:
         report.add(Gtk.Label(label=line,name=style,xalign=0))
     report.set_margin_end(px(28))
@@ -523,7 +569,7 @@ def control(_):
         if monitor[0]:launch('xrandr','--output',monitor[0],'--brightness',str(max(n,20)/100))
     def audio(n):launch('amixer','-q','sset','Master',str(n)+'%')
     def make_slider(name,icon,callback):
-        line=Gtk.Box(spacing=12,name='bar')
+        line=Gtk.Box(spacing=px(12),name='bar')
         line.set_size_request(-1,ref_px(75))
         b.add(line)
         line.add(ui.symbol('display-brightness' if name=='light' else 'audio-volume-high',px(27)))
@@ -594,11 +640,17 @@ forecast=None
 def weather():
     def fetch():
         global forecast
-        url='https://api.open-meteo.com/v1/forecast?latitude=30.81&longitude=73.45&current=temperature_2m,weather_code&timezone=Asia%2FKarachi&forecast_days=2'
+        url='https://api.open-meteo.com/v1/forecast?latitude=30.81&longitude=73.45&current=temperature_2m,weather_code,is_day,cloud_cover,visibility,precipitation,snowfall,relative_humidity_2m,wind_speed_10m&timezone=Asia%2FKarachi&forecast_days=2'
         try:
             with urllib.request.urlopen(url,timeout=10) as response:
                 data=json.load(response)
             data['current']['temperature_2m']
+            try:
+                air_url='https://air-quality-api.open-meteo.com/v1/air-quality?latitude=30.81&longitude=73.45&current=pm2_5,pm10,us_aqi,european_aqi&timezone=Asia%2FKarachi'
+                with urllib.request.urlopen(air_url,timeout=10) as response:
+                    data['air']=json.load(response).get('current',{})
+            except (OSError,ValueError,KeyError,TypeError):
+                data['air']={}
             forecast=data
 
         except (OSError,ValueError,KeyError,TypeError):

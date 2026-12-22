@@ -9,11 +9,13 @@ import midnight as ui
 ui.install()
 win=Gtk.Window(title='Sadique Player')
 bounds=Gdk.Display.get_default().get_monitor(0).get_geometry()
+def px(n):return ui.px(n,bounds.width,bounds.height)
+def ref_px(n):return ui.ref_px(n,bounds.width,bounds.height)
 win.set_default_size(min(1160,bounds.width-80),min(648,bounds.height-170))
-ui.place(win,.779,.647,.449)
+ui.place(win,.779,.647,.449,header=74)
 ui.round_edges(win)
 head=Gtk.HeaderBar(title='Sadique Player',show_close_button=True)
-head.set_decoration_layout(':minimize,maximize,close')
+ui.window_controls(head,win)
 head.set_size_request(-1,round(bounds.height*.077))
 head.pack_start(ui.icon('logo',round(bounds.height*.049)))
 music_title=Gtk.Label(label='Music',name='caption')
@@ -25,19 +27,19 @@ head.pack_end(music_menu)
 music_menu.get_child().show()
 music_menu.set_no_show_all(True)
 music_tools=Gtk.Popover.new(music_menu)
-more=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=8,border_width=10)
+more=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=px(8),border_width=px(10))
 music_tools.add(more)
 music_menu.set_popover(music_tools)
-win.set_titlebar(head)
-area=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=10,border_width=8 if bounds.width<900 else 14)
+area=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=px(10),border_width=px(8) if bounds.width<900 else 14)
 win.add(area)
-body=Gtk.Box(spacing=8 if bounds.width<900 else 12)
+ui.integrate_header(win,head)
+body=Gtk.Box(spacing=px(8) if bounds.width<900 else 12)
 overlay=Gtk.Overlay()
 overlay.add(body)
 area.pack_start(overlay,True,True,0)
-footer=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=4)
+footer=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=px(4))
 area.add(footer)
-caption=Gtk.Box(name='transport',spacing=12,margin=22,halign=Gtk.Align.START,valign=Gtk.Align.START)
+caption=Gtk.Box(name='transport',spacing=px(12),margin=px(22),halign=Gtk.Align.START,valign=Gtk.Align.START)
 back=Gtk.Button(tooltip_text='Exit full screen')
 back.add(ui.symbol('go-previous',25))
 back.connect('clicked',lambda _:fullscreen())
@@ -51,7 +53,7 @@ caption.hide()
 overlay.add_overlay(caption)
 stack=Gtk.Stack()
 body.pack_start(stack,True,True,0)
-brand=Gtk.Box(spacing=round(bounds.width*.017),valign=Gtk.Align.CENTER,border_width=10)
+brand=Gtk.Box(spacing=round(bounds.width*.017),valign=Gtk.Align.CENTER,border_width=px(10))
 art=ui.icon('logo',round(bounds.width*.165))
 art.set_name('cover')
 brand.add(art)
@@ -125,7 +127,7 @@ queue=Gtk.ListBox()
 side=Gtk.ScrolledWindow()
 side.set_size_request(round(bounds.width*(.17 if bounds.width<900 else .196)),-1)
 side.add(queue)
-playlist=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,name='queue',spacing=14,margin=4 if bounds.width<900 else 8)
+playlist=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,name='queue',spacing=px(14),margin=px(4) if bounds.width<900 else 8)
 playlist_style=Gtk.CssProvider()
 playlist_style.load_from_data(b'''
 #queue {padding:16px;border-left:1px solid #405387;}
@@ -136,14 +138,14 @@ playlist_style.load_from_data(b'''
 #cover {padding:5px;border-radius:17px;border:1px solid #4574a9;}
 #movieTitle {font-size:1.6em;}
 #fullscreenBar {padding:12px 20px;border-radius:28px;border:1px solid #6096bc;background:linear-gradient(140deg,rgba(12,29,57,.91),rgba(9,15,35,.78));}
-#fullscreenBar button {background:transparent;border:0;padding:8px;}
-#fullscreenBar #play {background:#00a6e4;border-radius:50%;}
+#fullscreenBar button {background:transparent;border:0;padding:0;min-width:48px;min-height:48px;border-radius:50%;}
+#fullscreenBar #play {min-width:68px;min-height:68px;background:radial-gradient(circle at 35% 30%,#65f2ff,#00b7e8 48%,#0077d8);border:1px solid #7ff4ff;border-radius:50%;box-shadow:0 0 18px rgba(0,205,255,.55);}
 ''')
 Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(),playlist_style,674)
 playlist.add(Gtk.Label(label='Up Next',name='heading',xalign=0))
 playlist.pack_start(side,True,True,0)
 body.add(playlist)
-timeline=Gtk.Box(spacing=12)
+timeline=Gtk.Box(spacing=px(12))
 footer.add(timeline)
 elapsed=Gtk.Label(label='00:00')
 total=Gtk.Label(label='00:00')
@@ -152,7 +154,7 @@ seek.set_draw_value(False)
 timeline.add(elapsed)
 timeline.pack_start(seek,True,True,0)
 timeline.add(total)
-controls=Gtk.Box(spacing=7,name='transport')
+controls=Gtk.Box(spacing=px(7),name='transport')
 footer.add(controls)
 tmp=tempfile.TemporaryDirectory()
 ipc=tmp.name+'/mpv'
@@ -310,7 +312,7 @@ def enqueue(paths):
     first=len(tracks)
     for path in paths:
         tracks.append(path)
-        line=Gtk.Box(spacing=10,margin=6,name='card')
+        line=Gtk.Box(spacing=px(10),margin=px(6),name='card')
         image=None
         file=Path(path)
         for candidate in (file.with_suffix('.jpg'),file.parent/'cover.jpg',file.parent/'folder.jpg'):
@@ -344,8 +346,8 @@ def fullscreen():
         restore=(*win.get_position(),*win.get_size())
         area.remove(footer)
         overlay.add_overlay(footer)
-        footer.set_margin_start(28)
-        footer.set_margin_end(28)
+        footer.set_margin_start(ref_px(28))
+        footer.set_margin_end(ref_px(28))
         footer.set_margin_bottom(round(bounds.height*.028))
         footer.set_valign(Gtk.Align.END)
         footer.set_name('fullscreenBar')
@@ -357,7 +359,7 @@ def fullscreen():
         compact=bounds.width<1400
         for btn in extra:btn.hide()
         controls.set_name('compact')
-        volume.set_size_request(118 if compact else 237,-1)
+        volume.set_size_request(px(118 if compact else 174),-1)
         # Remove client-side titlebar space before allocating the full-size canvas.
         head.hide()
         win.set_decorated(False)
@@ -367,7 +369,7 @@ def fullscreen():
             win.resize(bounds.width-2,bounds.height-2)
     else:
         win.unfullscreen()
-        win.set_decorated(True)
+        win.set_decorated(False)
         head.show()
         overlay.remove(footer)
         footer.set_name('bottom')
@@ -383,7 +385,7 @@ def fullscreen():
         area.add(footer)
         for btn in extra:btn.show()
         controls.set_name('transport')
-        volume.set_size_request(90,-1)
+        volume.set_size_request(px(90),-1)
         if restore:
             win.resize(*restore[2:])
             win.move(*restore[:2])
@@ -422,7 +424,7 @@ def add(name,action=None,icon=None):
     return btn
 
 def transport(playing):
-    pause.set_image(ui.symbol('media-playback-pause' if playing else 'media-playback-start',28))
+    pause.set_image(ui.symbol('media-playback-pause' if playing else 'media-playback-start',30))
     pause.set_always_show_image(True)
     label='Pause' if playing else 'Play'
     pause.set_tooltip_text(label)
@@ -446,7 +448,7 @@ volume=Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL,0,100,1)
 volume.set_value(75)
 volume.set_draw_value(False)
 volume.set_tooltip_text('Volume')
-volume.set_size_request(90,-1)
+volume.set_size_request(px(90),-1)
 volume.connect('value-changed',lambda s:send('set_property','volume',s.get_value()))
 mute=add('Mute',lambda:send('cycle','mute'),'audio-volume-high')
 controls.pack_start(volume,True,True,0)
@@ -456,7 +458,7 @@ expand=add('Full screen',fullscreen,'view-fullscreen')
 music_mode=False
 control_order=controls.get_children()
 main_buttons=(shuffle,previous,pause,next_track,repeat)
-music_rows=[Gtk.Box(spacing=8,halign=Gtk.Align.CENTER) for _ in range(2)]
+music_rows=[Gtk.Box(spacing=px(8),halign=Gtk.Align.CENTER) for _ in range(2)]
 for line in music_rows:more.add(line)
 def music_layout(enabled):
     global music_mode
@@ -490,7 +492,7 @@ def music_layout(enabled):
             music_rows[0 if i<9 else 1].add(widget)
         more.show_all()
         expand.hide()
-        volume.set_size_request(145,-1)
+        volume.set_size_request(px(145),-1)
     else:
         for i,widget in enumerate(control_order):
             if widget not in main_buttons:
@@ -498,7 +500,7 @@ def music_layout(enabled):
                 controls.pack_start(widget,widget==volume,True,0)
             controls.reorder_child(widget,i)
         expand.show()
-        volume.set_size_request(90,-1)
+        volume.set_size_request(px(90),-1)
     footer.set_visible(not enabled)
 timer=None
 def reveal(*_):

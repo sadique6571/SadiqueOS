@@ -20,7 +20,7 @@ MAX_UI_SCALE = 2.25
 
 TOKENS = {
     'radius_window': 24,
-    'radius_panel': 26,
+    'radius_panel': 24,
     'radius_card': 21,
     'radius_control': 16,
     'space_xs': 5,
@@ -108,7 +108,24 @@ def icon(name,size):
     image.set_pixel_size(size)
     return image
 
-def round_edges(win,radius=18):
+def round_edges(win,radius=None):
+    if radius is None:radius=token_px('radius_window')
+    # A hard X11 shape alone leaves black wedges between the shape and the
+    # CSS rounded background.  Use an RGBA visual and clear the backing store
+    # to transparent so wallpaper shows outside the glass rim.
+    screen=win.get_screen()
+    visual=screen.get_rgba_visual() if screen else None
+    if visual is not None and screen.is_composited():
+        win.set_visual(visual)
+        win.set_app_paintable(True)
+        def clear_backing(widget,cr):
+            cr.save()
+            cr.set_operator(cairo.OPERATOR_SOURCE)
+            cr.set_source_rgba(0,0,0,0)
+            cr.paint()
+            cr.restore()
+            return False
+        win.connect('draw',clear_backing)
     last=None
     def allocated(w,*_):
         nonlocal last
@@ -167,11 +184,11 @@ def apply():
       background:linear-gradient(128deg,TINT,SURFACE,SURFACE,#131748);
       color:white; font-family:Lato; font-size:SIZEpx;
     }
-    window {border:1px solid #35c8f2; border-radius:__RADIUS_WINDOW__px;box-shadow:inset 0 1px 8px rgba(22,220,255,.42),0 0 18px rgba(0,174,255,.16);}
-    decoration {box-shadow:none; border:0; background:transparent;}
-    headerbar {padding:__PAD_SM__px __PAD_MD__px;background:linear-gradient(132deg,rgba(20,48,100,.8),rgba(5,10,42,.74),rgba(19,28,84,.77));border:1px solid #2b73ae;border-radius:__RADIUS_CARD__px __RADIUS_CARD__px 0 0;}
-    headerbar button.titlebutton {min-width:__REF_34__px;min-height:__REF_34__px;padding:__REF_4__px;border-radius:__REF_10__px;}
-    headerbar button.close:hover {background:#b33868;}
+    window {border:1px solid #45c8f2; border-radius:__RADIUS_WINDOW__px;box-shadow:inset 0 1px 10px rgba(69,200,242,.38),inset 0 0 0 1px rgba(120,220,255,.10),0 0 18px rgba(0,174,255,.16);}
+    decoration {margin:0; padding:0; box-shadow:none; border:0; border-radius:__RADIUS_WINDOW__px; background:transparent;} window > box, window > scrolledwindow {border-radius:0 0 __RADIUS_WINDOW__px __RADIUS_WINDOW__px;}
+    headerbar {margin:0;padding:__PAD_SM__px __PAD_MD__px;background:linear-gradient(132deg,rgba(28,64,124,.58),rgba(8,18,58,.52),rgba(28,42,102,.54));border:0;border-bottom:1px solid rgba(69,200,242,.24);border-radius:__RADIUS_WINDOW__px __RADIUS_WINDOW__px 0 0;box-shadow:inset 0 1px 10px rgba(69,200,242,.24);} #windowShell {border-radius:__RADIUS_WINDOW__px;}
+    headerbar button.titlebutton {min-width:__REF_48__px;min-height:__REF_40__px;padding:0;margin-left:__REF_8__px;border-radius:__REF_11__px;background:linear-gradient(145deg,rgba(32,58,112,.88),rgba(13,27,70,.92));border:1px solid #416da8;box-shadow:inset 0 1px 5px rgba(130,210,255,.22);} headerbar button.titlebutton:hover {background:linear-gradient(145deg,#24569a,#17366f);border-color:#62d8ff;} headerbar button.titlebutton.close:hover {background:linear-gradient(145deg,#b33868,#7d1f4c);border-color:#ff8fab;}
+
     #side {padding:__PAD_SM__px; border:1px solid #273c69;border-radius:__RADIUS_CARD__px;background:linear-gradient(145deg,rgba(13,28,66,.8),rgba(5,9,32,.76));}
     #side button {background:transparent;border-color:transparent;padding:8px;}
     #side button:hover {background:rgba(21,73,158,.8);}
@@ -181,11 +198,11 @@ def apply():
     list row:selected, #process.view:selected {background:#164f8c;}
     #bar {background:rgba(13,25,65,.9);padding:__PAD_SM__px;border-radius:__RADIUS_CONTROL__px;}
     #transport {background:rgba(10,20,58,.86);border:1px solid #396294;padding:__PAD_SM__px;border-radius:__RADIUS_CARD__px;}
-    #transport button {border-radius:22px;min-width:24px;min-height:24px;padding:9px;}
-    #transport #play {border-radius:36px;padding:12px; background:linear-gradient(120deg,#00dffb,#026bdc);}
-    #song button {border-radius:50%;padding:0;min-width:2.9em;min-height:2.9em;}
-    #song #play {min-width:3.8em;min-height:3.8em; background:linear-gradient(135deg,#007fff,#04e4fa,#0081fa);border:1px solid #53eeff;box-shadow:0 0 16px rgba(0,153,255,.52);}
-    #song button:not(#play) {margin-top:.45em;margin-bottom:.45em;}
+    #transport button {border-radius:999px;min-width:__REF_48__px;min-height:__REF_48__px;padding:0;}
+    #transport #play {min-width:__REF_68__px;min-height:__REF_68__px;border-radius:50%;padding:0;background:radial-gradient(circle at 35% 30%,#65f2ff,#00b7e8 48%,#0077d8);border:1px solid #7ff4ff;box-shadow:0 0 18px rgba(0,205,255,.55),inset 0 1px 8px rgba(255,255,255,.55);}
+    #song button {border-radius:50%;padding:0;min-width:__REF_58__px;min-height:__REF_58__px;}
+    #song #play {min-width:__REF_80__px;min-height:__REF_80__px;background:radial-gradient(circle at 35% 30%,#65f2ff,#00b7e8 48%,#0077d8);border:1px solid #7ff4ff;box-shadow:0 0 20px rgba(0,205,255,.55),inset 0 1px 9px rgba(255,255,255,.55);}
+    #song button:not(#play) {margin-top:__REF_11__px;margin-bottom:__REF_11__px;}
     #song button:checked {background:#0468c1;border-color:ACCENT;}
     #warning {background:rgba(167,101,15,.21);color:#ffe4a0;border:1px solid #bb7e22;border-radius:12px;padding:9px;}
     headerbar .title, #heading {color:white; font-weight:bold;}
@@ -203,7 +220,7 @@ def apply():
     button:disabled, #save:disabled {background:rgba(70,86,132,.27);border-color:#425277;color:#909bb3;box-shadow:none;}
     #selected {padding:__PAD_SM__px;border-radius:__RADIUS_CONTROL__px;}
     #subtle {background:transparent;border:0;padding:5px;}
-    #badge {padding:6px;border-radius:10px;color:ACCENT;background:rgba(0,159,255,.12);}
+    #badge {padding:2px 7px;border-radius:999px;color:white;background:linear-gradient(130deg,#008fd2,#20d8f2);font-weight:bold;}
     #tag {font-size:.85em;color:#bdccf0;}
     #card, #drive, #bar {box-shadow:inset 0 1px 2px rgba(117,174,255,.16);}
     #panel, #launcher, #dock {border:1px solid #45b9e8; border-radius:__RADIUS_PANEL__px;box-shadow:inset 0 1px 8px rgba(45,220,255,.34);}
@@ -219,12 +236,12 @@ def apply():
     }
     button:focus, entry:focus {border-color:ACCENT;}
     #side button#selected, #selected, #save, button:checked, switch:checked {
-      background:linear-gradient(130deg,#008fd2,#00c8ec,#20d8f2);box-shadow:inset 0 1px 14px rgba(180,250,255,.72),0 0 14px rgba(0,205,255,.34); border:1px solid #7ff4ff; color:white;
+      background:linear-gradient(130deg,#0077c8,#00a9dd,#12c6ee);box-shadow:inset 0 1px 12px rgba(180,250,255,.55),0 0 12px rgba(0,205,255,.28); border:1px solid #62dcff; color:white;
     }
-    scale trough, progressbar trough {background:#314878;min-height:9px;border-radius:8px;}
-    scale highlight, progressbar progress {background:linear-gradient(105deg,#008bff,ACCENT);min-height:9px;border-radius:8px;}
+    scale trough, progressbar trough {background:#2b4476;min-height:12px;border-radius:999px;border:1px solid rgba(98,160,220,.35);}
+    scale highlight, progressbar progress {background:linear-gradient(105deg,#008bff,#00d8f2);min-height:12px;border-radius:999px;}
     #diskbar trough, #diskbar progress {min-height:14px;border-radius:9px;}
-    scale slider {background:white;min-width:16px;min-height:16px;}
+    scale slider {background:white;min-width:24px;min-height:24px;border-radius:50%;border:2px solid #bdefff;box-shadow:0 0 10px rgba(0,216,242,.75);margin:-7px;} switch {background:#2b4476;border:1px solid #5277ad;border-radius:999px;min-width:52px;min-height:28px;} switch slider {background:white;border-radius:50%;min-width:24px;min-height:24px;margin:1px;box-shadow:0 1px 5px rgba(0,0,0,.35);} switch:checked {background:linear-gradient(120deg,#008bff,#00c8ec);}
     #muted {color:#c3d6f9;}
     #danger {color:#ff8997;}
     treeview.view, textview text {background:white;color:#101e42;border-color:#d3def1;}
@@ -257,11 +274,11 @@ def apply():
     """
     css += '\n#creative {border:1px solid #4663ac;border-radius:18px;padding:24px;background-image:url("'+(assets/'creative.jpg').as_uri()+'");background-size:cover;background-position:center;}'
     if not options['contrast']:
-        css += '\nwindow { background-image:url("'+(assets/'panel.jpg').as_uri()+'"); background-size:cover; }'
+        css += '\nwindow { background-image:linear-gradient(128deg,rgba(24,58,118,.58),rgba(7,14,48,.62),rgba(24,34,92,.58)),url("'+(assets/'panel.jpg').as_uri()+'"); background-size:cover; }'
     if not options['contrast']:
         css += """
-        headerbar {background:linear-gradient(118deg,rgba(24,52,106,.62),rgba(7,12,38,.64),rgba(24,36,86,.54));border:0;border-bottom:1px solid #2d487b;}
-        headerbar button.titlebutton {min-width:34px;min-height:34px;border-radius:10px;}
+        headerbar {background:linear-gradient(118deg,rgba(30,68,132,.56),rgba(9,20,62,.52),rgba(30,44,108,.52));border:0;border-bottom:1px solid rgba(69,200,242,.24);border-radius:__RADIUS_WINDOW__px __RADIUS_WINDOW__px 0 0;}
+
         #side {background:rgba(6,14,44,.32);border:0;border-right:1px solid #253e6b;border-radius:0;}
         #side button {font-size:1.12em;}
         #card {border-color:#36527c;box-shadow:inset 0 2px 8px rgba(70,150,234,.14);}
@@ -278,7 +295,7 @@ def apply():
         '''
     for token,value in [('__RADIUS_WINDOW__',radius_window),('__RADIUS_PANEL__',radius_panel),
                         ('__RADIUS_CARD__',radius_card),('__RADIUS_CONTROL__',radius_control),
-                        ('__PAD_SM__',pad_sm),('__PAD_MD__',pad_md),('__REF_34__',ref_px(34)),
+                        ('__PAD_SM__',pad_sm),('__PAD_MD__',pad_md),('__REF_48__',ref_px(48)),('__REF_80__',ref_px(80)),('__REF_58__',ref_px(58)),('__REF_68__',ref_px(68)),('__REF_40__',ref_px(40)),('__REF_11__',ref_px(11)),('__REF_8__',ref_px(8)),
                         ('__REF_4__',ref_px(4)),('__REF_10__',ref_px(10)),('__REF_17__',ref_px(17))]:
         css=css.replace(token,str(value))
     provider.load_from_data(css.replace('TINT',tint).replace('SURFACE',surface)
@@ -300,11 +317,63 @@ def install():
     apply()
     Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(),provider,650)
 
-def place(win,width=.73,height=.76,mid=.435):
+def window_controls(header,win):
+    """Demo-sized custom minimize/maximize/close buttons with large SVG glyphs."""
+    header.set_show_close_button(False)
+    buttons={}
+    def make(name,tooltip,callback):
+        button=Gtk.Button(name='titlebutton',tooltip_text=tooltip,valign=Gtk.Align.CENTER)
+        button.get_style_context().add_class('titlebutton')
+        if name=='close':button.get_style_context().add_class('close')
+        button.set_size_request(ref_px(48),ref_px(40))
+        button.add(icon(name,ref_px(19)))
+        button.connect('clicked',lambda *_:callback())
+        header.pack_end(button)
+        buttons[name]=button
+        return button
+    make('close','Close',win.close)
+    def toggle_maximize():
+        if win.is_maximized():win.unmaximize()
+        else:win.maximize()
+    maximize=make('maximize','Maximize',toggle_maximize)
+    make('minimize','Minimize',win.iconify)
+    def state_changed(*_):
+        image=maximize.get_child()
+        if image:image.destroy()
+        maximize.add(icon('restore' if win.is_maximized() else 'maximize',ref_px(19)))
+        maximize.show_all()
+        return False
+    win.connect('window-state-event',state_changed)
+    return buttons
+
+def integrate_header(win,header):
+    """Put the header inside the rounded window instead of GTK titlebar space.
+
+    A separate Gtk titlebar creates a black slab, a hard seam and a second
+    rounded body below it.  One shell keeps the demo's continuous glass rim.
+    """
+    child=win.get_child()
+    if child is None:return header
+    win.remove(child)
+    shell=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,name='windowShell')
+    shell.add(header)
+    shell.pack_start(child,True,True,0)
+    win.add(shell)
+    win.set_decorated(False)
+    def drag(widget,event):
+        if event.button==1 and not isinstance(event.get_event_widget(),Gtk.Button):
+            win.begin_move_drag(event.button,int(event.x_root),int(event.y_root),event.time)
+            return True
+        return False
+    header.add_events(Gdk.EventMask.BUTTON_PRESS_MASK)
+    header.connect('button-press-event',drag)
+    return shell
+
+def place(win,width=.73,height=.76,mid=.435,header=False):
     """Reserve the lower edge for the dock and keep smaller X11 screens usable."""
     rect=Gdk.Display.get_default().get_monitor(0).get_geometry()
     win.set_position(Gtk.WindowPosition.NONE)
-    win.set_default_size(round(rect.width*width),max(340,round(rect.height*height)-56))
+    win.set_default_size(round(rect.width*width)+(ref_px(8,rect.width,rect.height) if header else 0),max(340,round(rect.height*height)-56+(ref_px(header if isinstance(header,(int,float)) and not isinstance(header,bool) else 62,rect.width,rect.height) if header else 0)))
     def center():
         if not win.get_visible():return False
         w,h=win.get_size()

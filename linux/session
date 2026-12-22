@@ -22,6 +22,17 @@ if [ ! -f "$HOME/.config/openbox/rc.xml" ]; then
     <keybind key="C-A-f"><action name="Execute"><command>sadique-files</command></action></keybind>\
     <keybind key="C-A-s"><action name="Execute"><command>sadique-center Home</command></action></keybind>' /etc/xdg/openbox/rc.xml > "$HOME/.config/openbox/rc.xml"
 fi
+python3 - <<'PYEOF'
+from pathlib import Path
+import re
+path=Path.home()/'.config/openbox/rc.xml'
+if path.exists():
+    text=path.read_text()
+    text=re.sub(r'(<theme>\s*<name>)[^<]*(</name>)',r'\g<1>Midnight\g<2>',text,count=1)
+    text=re.sub(r'(<font place="ActiveWindow">\s*<name>)[^<]*(</name>)',r'\g<1>Lato\g<2>',text,count=1)
+    text=re.sub(r'(<font place="InactiveWindow">\s*<name>)[^<]*(</name>)',r'\g<1>Lato\g<2>',text,count=1)
+    path.write_text(text)
+PYEOF
 openbox &
 if grep -qw sadique.install=1 /proc/cmdline; then
     (sleep 2; sadique-installer) &

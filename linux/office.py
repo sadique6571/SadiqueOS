@@ -60,7 +60,7 @@ css.load_from_data(b"""
 #suite #ribbon #emphasis button {font-size:1.11em;}
 #suite #ruler {border:1px solid #2f4975;background:#0a1634;border-radius:5px;}
 #suite #ribbon #sheettools #bold {font-size:1.22em;}
-#suite headerbar {border:0;box-shadow:none;}
+#suite headerbar {box-shadow:inset 0 1px 10px rgba(69,200,242,.30);}
 #suite headerbar #caption {font-size:1.34em;}
 #suite #tabs {padding-left:12px;}
 #suite #formula entry {font-size:1.05em;}
@@ -73,11 +73,10 @@ ui.round_edges(win)
 win.set_name('suite')
 def px(n):return ui.px(n,bounds.width,bounds.height)
 def ref_px(n):return ui.ref_px(n,bounds.width,bounds.height)
-ui.place(win,.906,.803 if sheet else .84,.397 if sheet else .42)
+ui.place(win,.906,.803 if sheet else .84,.397 if sheet else .42,header=True)
 header=Gtk.HeaderBar(title='Sadique '+kind,show_close_button=True)
 if header.find_property('spacing'):header.set_property('spacing',px(14))
-header.set_decoration_layout(':minimize,maximize,close')
-win.set_titlebar(header)
+ui.window_controls(header,win)
 header.pack_start(ui.icon('logo',px(29)))
 ui.title(header,'Sheets' if sheet else 'SadiqueOS Writer')
 header.pack_start(Gtk.Separator(orientation=Gtk.Orientation.VERTICAL,margin_start=px(9),margin_end=px(9)))
@@ -129,6 +128,7 @@ filename.set_name('filename')
 header.pack_start(filename)
 area=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=px(8 if sheet else 5),border_width=px(10 if sheet else 7))
 win.add(area)
+ui.integrate_header(win,header)
 tabbar=Gtk.Box(name='tabs',spacing=px(3))
 area.add(tabbar)
 ribbon=Gtk.Stack(name='ribbon')
@@ -149,11 +149,7 @@ for name in (['File','Home','Insert','Formulas','Data','View'] if sheet else ['F
     selector=Gtk.Button(label=name)
     selector.connect('clicked',lambda _,n=name:activate_tab(n))
     selectors[name]=selector
-    if sheet and name=='File':
-        selector.set_label('☰')
-        selector.set_tooltip_text('File')
-        header.pack_end(selector)
-    else:tabbar.add(selector)
+    tabbar.add(selector)
 header.set_size_request(-1,px(47 if sheet else 38))
 tabbar.set_size_request(-1,px(32 if sheet else 28))
 ribbon.set_size_request(-1,px(50 if sheet else 80))

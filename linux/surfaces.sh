@@ -2,12 +2,10 @@
 # Rasterize static artwork only at image assembly time.
 set -euo pipefail
 dest=$1
-# Render the vector aurora at 4K once during image assembly.  Runtime code
-# downscales it for smaller displays, so the wallpaper never has to upscale
-# the 1672x941 reference photograph on 1440p/4K screens.
-rsvg-convert -w 3840 -h 2160 linux/aurora.svg -o "$dest/wall.png"
-convert "$dest/wall.png" -strip -quality 96 -interlace none "$dest/wall.jpg"
-rm "$dest/wall.png"
+# The demo wallpaper is the silk-wave artwork in linux/midnight.jpg.  Keep
+# that exact composition; upscale/sharpen once at assembly time so runtime
+# displays downscale a 4K master instead of stretching the reference file.
+convert linux/midnight.jpg -filter Lanczos -resize 3840x2160 -unsharp 0x0.65+0.45+0.02 -strip -quality 96 -interlace none "$dest/wall.jpg"
 convert "$dest/wall.jpg" -resize 1280x720 -blur 0x5 -resize 2560x1440 -quality 93 "$dest/lock.jpg"
 convert "$dest/wall.jpg" -resize 1280x720 -blur 0x6 -fill '#050c2c' -colorize 75% -resize 2560x1440 -quality 92 "$dest/panel.jpg"
 folder() {
@@ -72,4 +70,4 @@ glyph network '#02eafd' '#1476ff' '<g fill="none" stroke="url(#s)" stroke-width=
 glyph speaker '#ef74ff' '#6d38e2' '<path d="M6 30h15L42 11v58L21 51H6Z" fill="url(#b)" stroke="#dc94ff" stroke-width="2"/><path d="M52 27Q66 40 52 53M62 16Q85 40 62 64" fill="none" stroke="#ad8aff" stroke-width="6" stroke-linecap="round"/>'
 glyph power '#00fdf9' '#02a2ff' '<path d="M40 7v30M24 19a28 28 0 1 0 32 0" stroke="url(#s)" stroke-width="8" fill="none" stroke-linecap="round"/>'
 glyph update '#0beafd' '#06158c' '<rect x="3" y="3" width="74" height="74" rx="19" fill="url(#b)" stroke="#1a9ce6" stroke-width="2"/><path d="M17 36Q26 8 59 27L50 27M63 44Q54 72 21 53L31 53" fill="none" stroke="url(#s)" stroke-linecap="round" stroke-width="7"/><path fill="#35ecff" d="M64 15v18H46ZM16 65V47H34Z"/>'
-glyph drive '#e3f2fb' '#859ab8' '<path d="M17 18H63Q67 18 68 23L78 50H2L12 23Q13 18 17 18Z" fill="url(#b)" stroke="#c1d5ff"/><rect x="2" y="48" rx="6" width="76" height="15" fill="#466594"/><rect x="4" y="51" rx="4" width="72" height="10" fill="#10254c"/><circle cx="65" cy="56" r="2.7" fill="#00ffff"/><path d="M10 56h24" stroke="#12efff" stroke-linecap="round" stroke-width="3"/><path d="M22 46H58" stroke="#c7d7ec" stroke-width="2"/>'
+glyph drive '#e3f2fb' '#859ab8' '<defs><linearGradient id="m" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d7e4f2"/><stop offset=".55" stop-color="#93a9c4"/><stop offset="1" stop-color="#5d7598"/></linearGradient></defs><path d="M17 14H63Q67 14 68 19L78 48H2L12 19Q13 14 17 14Z" fill="url(#m)" stroke="#d9ecff" stroke-width="1.5"/><text x="40" y="38" text-anchor="middle" font-family="Lato,DejaVu Sans" font-size="13" font-weight="bold" fill="#24344d">SSD</text><circle cx="17" cy="22" r="2" fill="#425a7a"/><circle cx="63" cy="22" r="2" fill="#425a7a"/><rect x="2" y="48" rx="6" width="76" height="15" fill="#2b3f63"/><rect x="4" y="51" rx="4" width="72" height="10" fill="#0a1838"/><path d="M14 56h52" stroke="#12efff" stroke-linecap="round" stroke-width="4" opacity=".9"/><circle cx="69" cy="56" r="2.4" fill="#00ffff"/>'
