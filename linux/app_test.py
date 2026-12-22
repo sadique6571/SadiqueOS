@@ -13,6 +13,10 @@ if mode in ('files','shell'):
         (Path.home()/sub).mkdir(exist_ok=True,parents=True)
 def load(name):
     return runpy.run_path('/usr/local/bin/sadique-'+name)
+def settle_selection():
+    done=[]
+    GLib.idle_add(lambda:done.append(True))
+    while not done:Gtk.main_iteration_do(True)
 def snapshot(win,name):
     import time
     # Wait for queued layout, deferred centering and the X11 configure event.
@@ -110,6 +114,7 @@ if mode=='writer':
 if mode=='sheets':
     for row,val in enumerate(['Units','3','4','=SUM(A2:A3)'],1):data['edit'](row,1,val)
     data['grid'].set_cursor(Gtk.TreePath.new_from_indices([1]),data['grid'].get_columns()[1],False)
+    settle_selection()
     assert data['selected']==[2,1]
     for tool in data['home'].get_children():
         if isinstance(tool,Gtk.Button) and tool.get_label() in ('B','U'):tool.clicked()
@@ -266,6 +271,12 @@ if mode=='player':
 snapshot(data['win'],mode)
 if mode=='sheets':
     data['grid'].set_cursor(Gtk.TreePath.new_from_indices([2]),data['grid'].get_columns()[2],False)
+    settle_selection()
     observed=(data['address'].get_text(),data['field'].get_text())
     assert observed==('B3','18500'),observed
+    data['grid'].set_cursor(Gtk.TreePath.new_from_indices([2]),data['grid'].get_columns()[3],False)
+    settle_selection()
+    assert data['address'].get_text()=='C3' and data['field'].get_text()=='20300'
+    data['sheet_buttons'].get_children()[1].clicked()
+    assert data['tabs'].get_active_id()=='Summary'
 print(mode,'PASS')

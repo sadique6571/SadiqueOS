@@ -15,7 +15,7 @@ css.load_from_data(b"""
 #suite #tabs button, #suite #ribbon button, #suite #foot button, #suite #formula button {
   padding:3px 9px; min-width:16px; min-height:20px; background:transparent; border:1px solid transparent; font-size:.91em;}
 #suite #tabs button {padding:4px 17px;}
-#suite #tabs #selected, #suite #tabs button:hover, #suite #ribbon button:hover, #suite #foot button:hover, #suite #formula button:hover {
+#suite #foot #selected, #suite #tabs #selected, #suite #tabs button:hover, #suite #ribbon button:hover, #suite #foot button:hover, #suite #formula button:hover {
   background:linear-gradient(125deg,#094773,#08375b); border-color:#2eedfc; box-shadow:inset 0 0 9px #0787bb; border-radius:9px;}
 #ribbon {padding:6px 12px; border-radius:12px; border:1px solid #3a5685; background:linear-gradient(120deg,rgba(27,53,98,.85),rgba(7,17,48,.82),rgba(20,38,83,.9));}
 #suite #ribbon #style {background:rgba(10,22,56,.65);border:1px solid #456299;padding:6px 13px;}
@@ -269,6 +269,25 @@ if not sheet:
     paragraph.add(alignbar)
     button('Picture',choose_image,paragraph,'insert-image')
     divider(home)
+    def prefix_lines(marker):
+        selection=buf.get_selection_bounds()
+        a,b=selection or (buf.get_iter_at_mark(buf.get_insert()),)*2
+        first,last=a.get_line(),b.get_line()
+        if last>first and b.starts_line():last-=1
+        buf.begin_user_action()
+        for n in range(last,first-1,-1):
+            buf.insert(buf.get_iter_at_line(n),marker if marker else str(n-first+1)+'. ')
+        buf.end_user_action()
+    lists=pair()
+    top=Gtk.Box(spacing=px(4))
+    lists.add(top)
+    button('•  List',lambda _:prefix_lines('• '),top)
+    button('1.  List',lambda _:prefix_lines(''),top)
+    lower=Gtk.Box(spacing=px(4))
+    lists.add(lower)
+    button('A+',lambda _:zoom(2),lower).set_tooltip_text('Zoom in')
+    button('A−',lambda _:zoom(-2),lower).set_tooltip_text('Zoom out')
+    divider(home)
     space=Gtk.Box()
     home.pack_start(space,True,True,0)
     for name in ['Normal','Heading 1','Title','Subtitle']:
@@ -461,7 +480,7 @@ else:
     button('Percent',lambda b:number(b,'0%'),groups['Data'])
     graph_area=Gtk.DrawingArea()
     graph_area.set_no_show_all(True)
-    graph_area.set_size_request(round(bounds.width*.47),px(262))
+    graph_area.set_size_request(round(bounds.width*.47),px(285))
     graph_area.set_valign(Gtk.Align.CENTER)
     graph_area.set_margin_end(px(20))
     split=Gtk.Box(spacing=5)
@@ -496,14 +515,18 @@ else:
         values=[[calc(r,c) for c in range(2,cols+1)] for r in rows]
         low=min(0,min(min(row) for row in values))
         high=max(0,max(max(row) for row in values))
+        if high>0:
+            quantum=10**math.floor(math.log10(high))/2
+            high=math.ceil(high/quantum)*quantum
         span=high-low or 1
         caption(width/2,36,cells.title+' by '+str(cells.cell(1,1).value or 'category'),21)
         start=76
         bottom=height-75
         step=(width-start-15)/len(rows)
         def y(v):return bottom-(bottom-65)*(v-low)/span
-        for tick in range(6):
-            value=low+span*tick/5
+        ticks=9 if height>290 else 5
+        for tick in range(ticks+1):
+            value=low+span*tick/ticks
             yy=y(value)
             caption(36,yy+4,f'{value:,.0f}',13)
             context.set_source_rgb(.87,.89,.95)
@@ -565,10 +588,17 @@ else:
             refresh()
             graph_area.set_visible(bool(cells._charts))
             graph_area.queue_draw()
+            for b in sheet_buttons.get_children():
+                b.set_name('selected' if b.get_label()==cells.title else 'tab')
             go_to(1,1)
             status.set_text(cells.title)
     tabs.connect('changed',switch)
+    sheet_buttons=Gtk.Box(spacing=px(5))
     def sync_tabs():
+        for b in sheet_buttons.get_children():b.destroy()
+        for name in book.sheetnames[:3]:
+            b=button(name,lambda _,n=name:tabs.set_active_id(n),sheet_buttons)
+            b.set_name('selected' if name==cells.title else 'tab')
         tabs.remove_all()
         for title in book.sheetnames:tabs.append(title,title)
         tabs.set_active_id(cells.title)
@@ -577,13 +607,31 @@ else:
         cells=book.create_sheet()
         sync_tabs()
         changed()
-    new=Gtk.Button(label='+ Sheet')
+    new=Gtk.Button(label='+',tooltip_text='New sheet')
     new.connect('clicked',new_sheet)
     foot.add(new)
     foot.add(tabs)
     foot.reorder_child(new,0)
     foot.reorder_child(tabs,0)
+    foot.add(sheet_buttons)
+    foot.reorder_child(sheet_buttons,0)
+    foot.remove(tabs)
+    groups['View'].add(tabs)
     button('New sheet',new_sheet,groups['Insert'])
+    sheet_zoom=Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL,70,160,10)
+    sheet_zoom.set_value(100)
+    sheet_zoom.set_draw_value(False)
+    sheet_zoom.set_size_request(px(118),-1)
+    scale_label=Gtk.Label(label='100%')
+    def rescale(widget):
+        scale_label.set_text(str(round(widget.get_value()))+'%')
+        for col in grid.get_columns():col.queue_resize()
+        grid.queue_draw()
+    sheet_zoom.connect('value-changed',rescale)
+    button('−',lambda _:sheet_zoom.set_value(sheet_zoom.get_value()-10),foot)
+    foot.add(sheet_zoom)
+    button('+',lambda _:sheet_zoom.set_value(sheet_zoom.get_value()+10),foot)
+    foot.add(scale_label)
     def display(value):
         if value is None:return ''
         m=re.fullmatch(r'=(SUM|AVERAGE|MIN|MAX|COUNT)\(([A-P][1-9][0-9]{0,2}):([A-P][1-9][0-9]{0,2})\)',str(value).upper())
@@ -631,7 +679,7 @@ else:
             alignment=cells.cell(n+1,idx).alignment.horizontal if idx else 'center'
             cell.set_property('xalign',{'center':.5,'right':1.0}.get(alignment,0.0))
             cell.set_property('family',font.name if font and font.name else 'Lato')
-            cell.set_property('size-points',float(font.sz if font and font.sz else 11)*px(100)/100)
+            cell.set_property('size-points',float(font.sz if font and font.sz else 11)*px(100)/100*sheet_zoom.get_value()/100)
             cell.set_property('underline',Pango.Underline.SINGLE if font and font.underline else Pango.Underline.NONE)
             cell.set_property('strikethrough',bool(font and font.strike))
             cell.set_property('weight',700 if header or font and font.bold else 400)
@@ -660,7 +708,19 @@ else:
         grid.grab_focus()
         go_to(int(match[2]),ord(match[1])-64)
     address.connect('activate',jump)
-    grid.connect('cursor-changed',cursor)
+    # GTK can emit cursor-changed after setting the row but before setting
+    # the focus column. Read the final pair once the event has finished.
+    pending_cursor=0
+    def settle_cursor():
+        global pending_cursor
+        pending_cursor=0
+        cursor(grid)
+        return False
+    def schedule_cursor(*_):
+        global pending_cursor
+        if not pending_cursor:
+            pending_cursor=GLib.idle_add(settle_cursor,priority=GLib.PRIORITY_HIGH_IDLE)
+    grid.connect('cursor-changed',schedule_cursor)
     field.connect('activate',lambda _:edit(*selected,field.get_text()))
     def export(path):book.save(path)
     def read(path):
