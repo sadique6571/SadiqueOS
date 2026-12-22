@@ -10,6 +10,8 @@ install -m755 linux/video.py "$root/usr/local/bin/sadique-player"
 install -m755 linux/viewer.py "$root/usr/local/bin/sadique-viewer"
 install -m755 linux/files.py "$root/usr/local/bin/sadique-files"
 install -m755 linux/browser.py "$root/usr/local/bin/sadique-browser"
+install -m755 linux/terminal.py "$root/usr/local/bin/sadique-terminal"
+install -Dm644 linux/terminal.desktop "$root/usr/local/share/applications/sadique-terminal.desktop"
 install -m755 linux/session "$root/usr/local/bin/sadique-session"
 install -m755 linux/shell.py "$root/usr/local/bin/sadique-shell"
 cp -r design/linux/assets/nasa "$root/usr/local/share/sadique/"
@@ -106,7 +108,7 @@ echo 'COMPRESSLEVEL=2' >> /etc/initramfs-tools/conf.d/sadique
 update-initramfs -u -k all
 export PYTHONPATH=/usr/local/bin
 cd /tmp/test
-python3 -m py_compile /usr/local/bin/sadique-office /usr/local/bin/sadique-player /usr/local/bin/sadique-shell /usr/local/bin/sadique-files /usr/local/bin/sadique-browser
+python3 -m py_compile /usr/local/bin/sadique-office /usr/local/bin/sadique-player /usr/local/bin/sadique-shell /usr/local/bin/sadique-files /usr/local/bin/sadique-browser /usr/local/bin/sadique-terminal
 GDK_BACKEND=x11 GDK_GL=disable xvfb-run -a python3 test_editor.py
 for app in writer sheets shell files installer center viewer player browser; do
     GDK_BACKEND=x11 GDK_GL=disable timeout 75 xvfb-run -a -s '-screen 0 1920x1080x24' python3 app_test.py "$app"

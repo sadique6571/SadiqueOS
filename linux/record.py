@@ -112,6 +112,30 @@ def files_visible(im):
         if r<72 and g>160 and b<g-23:kinds.add('projects')
     return len(kinds)==6 and sum(region.convert('L').histogram()[170:])>420
 
+
+def click(x,y):
+    move(x,y);record(.35);mouse(True);record(.18);mouse(False);record(.6)
+def ocr_words(name):
+    frame=shot(name);w,h=frame.size
+    out=subprocess.check_output(['tesseract',name+'.png','stdout','--psm','11','tsv'],text=True,stderr=subprocess.DEVNULL,env=dict(os.environ,OMP_THREAD_LIMIT='1'))
+    words=[]
+    for line in out.splitlines()[1:]:
+        f=line.split('\t')
+        if len(f)>=12 and f[11].strip():
+            try:words.append((f[11].strip().lower(),int(f[6])/w,int(f[7])/h,int(f[8])/w,int(f[9])/h))
+            except ValueError:pass
+    return words
+def click_text(name,terms,dx=0,dy=0,fallback=None):
+    words=ocr_words(name)
+    for term in terms:
+        hits=[w for w in words if term in w[0]]
+        if hits:
+            _,x,y,ww,hh=hits[-1]
+            click(min(.99,max(.01,x+ww/2+dx)),min(.99,max(.01,y+hh/2+dy)))
+            return True
+    if fallback:click(*fallback);return False
+    return False
+
 def wait_text(name,terms,timeout):
     end=time.monotonic()+timeout
     result=""
@@ -207,16 +231,22 @@ try:
         type_text('INSTALL /dev/vda3' if dual else 'INSTALL /dev/vda')
         record(2)
         shot('review')
-        key('alt','b')  # mandatory backup checkbox (Alt+B mnemonic)
-        record(1)
+        # Alt+B mnemonic is unreliable in the guest; click the checkbox
+        # itself, located by OCR just left of the word 'backed'.
+        if not click_text('review',['backed','backup'],dx=-.035,fallback=(.405,.62)):
+            key('alt','b');record(1)
         shot('review-backed-up')
-        key('ret')
+        # Click the Install/Review button (bottom right), Enter as fallback.
+        if not click_text('review-ready',['installation','install'],fallback=(.87,.90)):
+            key('ret')
         record(2)
         confirmation=ocr('confirmation')
         if 'cancel' not in confirmation and 'install now' not in confirmation and 'back up important' not in confirmation:
             raise RuntimeError('Installer review missing: '+confirmation[:440])
         start_copy=time.monotonic()
-        key('alt','i')
+        # Confirmation dialog: click 'Install on /dev/...' by OCR.
+        if not click_text('confirmation-click',['install'],fallback=(.68,.62)):
+            key('alt','i')
         record(6)
         probe=ocr('install-started')
         if 'back up important' in probe and 'installing' not in probe:

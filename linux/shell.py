@@ -327,7 +327,7 @@ def menu():
         ('dock_pdf','PDF',lambda:pick('PDF')),
         ('drive','Tasks',lambda:launch('sadique-center','Tasks')),
         ('drive','Install',lambda:launch('sadique-installer')),
-        ('page','Notepad',lambda:launch('sadique-notepad')),('switches','Controls',lambda:control(None)),('drive','Terminal',lambda:launch('xterm')),('folder','Documents',lambda:launch('sadique-files',str(Path.home()/'Documents')))]
+        ('page','Notepad',lambda:launch('sadique-notepad')),('switches','Controls',lambda:control(None)),('drive','Terminal',lambda:launch('sadique-terminal')),('folder','Documents',lambda:launch('sadique-files',str(Path.home()/'Documents')))]
     filters=Gtk.Box(spacing=ref_px(20),homogeneous=True)
     body.add(filters)
     pinned=Gtk.Button(label='Pinned',name='selected')
@@ -1298,7 +1298,7 @@ def control(_):
         width,height=widget.get_allocated_width(),widget.get_allocated_height()
         x,y=width/2,height/2
         radius=min(width,height)*.34
-        t=frame[0]/20.0
+        t=frame[0]/8.0
         # No ring around the sun/moon: no glow disc, no corona rays and no
         # outline stroke -- just the NASA disc itself on the weather card.
         if not daytime:
@@ -1352,11 +1352,18 @@ def control(_):
             cr.move_to(x+radius*.55,y+radius*.05);cr.line_to(x+radius*.28,y+radius*.55)
             cr.line_to(x+radius*.52,y+radius*.55);cr.line_to(x+radius*.18,y+radius*1.08);cr.stroke()
     weathericon.connect('draw',paint_sky)
-    if ui.options['motion']:
+    # Animate only when something actually moves (clouds/fog/rain/snow/
+    # storm/night stars). A clear day is static: no timer, no redraws.
+    # The old 50ms timer redrew the whole card 20x/sec even after the
+    # sun ring was removed, and get_visible() stays True for a child of
+    # a hidden window, so it never idled. 8fps is plenty for weather.
+    animated=bool(not daytime or code>=1 or cloud_cover>=35 or fog or smog)
+    if ui.options['motion'] and animated:
         def animate():
-            if not weathericon.get_visible():return False
+            top=weathericon.get_toplevel()
+            if not weathericon.get_mapped() or not top.get_visible():return False
             frame[0]+=1;weathericon.queue_draw();return True
-        GLib.timeout_add(50,animate)
+        GLib.timeout_add(125,animate)
     weatherbar.add(weathericon)
     weatherbar.pack_start(Gtk.Box(),True,True,0)
     report=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=px(2),valign=Gtk.Align.CENTER)

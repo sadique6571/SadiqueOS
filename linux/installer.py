@@ -202,7 +202,7 @@ for field in (password,repeat):
 details=Gtk.Label(name='card',xalign=0,wrap=True,max_width_chars=62)
 review.add(details)
 review.add(Gtk.Label(label='Back up important files. Verify the device path before continuing.',xalign=0,name='warning',wrap=True))
-backup_check=Gtk.CheckButton(label='_I have backed up important files from this drive (or there is nothing on it to keep).')
+backup_check=Gtk.CheckButton(label='I have _backed up important files from this drive (or there is nothing on it to keep).')
 backup_check.set_use_underline(True)
 backup_check.set_active(False)
 review.add(backup_check)
