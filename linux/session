@@ -1,6 +1,6 @@
 #!/bin/sh
 export XDG_CURRENT_DESKTOP=SadiqueOS
-export GTK_THEME=Adwaita:dark
+export GTK_THEME=Midnight
 out=$(xrandr --query | awk '$2=="connected"{print $1;exit}')
 if [ -n "$out" ]; then
     xrandr --output "$out" --auto

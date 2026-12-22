@@ -2,9 +2,14 @@
 # Rasterize static artwork only at image assembly time.
 set -euo pipefail
 dest=$1
-convert linux/midnight.jpg -resize 1920x1080! -strip -quality 96 -interlace none "$dest/wall.jpg"
-convert "$dest/wall.jpg" -resize 960x540 -blur 0x5 -resize 1920x1080 -quality 93 "$dest/lock.jpg"
-convert "$dest/wall.jpg" -resize 960x540 -blur 0x6 -fill '#050c2c' -colorize 75% -quality 92 "$dest/panel.jpg"
+# Render the vector aurora at 4K once during image assembly.  Runtime code
+# downscales it for smaller displays, so the wallpaper never has to upscale
+# the 1672x941 reference photograph on 1440p/4K screens.
+rsvg-convert -w 3840 -h 2160 linux/aurora.svg -o "$dest/wall.png"
+convert "$dest/wall.png" -strip -quality 96 -interlace none "$dest/wall.jpg"
+rm "$dest/wall.png"
+convert "$dest/wall.jpg" -resize 1280x720 -blur 0x5 -resize 2560x1440 -quality 93 "$dest/lock.jpg"
+convert "$dest/wall.jpg" -resize 1280x720 -blur 0x6 -fill '#050c2c' -colorize 75% -resize 2560x1440 -quality 92 "$dest/panel.jpg"
 folder() {
     cat >"$dest/$1.svg" <<SVG
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
@@ -24,10 +29,10 @@ folder movies '#c778ff' '#6c22e6' 'M27 31v16l14-8Z'
 folder games '#49ff93' '#04954b' 'M19 43L21 34Q22 30 26 30L32 32L38 30Q42 30 43 34L45 43Q45 49 41 47L36 42H28L23 47Q19 49 19 43ZM24 36H30M27 33V39M38 35H39M35 38H36'
 folder projects '#57ffa4' '#059a5f' 'M26 34l-5 5 5 5m12-10 5 5-5 5m-4-12-4 14'
 cat >"$dest/store.svg" <<'SVG'
-<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><defs><linearGradient id="b" x2=".28" y2="1"><stop stop-color="#19faff"/><stop offset=".54" stop-color="#354bfc"/><stop offset="1" stop-color="#bd32ed"/></linearGradient></defs><path d="M21 22V16a11 11 0 0 1 22 0v6" fill="none" stroke="#57eaff" stroke-width="4"/><rect x="5" y="16" width="54" height="44" rx="11" fill="url(#b)"/><path fill="white" d="M22 28h9v9h-9zm11 0h9v9h-9zM22 39h9v9h-9zm11 0h9v9h-9z"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64"><defs><linearGradient id="b" x2=".28" y2="1"><stop stop-color="#19faff"/><stop offset=".54" stop-color="#354bfc"/><stop offset="1" stop-color="#bd32ed"/></linearGradient></defs><path d="M21 22V16a11 11 0 0 1 22 0v6" fill="none" stroke="#57eaff" stroke-width="4"/><rect x="5" y="16" width="54" height="44" rx="11" fill="url(#b)"/><path fill="white" d="M22 28h9v9h-9zm11 0h9v9h-9zM22 39h9v9h-9zm11 0h9v9h-9z"/></svg>
 SVG
 cat >"$dest/photos.svg" <<'SVG'
-<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><g opacity=".9" transform="translate(32,32)">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64"><g opacity=".9" transform="translate(32,32)">
 SVG
 angle=0
 for color in '#ffac00' '#ff3c46' '#ff188c' '#9f31ff' '#1473fa' '#19e7fc' '#00de63' '#e5f718'; do
@@ -36,20 +41,20 @@ for color in '#ffac00' '#ff3c46' '#ff188c' '#9f31ff' '#1473fa' '#19e7fc' '#00de6
 done
 echo '</g></svg>' >>"$dest/photos.svg"
 cat >"$dest/browser.svg" <<'SVG'
-<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><defs>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64"><defs>
 <linearGradient id="a" x2=".75" y2="1"><stop stop-color="#24ffbe"/><stop offset=".54" stop-color="#04bdeb"/><stop offset="1" stop-color="#062998"/></linearGradient>
 <linearGradient id="b" x2=".5" y2="1"><stop stop-color="#13effa"/><stop offset="1" stop-color="#0456d6"/></linearGradient></defs>
 <circle cx="32" cy="32" r="30" fill="url(#a)"/><path d="M3 38C2 8 47 6 46 30Q45 36 39 36C46 19 19 20 21 40Q25 57 52 49C33 70 6 58 3 38" fill="url(#b)"/>
 <path d="M50 51Q30 62 18 44Q12 31 28 25Q21 37 39 37Q60 36 52 20Q70 33 50 51" fill="url(#a)"/></svg>
 SVG
 cat >"$dest/dock_control.svg" <<'SVG'
-<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
 <defs><linearGradient id="b" x2=".6" y2="1"><stop stop-color="#526598"/><stop offset="1" stop-color="#0f1d40"/></linearGradient></defs>
 <rect x="2" y="2" width="60" height="60" rx="15" fill="url(#b)" stroke="#7b93c5"/>
 <g transform="translate(32,32)" stroke="white" fill="none"><circle r="15" stroke-width="7"/><circle r="19" stroke-width="8" stroke-dasharray="6 7.26"/></g></svg>
 SVG
 cat >"$dest/switches.svg" <<'SVG'
-<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" fill="none" stroke="white" stroke-width="2.2" stroke-linecap="round"><path d="M3 7h26M3 16h26M3 25h26"/><g fill="#0a1438"><circle cx="11" cy="7" r="3"/><circle cx="21" cy="16" r="3"/><circle cx="13" cy="25" r="3"/></g></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="32" height="32" fill="none" stroke="white" stroke-width="2.2" stroke-linecap="round"><path d="M3 7h26M3 16h26M3 25h26"/><g fill="#0a1438"><circle cx="11" cy="7" r="3"/><circle cx="21" cy="16" r="3"/><circle cx="13" cy="25" r="3"/></g></svg>
 SVG
 glyph() {
     cat > "$dest/$1.svg" <<SVG

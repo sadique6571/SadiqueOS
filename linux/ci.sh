@@ -23,7 +23,9 @@ install -m755 linux/installer.py "$root/usr/local/bin/sadique-installer"
 install -Dm755 linux/deploy.py "$root/usr/local/sbin/sadique-deploy"
 install -Dm700 linux/copy-system.sh "$root/usr/local/sbin/sadique-copy"
 install -Dm644 linux/greeter.conf "$root/etc/lightdm/lightdm-gtk-greeter.conf.d/90-midnight.conf"
-install -Dm644 linux/greeter.css "$root/usr/share/themes/Midnight/gtk-3.0/gtk.css"
+install -Dm644 linux/gtk-theme.css "$root/usr/share/themes/Midnight/gtk-3.0/gtk.css"
+install -Dm644 linux/gtk-theme.css "$share/gtk-theme.css"
+install -Dm644 linux/greeter.css "$share/greeter.css"
 cp linux/{theme-setup.sh,splash.script} "$share/"
 cmp design/linux/assets/logo.svg "$share/logo.svg"
 cp linux/start.html "$share/"
@@ -106,6 +108,14 @@ for app in writer sheets shell files installer center viewer player; do
 done
 for app in writer sheets shell files installer center viewer player; do
     GDK_BACKEND=x11 GDK_GL=disable timeout 75 xvfb-run -a -s '-screen 0 1366x768x24' python3 app_test.py "$app" compact
+done
+# Exact design-reference captures for the priority surfaces.
+for app in writer sheets shell files installer center; do
+    GDK_BACKEND=x11 GDK_GL=disable timeout 75 xvfb-run -a -s '-screen 0 1672x941x24' python3 app_test.py "$app"
+done
+# Larger-display captures catch capped scaling and raster-icon softness.
+for app in writer sheets shell installer center; do
+    GDK_BACKEND=x11 GDK_GL=disable timeout 75 xvfb-run -a -s '-screen 0 2560x1440x24' python3 app_test.py "$app"
 done
 rm -f /tmp/hunza.jpg /tmp/sample.mp4
 apt-get purge -y xvfb

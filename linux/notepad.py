@@ -23,6 +23,24 @@ textview text selection {background: #6346cf; color: white;}
 #paper {border: 1px solid #3a4880; border-radius: 12px;}
 #status {padding: 12px 20px; font-size: 12px;}
 #brand {color: #85ecff; font-weight: bold; padding: 0 10px;}
+
+dialog, messagedialog, filechooser, popover, menu, tooltip, combobox window {
+ background: linear-gradient(135deg,#10275e,#060d2b 58%,#131748); color: white;
+ border: 1px solid #45d9f5; border-radius: 20px;
+ box-shadow: inset 0 1px 8px rgba(45,220,255,.34), 0 18px 48px rgba(0,0,0,.48);}
+popover, menu, tooltip {padding: 8px;}
+menuitem, popover modelbutton {border-radius: 12px; padding: 8px 12px; color: white;}
+menuitem:hover, menuitem:selected, popover modelbutton:hover {
+ background: linear-gradient(130deg,#008fd2,#00c8ec,#20d8f2); color: white;}
+dialog .dialog-action-area, messagedialog .dialog-action-area {
+ background: rgba(6,13,43,.72); border-top: 1px solid #2d487b; padding: 12px;}
+button.suggested-action, button.default {
+ background: linear-gradient(130deg,#008fd2,#00c8ec,#20d8f2);
+ border: 1px solid #7ff4ff; color: white;}
+entry, combobox button {background: #0a1539; color: white; border: 1px solid #40588a;
+ border-radius: 12px; padding: 9px 13px;}
+scrollbar {background: transparent; border: 0;}
+scrollbar slider {background: rgba(91,139,205,.72); border-radius: 999px; min-width: 9px; min-height: 9px;}
 """
 
 class Editor(Gtk.Window):

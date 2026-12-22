@@ -7,9 +7,10 @@ from zoneinfo import ZoneInfo
 gi.require_version('Gtk','3.0')
 from gi.repository import Gtk, Gdk, GLib, GdkPixbuf
 rect=Gdk.Display.get_default().get_monitor(0).get_geometry()
-scale=min(1.5,rect.width/1280,rect.height/720)
-def px(n): return round(n*scale)
 import midnight as ui
+scale=ui.ui_scale(rect.width,rect.height)
+def px(n): return ui.px(n,rect.width,rect.height)
+def ref_px(n): return ui.ref_px(n,rect.width,rect.height)
 ui.install()
 base=ui.assets
 zone=ZoneInfo('Asia/Karachi')
@@ -63,7 +64,7 @@ style.load_from_data(f"""
 #launcher #app label {{font-size:{px(15)}px;}}
 #launcher separator {{background:#354b76;}}
 #launcher #selected {{background:linear-gradient(130deg,#005baf,#00acc7,#077bbb);}}
-#panel #weather {{background:linear-gradient(130deg,#071848,#154479,#0a2357);color:white;border-radius:19px;padding:8px;}}
+#panel #weather {{background:linear-gradient(130deg,#071848,#154479,#0a2357);color:white;border-radius:{ref_px(24)}px;padding:{ref_px(10)}px;}}
 #panel #weather label {{color:white;}}
 #panel.light {{background:linear-gradient(135deg,#cae5ff,#ddecff,#becff7);color:#081935;border-color:white;}}
 #panel.light #heading {{color:#091737;}}
@@ -397,8 +398,8 @@ def control(_):
     w.set_name('panel')
     if ui.daylight():w.get_style_context().add_class('light')
     w.set_position(Gtk.WindowPosition.NONE)
-    w.set_default_size(px(382),px(501))
-    w.connect('size-allocate',lambda obj,a:obj.move(rect.width-a.width-px(14),max(px(16),(rect.height-a.height)//2)))
+    w.set_default_size(ref_px(503),ref_px(661))
+    w.connect('size-allocate',lambda obj,a:obj.move(rect.width-a.width-ref_px(12),max(ref_px(16),(rect.height-a.height)//2)))
     b.set_border_width(px(14))
     b.set_spacing(px(12))
     def pair():
@@ -410,29 +411,72 @@ def control(_):
     summary='Offline' if not current else ('Clear' if code==0 else 'Cloudy' if code<=3 else 'Fog' if code<=48 else 'Rain' if code<=67 else 'Snow' if code<=77 else 'Showers' if code<95 else 'Storm')
     temp=str(round(current['temperature_2m']))+'°C' if current else '—°C'
     weatherbar=Gtk.Box(name='weather',spacing=px(16))
-    art='sun' if 6<=datetime.datetime.now(zone).hour<18 else 'moon0'
-    source=GdkPixbuf.Pixbuf.new_from_file_at_scale(str(base/'nasa'/(art+'.jpg')),px(103),px(103),True)
+    daytime=6<=datetime.datetime.now(zone).hour<18
+    source=None if daytime else GdkPixbuf.Pixbuf.new_from_file_at_scale(
+        str(base/'nasa/moon0.jpg'),px(103),px(103),True)
     weathericon=Gtk.DrawingArea()
     weathericon.set_size_request(px(168),px(121))
     def paint_sky(widget,cr):
         import cairo,math
-        x,y=widget.get_allocated_width()/2,widget.get_allocated_height()/2
-        radius=min(source.get_width(),source.get_height())*.46
-        shadow=cairo.RadialGradient(x,y,0,x,y,radius*1.4)
-        shadow.add_color_stop_rgba(.4,.62,.74,1,.62)
-        shadow.add_color_stop_rgba(1,.2,.25,.7,0)
-        cr.set_source(shadow)
-        cr.paint()
-        cr.save()
-        cr.arc(x,y,radius,0,2*math.pi)
-        cr.clip()
-        Gdk.cairo_set_source_pixbuf(cr,source,x-source.get_width()/2,y-source.get_height()/2)
-        cr.paint()
-        cr.restore()
+        width,height=widget.get_allocated_width(),widget.get_allocated_height()
+        x,y=width/2,height/2
+        radius=min(width,height)*.34
+        if daytime:
+            # Draw the sun as vector artwork at the widget's final size.  The
+            # previous NASA/SDO texture looked like a dull orange ball; this
+            # version has a white-hot centre, warm rim, rays and outer glow
+            # and remains sharp at every display resolution.
+            glow=cairo.RadialGradient(x,y,radius*.25,x,y,radius*1.85)
+            glow.add_color_stop_rgba(0,1,.91,.48,.72)
+            glow.add_color_stop_rgba(.42,1,.68,.16,.38)
+            glow.add_color_stop_rgba(1,1,.48,.05,0)
+            cr.set_source(glow)
+            cr.paint()
+            cr.set_line_cap(cairo.LINE_CAP_ROUND)
+            for index in range(12):
+                angle=index*math.pi/6
+                inner=radius*1.13
+                outer=radius*(1.48 if index%2==0 else 1.34)
+                cr.set_source_rgba(1,.76,.25,.82 if index%2==0 else .58)
+                cr.set_line_width(max(2,radius*.075))
+                cr.move_to(x+math.cos(angle)*inner,y+math.sin(angle)*inner)
+                cr.line_to(x+math.cos(angle)*outer,y+math.sin(angle)*outer)
+                cr.stroke()
+            core=cairo.RadialGradient(x-radius*.28,y-radius*.32,radius*.08,x,y,radius)
+            core.add_color_stop_rgb(0,1,1,.96)
+            core.add_color_stop_rgb(.34,1,.94,.58)
+            core.add_color_stop_rgb(.72,1,.72,.16)
+            core.add_color_stop_rgb(1,.98,.43,.05)
+            cr.set_source(core)
+            cr.arc(x,y,radius,0,2*math.pi)
+            cr.fill_preserve()
+            cr.set_source_rgba(1,.88,.42,.9)
+            cr.set_line_width(max(1.5,radius*.035))
+            cr.stroke()
+            highlight=cairo.RadialGradient(x-radius*.34,y-radius*.38,0,
+                                           x-radius*.34,y-radius*.38,radius*.62)
+            highlight.add_color_stop_rgba(0,1,1,1,.78)
+            highlight.add_color_stop_rgba(1,1,1,1,0)
+            cr.set_source(highlight)
+            cr.arc(x,y,radius,0,2*math.pi)
+            cr.fill()
+        else:
+            radius=min(source.get_width(),source.get_height())*.46
+            shadow=cairo.RadialGradient(x,y,0,x,y,radius*1.4)
+            shadow.add_color_stop_rgba(.4,.62,.74,1,.62)
+            shadow.add_color_stop_rgba(1,.2,.25,.7,0)
+            cr.set_source(shadow)
+            cr.paint()
+            cr.save()
+            cr.arc(x,y,radius,0,2*math.pi)
+            cr.clip()
+            Gdk.cairo_set_source_pixbuf(cr,source,x-source.get_width()/2,y-source.get_height()/2)
+            cr.paint()
+            cr.restore()
         if code>0:
-            for dx,dy,r in [(-.58,.6,.27),(-.1,.56,.45),(.33,.67,.3),(.76,.75,.2)]:
+            for dx,dy,r in [(-.58,.62,.25),(-.1,.58,.42),(.33,.68,.28),(.76,.76,.18)]:
                 mist=cairo.RadialGradient(x+radius*dx,y+radius*dy,0,x+radius*dx,y+radius*dy,radius*r*1.8)
-                mist.add_color_stop_rgba(0,.92,.97,1,.92)
+                mist.add_color_stop_rgba(0,.92,.97,1,.88)
                 mist.add_color_stop_rgba(1,.59,.79,1,0)
                 cr.set_source(mist)
                 cr.paint()
@@ -480,7 +524,7 @@ def control(_):
     def audio(n):launch('amixer','-q','sset','Master',str(n)+'%')
     def make_slider(name,icon,callback):
         line=Gtk.Box(spacing=12,name='bar')
-        line.set_size_request(-1,px(51))
+        line.set_size_request(-1,ref_px(75))
         b.add(line)
         line.add(ui.symbol('display-brightness' if name=='light' else 'audio-volume-high',px(27)))
         slider=Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL,0,100,1)

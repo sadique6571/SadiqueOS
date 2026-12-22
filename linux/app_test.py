@@ -30,14 +30,16 @@ def snapshot(win,name):
     assert ready, 'Layout idle handler starved in '+name
     w=win.get_window()
     assert w and win.get_visible()
-    image=Gdk.pixbuf_get_from_window(w,0,0,min(w.get_width(),Gdk.Screen.width()),min(w.get_height(),Gdk.Screen.height()))
+    assert w.get_width()<=Gdk.Screen.width() and w.get_height()<=Gdk.Screen.height(),(name,w.get_width(),w.get_height(),Gdk.Screen.width(),Gdk.Screen.height())
+    image=Gdk.pixbuf_get_from_window(w,0,0,w.get_width(),w.get_height())
     assert image
     print('geometry',name,w.get_width(),w.get_height(),flush=True)
     if not compact:
         root=Gdk.get_default_root_window()
         view=Gdk.pixbuf_get_from_window(root,0,0,root.get_width(),root.get_height())
-        view.savev(name+'-screen-test.png','png',[],[])
-    image.savev(name+('-small' if compact else '')+'-test.png','png',[],[])
+        assert (view.get_width(),view.get_height())==(Gdk.Screen.width(),Gdk.Screen.height())
+        view.savev(f"{name}-screen-{Gdk.Screen.width()}x{Gdk.Screen.height()}-test.png",'png',[],[])
+    image.savev(f"{name}-{Gdk.Screen.width()}x{Gdk.Screen.height()}"+('-small' if compact else '')+'-test.png','png',[],[])
 if mode!='shell':
     desktop=load('shell')
 if mode=='center':
@@ -71,6 +73,10 @@ data=load(app)
 if mode=='shell':
     ui=data['ui']
     assert (ui.atlas().get_width(),ui.atlas().get_height())==(720,184)
+    assert ui.reference_scale(1672,941)==1
+    assert ui.ref_px(503,1672,941)==503
+    assert ui.ui_scale(2560,1440)>ui.ui_scale(1920,1080)
+    assert ui.pix('mail',96).get_width()==96
     for name in ui.indigo:
         icon=ui.pix(name,48)
         assert icon.get_height()==48 and icon.get_has_alpha()
@@ -98,6 +104,12 @@ if mode=='shell':
     assert panel.get_style_context().has_class('light')
     snapshot(panel,'crystal')
     panel.destroy()
+    dialog=Gtk.MessageDialog(transient_for=data['dock'],modal=True,
+        text='Apply these partition changes?',buttons=Gtk.ButtonsType.OK_CANCEL)
+    dialog.set_default_response(Gtk.ResponseType.OK)
+    dialog.show_all()
+    snapshot(dialog,'popup')
+    dialog.destroy()
     ui.options['theme']=0
     data['refresh_theme'](True)
     assert not data['desk'].get_style_context().has_class('light')

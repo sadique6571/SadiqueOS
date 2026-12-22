@@ -1,0 +1,280 @@
+/* SadiqueOS Midnight Indigo system theme.
+   This is the fallback for every GTK surface that is not drawn by a SadiqueOS
+   app itself: dialogs, popovers, menus, tooltips, file choosers, combo-box
+   lists and external tools such as GParted during manual partitioning. */
+@import url("resource:///org/gtk/libgtk/theme/Adwaita/gtk-contained-dark.css");
+
+@define-color sadique_bg #060d2b;
+@define-color sadique_panel #0b173d;
+@define-color sadique_panel_alt #10275e;
+@define-color sadique_border #3e82bb;
+@define-color sadique_border_bright #45d9f5;
+@define-color sadique_text #ffffff;
+@define-color sadique_muted #c3d6f9;
+@define-color sadique_accent #00c8ec;
+@define-color sadique_accent_bright #20d8f2;
+@define-color sadique_danger #ff687e;
+@define-color sadique_warning #ffb954;
+
+window, dialog, messagedialog, filechooser, popover, menu, .menu,
+tooltip, .tooltip, combobox window, treeview.view, textview, textview text {
+  background-color: @sadique_bg;
+  color: @sadique_text;
+  font-family: Lato, "DejaVu Sans", sans-serif;
+}
+
+window, dialog, messagedialog, filechooser {
+  background-image: linear-gradient(128deg, #10275e, #060d2b 58%, #131748);
+  border: 1px solid @sadique_border_bright;
+  border-radius: 24px;
+  box-shadow: inset 0 1px 8px rgba(45,220,255,.34), 0 18px 48px rgba(0,0,0,.48);
+}
+
+headerbar, .titlebar, dialog headerbar, filechooser headerbar {
+  background-image: linear-gradient(118deg, rgba(24,52,106,.92), rgba(7,12,38,.94), rgba(24,36,86,.9));
+  color: @sadique_text;
+  border-bottom: 1px solid #2d487b;
+  padding: 10px 16px;
+}
+
+headerbar button.titlebutton, .titlebar button.titlebutton {
+  min-width: 34px;
+  min-height: 34px;
+  padding: 4px;
+  border-radius: 10px;
+}
+
+popover, menu, .menu, combobox window, tooltip, .tooltip {
+  background-image: linear-gradient(135deg, rgba(16,39,94,.98), rgba(6,13,43,.98), rgba(19,23,72,.98));
+  border: 1px solid @sadique_border_bright;
+  border-radius: 18px;
+  padding: 8px;
+  box-shadow: inset 0 1px 7px rgba(45,220,255,.3), 0 14px 36px rgba(0,0,0,.46);
+}
+
+tooltip label, .tooltip label { color: @sadique_text; padding: 4px 6px; }
+
+menuitem, .menuitem, popover modelbutton, combobox cellview {
+  color: @sadique_text;
+  border-radius: 11px;
+  padding: 8px 12px;
+}
+
+menuitem:hover, .menuitem:hover, popover modelbutton:hover,
+menuitem:selected, .menuitem:selected, popover modelbutton:selected {
+  background-image: linear-gradient(130deg, #008fd2, #00c8ec, #20d8f2);
+  color: white;
+}
+
+button, entry, combobox button, spinbutton, checkbutton, radiobutton {
+  color: @sadique_text;
+}
+
+button {
+  background-image: linear-gradient(115deg, rgba(34,59,113,.92), rgba(12,23,57,.94));
+  border: 1px solid #40588a;
+  border-radius: 16px;
+  padding: 10px 17px;
+  box-shadow: inset 0 1px 4px rgba(117,174,255,.16);
+  text-shadow: none;
+}
+
+button:hover {
+  background-image: linear-gradient(115deg, #1d4d8f, #10275e);
+  border-color: @sadique_accent_bright;
+}
+
+button:active, button:checked, button.suggested-action, button.default,
+dialog button.suggested-action, messagedialog button.suggested-action {
+  background-image: linear-gradient(130deg, #008fd2, #00c8ec, #20d8f2);
+  border-color: #7ff4ff;
+  color: white;
+  box-shadow: inset 0 1px 14px rgba(180,250,255,.72), 0 0 14px rgba(0,205,255,.34);
+}
+
+button.destructive-action {
+  background-image: linear-gradient(130deg, #a51f4d, #e83e6b);
+  border-color: #ff9aab;
+  color: white;
+}
+
+button:disabled, entry:disabled, combobox:disabled {
+  background-image: none;
+  background-color: rgba(70,86,132,.27);
+  border-color: #425277;
+  color: #909bb3;
+  box-shadow: none;
+}
+
+entry, spinbutton, combobox button, searchentry {
+  background-image: linear-gradient(115deg, rgba(20,40,84,.96), rgba(8,16,48,.96));
+  border: 1px solid #40588a;
+  border-radius: 14px;
+  padding: 9px 13px;
+  caret-color: @sadique_accent_bright;
+}
+
+entry:focus, spinbutton:focus, combobox button:focus, searchentry:focus,
+button:focus, checkbutton:focus, radiobutton:focus {
+  border-color: @sadique_accent_bright;
+  box-shadow: 0 0 0 2px rgba(32,216,242,.28), inset 0 1px 6px rgba(45,220,255,.28);
+}
+
+entry placeholder, label:disabled, .dim-label { color: @sadique_muted; }
+
+check, radio {
+  background-image: linear-gradient(135deg, #10275e, #060d2b);
+  border: 1px solid #5b7db5;
+  color: white;
+  min-width: 18px;
+  min-height: 18px;
+}
+
+check { border-radius: 6px; }
+radio { border-radius: 50%; }
+check:checked, radio:checked {
+  background-image: linear-gradient(135deg, #00c8ec, #20d8f2);
+  border-color: #7ff4ff;
+  color: #04203a;
+}
+
+switch {
+  background-color: #24375a;
+  border: 1px solid #40588a;
+  border-radius: 999px;
+}
+switch:checked {
+  background-image: linear-gradient(90deg, #008fd2, #20d8f2);
+  border-color: #7ff4ff;
+}
+switch slider {
+  background-color: white;
+  border-radius: 50%;
+  box-shadow: 0 1px 6px rgba(0,0,0,.42);
+}
+
+scale trough, progressbar trough, levelbar trough {
+  background-color: #314878;
+  border-radius: 999px;
+  min-height: 10px;
+}
+scale highlight, progressbar progress, levelbar block.filled {
+  background-image: linear-gradient(90deg, #008bff, #20d8f2);
+  border-radius: 999px;
+}
+scale slider {
+  background-color: white;
+  border: 1px solid #7ff4ff;
+  border-radius: 50%;
+  min-width: 20px;
+  min-height: 20px;
+  box-shadow: 0 1px 7px rgba(0,174,255,.42);
+}
+
+scrollbar { background-color: transparent; border: none; }
+scrollbar slider {
+  background-color: rgba(91,139,205,.72);
+  border: 1px solid rgba(127,244,255,.42);
+  border-radius: 999px;
+  min-width: 9px;
+  min-height: 9px;
+}
+scrollbar slider:hover { background-color: rgba(32,216,242,.86); }
+
+treeview.view, list, list row, iconview {
+  background-color: rgba(9,20,54,.94);
+  color: #ecf2ff;
+}
+treeview.view:selected, list row:selected, iconview:selected {
+  background-image: linear-gradient(130deg, #008fd2, #00c8ec);
+  color: white;
+}
+treeview header button {
+  background-image: linear-gradient(180deg, #162c63, #0b173d);
+  color: white;
+  border-color: #304975;
+  border-radius: 0;
+  padding: 8px;
+}
+
+frame, .frame, scrolledwindow, viewport, stack, notebook, notebook > header {
+  background-color: transparent;
+  color: @sadique_text;
+}
+notebook > header tab {
+  background-image: linear-gradient(115deg, rgba(34,59,113,.82), rgba(12,23,57,.88));
+  border: 1px solid #40588a;
+  border-radius: 12px 12px 0 0;
+  padding: 8px 14px;
+}
+notebook > header tab:checked {
+  background-image: linear-gradient(130deg, #008fd2, #00c8ec);
+  border-color: #7ff4ff;
+  color: white;
+}
+
+messagedialog .dialog-action-area, dialog .dialog-action-area {
+  background-color: rgba(6,13,43,.72);
+  border-top: 1px solid #2d487b;
+  padding: 12px;
+}
+messagedialog label, dialog label { color: @sadique_text; }
+messagedialog image, dialog image { color: @sadique_accent_bright; }
+
+filechooser placessidebar, filechooser stack, filechooser paned {
+  background-color: rgba(9,20,54,.94);
+  color: @sadique_text;
+}
+filechooser placessidebar row:selected {
+  background-image: linear-gradient(130deg, #008fd2, #00c8ec);
+  color: white;
+}
+
+calendar {
+  background-color: @sadique_panel;
+  color: @sadique_text;
+  border: 1px solid @sadique_border;
+  border-radius: 16px;
+  padding: 10px;
+}
+calendar:selected {
+  background-image: linear-gradient(130deg, #008fd2, #20d8f2);
+  color: white;
+  border-radius: 9px;
+}
+
+separator { background-color: #354b76; min-width: 1px; min-height: 1px; }
+expander title, expander arrow { color: @sadique_muted; }
+link, button.link { color: @sadique_accent_bright; }
+selection, textview text selection { background-color: #007eab; color: white; }
+
+/* LightDM GTK greeter fallback, including its shutdown confirmation. */
+#login_window, #shutdown_dialog {
+  background-image: linear-gradient(125deg, #122762, #080e30, #121646);
+  color: white;
+  border-radius: 26px;
+  border: 1px solid #47dafa;
+  padding: 36px 42px;
+  box-shadow: inset 0 0 18px rgba(44,157,242,.38), 0 18px 48px rgba(0,0,0,.48);
+}
+#login_window entry {
+  min-width: 320px;
+  background-color: #0a1539;
+  color: white;
+  border: 1px solid #4f65cc;
+  border-radius: 14px;
+  padding: 14px;
+}
+#login_window button, #shutdown_dialog button {
+  background-image: linear-gradient(115deg, #0970bc, #00a5d4);
+  border: 1px solid #23daff;
+  color: white;
+  border-radius: 12px;
+  padding: 10px 18px;
+}
+#login_window combobox button { background-color: #101c48; border-color: #3b4c81; }
+#panel_window, #panel_window menubar {
+  background-color: #070d28;
+  color: white;
+  padding: 3px 10px;
+}

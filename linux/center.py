@@ -10,7 +10,8 @@ mode = sys.argv[1] if len(sys.argv)>1 else 'Home'
 win = Gtk.Window()
 screen = Gdk.Display.get_default().get_monitor(0).get_geometry()
 win.set_default_size(min(1340,screen.width-80),min(718,screen.height-215))
-def px(n):return round(n*min(1.5,screen.width/1280,screen.height/720))
+def px(n):return ui.px(n,screen.width,screen.height)
+def ref_px(n):return ui.ref_px(n,screen.width,screen.height)
 ui.place(win,*{'Store':(.79,.745,.401),'Tasks':(.70,.668,.413),'Power':(.511,.575,.487),
               'Updates':(.68,.755,.39)}.get(mode,(.725,.786,.402)))
 ui.round_edges(win)
@@ -326,6 +327,7 @@ def store():
     hero.add(explore)
     page.add(hero)
     group=label('Essential apps','heading')
+    group.set_margin_top(ref_px(19))
     page.add(group)
     categories=Gtk.ComboBoxText()
     for name in groups:categories.append_text(name)
@@ -358,13 +360,13 @@ def store():
     if mode=='Store':
         nav=box()
         nav.set_name('side')
-        nav.set_size_request(px(195),-1)
+        nav.set_size_request(ref_px(279),-1)
         nav.set_spacing(px(6))
         nav.set_margin_top(px(13))
         for title,art in [('Discover','starred'),('Categories','view-grid'),('Installed','folder-download'),('Updates','view-refresh')]:
             btn=button(title,lambda t=title:launch('sadique-center','Updates') if t=='Updates' else filter_apps(t))
             btn.set_always_show_image(True)
-            btn.set_size_request(-1,px(46))
+            btn.set_size_request(-1,ref_px(50))
             btn.set_image(ui.symbol(art,px(22)))
             btn.set_alignment(0,.5)
             nav.add(btn)
@@ -385,7 +387,7 @@ def store():
             if confirm(note+'Review installation of '+p+' in the terminal?'):
                 launch('xterm','-hold','-e','sh','-c','sudo apt-get update && sudo apt-get install "$1"','store',p)
         buttons[pkg]=button('Install',install,'save')
-        buttons[pkg].set_size_request(px(98),px(31))
+        buttons[pkg].set_size_request(ref_px(125),ref_px(43))
         buttons[pkg].set_halign(Gtk.Align.CENTER)
         panel.pack_end(buttons[pkg],False,False,px(4))
         panels.append((title+' '+description,pkg,panel))

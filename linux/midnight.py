@@ -6,6 +6,66 @@ from gi.repository import Gtk, Gdk, GdkPixbuf, GLib
 
 assets = Path('/usr/local/share/sadique')
 prefs = Path.home()/'.config/sadique/appearance.json'
+
+# The design references are authored on a 1672x941 canvas.  Existing layout
+# constants predate that canvas and are expressed in 1280x720 units, so keep
+# both coordinate systems explicit: px() preserves the established geometry
+# through 1080p and then continues scaling for larger displays, while ref_px()
+# accepts measurements taken directly from the 1672x941 reference artwork.
+DESIGN_WIDTH = 1672
+DESIGN_HEIGHT = 941
+LEGACY_WIDTH = 1280
+LEGACY_HEIGHT = 720
+MAX_UI_SCALE = 2.25
+
+TOKENS = {
+    'radius_window': 24,
+    'radius_panel': 26,
+    'radius_card': 21,
+    'radius_control': 16,
+    'space_xs': 5,
+    'space_sm': 10,
+    'space_md': 16,
+    'space_lg': 24,
+    'border_glass': '#3e82bb',
+    'border_soft': '#40588a',
+    'surface_dark': '#060d2b',
+    'surface_tint': '#10275e',
+    'text_primary': '#ffffff',
+    'text_muted': '#c3d6f9',
+}
+
+def _screen_size(width=None, height=None):
+    if width is None or height is None:
+        rect = Gdk.Display.get_default().get_monitor(0).get_geometry()
+        width = rect.width if width is None else width
+        height = rect.height if height is None else height
+    return width, height
+
+def ui_scale(width=None, height=None):
+    """Scale for the established 1280x720 layout units.
+
+    The old 1.5 cap made 1440p and 4K use exactly the 1080p control size.
+    Continue proportionally on larger displays, with a conservative cap so
+    content windows still gain usable workspace instead of becoming posters.
+    """
+    width, height = _screen_size(width, height)
+    return max(.72, min(MAX_UI_SCALE, width / LEGACY_WIDTH, height / LEGACY_HEIGHT))
+
+def reference_scale(width=None, height=None):
+    """Scale for measurements taken directly from the 1672x941 references."""
+    width, height = _screen_size(width, height)
+    return max(.55, min(MAX_UI_SCALE * LEGACY_WIDTH / DESIGN_WIDTH,
+                         width / DESIGN_WIDTH, height / DESIGN_HEIGHT))
+
+def px(value, width=None, height=None):
+    return round(value * ui_scale(width, height))
+
+def ref_px(value, width=None, height=None):
+    return round(value * reference_scale(width, height))
+
+def token_px(name, width=None, height=None):
+    return ref_px(TOKENS[name], width, height)
 colors = ['#00def8','#588bff','#7262ff','#aa7aff','#ff76cf','#ff687e','#ffb954','#a5ef60','#42e5c3']
 defaults = dict(accent=0, glass=62, size=16, motion=True, contrast=False,
                 pointer=24, wallpaper=0, dock=44, theme=0)
@@ -22,6 +82,9 @@ def atlas():
 
 @lru_cache(maxsize=100)
 def pix(name,size):
+    svg=assets/(name+'.svg')
+    if svg.is_file():
+        return GdkPixbuf.Pixbuf.new_from_file_at_scale(str(svg),size,size,True)
     if name in indigo:
         i=indigo.index(name)
         if i<10:
@@ -30,11 +93,20 @@ def pix(name,size):
         else:
             tile=atlas().new_subpixbuf((i-10)*144,72,144,112)
             width=round(size*144/112)
-        return tile.scale_simple(width,size,GdkPixbuf.InterpType.BILINEAR)
+        return tile.scale_simple(width,size,GdkPixbuf.InterpType.HYPER)
     return GdkPixbuf.Pixbuf.new_from_file_at_scale(str(assets/(name+'.svg')),size,size,True)
 
 def icon(name,size):
-    return Gtk.Image.new_from_pixbuf(pix(name,size))
+    # Render vector artwork at the monitor's device scale, then present it at
+    # the requested logical size.  This keeps SVG icons sharp at 125-200%
+    # display scaling instead of letting GTK upscale a 100% pixbuf.
+    try:
+        factor = max(1, Gdk.Display.get_default().get_monitor(0).get_scale_factor())
+    except (AttributeError, GLib.Error):
+        factor = 1
+    image = Gtk.Image.new_from_pixbuf(pix(name, round(size * factor)))
+    image.set_pixel_size(size)
+    return image
 
 def round_edges(win,radius=18):
     last=None
@@ -80,26 +152,35 @@ def apply():
     accent = colors[options['accent'] % len(colors)]
     surface = '#000000' if options['contrast'] else '#060d2b'
     tint = '#060816' if options['contrast'] else '#10275e'
-    size = round(max(13, min(options['size'], 21))*min(1.31,max(1,Gdk.Screen.height()/820)))
+    # Preserve the established text size at 1672x941 and 1920x1080, then let
+    # type continue growing gently on 1440p/4K instead of stopping at 1080p.
+    size = round(max(13, min(options['size'], 21)) *
+                 max(1, min(1.9, reference_scale() * DESIGN_WIDTH / LEGACY_WIDTH)))
+    radius_window=token_px('radius_window')
+    radius_panel=token_px('radius_panel')
+    radius_card=token_px('radius_card')
+    radius_control=token_px('radius_control')
+    pad_sm=token_px('space_sm')
+    pad_md=token_px('space_md')
     css = """
     window, #panel, #launcher, headerbar, #side {
       background:linear-gradient(128deg,TINT,SURFACE,SURFACE,#131748);
       color:white; font-family:Lato; font-size:SIZEpx;
     }
-    window {border:1px solid #269bd0; border-radius:18px;box-shadow:inset 0 1px 6px rgba(22,195,255,.26);}
+    window {border:1px solid #35c8f2; border-radius:__RADIUS_WINDOW__px;box-shadow:inset 0 1px 8px rgba(22,220,255,.42),0 0 18px rgba(0,174,255,.16);}
     decoration {box-shadow:none; border:0; background:transparent;}
-    headerbar {padding:9px 14px;background:linear-gradient(132deg,rgba(20,48,100,.8),rgba(5,10,42,.74),rgba(19,28,84,.77));border:1px solid #2b73ae;border-radius:16px 16px 0 0;}
-    headerbar button.titlebutton {min-width:26px;min-height:26px;padding:3px;border-radius:8px;}
+    headerbar {padding:__PAD_SM__px __PAD_MD__px;background:linear-gradient(132deg,rgba(20,48,100,.8),rgba(5,10,42,.74),rgba(19,28,84,.77));border:1px solid #2b73ae;border-radius:__RADIUS_CARD__px __RADIUS_CARD__px 0 0;}
+    headerbar button.titlebutton {min-width:__REF_34__px;min-height:__REF_34__px;padding:__REF_4__px;border-radius:__REF_10__px;}
     headerbar button.close:hover {background:#b33868;}
-    #side {padding:10px; border:1px solid #273c69;border-radius:17px;background:linear-gradient(145deg,rgba(13,28,66,.8),rgba(5,9,32,.76));}
+    #side {padding:__PAD_SM__px; border:1px solid #273c69;border-radius:__RADIUS_CARD__px;background:linear-gradient(145deg,rgba(13,28,66,.8),rgba(5,9,32,.76));}
     #side button {background:transparent;border-color:transparent;padding:8px;}
     #side button:hover {background:rgba(21,73,158,.8);}
     #side button image {margin-right:10px;}
     scrolledwindow, viewport {background:transparent;}
     list, #process.view {background:#091436;color:#ecf2ff;}
     list row:selected, #process.view:selected {background:#164f8c;}
-    #bar {background:rgba(13,25,65,.9);padding:9px;border-radius:14px;}
-    #transport {background:rgba(10,20,58,.86);border:1px solid #396294;padding:9px;border-radius:19px;}
+    #bar {background:rgba(13,25,65,.9);padding:__PAD_SM__px;border-radius:__RADIUS_CONTROL__px;}
+    #transport {background:rgba(10,20,58,.86);border:1px solid #396294;padding:__PAD_SM__px;border-radius:__RADIUS_CARD__px;}
     #transport button {border-radius:22px;min-width:24px;min-height:24px;padding:9px;}
     #transport #play {border-radius:36px;padding:12px; background:linear-gradient(120deg,#00dffb,#026bdc);}
     #song button {border-radius:50%;padding:0;min-width:2.9em;min-height:2.9em;}
@@ -120,25 +201,25 @@ def apply():
     #rail {padding:9px 12px;color:#bcd2f1;}
     #side label#selected, #side label#rail {font-size:1.14em;}
     button:disabled, #save:disabled {background:rgba(70,86,132,.27);border-color:#425277;color:#909bb3;box-shadow:none;}
-    #selected {padding:9px;border-radius:12px;}
+    #selected {padding:__PAD_SM__px;border-radius:__RADIUS_CONTROL__px;}
     #subtle {background:transparent;border:0;padding:5px;}
     #badge {padding:6px;border-radius:10px;color:ACCENT;background:rgba(0,159,255,.12);}
     #tag {font-size:.85em;color:#bdccf0;}
     #card, #drive, #bar {box-shadow:inset 0 1px 2px rgba(117,174,255,.16);}
-    #panel, #launcher, #dock {border:1px solid #3e82bb; border-radius:20px;}
+    #panel, #launcher, #dock {border:1px solid #45b9e8; border-radius:__RADIUS_PANEL__px;box-shadow:inset 0 1px 8px rgba(45,220,255,.34);}
     #dock button, #app {background:transparent; border:1px solid transparent;}
     button, #panel button, entry, #drive, #card {
       background:linear-gradient(115deg,rgba(34,59,113,.77),rgba(12,23,57,.78));
-      color:white; border:1px solid #40588a; border-radius:12px;
-      padding:8px 13px; box-shadow:none; text-shadow:none;
+      color:white; border:1px solid #40588a; border-radius:__RADIUS_CONTROL__px;
+      padding:__REF_10__px __REF_17__px; box-shadow:none; text-shadow:none;
     }
-    #card {padding:13px;border-radius:16px;} #side button image {margin-right:14px;} #dock, #launcher, #panel {box-shadow:inset 0 1px 6px rgba(16,200,255,.26);}
+    #card {padding:__PAD_MD__px;border-radius:__RADIUS_CARD__px;} #side button image {margin-right:14px;} #dock, #launcher, #panel {box-shadow:inset 0 1px 6px rgba(16,200,255,.26);}
     button:hover, #panel button:hover, #dock button:hover, #app:hover {
       background:#293f86; border-color:ACCENT;
     }
     button:focus, entry:focus {border-color:ACCENT;}
     #side button#selected, #selected, #save, button:checked, switch:checked {
-      background:linear-gradient(130deg,#054684,#007eab,#075ca7);box-shadow:inset 0 1px 12px rgba(24,243,255,.55); border:1px solid ACCENT; color:white;
+      background:linear-gradient(130deg,#008fd2,#00c8ec,#20d8f2);box-shadow:inset 0 1px 14px rgba(180,250,255,.72),0 0 14px rgba(0,205,255,.34); border:1px solid #7ff4ff; color:white;
     }
     scale trough, progressbar trough {background:#314878;min-height:9px;border-radius:8px;}
     scale highlight, progressbar progress {background:linear-gradient(105deg,#008bff,ACCENT);min-height:9px;border-radius:8px;}
@@ -147,6 +228,31 @@ def apply():
     #muted {color:#c3d6f9;}
     #danger {color:#ff8997;}
     treeview.view, textview text {background:white;color:#101e42;border-color:#d3def1;}
+    dialog, messagedialog, filechooser, popover, menu, tooltip, combobox window {
+      background:linear-gradient(135deg,#10275e,#060d2b 58%,#131748);color:white;
+      border:1px solid #45d9f5;border-radius:__RADIUS_PANEL__px;
+      box-shadow:inset 0 1px 8px rgba(45,220,255,.34),0 18px 48px rgba(0,0,0,.48);
+    }
+    popover, menu, tooltip {padding:__PAD_SM__px;}
+    menuitem, popover modelbutton {border-radius:__RADIUS_CONTROL__px;padding:__PAD_SM__px __PAD_MD__px;color:white;}
+    menuitem:hover, menuitem:selected, popover modelbutton:hover, popover modelbutton:selected {
+      background:linear-gradient(130deg,#008fd2,#00c8ec,#20d8f2);color:white;
+    }
+    dialog .dialog-action-area, messagedialog .dialog-action-area {
+      background:rgba(6,13,43,.72);border-top:1px solid #2d487b;padding:__PAD_MD__px;
+    }
+    button.suggested-action, button.default {
+      background:linear-gradient(130deg,#008fd2,#00c8ec,#20d8f2);border:1px solid #7ff4ff;color:white;
+      box-shadow:inset 0 1px 14px rgba(180,250,255,.72),0 0 14px rgba(0,205,255,.34);
+    }
+    button.destructive-action {background:linear-gradient(130deg,#a51f4d,#e83e6b);border-color:#ff9aab;color:white;}
+    scrollbar {background:transparent;border:0;}
+    scrollbar slider {background:rgba(91,139,205,.72);border:1px solid rgba(127,244,255,.42);border-radius:999px;min-width:9px;min-height:9px;}
+    scrollbar slider:hover {background:rgba(32,216,242,.86);}
+    check, radio {background:#10275e;border:1px solid #5b7db5;color:white;min-width:18px;min-height:18px;}
+    check {border-radius:6px;} radio {border-radius:50%;}
+    check:checked, radio:checked {background:linear-gradient(135deg,#00c8ec,#20d8f2);border-color:#7ff4ff;color:#04203a;}
+
     treeview.view:selected, textview text selection {background:#3543ad;color:white;}
     """
     css += '\n#creative {border:1px solid #4663ac;border-radius:18px;padding:24px;background-image:url("'+(assets/'creative.jpg').as_uri()+'");background-size:cover;background-position:center;}'
@@ -155,7 +261,7 @@ def apply():
     if not options['contrast']:
         css += """
         headerbar {background:linear-gradient(118deg,rgba(24,52,106,.62),rgba(7,12,38,.64),rgba(24,36,86,.54));border:0;border-bottom:1px solid #2d487b;}
-        headerbar button.titlebutton {min-width:30px;min-height:30px;border-radius:9px;}
+        headerbar button.titlebutton {min-width:34px;min-height:34px;border-radius:10px;}
         #side {background:rgba(6,14,44,.32);border:0;border-right:1px solid #253e6b;border-radius:0;}
         #side button {font-size:1.12em;}
         #card {border-color:#36527c;box-shadow:inset 0 2px 8px rgba(70,150,234,.14);}
@@ -170,6 +276,11 @@ def apply():
         #panel, #launcher, #creative, #desktop, #market, #suite headerbar, #suite #ribbon, #suite #formula {color:white;}
         #panel #heading, #panel #hero, #creative #hero, #launcher #heading {color:white;}
         '''
+    for token,value in [('__RADIUS_WINDOW__',radius_window),('__RADIUS_PANEL__',radius_panel),
+                        ('__RADIUS_CARD__',radius_card),('__RADIUS_CONTROL__',radius_control),
+                        ('__PAD_SM__',pad_sm),('__PAD_MD__',pad_md),('__REF_34__',ref_px(34)),
+                        ('__REF_4__',ref_px(4)),('__REF_10__',ref_px(10)),('__REF_17__',ref_px(17))]:
+        css=css.replace(token,str(value))
     provider.load_from_data(css.replace('TINT',tint).replace('SURFACE',surface)
                            .replace('SIZE',str(size)).replace('ACCENT',accent).encode())
     settings = Gtk.Settings.get_default()
