@@ -471,7 +471,7 @@ if not sheet:
         b=button('AaBbCc\n'+name,lambda _,k=name:format_paragraph(k),home)
         b.get_child().set_justify(Gtk.Justification.CENTER)
         b.set_name('style')
-        b.set_size_request(ref_px(110),ref_px(74))
+        b.set_size_request(ref_px(110 if bounds.width>=1500 else 84),ref_px(74 if bounds.width>=1500 else 62))
         style_buttons[name]=b
     button('Subtitle',lambda _:format_paragraph('Subtitle'),groups['Layout'])
     def show_style(*_):
