@@ -387,7 +387,7 @@ def fullscreen():
         if restore:
             win.resize(*restore[2:])
             win.move(*restore[:2])
-    area.set_border_width(0 if full else 14)
+    area.set_border_width(0 if full else (8 if bounds.width<900 else 14))
     reveal()
 
 def clock(n):
