@@ -18,8 +18,8 @@ terminal-height: "26%"
   item_color = "#EDF4FF"
   selected_item_color = "#FFFFFF"
   item_font = "Sadique Regular 30"
-  item_height = 43
-  item_spacing = 17
+  item_height = 53
+  item_spacing = 19
   item_padding = 6
   item_icon_space = 0
   item_icon_size = 0

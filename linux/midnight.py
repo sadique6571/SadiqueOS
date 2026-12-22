@@ -71,6 +71,11 @@ def read():
         return False
     return True
 
+def daylight():
+    import time
+    return not options['contrast'] and (options['theme']==1 or
+        options['theme']==2 and 7<=time.localtime().tm_hour<18)
+
 def apply():
     accent = colors[options['accent'] % len(colors)]
     surface = '#000000' if options['contrast'] else '#060d2b'
@@ -83,10 +88,10 @@ def apply():
     }
     window {border:1px solid #269bd0; border-radius:18px;box-shadow:inset 0 1px 6px rgba(22,195,255,.26);}
     decoration {box-shadow:none; border:0; background:transparent;}
-    headerbar {padding:9px 14px;background:linear-gradient(132deg,#163669,#0c1538,#1b2052); border-bottom:1px solid #33467a;border-radius:16px 16px 0 0;}
+    headerbar {padding:9px 14px;background:linear-gradient(132deg,rgba(20,48,100,.8),rgba(5,10,42,.74),rgba(19,28,84,.77));border:1px solid #2b73ae;border-radius:16px 16px 0 0;}
     headerbar button.titlebutton {min-width:26px;min-height:26px;padding:3px;border-radius:8px;}
     headerbar button.close:hover {background:#b33868;}
-    #side {padding:9px; border-radius:14px; background:rgba(4,10,35,.65);}
+    #side {padding:10px; border:1px solid #273c69;border-radius:17px;background:linear-gradient(145deg,rgba(13,28,66,.8),rgba(5,9,32,.76));}
     #side button {background:transparent;border-color:transparent;padding:8px;}
     #side button:hover {background:rgba(21,73,158,.8);}
     #side button image {margin-right:10px;}
@@ -108,7 +113,7 @@ def apply():
     #office {padding:7px;background:rgba(16,26,66,.8);border-radius:10px;}\n    #office button {min-width:18px;padding:7px 11px;}\n    #caption {font-size:1.17em; margin-left:6px;}
     #mini {font-size:.85em;}
     #side button#selected {padding:8px;}
-    #side button {font-size:.98em;}
+    #side button {font-size:1.03em;}
     #brandline {font-size:1.5em;}
     #hero {font-weight:500;font-size:1.94em;}
     #rail {padding:9px 12px;color:#bcd2f1;}
@@ -126,13 +131,13 @@ def apply():
       color:white; border:1px solid #40588a; border-radius:12px;
       padding:8px 13px; box-shadow:none; text-shadow:none;
     }
-    #card {padding:13px;} #dock, #launcher, #panel {box-shadow:inset 0 1px 6px rgba(16,200,255,.26);}
+    #card {padding:13px;border-radius:16px;} #side button image {margin-right:14px;} #dock, #launcher, #panel {box-shadow:inset 0 1px 6px rgba(16,200,255,.26);}
     button:hover, #panel button:hover, #dock button:hover, #app:hover {
       background:#293f86; border-color:ACCENT;
     }
     button:focus, entry:focus {border-color:ACCENT;}
     #side button#selected, #selected, #save, button:checked, switch:checked {
-      background:linear-gradient(130deg,#063d88,#008ab4,#0364b7);box-shadow:inset 0 1px 9px rgba(24,243,255,.42); border:1px solid ACCENT; color:white;
+      background:linear-gradient(130deg,#054684,#007eab,#075ca7);box-shadow:inset 0 1px 12px rgba(24,243,255,.55); border:1px solid ACCENT; color:white;
     }
     scale trough, progressbar trough {background:#314878;min-height:9px;border-radius:8px;}
     scale highlight, progressbar progress {background:linear-gradient(105deg,#008bff,ACCENT);min-height:9px;border-radius:8px;}
@@ -146,14 +151,13 @@ def apply():
     css += '\n#creative {border:1px solid #4663ac;border-radius:18px;padding:24px;background-image:url("'+(assets/'creative.jpg').as_uri()+'");background-size:cover;background-position:center;}'
     if not options['contrast']:
         css += '\nwindow { background-image:url("'+(assets/'panel.jpg').as_uri()+'"); background-size:cover; }'
-    import time
-    if not options['contrast'] and (options['theme']==1 or options['theme']==2 and 7<=time.localtime().tm_hour<18):
+    if daylight():
         css += '''
         window, headerbar, #side {background:linear-gradient(125deg,#e9f3ff,#d7e3ff);color:#142651;}
         button, entry, #card, #bar, #drive {background:#f5faff;color:#142651;border-color:#afc2ea;}
         #heading, #muted, #rail, #tag, #hero, headerbar .title {color:#213a6c;}
         button:hover, #side button:hover {background:#c3e3ff;}
-        #panel, #launcher, #creative, #desktop {color:white;}
+        #panel, #launcher, #creative, #desktop, #market, #suite headerbar, #suite #ribbon, #suite #formula {color:white;}
         #panel #heading, #panel #hero, #creative #hero, #launcher #heading {color:white;}
         '''
     provider.load_from_data(css.replace('TINT',tint).replace('SURFACE',surface)

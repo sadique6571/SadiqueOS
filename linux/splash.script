@@ -8,7 +8,7 @@ brand = Sprite(logo);
 brand.SetPosition(cx-size/2,cy-size*0.81,1);
 title = Image("title.png").Scale(Math.Int(cx*0.50),Math.Int(cy*0.21));
 word = Sprite(title);
-word.SetPosition(cx-title.GetWidth()/2,cy+size*0.22,2);
+word.SetPosition(cx-title.GetWidth()/2,cy+size*0.245,2);
 edge = Image("edge.png").Scale(cx*2,Math.Int(cy*0.31));
 trace = Sprite(edge);
 trace.SetPosition(0,cy*2-edge.GetHeight(),0);

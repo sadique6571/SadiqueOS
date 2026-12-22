@@ -11,14 +11,30 @@ win = Gtk.Window()
 screen = Gdk.Display.get_default().get_monitor(0).get_geometry()
 win.set_default_size(min(1340,screen.width-80),min(718,screen.height-215))
 def px(n):return round(n*min(1.5,screen.width/1280,screen.height/720))
-ui.place(win,*{'Store':(.79,.734,.392),'Tasks':(.70,.69),'Power':(.515,.57,.5)}.get(mode,(.735,.79)))
+ui.place(win,*{'Store':(.79,.739,.402),'Tasks':(.70,.675,.393),'Power':(.511,.575,.48),
+              'Updates':(.68,.755,.39)}.get(mode,(.725,.755,.392)))
 ui.round_edges(win)
 head = Gtk.HeaderBar(show_close_button=True)
 head.set_decoration_layout(':minimize,maximize,close')
 head.pack_start(ui.icon('logo',px(37) if mode=='Store' else 36))
 win.set_titlebar(head)
 win.connect('destroy', Gtk.main_quit)
-root = Gtk.Box(spacing=18,border_width=16)
+root = Gtk.Box(spacing=px(15),border_width=px(13) if mode!='Store' else px(11))
+style=Gtk.CssProvider()
+style.load_from_data(b'''
+#brandline {font-size:1.67em;font-weight:500;}
+#side entry {border-radius:15px;}
+#side button {border-radius:13px;}
+#homeCard {border-radius:17px;}
+#appname {font-weight:bold;font-size:1.12em;}
+#action {font-size:1.26em;border-radius:23px;}
+#cancel {border-radius:30px;}
+#process header button {background:#101b40;color:white;}
+#process {background:#0d1735;border:1px solid #304975;}
+#monitorStand {background:linear-gradient(90deg,#162753,#7588b6,#142748);border-radius:5px;}
+#result {font-size:1.6em;}
+''')
+Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(),style,661)
 win.add(root)
 
 def box(vertical=True):
@@ -117,8 +133,27 @@ def appearance():
 
 def accessibility():
     page.add(label('Make SadiqueOS easier to see, hear and use.','muted'))
-    slider('Text size','size',13,21)
-    card('Sample text',label('The quick brown fox jumps over the lazy dog.','tag'))
+    textrow=box(False)
+    textrow.set_name('card')
+    textcol=box()
+    textcol.add(label('Text size','appname'))
+    textcol.add(label('Make text easier to read','tag'))
+    size=Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL,13,21,1)
+    size.set_value(ui.options['size'])
+    size.set_draw_value(False)
+    sample=label('The quick brown fox jumps over the lazy dog.')
+    sample.set_max_width_chars(24)
+    def resize_size(widget):
+        value=int(widget.get_value())
+        sample.set_markup('<span size="'+str(value*800)+'">The quick brown fox jumps over the lazy dog.</span>')
+        ui.change('size',value)
+    size.connect('value-changed',resize_size)
+    textcol.add(size)
+    textrow.add(ui.symbol('format-text-bold',px(25)))
+    textrow.pack_start(textcol,True,True,0)
+    textrow.add(Gtk.Separator(orientation=Gtk.Orientation.VERTICAL))
+    textrow.add(sample)
+    page.add(textrow)
     toggle('High contrast','contrast')
     slider('Larger pointer','pointer',16,64)
     toggle('Interface animations','motion')
@@ -135,13 +170,16 @@ def banner_pc():
     banner=box(False)
     banner.set_name('card')
     banner.set_spacing(px(32))
-    banner.set_size_request(-1,px(184))
+    banner.set_size_request(-1,px(189))
     monitor=box()
     monitor.set_spacing(0)
-    preview=Gtk.Image.new_from_pixbuf(GdkPixbuf.Pixbuf.new_from_file_at_scale(str(ui.assets/'wall.jpg'),px(223),px(126),True))
+    preview=Gtk.Image.new_from_pixbuf(GdkPixbuf.Pixbuf.new_from_file_at_scale(str(ui.assets/'wall.jpg'),px(213),px(119),True))
     preview.set_name('monitor')
     monitor.add(preview)
-    monitor.add(Gtk.Label(label='▔▔▔',name='muted'))
+    for width,height in [(31,12),(98,4)]:
+        base=Gtk.Box(name='monitorStand',halign=Gtk.Align.CENTER)
+        base.set_size_request(px(width),px(height))
+        monitor.add(base)
     monitor.set_valign(Gtk.Align.CENTER)
     banner.pack_start(monitor,True,False,0)
     banner.add(Gtk.Separator(orientation=Gtk.Orientation.VERTICAL))
@@ -179,7 +217,8 @@ def home():
         line.add(ui.icon(art,px(43)))
         details=box()
         details.set_spacing(3)
-        details.add(label(title))
+        details.add(label(title,'appname'))
+        b.set_name('homeCard')
         details.add(label(caption,'tag'))
         if title=='Storage':details.add(Gtk.ProgressBar(fraction=used/total))
         line.pack_start(details,True,True,0)
@@ -207,11 +246,12 @@ def network():
     card('Wi-Fi and wired connections',button('Manage',lambda:launch('xterm','-e','nmtui')))
 
 def updates():
-    page.add(ui.icon('update',px(97)))
-    result=Gtk.Label(label='System updates',name='heading')
+    page.add(ui.icon('update',px(111)))
+    result=Gtk.Label(label='Review available updates',name='result')
     page.add(result)
     check=button('Check for updates',lambda:launch('xterm','-hold','-e','sh','-c','sudo apt-get update && apt list --upgradable'),'save')
     check.set_halign(Gtk.Align.CENTER)
+    check.set_size_request(px(194),px(39))
     page.add(check)
     card('Installed kernel   '+os.uname().release,ui.symbol('computer'))
     card('Review and install available packages',button('Review',lambda:launch('xterm','-hold','-e','sh','-c','sudo apt-get update && sudo apt-get upgrade')))
@@ -237,7 +277,12 @@ def store():
     #market #save:disabled {background:#24375a;}
     #creative {border:1px solid #714cce;padding:22px 34px;background-position:center 20%;}
     #creative #hero {font-size:2.5em;font-weight:bold;}
-    #market #caption {font-size:1.26em;font-weight:bold;}
+    #market #caption {font-size:1.32em;font-weight:bold;}
+    #market {border-color:#325994;box-shadow:inset 0 1px 10px rgba(76,143,232,.24);}
+    #market #save {border-radius:23px;box-shadow:inset 0 1px 9px #09c5ef;}
+    #creative #hero {font-size:2.74em;}
+    #creative {background-position:center 43%;}
+    #side button {font-size:1.1em;}
     '''+(b'''
     #market {padding:6px;}
     #market #caption {font-size:1.12em;}
@@ -249,6 +294,7 @@ def store():
     if mode=='Store':
         head.set_custom_title(search)
         head.set_size_request(-1,px(57))
+        search.set_size_request(px(452),-1)
     else:page.add(search)
     hero=box()
     hero.set_name('creative')
@@ -296,8 +342,8 @@ def store():
     if mode=='Store':
         nav=box()
         nav.set_name('side')
-        nav.set_size_request(px(192),-1)
-        nav.set_spacing(px(13))
+        nav.set_size_request(px(190),-1)
+        nav.set_spacing(px(6))
         for title,art in [('Discover','starred'),('Categories','view-grid'),('Installed','folder-download'),('Updates','view-refresh')]:
             btn=button(title,lambda t=title:launch('sadique-center','Updates') if t=='Updates' else filter_apps(t))
             btn.set_always_show_image(True)
@@ -331,6 +377,7 @@ def store():
     if mode=='Store':
         global store_controls
         store_controls=(search,panels,buttons,tabs,categories,explore)
+        tabs['Discover'].grab_focus()
         if len(sys.argv)>2:GLib.idle_add(lambda:search.set_text(sys.argv[2]))
     def refresh():
         packages=call('dpkg-query','-W','-f=${Package} ${Status}\n',*buttons.keys())
@@ -374,7 +421,8 @@ links={}
 def show(name):
     for child in page.get_children():child.destroy()
     for key,b in links.items():b.set_name('selected' if key==name else 'section')
-    page.add(label('Welcome, '+getpass.getuser().title() + '.' if name=='Home' else name,'brandline'))
+    title='Welcome, '+getpass.getuser().title()+'.' if name=='Home' else 'System Updates' if name=='Updates' else name
+    page.add(label(title,'brandline'))
     pages[name]()
     page.show_all()
 
@@ -382,12 +430,13 @@ def settings():
     nav=box()
     nav.set_name('side')
     nav.set_size_request(px(209),-1)
-    nav.set_spacing(px(4))
+    nav.set_spacing(px(6))
     search=Gtk.SearchEntry(placeholder_text='Search settings')
     nav.add(search)
     for key,icon in zip(pages,['go-home','computer','network-wireless','bluetooth','applications-graphics','view-grid','avatar-default','preferences-desktop-keyboard','preferences-desktop-accessibility','changes-prevent','view-refresh']):
         links[key]=button(key,lambda k=key:show(k))
-        links[key].set_image(ui.symbol(icon,px(18)))
+        links[key].set_image(ui.symbol(icon,px(20)))
+        links[key].set_size_request(-1,px(34))
         links[key].set_always_show_image(True)
         links[key].set_alignment(0,.5)
         nav.add(links[key])
@@ -398,6 +447,7 @@ def settings():
     root.set_child_packing(root.get_children()[0],False,True,0,Gtk.PackType.START)
     scroll(root,page)
     show(mode)
+    links[mode].grab_focus()
 
 def tasks():
     # Keep a short history in memory. Only the current user's own tasks can be stopped.
@@ -406,6 +456,7 @@ def tasks():
     nav=box()
     nav.set_name('side')
     nav.set_size_request(px(192),-1)
+    nav.set_spacing(px(11))
     root.pack_start(nav,False,True,0)
     root.reorder_child(nav,0)
     summary=box(False)
@@ -546,7 +597,8 @@ def tasks():
             threading.Thread(target=read,daemon=True).start()
     for title,sym in zip(panels,['view-list','utilities-system-monitor','system-run','preferences-system']):
         b=button(title,lambda t=title:switch(t))
-        b.set_image(ui.symbol(sym,px(20)))
+        b.set_image(ui.symbol(sym,px(24)))
+        b.set_size_request(-1,px(48))
         b.set_always_show_image(True)
         b.set_alignment(0,.5)
         links[title]=b
@@ -565,11 +617,12 @@ def power():
     brand.add(label('SadiqueOS','heading'))
     page.add(brand)
     page.add(Gtk.Label(label='Power',name='hero'))
+    root.set_border_width(px(23))
     page.set_valign(Gtk.Align.CENTER)
-    page.set_spacing(px(17))
+    page.set_spacing(px(19))
     win.connect('key-press-event',lambda _,e:win.destroy() if e.keyval==Gdk.KEY_Escape else False)
     row=box(False)
-    row.set_spacing(px(14))
+    row.set_spacing(px(13))
     row.set_homogeneous(True)
     page.add(row)
     for title,action in [('Sleep','suspend'),('Restart','reboot'),('Shut down','poweroff')]:
@@ -577,7 +630,8 @@ def power():
             if confirm(t+' now? Save open documents first.'):
                 launch('systemctl',a)
                 win.destroy()
-        b=button(title,run,'danger' if action=='poweroff' else '')
+        b=button(title,run,'action')
+        if action=='poweroff':b.get_style_context().add_class('destructive-action')
         b.set_image(ui.symbol({'poweroff':'system-shutdown','reboot':'view-refresh','suspend':'weather-clear-night'}[action],px(38)))
         b.set_always_show_image(True)
         b.set_image_position(Gtk.PositionType.TOP)
@@ -585,11 +639,12 @@ def power():
         row.add(b)
     if 'boot=casper' not in Path('/proc/cmdline').read_text():
         lock=button('Lock',lambda:(launch('dm-tool','lock'),win.destroy()))
+        lock.set_name('action')
         lock.set_always_show_image(True)
         lock.set_image_position(Gtk.PositionType.TOP)
         lock.set_image(ui.symbol('system-lock-screen',px(38)))
         row.add(lock)
-    cancel=button('Cancel',win.destroy)
+    cancel=button('Cancel',win.destroy,'cancel')
     cancel.set_halign(Gtk.Align.CENTER)
     cancel.set_size_request(px(164),-1)
     page.add(cancel)
@@ -608,4 +663,6 @@ else:
     else:ui.title(head,'SadiqueOS    │    Task Manager' if mode=='Tasks' else head.get_title())
     {'Tasks':tasks,'Power':power,'Store':store}[mode]()
 win.show_all()
+if mode=='Store':store_controls[3]['Discover'].grab_focus()
+elif mode in pages:links[mode].grab_focus()
 Gtk.main()

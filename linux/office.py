@@ -52,7 +52,7 @@ win.set_default_size(min(1540,bounds.width-80),min(812,bounds.height-175))
 ui.round_edges(win)
 win.set_name('suite')
 def px(n):return round(n*min(1.5,bounds.width/1280,bounds.height/720))
-ui.place(win,.906,.79 if sheet else .832,.393 if sheet else .417)
+ui.place(win,.906,.803 if sheet else .84,.397 if sheet else .42)
 header=Gtk.HeaderBar(title='Sadique '+kind,show_close_button=True)
 header.set_decoration_layout(':minimize,maximize,close')
 win.set_titlebar(header)
@@ -74,7 +74,7 @@ def activate_tab(name):
     ribbon.set_visible_child_name(name)
     for k,b in selectors.items():b.set_name('selected' if name==k else 'tab')
 for name in (['File','Home','Insert','Formulas','Data','View'] if sheet else ['File','Home','Insert','Layout','Review','View']):
-    group=Gtk.Box(spacing=px(9 if sheet else 6),valign=Gtk.Align.CENTER)
+    group=Gtk.Box(spacing=px(14 if sheet else 10),valign=Gtk.Align.CENTER)
     groups[name]=group
     ribbon.add_named(group,name)
     selector=Gtk.Button(label=name)
@@ -87,7 +87,7 @@ for name in (['File','Home','Insert','Formulas','Data','View'] if sheet else ['F
     else:tabbar.add(selector)
 header.set_size_request(-1,px(49 if sheet else 39))
 tabbar.set_size_request(-1,px(33 if sheet else 28))
-ribbon.set_size_request(-1,px(49 if sheet else 80))
+ribbon.set_size_request(-1,px(51 if sheet else 80))
 tools=groups['File']
 home=groups['Home']
 scroll=Gtk.ScrolledWindow()
@@ -230,13 +230,14 @@ if not sheet:
     clipboard=pair()
     for op in ['Cut','Copy']:
         button(op,lambda _,k=op:text.emit(k.lower()+'-clipboard'),clipboard,'edit-'+op.lower())
-    painter=button('Format Painter',paint_format,clipboard,'edit-copy')
+    painter=button('Format Painter',paint_format,clipboard,'draw-brush')
     clipboard.set_name('clipboard')
+    for control in clipboard.get_children():control.set_halign(Gtk.Align.START)
     divider(home)
     fontbox=pair()
-    formats=Gtk.Box(spacing=4)
+    formats=Gtk.Box(spacing=px(7))
     fontbox.add(formats)
-    emphasis=Gtk.Box(spacing=3)
+    emphasis=Gtk.Box(spacing=px(8))
     fontbox.add(emphasis)
     for key,tag in tags.items():
         b=button(key[0].upper(),lambda b,t=tag:style(b,t),emphasis)
@@ -288,8 +289,8 @@ if not sheet:
     import math
     images={}
     styles={
-        'Title':buf.create_tag('Title',weight=Pango.Weight.BOLD,scale=3.40,family='Liberation Serif',pixels_below_lines=10,justification=Gtk.Justification.CENTER),
-        'Subtitle':buf.create_tag('Subtitle',style=Pango.Style.ITALIC,family='Liberation Serif',scale=1.29,pixels_below_lines=15,justification=Gtk.Justification.CENTER),
+        'Title':buf.create_tag('Title',weight=Pango.Weight.BOLD,scale=3.65,family='Liberation Serif',pixels_below_lines=px(6),justification=Gtk.Justification.CENTER),
+        'Subtitle':buf.create_tag('Subtitle',style=Pango.Style.ITALIC,family='Liberation Serif',scale=1.36,pixels_below_lines=px(10),justification=Gtk.Justification.CENTER),
         'Heading 2':buf.create_tag('Heading 2',weight=Pango.Weight.BOLD,scale=1.26),
         'Heading 1':buf.create_tag('Heading 1',weight=Pango.Weight.BOLD,scale=1.45)}
     def format_paragraph(name):
@@ -330,11 +331,10 @@ if not sheet:
     button('Picture',choose_image,groups['Insert'],'insert-image')
     divider(home)
     paragraph=pair()
-    alignbar=Gtk.Box(spacing=3)
+    alignbar=Gtk.Box(spacing=px(12))
     paragraph.add(alignbar)
-    listbar=Gtk.Box(spacing=px(5))
+    listbar=Gtk.Box(spacing=px(10))
     paragraph.add(listbar)
-    divider(home)
     def prefix_lines(marker):
         selection=buf.get_selection_bounds()
         a,b=selection or (buf.get_iter_at_mark(buf.get_insert()),)*2
@@ -354,7 +354,7 @@ if not sheet:
     for name in ['Normal','Heading 1','Heading 2','Title']:
         b=button('AaBbCc\n'+name,lambda _,k=name:format_paragraph(k),home)
         b.set_name('style')
-        b.set_size_request(px(79),px(57))
+        b.set_size_request(px(81),px(56))
         style_buttons[name]=b
     button('Subtitle',lambda _:format_paragraph('Subtitle'),groups['Layout'])
     def show_style(*_):
@@ -558,6 +558,7 @@ else:
     for text,attr in [('B','bold'),('I','italic'),('U','underline'),('S','strike')]:
         tool=Gtk.Button(label=text)
         tool.set_name(attr)
+        if attr=='underline':tool.get_child().set_markup('<u>U</u>')
         if attr=='strike':tool.get_child().set_markup('<s>S</s>')
         tool.connect('clicked',change_format,attr)
         formatbar.add(tool)
@@ -587,6 +588,14 @@ else:
     for side in ['left','center','right']:
         button('',lambda _,k=side:align_cell(_,k),home,'format-justify-'+side).set_tooltip_text(side)
     divider(home)
+    def border_cell(_):
+        from openpyxl.styles import Side,Border
+        cell=cells.cell(*selected)
+        line=Side(style='thin',color='FF415785')
+        cell.border=Border() if cell.border.left and cell.border.left.style else Border(left=line,right=line,top=line,bottom=line)
+        grid.queue_draw()
+        changed()
+    button('',border_cell,home,'view-grid').set_tooltip_text('Toggle outside borders')
     def number(_,style):
         cells.cell(*selected).number_format=style
         refresh()
@@ -617,9 +626,9 @@ else:
     def fit_chart(_,a):
         # Proportions of the chart within the sheet, independent of display DPI.
         w=max(1,round(a.width*.53))
-        h=max(1,round(a.height*.765))
-        graph_area.set_margin_end(round(a.width*.060))
-        graph_area.set_margin_top(round(a.height*.115))
+        h=max(1,round(a.height*.758))
+        graph_area.set_margin_end(round(a.width*.041))
+        graph_area.set_margin_top(round(a.height*.119))
         if graph_area.get_size_request()!=(w,h):graph_area.set_size_request(w,h)
     split.connect('size-allocate',fit_chart)
     area.pack_start(split,True,True,0)
@@ -692,9 +701,9 @@ else:
             c=palette[j%len(palette)]
             return tuple(int(c[i:i+2],16)/255 for i in (0,2,4))
         for i,row in enumerate(values):
-            bar=step*.76/len(row)
+            bar=step*.80/len(row)
             for j,value in enumerate(row):
-                x=start+step*(i+.12)+j*bar
+                x=start+step*(i+.10)+j*bar
                 top=min(y(value),y(0))
                 h=abs(y(0)-y(value))
                 if not h:continue
@@ -742,7 +751,7 @@ else:
         status.set_text('Chart added to '+cells.title+'.')
     button('Add chart',chart,groups['Insert'],'view-grid')
     divider(home)
-    button('▂▅▇',chart,home).set_tooltip_text('Insert column chart')
+    button('▂ ▆ ▄',chart,home).set_tooltip_text('Insert column chart')
     def toggle_plot(_):
         graph_area.set_visible(not graph_area.get_visible())
     button('Show or hide chart',toggle_plot,groups['View'])
@@ -860,7 +869,7 @@ else:
         renderer.connect('edited',lambda _,p,v,j=c:edit(int(p)+1,j,v))
         col=Gtk.TreeViewColumn(get_column_letter(c) if c else '',renderer,text=c)
         col.set_sizing(Gtk.TreeViewColumnSizing.FIXED)
-        col.set_fixed_width(round(bounds.width*(.076 if c<=4 else .058)) if c else px(41))
+        col.set_fixed_width(round(bounds.width*(.098 if c==1 else .069 if c<=4 else .058)) if c else px(41))
         col.set_min_width(px(32))
         col.set_resizable(True)
         col.set_alignment(.5)
@@ -881,7 +890,8 @@ else:
             if not alignment:
                 if header and idx>1:alignment='center'
                 elif idx and cells.cell(n+1,idx).data_type in ('n','f'):alignment='right'
-            cell.set_property('ypad',px(6 if table_header==2 and n==0 else 4 if rows[it][idx] else 2))
+            cell.set_property('ypad',px(8 if table_header==2 and n==0 else 5 if rows[it][idx] else 2))
+            cell.set_property('xpad',px(4 if table_header==2 and n==0 else 7))
             cell.set_property('xalign',{'center':.5,'right':1.0}.get(alignment,0.0))
             cell.set_property('family',font.name if font and font.name and font.name!='Calibri' else 'Lato')
             cell.set_property('size-points',float(font.sz if font and font.sz else 11)*px(100)/100*sheet_zoom.get_value()/100)
@@ -893,6 +903,23 @@ else:
         grid.append_column(col)
     def mark_selection(view,cr):
         if not view.get_realized():return False
+        visible=view.get_visible_range()
+        if visible:
+            for rid in range(visible[0].get_indices()[0],visible[1].get_indices()[0]+1):
+                path=Gtk.TreePath.new_from_indices([rid])
+                for j,column in enumerate(view.get_columns()[1:],1):
+                    border=cells.cell(rid+1,j).border
+                    if not any(side and side.style for side in (border.left,border.right,border.top,border.bottom)):continue
+                    box=view.get_background_area(path,column)
+                    x,y=view.convert_bin_window_to_widget_coords(box.x,box.y)
+                    if y<0:continue
+                    cr.set_source_rgb(.25,.34,.52)
+                    cr.set_line_width(1.5)
+                    for side,a,b,c,d in [(border.left,0,0,0,1),(border.top,0,0,1,0),(border.right,1,0,1,1),(border.bottom,0,1,1,1)]:
+                        if side and side.style:
+                            cr.move_to(x+a*box.width,y+b*box.height)
+                            cr.line_to(x+c*box.width,y+d*box.height)
+                    cr.stroke()
         row,col=selected
         rect=view.get_background_area(Gtk.TreePath.new_from_indices([row-1]),view.get_columns()[col])
         x,y=view.convert_bin_window_to_widget_coords(rect.x,rect.y)

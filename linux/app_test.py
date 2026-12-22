@@ -163,6 +163,9 @@ if mode=='sheets':
     demo.save('/tmp/test/Expenses.xlsx')
     data['read']('/tmp/test/Expenses.xlsx')
     assert data['heading_row']()==2
+    data['border_cell'](None)
+    assert data['border_cell'].__globals__['cells'].cell(*data['selected']).border.left.style=='thin'
+    data['border_cell'](None)
     data['chart'](None)
     data['export']('/tmp/test/Expenses.xlsx')
     exported=load_workbook('/tmp/test/Expenses.xlsx')
@@ -305,8 +308,8 @@ if mode=='sheets':
     split=data['split']
     w,h=split.get_allocated_width(),split.get_allocated_height()
     x,y=graph.translate_coordinates(split,0,0)
-    assert abs(graph.get_allocated_width()/w-.53)<.015 and abs(graph.get_allocated_height()/h-.765)<.015
-    assert abs(x/w-.41)<.015 and abs(y/h-.115)<.015,(x,y,w,h)
+    assert abs(graph.get_allocated_width()/w-.53)<.015 and abs(graph.get_allocated_height()/h-.758)<.015
+    assert abs(x/w-.429)<.015 and abs(y/h-.119)<.015,(x,y,w,h)
     data['toggle_plot'](None)
     assert not graph.get_visible()
     data['toggle_plot'](None)

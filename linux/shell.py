@@ -45,13 +45,28 @@ style=Gtk.CssProvider()
 style.load_from_data(f"""
 #desktop {{background:#020528;border:0;}}
 #brand {{font-size:{px(30)}px;}}
-#time {{font-family:Lato;font-weight:300;font-size:{px(65)}px;}}
+#time {{font-family:Lato;font-weight:300;font-size:{px(67)}px;}}
 #date {{font-size:{px(23)}px;}}
 #dock {{border-color:#26a2db;border-radius:{px(22)}px;}}
 #dock separator {{background:#527399;min-width:1px;}}
 #dock button {{padding:{px(4)}px;border-radius:{px(12)}px;}}
 #launcher, #panel {{background:linear-gradient(135deg,#112755,#071131,#141747);}}
 #app {{padding:7px;}}
+#launcher #app:hover {{background:rgba(37,92,154,.32);border-color:#298fd4;}}
+#launcher #subtle {{padding:2px 5px;}}
+#launcher #subtle image {{margin-right:{px(10)}px;}}
+#launcher #subtle:hover {{background:rgba(39,103,188,.4);}}
+#launcher #filter image, #launcher #selected image {{margin-right:9px;}}
+#launcher #app label {{font-size:{px(15)}px;}}
+#launcher separator {{background:#354b76;}}
+#launcher #selected {{background:linear-gradient(130deg,#005baf,#00acc7,#077bbb);}}
+#panel #weather {{background:linear-gradient(130deg,#071848,#154479,#0a2357);color:white;border-radius:19px;padding:8px;}}
+#panel #weather label {{color:white;}}
+#panel.light {{background:linear-gradient(135deg,#cae5ff,#ddecff,#becff7);color:#081935;border-color:white;}}
+#panel.light #heading {{color:#091737;}}
+#panel.light button, #panel.light #bar {{background:linear-gradient(135deg,#e4f4ff,#b6d4ff);color:#12244d;border-color:#effbff;}}
+#panel.light button:checked, #panel.light button#selected {{background:linear-gradient(135deg,#0098ff,#224aff);color:white;}}
+#panel.light #bar label {{color:#112451;}}
 #dock #tile {{background:linear-gradient(145deg,#25396c,#060c2c,#1a2553);border:1px solid #32467c;}}
 #launcher, #panel {{background:linear-gradient(125deg,rgba(5,47,98,.54),rgba(8,13,46,.74),rgba(42,23,104,.55)),url("{(base/'panel.jpg').as_uri()}");background-size:cover;}}
 #panel button {{border-radius:{px(12)}px;padding:5px;}}
@@ -76,7 +91,7 @@ dock=Gtk.Window(name="dock",decorated=False,resizable=False)
 dock.set_type_hint(Gdk.WindowTypeHint.DOCK)
 dock.set_keep_above(True)
 dock.stick()
-row=Gtk.Box(spacing=px(13),border_width=px(6))
+row=Gtk.Box(spacing=px(15),border_width=px(6))
 dock.add(row)
 def launch(*args):
     subprocess.Popen(args)
@@ -148,7 +163,7 @@ def menu():
     body.add(head)
     search=Gtk.SearchEntry(placeholder_text='Search apps and files')
     head.pack_start(search,True,True,0)
-    body.set_size_request(px(526),min(px(530),rect.height-px(175)))
+    body.set_size_request(px(524),min(px(524),rect.height-px(180)))
     search.connect('stop-search',lambda *_:w.destroy())
     shortcuts=[apps[i] for i in (1,2,3,4,7,5)]+[
         ('dock_sheets','Sheets',lambda:launch('sadique-office','sheets')),
@@ -202,7 +217,7 @@ def menu():
         fill()
     for b in (pinned,all_apps):b.connect('clicked',switch)
     body.add(Gtk.Separator())
-    recent=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=4)
+    recent=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=px(7))
     body.pack_start(recent,True,True,0)
     entries=[item for item in Gtk.RecentManager.get_default().get_items() if item.is_local() and item.exists()][:2]
     fill()
@@ -210,7 +225,7 @@ def menu():
     for item in entries:
         btn=Gtk.Button(label=item.get_display_name()[:40],name='subtle')
         asset={'.docx':'dock_writer','.xlsx':'dock_sheets','.pdf':'dock_pdf'}.get(Path(item.get_display_name()).suffix.lower(),'page')
-        btn.set_image(ui.icon(asset,px(24)))
+        btn.set_image(ui.icon(asset,px(28)))
         btn.set_always_show_image(True)
         btn.set_alignment(0,.5)
         btn.connect('clicked',lambda _,v=item:run(lambda:launch('sadique-files',v.get_uri_display())))
@@ -282,6 +297,7 @@ def file_preview(button):
     header.add(ui.icon('folder',px(24)))
     header.add(Gtk.Label(label='Files'))
     box.add(header)
+    box.add(Gtk.Separator())
     # Use the focused file manager only. Never save a picture of an open window.
     capture=None
     try:
@@ -304,6 +320,7 @@ def file_preview(button):
             grid.attach(tile,i%3,i//3,1,1)
             i+=1
         box.add(grid)
+    box.add(Gtk.Label(label='Files',name='badge',halign=Gtk.Align.CENTER))
     def locate(w,a):
         x,y=dock.get_position()
         btn=button.get_allocation()
@@ -365,9 +382,10 @@ def control(_):
     controls=w
     w.connect('destroy',lambda *_:globals().update(controls=None))
     w.set_name('panel')
+    if ui.daylight():w.get_style_context().add_class('light')
     w.set_position(Gtk.WindowPosition.NONE)
-    w.set_default_size(px(379),px(519))
-    w.connect('size-allocate',lambda obj,a:obj.move(rect.width-a.width-px(14),px(61)))
+    w.set_default_size(px(380),px(496))
+    w.connect('size-allocate',lambda obj,a:obj.move(rect.width-a.width-px(14),max(px(16),(rect.height-a.height)//2)))
     b.set_border_width(px(14))
     b.set_spacing(px(14))
     def pair():
@@ -378,7 +396,7 @@ def control(_):
     code=current['weather_code'] if current else -1
     summary='Offline' if not current else ('Clear' if code==0 else 'Cloudy' if code<=3 else 'Fog' if code<=48 else 'Rain' if code<=67 else 'Snow' if code<=77 else 'Showers' if code<95 else 'Storm')
     temp=str(round(current['temperature_2m']))+'°C' if current else '—°C'
-    weatherbar=Gtk.Box(name='card',spacing=px(16))
+    weatherbar=Gtk.Box(name='weather',spacing=px(16))
     art='sun' if 6<=datetime.datetime.now(zone).hour<18 else 'moon0'
     source=GdkPixbuf.Pixbuf.new_from_file_at_scale(str(base/'nasa'/(art+'.jpg')),px(103),px(103),True)
     weathericon=Gtk.DrawingArea()
@@ -392,16 +410,26 @@ def control(_):
         shadow.add_color_stop_rgba(1,.2,.25,.7,0)
         cr.set_source(shadow)
         cr.paint()
+        cr.save()
         cr.arc(x,y,radius,0,2*math.pi)
         cr.clip()
         Gdk.cairo_set_source_pixbuf(cr,source,x-source.get_width()/2,y-source.get_height()/2)
         cr.paint()
+        cr.restore()
+        if code>0:
+            for dx,dy,r in [(-.58,.6,.27),(-.1,.56,.45),(.33,.67,.3),(.76,.75,.2)]:
+                mist=cairo.RadialGradient(x+radius*dx,y+radius*dy,0,x+radius*dx,y+radius*dy,radius*r*1.8)
+                mist.add_color_stop_rgba(0,.92,.97,1,.92)
+                mist.add_color_stop_rgba(1,.59,.79,1,0)
+                cr.set_source(mist)
+                cr.paint()
     weathericon.connect('draw',paint_sky)
     weatherbar.add(weathericon)
-    weatherbar.add(Gtk.Separator(orientation=Gtk.Orientation.VERTICAL))
+    weatherbar.pack_start(Gtk.Box(),True,True,0)
     report=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=2,valign=Gtk.Align.CENTER)
     for line,style in [('Okara','normal'),(temp,'hero'),(summary,'muted')]:
         report.add(Gtk.Label(label=line,name=style,xalign=0))
+    report.set_margin_end(px(15))
     weatherbar.add(report)
     b.add(weatherbar)
     radios=pair()
@@ -528,7 +556,7 @@ glass=Gtk.CssProvider()
 dock.get_style_context().add_provider(glass,700)
 def position(*_):
     width,height=dock.get_size()
-    dock.move(rect.x+(rect.width-width)//2,rect.y+rect.height-height-px(24))
+    dock.move(rect.x+(rect.width-width)//2,rect.y+rect.height-height-px(15))
 ui.round_edges(dock,px(22))
 dock.connect('size-allocate',position)
 def refresh_theme(force=False):
@@ -539,6 +567,9 @@ def refresh_theme(force=False):
         for name,img in dock_icons:
             img.set_from_pixbuf(ui.pix(name,px(max(32,min(52,ui.options['dock'])))))
         alpha=ui.options['glass']/100
+        if ui.daylight():
+            glass.load_from_data(b'#dock {background:linear-gradient(125deg,#d3eaff,#b3d3fc,#b9c9fb);border-color:white;}')
+            return True
         glass.load_from_data(('#dock {background:linear-gradient(115deg,rgba(0,94,205,.44),rgba(8,15,48,'+str(alpha)+'),#101639),url("'+(base/'panel.jpg').as_uri()+'");background-size:cover;}').encode())
     return True
 refresh_theme(True)

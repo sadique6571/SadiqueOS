@@ -36,8 +36,8 @@ def tick():
     return False
 tick()
 card=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,name='loginbox',spacing=px(10))
-card.set_size_request(px(428),px(360))
-canvas.put(card,(w-px(428))//2,(h-px(360))//2)
+card.set_size_request(px(436),px(366))
+canvas.put(card,(w-px(436))//2,(h-px(366))//2)
 avatar=Gtk.Box(name='avatar',halign=Gtk.Align.CENTER)
 avatar.add(ui.icon('logo',px(96)))
 card.add(avatar)
@@ -57,7 +57,7 @@ hint.connect('clicked',lambda b:b.set_label('Ask your administrator to reset it.
 card.pack_end(hint,False,False,0)
 controls=Gtk.Box(spacing=px(14))
 canvas.put(controls,0,0)
-controls.connect('size-allocate',lambda obj,alloc:canvas.move(obj,w-alloc.width-px(34),h-alloc.height-px(34)) if alloc.x!=w-alloc.width-px(34) or alloc.y!=h-alloc.height-px(34) else None)
+controls.connect('size-allocate',lambda obj,alloc:canvas.move(obj,w-alloc.width-px(26),h-alloc.height-px(26)) if alloc.x!=w-alloc.width-px(26) or alloc.y!=h-alloc.height-px(26) else None)
 def confirm(action):
     dialog=Gtk.MessageDialog(transient_for=win,modal=True,text=action+' the computer?',buttons=Gtk.ButtonsType.CANCEL)
     dialog.add_button(action,Gtk.ResponseType.YES)
@@ -69,7 +69,12 @@ def confirm(action):
         except GLib.Error:hint.set_label('Power controls unavailable.')
     password.grab_focus()
 def tool(label,tooltip,callback):
-    b=Gtk.Button(label=label,tooltip_text=tooltip)
+    b=Gtk.Button(tooltip_text=tooltip)
+    if label=='EN':b.set_label(label)
+    else:
+        b.add(ui.symbol({'Aa':'preferences-desktop-accessibility','↻':'view-refresh','⏻':'system-shutdown'}[label],px(20)))
+    b.get_accessible().set_name(tooltip)
+    b.set_size_request(px(43),px(40))
     b.connect('clicked',callback)
     controls.add(b)
     return b
@@ -88,14 +93,14 @@ css=Gtk.CssProvider()
 css.load_from_data(f"""
 #login {{background-image:url("{(ui.assets/'lock.jpg').as_uri()}");background-size:cover; border:0;}}
 #brand {{font-size:{px(24)}px;}}
-#time {{font-size:{px(59)}px;font-weight:300;}}
-#date {{font-size:{px(18)}px;}}
+#time {{font-size:{px(62)}px;font-weight:300;}}
+#date {{font-size:{px(20)}px;}}
 #loginbox {{background:linear-gradient(132deg,rgba(16,75,149,.6),rgba(4,10,38,.76),rgba(29,26,107,.64));border:1px solid #5396d4;border-radius:{px(32)}px;box-shadow:inset 0 2px 14px rgba(48,194,255,.35);padding:{px(28)}px {px(40)}px {px(12)}px;}}
 #avatar {{background:linear-gradient(145deg,#18437b,#080d2d,#1f215d);border-radius:{px(72)}px; border:1px solid #477db1;padding:{px(16)}px;}}
-#account {{font-size:{px(30)}px;}}
+#account {{font-size:{px(33)}px;}}
 #login entry {{font-size:{px(19)}px;min-height:{px(36)}px;}}
 #login entry.large {{font-size:{px(26)}px;}}
-#login #save {{font-size:{px(24)}px;min-width:{px(28)}px;}}
+#login #save {{font-size:{px(24)}px;min-width:{px(38)}px;}}
 #help {{background:transparent;border:0;font-size:{max(13,px(15))}px;}}
 """.encode())
 Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(),css,720)

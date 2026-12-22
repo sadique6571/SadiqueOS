@@ -33,7 +33,7 @@ cp linux/hunza.jpg "$root/tmp/hunza.jpg"
 ffmpeg -loglevel error -y -loop 1 -framerate 12 -i linux/hunza.jpg -vf 'scale=960:540:force_original_aspect_ratio=increase,crop=960:540' -t 20 -c:v libx264 -pix_fmt yuv420p -threads 2 "$root/tmp/sample.mp4" 
 bash linux/surfaces.sh "$share"
 convert "$share/wall.jpg" -fill "#570a97" -colorize 35% "$share/violet.jpg"
-rsvg-convert -w 160 -h 160 "$share/logo.svg" -o "$share/mark.png"
+rsvg-convert -w 480 -h 480 "$share/logo.svg" -o "$share/mark.png"
 bash linux/boot-art.sh "$share"
 mount --bind /dev "$root/dev"
 trap 'umount "$root/proc" || true; umount "$root/dev"' EXIT

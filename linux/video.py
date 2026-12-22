@@ -4,7 +4,7 @@ import gi, sys, subprocess, tempfile, socket, json, threading, queue as fifo
 from pathlib import Path
 gi.require_version('Gtk','3.0')
 gi.require_version('GdkX11','3.0')
-from gi.repository import Gtk,Gdk,GdkX11,GLib
+from gi.repository import Gtk,Gdk,GdkX11,GLib,GdkPixbuf
 import midnight as ui
 ui.install()
 win=Gtk.Window(title='Sadique Player')
@@ -42,7 +42,7 @@ back.add(ui.symbol('go-previous',25))
 back.connect('clicked',lambda _:fullscreen())
 caption.add(back)
 caption.add(ui.icon('logo',32))
-movie=Gtk.Label(xalign=0,ellipsize=3,max_width_chars=42)
+movie=Gtk.Label(name="movieTitle",xalign=0,ellipsize=3,max_width_chars=42)
 caption.add(movie)
 caption.show_all()
 caption.set_no_show_all(True)
@@ -50,9 +50,9 @@ caption.hide()
 overlay.add_overlay(caption)
 stack=Gtk.Stack()
 body.pack_start(stack,True,True,0)
-brand=Gtk.Box(spacing=30,valign=Gtk.Align.CENTER,border_width=20)
+brand=Gtk.Box(spacing=round(bounds.width*.019),valign=Gtk.Align.CENTER,border_width=10)
 art=ui.icon('logo',round(bounds.width*.165))
-art.set_name('card')
+art.set_name('cover')
 brand.add(art)
 info=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=16,valign=Gtk.Align.CENTER)
 info.add(Gtk.Label(label='Now Playing',name='muted',xalign=0))
@@ -77,12 +77,13 @@ def plot_wave(widget,cr):
         gradient.add_color_stop_rgb(i/2,*color)
     cr.set_source(gradient)
     step=w/len(peaks)
-    cr.set_line_width(step*.50)
+    cr.set_line_width(step*.53)
     cr.set_line_cap(cairo.LINE_CAP_ROUND)
     for i,value in enumerate(peaks):
         x=step*(i+.5)
-        cr.move_to(x,h*.91)
-        cr.line_to(x,h*(.87-.78*value))
+        half=h*(.025+.44*value)
+        cr.move_to(x,h*.5-half)
+        cr.line_to(x,h*.5+half)
     cr.stroke()
 waveform.connect('draw',plot_wave)
 analysis=None
@@ -123,7 +124,21 @@ queue=Gtk.ListBox()
 side=Gtk.ScrolledWindow()
 side.set_size_request(round(bounds.width*.188),-1)
 side.add(queue)
-playlist=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,name='card',spacing=12)
+playlist=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,name='queue',spacing=14,margin=8)
+playlist_style=Gtk.CssProvider()
+playlist_style.load_from_data(b'''
+#queue {padding:10px;border-left:1px solid #405387;}
+#queue list {background:transparent;}
+#queue list row {margin-bottom:10px;border-radius:15px;}
+#queue list row:selected {background:#0e5390;}
+#queue #card {padding:7px;}
+#cover {padding:5px;border-radius:17px;border:1px solid #4574a9;}
+#movieTitle {font-size:1.41em;}
+#fullscreenBar {padding:12px 20px;border-radius:28px;border:1px solid #6096bc;background:linear-gradient(140deg,rgba(12,29,57,.91),rgba(9,15,35,.78));}
+#fullscreenBar button {background:transparent;border:0;padding:8px;}
+#fullscreenBar #play {background:#00a6e4;border-radius:50%;}
+''')
+Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(),playlist_style,674)
 playlist.add(Gtk.Label(label='Up Next',name='heading',xalign=0))
 playlist.pack_start(side,True,True,0)
 body.add(playlist)
@@ -295,7 +310,15 @@ def enqueue(paths):
     for path in paths:
         tracks.append(path)
         line=Gtk.Box(spacing=10,margin=6,name='card')
-        line.add(ui.icon('audio' if Path(path).suffix.lower() in ('.wav','.mp3','.flac','.opus','.m4a') else 'video',40))
+        image=None
+        file=Path(path)
+        for candidate in (file.with_suffix('.jpg'),file.parent/'cover.jpg',file.parent/'folder.jpg'):
+            if candidate.is_file():
+                try:
+                    image=GdkPixbuf.Pixbuf.new_from_file_at_scale(str(candidate),82,58,False)
+                    break
+                except GLib.Error:pass
+        line.add(Gtk.Image.new_from_pixbuf(image) if image else ui.icon('audio' if file.suffix.lower() in ('.wav','.mp3','.flac','.opus','.m4a') else 'video',48))
         line.add(Gtk.Label(label=Path(path).stem,xalign=0,ellipsize=3,max_width_chars=19))
         queue.add(line)
     queue.show_all()
@@ -324,13 +347,16 @@ def fullscreen():
         footer.set_margin_end(28)
         footer.set_margin_bottom(28)
         footer.set_valign(Gtk.Align.END)
-        footer.set_name('transport')
+        footer.set_name('fullscreenBar')
+        footer.set_size_request(-1,round(bounds.height*.112))
+        controls.set_spacing(round(bounds.width*.013))
         footer.set_orientation(Gtk.Orientation.HORIZONTAL)
         footer.set_child_packing(timeline,True,True,0,Gtk.PackType.START)
+        controls.set_halign(Gtk.Align.CENTER)
         compact=bounds.width<1400
         for btn in extra:btn.hide()
         controls.set_name('compact')
-        volume.set_size_request(94 if compact else 200,-1)
+        volume.set_size_request(118 if compact else 237,-1)
         # Remove client-side titlebar space before allocating the full-size canvas.
         head.hide()
         win.set_decorated(False)
@@ -344,12 +370,15 @@ def fullscreen():
         head.show()
         overlay.remove(footer)
         footer.set_name('bottom')
+        footer.set_size_request(-1,-1)
+        controls.set_spacing(7)
         footer.set_margin_start(0)
         footer.set_margin_end(0)
         footer.set_margin_bottom(0)
         footer.set_valign(Gtk.Align.FILL)
         footer.set_orientation(Gtk.Orientation.VERTICAL)
         footer.set_child_packing(timeline,False,True,0,Gtk.PackType.START)
+        controls.set_halign(Gtk.Align.FILL)
         area.add(footer)
         for btn in extra:btn.show()
         controls.set_name('transport')
@@ -442,10 +471,10 @@ def music_layout(enabled):
     if enabled:head.set_subtitle(None)
     if not win.is_maximized():
         width,height=win.get_size()
-        if abs(width-round(bounds.width*.784))<24 and abs(height-round(bounds.height*(.66 if enabled else .58))+56)<32:
-            new_height=max(340,round(bounds.height*(.58 if enabled else .66))-56)
+        if abs(width-round(bounds.width*.784))<24 and abs(height-round(bounds.height*(.66 if enabled else .566))+56)<32:
+            new_height=max(340,round(bounds.height*(.566 if enabled else .66))-56)
             win.resize(width,new_height)
-            win.move(win.get_position()[0],bounds.y+round(bounds.height*.435-new_height/2))
+            win.move(win.get_position()[0],bounds.y+round(bounds.height*(.377 if enabled else .435)-new_height/2))
     for child in (timeline,controls):
         child.get_parent().remove(child)
         (info if enabled else footer).add(child)
