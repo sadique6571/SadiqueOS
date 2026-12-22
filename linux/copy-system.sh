@@ -156,6 +156,18 @@ menuentry 'Windows Boot Manager' --hotkey=w {
 }
 EOF
 fi
+# Demo 18 entry, shown only on UEFI; Ubuntu's 30_uefi-firmware would
+# duplicate it (or miss it when installed from BIOS), so replace it.
+if [ -e "$target/etc/grub.d/30_uefi-firmware" ]; then
+    chmod -x "$target/etc/grub.d/30_uefi-firmware"
+fi
+cat >> "$target/etc/grub.d/40_custom" <<'EOF'
+if [ "$grub_platform" = efi ]; then
+menuentry 'UEFI Firmware Settings' {
+    fwsetup
+}
+fi
+EOF
 mkdir -p "$target/etc/default/grub.d"
 theme="$target/boot/grub/themes/midnight"
 mkdir -p "$theme"
@@ -163,7 +175,7 @@ cp -r "$target/usr/local/share/sadique/grub/." "$theme/"
 cat > "$target/etc/default/grub.d/sadique.cfg" <<'GRUB'
 GRUB_DISTRIBUTOR=SadiqueOS
 GRUB_TIMEOUT_STYLE=menu
-GRUB_TIMEOUT=4
+GRUB_TIMEOUT=5
 GRUB_CMDLINE_LINUX_DEFAULT="quiet splash loglevel=3 systemd.show_status=false systemd.gpt_auto=no"
 GRUB_DISABLE_OS_PROBER=true
 GRUB_GFXMODE=1920x1080,1280x720,1024x768,auto

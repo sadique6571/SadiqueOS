@@ -207,6 +207,9 @@ try:
         type_text('INSTALL /dev/vda3' if dual else 'INSTALL /dev/vda')
         record(2)
         shot('review')
+        key('alt','b')  # mandatory backup checkbox (Alt+B mnemonic)
+        record(1)
+        shot('review-backed-up')
         key('ret')
         record(2)
         confirmation=ocr('confirmation')
@@ -214,7 +217,11 @@ try:
             raise RuntimeError('Installer review missing: '+confirmation[:440])
         start_copy=time.monotonic()
         key('alt','i')
-        wait_text('result',['installation complete','remove the live usb'],850)
+        record(6)
+        probe=ocr('install-started')
+        if 'back up important' in probe and 'installing' not in probe:
+            raise RuntimeError('Install did not start (still on review): '+probe[:440])
+        wait_text('result',['installation complete','remove the live usb','restart now'],850)
         mark('install including completion detection',start_copy)
         record(3)
     else:

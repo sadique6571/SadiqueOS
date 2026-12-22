@@ -8,7 +8,7 @@ from gi.repository import Gtk, Gdk, GdkPixbuf, Gio, GLib
 import midnight as ui
 ui.install()
 home=Path.home()
-win=Gtk.Window(title='Sadique Files')
+win=Gtk.Window(title='Sadique Files',name='filesWindow')
 rect=Gdk.Display.get_default().get_monitor(0).get_geometry()
 def px(n):return ui.px(n,rect.width,rect.height)
 def ref_px(n):return ui.ref_px(n,rect.width,rect.height)
@@ -18,19 +18,36 @@ def human(n):
         tb=gb/1000
         return f'{tb:.0f} TB' if tb>=10 else f'{tb:.1f} TB'
     return f'{gb:.0f} GB' if gb>=10 else f'{gb:.1f} GB'
-ui.place(win,.776,.743,.404,header=68)
+ui.place(win,.776,.743,.432,header=68)
 style=Gtk.CssProvider()
 style.load_from_data(f"""
-#shortcutTile {{padding:3px;border-color:transparent;background:transparent;font-size:{px(15)}px;}}\n#shortcutTile:hover {{background:#19437a;}}\n#filesview {{background:transparent;color:white;font-size:{px(14)}px;}}
+#filesWindow {{border:2px solid rgba(170,248,255,.30);border-radius:{ref_px(24)}px;box-shadow:inset 0 2px 0 rgba(240,255,255,.28),inset 0 -2px 0 rgba(200,250,255,.22),inset 2px 0 0 rgba(220,255,255,.22),inset -2px 0 0 rgba(220,255,255,.22),inset 6px 6px 6px rgba(0,235,255,.12),inset -6px 6px 6px rgba(0,235,255,.12),inset 6px -6px 6px rgba(0,235,255,.11),inset -6px -6px 6px rgba(0,235,255,.11),0 0 12px rgba(0,225,255,.15),0 0 4px rgba(190,250,255,.19);}}
+#filesWindow headerbar {{box-shadow:inset 0 2px 0 rgba(240,255,255,.30),inset 0 10px 18px rgba(120,210,255,.14),inset 0 -10px 18px rgba(0,5,35,.42);}}
+#filesWindow headerbar button.titlebutton {{padding:0;background:linear-gradient(160deg,rgba(86,138,215,.72),rgba(30,56,125,.80) 48%,rgba(13,26,72,.90));border:1px solid rgba(155,222,255,.62);box-shadow:inset 0 2px 0 rgba(230,250,255,.62),inset 0 10px 16px rgba(140,210,255,.20),inset 0 -10px 16px rgba(0,5,35,.58),0 6px 16px rgba(0,0,0,.48),0 0 12px rgba(0,190,255,.18);}}
+#filesWindow headerbar button.titlebutton image {{margin:0;padding:0;}}
+#shortcutTile {{padding:{px(4)}px;border:1px solid transparent;border-radius:{px(14)}px;box-shadow:none;background:transparent;font-size:{px(15)}px;}}
+#shortcutTile:hover {{background:linear-gradient(160deg,rgba(86,138,215,.42),rgba(20,45,110,.48));border-color:rgba(155,222,255,.55);box-shadow:inset 0 2px 0 rgba(230,250,255,.48),inset 0 -10px 16px rgba(0,5,35,.48),0 7px 18px rgba(0,0,0,.42),0 0 14px rgba(0,190,255,.18);}}
+#shortcutTile label, #shortcutTile image {{margin:0;padding:0;}}
+#navbtn {{padding:0;border-radius:{ref_px(14)}px;background:linear-gradient(160deg,rgba(86,138,215,.68),rgba(30,56,125,.78) 48%,rgba(13,26,72,.88));border:1px solid rgba(155,222,255,.58);box-shadow:inset 0 2px 0 rgba(230,250,255,.58),inset 0 10px 16px rgba(140,210,255,.18),inset 0 -10px 16px rgba(0,5,35,.56),0 6px 16px rgba(0,0,0,.46),0 0 12px rgba(0,190,255,.16);}}
+#navbtn:hover {{background:linear-gradient(160deg,rgba(110,165,240,.78),rgba(40,75,160,.82) 48%,rgba(17,35,92,.90));border-color:rgba(190,242,255,.82);}}
+#navbtn:disabled {{background:linear-gradient(160deg,rgba(70,96,150,.48),rgba(24,38,84,.62));color:#aebfe2;box-shadow:inset 0 1px 0 rgba(210,240,255,.34),inset 0 -8px 14px rgba(0,5,35,.48);}}
+#navbtn label, #navbtn image {{margin:0;padding:0;}}
+#filesview {{background:transparent;color:white;font-size:{px(14)}px;}}
 #filesview:selected {{background:#066db0;border-radius:8px;}}
-#path {{border-radius:10px;border:1px solid #425889;padding:7px 14px;background:rgba(6,10,36,.5);}}
+#path {{border-radius:{ref_px(14)}px;border:1px solid rgba(155,222,255,.48);padding:0 {px(14)}px;background:linear-gradient(160deg,rgba(52,88,160,.48),rgba(8,18,58,.66) 52%,rgba(10,24,72,.78));box-shadow:inset 0 2px 0 rgba(230,250,255,.42),inset 0 10px 18px rgba(120,200,255,.12),inset 0 -10px 18px rgba(0,5,35,.52),0 6px 16px rgba(0,0,0,.40);font-size:{px(16)}px;}}
+#filesWindow entry placeholder {{color:#d7e6ff;opacity:1;}}
+#filesWindow entry {{border-radius:{ref_px(14)}px;background:linear-gradient(160deg,rgba(52,88,160,.52),rgba(8,18,58,.68) 52%,rgba(10,24,72,.80));border:1px solid rgba(155,222,255,.50);box-shadow:inset 0 2px 0 rgba(230,250,255,.44),inset 0 10px 18px rgba(120,200,255,.13),inset 0 -10px 18px rgba(0,5,35,.54),0 6px 16px rgba(0,0,0,.42);padding:0 {px(12)}px;}}
 #diskbar {{min-width:{px(324)}px;}}
-#side button {{min-height:{px(34)}px;font-size:1.16em;}}
-#side button#selected {{min-height:{px(30)}px;}}
-#drive {{border-radius:{px(12)}px;padding:5px {px(26)}px;}}
-#path {{padding-left:{px(17)}px;}}
+#diskbar trough {{background:linear-gradient(180deg,rgba(4,12,45,.85),rgba(45,80,150,.72));border:1px solid rgba(140,215,255,.38);box-shadow:inset 0 3px 7px rgba(0,0,0,.62),inset 0 -1px 0 rgba(200,242,255,.40);}}
+#diskbar progress {{background:linear-gradient(180deg,#7ff2ff,#00b7f2 52%,#0066e8);box-shadow:inset 0 2px 0 rgba(255,255,255,.72),inset 0 -3px 6px rgba(0,40,140,.52),0 0 10px rgba(0,205,255,.38);}}
+#side {{padding:{px(10)}px;border:1px solid rgba(120,205,255,.34);border-radius:{ref_px(20)}px;background:linear-gradient(160deg,rgba(30,62,132,.46),rgba(6,14,48,.58) 55%,rgba(16,30,86,.52));box-shadow:inset 0 2px 0 rgba(230,250,255,.38),inset 0 14px 24px rgba(120,200,255,.10),inset 0 -14px 24px rgba(0,5,35,.52),inset 2px 0 0 rgba(200,240,255,.16),inset -2px 0 0 rgba(0,5,35,.32),0 8px 20px rgba(0,0,0,.42),0 0 12px rgba(0,190,255,.12);}}
+#side button {{min-height:{ref_px(54)}px;padding:0 {px(12)}px;border-radius:{ref_px(14)}px;font-size:{px(17)}px;}}
+#side button:hover {{background:linear-gradient(160deg,rgba(86,138,215,.58),rgba(30,56,125,.68));border:1px solid rgba(155,222,255,.48);box-shadow:inset 0 2px 0 rgba(230,250,255,.50),inset 0 -10px 16px rgba(0,5,35,.50),0 6px 16px rgba(0,0,0,.42);}}
+#side button#selected {{min-height:{ref_px(54)}px;background:linear-gradient(160deg,#35c4ff,#0098ff 44%,#0a72e8);border:1px solid rgba(200,250,255,.82);box-shadow:inset 0 2px 0 rgba(240,254,255,.82),inset 0 12px 20px rgba(170,240,255,.34),inset 0 -12px 20px rgba(0,20,120,.50),0 8px 20px rgba(0,0,0,.44),0 0 18px rgba(0,190,255,.42);}}
+#side button image {{margin:0 {px(12)}px 0 0;padding:0;}}
+#drive {{border-radius:{ref_px(16)}px;padding:{px(6)}px {px(22)}px;background:linear-gradient(160deg,rgba(62,102,178,.50),rgba(16,34,92,.66) 50%,rgba(10,24,72,.78));border:1px solid rgba(155,222,255,.48);box-shadow:inset 0 2px 0 rgba(230,250,255,.48),inset 0 12px 20px rgba(140,210,255,.15),inset 0 -12px 20px rgba(0,5,35,.55),0 7px 18px rgba(0,0,0,.44),0 0 12px rgba(0,190,255,.14);}}
 #diskbar trough, #diskbar progress {{min-height:{px(13)}px;}}
-#diskbar.violet progress {{background:linear-gradient(110deg,#634aff,#d02fff);}}
+#diskbar.violet progress {{background:linear-gradient(180deg,#d98cff,#8b3dff 52%,#5b21d6);}}
 """.encode())
 Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(),style,675)
 header=Gtk.HeaderBar(show_close_button=True)
@@ -38,14 +55,17 @@ header.set_size_request(-1,px(52))
 header.pack_start(ui.icon('logo',px(33)))
 ui.title(header,'SadiqueOS    │    Files')
 ui.window_controls(header,win)
-outer=Gtk.Box(border_width=px(10),spacing=px(14))
+outer=Gtk.Box(border_width=px(12),spacing=px(16))
 win.add(outer)
 ui.integrate_header(win,header)
-side=Gtk.Box(name="side",orientation=Gtk.Orientation.VERTICAL,spacing=px(7),width_request=px(184))
+side=Gtk.Box(name="side",orientation=Gtk.Orientation.VERTICAL,spacing=px(8),width_request=ref_px(252))
 main=Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
 outer.add(side)
 outer.pack_start(main,True,True,0)
-pathbar=Gtk.Label(xalign=0,name='path',ellipsize=1)
+pathbar=Gtk.Box(name='path',spacing=px(12),valign=Gtk.Align.CENTER)
+path_icon=ui.symbol('computer',ref_px(28));path_icon.set_valign(Gtk.Align.CENTER);pathbar.add(path_icon)
+path_text=Gtk.Label(xalign=0,ellipsize=1,valign=Gtk.Align.CENTER);pathbar.add(path_text)
+pathbar.set_size_request(-1,ref_px(54))
 nav=Gtk.Box(spacing=px(9),margin_top=px(4))
 main.add(nav)
 past=[]
@@ -55,22 +75,23 @@ def step(source,reverse):
         next_path=source.pop()
         reverse.append(current)
         visit(next_path,True)
-back=Gtk.Button(label='←')
+back=Gtk.Button(name='navbtn',valign=Gtk.Align.CENTER,tooltip_text='Back');back.add(ui.icon('back',ref_px(28)))
+back.set_size_request(ref_px(54),ref_px(54))
 back.connect('clicked',lambda _:step(past,future))
 nav.add(back)
-forward=Gtk.Button(label='→')
+forward=Gtk.Button(name='navbtn',valign=Gtk.Align.CENTER,tooltip_text='Forward');forward.add(ui.icon('forward',ref_px(28)))
+forward.set_size_request(ref_px(54),ref_px(54))
 forward.connect('clicked',lambda _:step(future,past))
 nav.add(forward)
-up=Gtk.Button(label='↑')
+up=Gtk.Button(label='↑',name='navbtn')
 up.connect('clicked',lambda _:visit(current.parent))
-nav.add(up)
 nav.pack_start(pathbar,True,True,0)
 search=Gtk.SearchEntry(placeholder_text='Search in This PC')
 search.connect('search-changed',lambda _:visit(current))
-search.set_size_request(px(230),-1)
+search.set_size_request(px(230),ref_px(54))
 nav.add(search)
 drive=Gtk.Box(name='drive',spacing=px(25),valign=Gtk.Align.START)
-drive.add(Gtk.Image.new_from_pixbuf(GdkPixbuf.Pixbuf.new_from_file_at_scale('/usr/local/share/sadique/drive.svg',ref_px(128),ref_px(62),True)))
+drive_icon=ui.drive_image(ref_px(132));drive_icon.set_valign(Gtk.Align.CENTER);drive.add(drive_icon)
 details=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=px(4),valign=Gtk.Align.CENTER)
 volume=Gtk.Label(xalign=0,ellipsize=2)
 details.add(volume)
@@ -134,7 +155,7 @@ def volumes():
         except OSError:continue
         btn=Gtk.Button()
         bar=Gtk.Box(spacing=px(12))
-        bar.add(Gtk.Image.new_from_pixbuf(GdkPixbuf.Pixbuf.new_from_file_at_scale('/usr/local/share/sadique/drive.svg',ref_px(128),ref_px(62),True)))
+        mount_icon=ui.drive_image(ref_px(132));mount_icon.set_valign(Gtk.Align.CENTER);bar.add(mount_icon)
         labels=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=px(4),valign=Gtk.Align.CENTER)
         labels.add(Gtk.Label(label=m.get_name(),xalign=0,ellipsize=3))
         labels.add(Gtk.Label(label=f'{human(stats.free)} free of {human(stats.total)}',xalign=0,name='tag'))
@@ -149,7 +170,7 @@ def volumes():
 monitor=Gio.VolumeMonitor.get()
 for event in ['mount-added','mount-removed']:monitor.connect(event,lambda *_:volumes())
 volumes()
-folder=GdkPixbuf.Pixbuf.new_from_file_at_scale('/usr/local/share/sadique/folder.svg',px(80),px(80),True)
+folder=ui.centered_pix('folder',ref_px(112))
 fileicon=Gtk.IconTheme.get_default().load_icon('text-x-generic',48,0)
 current=home
 def show_error(message):
@@ -173,7 +194,7 @@ def visit(p,history=False):
     heading.set_text('Folders' if p==home else p.name or 'File system')
     for child in side.get_children():
         child.set_name('selected' if getattr(child,'location',None)==p else 'shortcut')
-    volume.set_text('System   ( / )' if p==home else str(p))
+    volume.set_text('System (/)' if p==home else str(p))
     stats=shutil.disk_usage('/' if p==home else p)
     used.set_fraction(stats.used/max(1,stats.total))
     used.set_tooltip_text(f'{stats.used/max(1,stats.total):.0%} used')
@@ -185,12 +206,12 @@ def visit(p,history=False):
     search.set_placeholder_text('Search in This PC' if p==home else 'Search in '+p.name)
     model.clear()
     for v in entries:
-        art={'Pictures':'images','Videos':'movies','Documents':'documents','Music':'audio','Downloads':'downloads','Games':'games','Projects':'projects'}.get(v.name)
-        picture=ui.icon(art,px(84)).get_pixbuf() if v.is_dir() and art else folder if v.is_dir() else fileicon
+        art={'Pictures':'files-pictures','Videos':'files-videos','Documents':'files-documents','Music':'files-music','Downloads':'files-downloads','Games':'files-games','Projects':'projects'}.get(v.name)
+        picture=ui.centered_pix(art,ref_px(112)) if v.is_dir() and art else folder if v.is_dir() else fileicon
         model.append([picture,v.name,str(v)])
     current=p
     render_home()
-    pathbar.set_text('▣    This PC    ›' if p==home else str(p)+'    ›    '+str(len(entries))+' items')
+    path_text.set_text('This PC    ›' if p==home else str(p)+'    ›    '+str(len(entries))+' items')
 def activate(_,index):
     p=Path(model[index][2])
     if p.is_file():Gtk.RecentManager.get_default().add_item(p.absolute().as_uri())
@@ -250,7 +271,8 @@ def import_file(_):
             visit(current)
         except OSError as exc:show_error(exc)
     dlg.destroy()
-extra=Gtk.MenuButton(tooltip_text='File actions')
+extra=Gtk.MenuButton(tooltip_text='File actions',name='navbtn')
+extra.set_size_request(ref_px(54),ref_px(54))
 extra.add(ui.symbol('open-menu'))
 popover=Gtk.Popover.new(extra)
 actions=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=px(4),border_width=px(8))
@@ -261,10 +283,17 @@ for title,action in [('List',toggle),('A–Z',sort),('Import',import_file),('New
     actions.add(btn)
 actions.show_all()
 extra.set_popover(popover)
-nav.pack_end(extra,False,False,0)
+win.add_events(Gdk.EventMask.BUTTON_PRESS_MASK)
+def file_actions(widget,event):
+    if event.button==3:
+        popover.set_relative_to(win)
+        popover.popup()
+        return True
+    return False
+win.connect('button-press-event',file_actions)
 def shortcut(name,art,fn,path=None):
     button=Gtk.Button(label=name)
-    button.set_image(ui.symbol(art,px(19)))
+    button.set_image(ui.symbol(art,ref_px(30)))
     button.set_always_show_image(True)
     button.set_alignment(0,.5)
     button.location=path
@@ -278,7 +307,7 @@ def recent():
         if item.is_local() and item.exists():
             model.append([fileicon,item.get_display_name(),item.get_uri_display()])
     heading.set_text('Recent files')
-    pathbar.set_text('Recent   ›   '+str(len(model))+' files')
+    path_text.set_text('Recent   ›   '+str(len(model))+' files')
     for child in side.get_children():child.set_name('selected' if child.get_label()=='Recent' else 'shortcut')
 shortcut('Home','user-home',lambda:visit(home))
 shortcut('Recent','document-open-recent',recent)
@@ -287,7 +316,7 @@ for path,art in [(home/'Documents','folder-documents'),(home/'Downloads','folder
 shortcut('This PC','computer',lambda:visit(home),home)
 icons.connect('item-activated',activate)
 win.connect('destroy',Gtk.main_quit)
-ui.round_edges(win,px(18))
+ui.round_edges(win,ref_px(24))
 if len(sys.argv)>1 and Path(sys.argv[1]).is_file():
     path=Path(sys.argv[1]).resolve()
     model.append([fileicon,path.name,str(path)])

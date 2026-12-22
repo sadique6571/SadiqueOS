@@ -1,5 +1,11 @@
 #!/usr/bin/python3
-"""SadiqueOS login and lock screen. Authentication stays with LightDM/PAM."""
+"""SadiqueOS login and lock screen. Authentication stays with LightDM/PAM.
+
+Layout measurements are taken from the 1672x941 login reference artwork
+(20-Login.jpg) and scaled with ref_px(), so the brand, clock, glass card,
+avatar, password pill and bottom controls keep the demo proportions on
+every display size.
+"""
 import datetime, gi, os, subprocess
 gi.require_version('Gtk','3.0')
 gi.require_version('LightDM','1')
@@ -13,22 +19,25 @@ ui.install()
 geom=Gdk.Display.get_default().get_primary_monitor()
 geom=(geom or Gdk.Display.get_default().get_monitor(0)).get_geometry()
 w,h=geom.width,geom.height
-def px(n):return ui.px(n,w,h)
-def ref_px(n):return ui.ref_px(n,w,h)
+def r(n):return ui.ref_px(n,w,h)
 win=Gtk.Window(name='login',decorated=False)
 win.move(geom.x,geom.y)
 win.set_default_size(w,h)
 win.connect('delete-event',lambda *_:True)
 canvas=Gtk.Fixed()
 win.add(canvas)
-brand=Gtk.Box(spacing=px(6))
-brand.add(ui.icon('logo',px(39)))
-brand.add(Gtk.Label(label='SadiqueOS',name='brand'))
-canvas.put(brand,px(31),px(26))
-time=Gtk.Label(name='time')
-day=Gtk.Label(name='date')
-canvas.put(time,px(35),px(81))
-canvas.put(day,px(38),px(150))
+
+# Brand, top-left: gradient S mark beside the wordmark.
+brand=Gtk.Box(spacing=r(10),valign=Gtk.Align.CENTER)
+brand.add(ui.icon('logo',r(60)))
+brand.add(Gtk.Label(label='SadiqueOS',name='brand',valign=Gtk.Align.CENTER))
+canvas.put(brand,r(48),r(34))
+
+# Clock and date under the brand.
+time=Gtk.Label(name='time',xalign=0)
+day=Gtk.Label(name='date',xalign=0)
+canvas.put(time,r(52),r(112))
+canvas.put(day,r(56),r(202))
 def tick():
     now=datetime.datetime.now(ZoneInfo('Asia/Karachi'))
     time.set_text(now.strftime('%I:%M %p'))
@@ -36,9 +45,11 @@ def tick():
     GLib.timeout_add_seconds(60-now.second,tick)
     return False
 tick()
-card=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,name='loginbox',spacing=px(13))
-card.set_size_request(px(436),px(366))
-card_x,card_y=(w-px(436))//2,(h-px(366))//2
+
+# Centered glass card.
+card=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,name='loginbox',spacing=0)
+card.set_size_request(r(558),r(476))
+card_x,card_y=(w-r(558))//2,(h-r(476))//2
 canvas.put(card,card_x,card_y)
 shaking=False
 def shake():
@@ -46,7 +57,7 @@ def shake():
     global shaking
     if shaking or not ui.options.get('motion',True):return
     shaking=True
-    offsets=[px(12),-px(12),px(9),-px(9),px(5),-px(5),0]
+    offsets=[r(12),-r(12),r(9),-r(9),r(5),-r(5),0]
     def step(index=0):
         global shaking
         canvas.move(card,card_x+offsets[index],card_y)
@@ -56,73 +67,150 @@ def shake():
             shaking=False
         return False
     step()
+
+# Circular avatar ring with the S mark, then the account name.
 avatar=Gtk.Box(name='avatar',halign=Gtk.Align.CENTER)
-avatar.add(ui.icon('logo',px(83)))
+avatar.set_size_request(r(172),r(172))
+logo=ui.icon('logo',r(104))
+logo.set_halign(Gtk.Align.CENTER);logo.set_valign(Gtk.Align.CENTER)
+avatar.pack_start(logo,True,True,0)
 card.add(avatar)
-card.add(Gtk.Label(label='Sadique',name='account'))
-row=Gtk.Box(spacing=px(4),margin_top=px(10))
+card.add(Gtk.Label(label='Sadique',name='account',margin_top=r(14)))
+
+# Password pill: dots, divider, eye toggle, cyan arrow button.
+row=Gtk.Box(name='passrow',spacing=0,margin_top=r(26),valign=Gtk.Align.CENTER)
+row.set_size_request(-1,r(70))
 card.add(row)
 password=Gtk.Entry(visibility=False,placeholder_text='Password',width_chars=10,max_length=256)
 password.set_input_purpose(Gtk.InputPurpose.PASSWORD)
-password.set_icon_from_icon_name(Gtk.EntryIconPosition.SECONDARY,'view-reveal-symbolic')
-password.connect('icon-press',lambda e,*_:e.set_visibility(not e.get_visibility()))
+password.set_invisible_char('•')
 password.set_sensitive(False)
 row.pack_start(password,True,True,0)
-go=Gtk.Button(label='→',name='save',sensitive=False)
+divider=Gtk.Separator(orientation=Gtk.Orientation.VERTICAL,name='passdivider',valign=Gtk.Align.CENTER)
+divider.set_size_request(1,r(40))
+row.add(divider)
+eye=Gtk.Button(name='eye',tooltip_text='Show password',valign=Gtk.Align.CENTER)
+eye.set_size_request(r(56),r(56))
+eye_image=ui.icon('login-eye',r(34))
+eye_image.set_halign(Gtk.Align.CENTER);eye_image.set_valign(Gtk.Align.CENTER)
+eye.add(eye_image)
+eye.get_accessible().set_name('Show password')
+def toggle_eye(btn):
+    password.set_visibility(not password.get_visibility())
+    btn.set_tooltip_text('Hide password' if password.get_visibility() else 'Show password')
+    btn.get_accessible().set_name(btn.get_tooltip_text())
+    password.grab_focus()
+eye.connect('clicked',toggle_eye)
+row.add(eye)
+go=Gtk.Button(label='→',name='save',sensitive=False,valign=Gtk.Align.CENTER)
+go.set_size_request(r(66),r(58))
+go.get_accessible().set_name('Log in')
 row.add(go)
+
+# Caps Lock gets its own line under the pill; it never replaces the
+# Forgot password link or an error message.
+caps=Gtk.Label(label='Caps Lock is on',name='caps',margin_top=r(10))
+caps.set_no_show_all(True)
+caps.hide()
+card.add(caps)
+
 hint=Gtk.Button(label='Forgot password?',name='help')
-hint.connect('clicked',lambda b:b.set_label('Ask your administrator to reset it.'))
+def set_hint(text,underline=False):
+    if underline:
+        hint.get_child().set_markup('<u>'+GLib.markup_escape_text(text)+'</u>')
+    else:
+        hint.set_label(text)
+set_hint('Forgot password?',underline=True)
+hint.connect('clicked',lambda b:set_hint('Ask your administrator to reset it.'))
 card.pack_end(hint,False,False,0)
-controls=Gtk.Box(spacing=px(14))
+
+# Bottom-right controls: accessibility | EN | Wi-Fi | power, separated
+# by thin vertical rules exactly like the reference.
+controls=Gtk.Box(spacing=r(15),valign=Gtk.Align.CENTER)
 canvas.put(controls,0,0)
-controls.connect('size-allocate',lambda obj,alloc:canvas.move(obj,w-alloc.width-px(26),h-alloc.height-px(26)) if alloc.x!=w-alloc.width-px(26) or alloc.y!=h-alloc.height-px(26) else None)
-def confirm(action):
-    dialog=Gtk.MessageDialog(transient_for=win,modal=True,text=action+' the computer?',buttons=Gtk.ButtonsType.CANCEL)
-    dialog.add_button(action,Gtk.ResponseType.YES)
+controls.connect('size-allocate',lambda obj,alloc:canvas.move(obj,w-alloc.width-r(44),h-alloc.height-r(44)) if alloc.x!=w-alloc.width-r(44) or alloc.y!=h-alloc.height-r(44) else None)
+def power_menu(btn):
+    dialog=Gtk.MessageDialog(transient_for=win,modal=True,text='Power',secondary_text='Restart or shut down the computer?',buttons=Gtk.ButtonsType.CANCEL)
+    dialog.add_button('Restart',1)
+    dialog.add_button('Shut down',2)
     result=dialog.run()
     dialog.destroy()
-    if result==Gtk.ResponseType.YES:
+    if result in (1,2):
         try:
-            (LightDM.shutdown if action=='Shut down' else LightDM.restart)()
-        except GLib.Error:hint.set_label('Power controls unavailable.')
+            (LightDM.restart if result==1 else LightDM.shutdown)()
+        except GLib.Error:set_hint('Power controls unavailable.')
     password.grab_focus()
-def tool(label,tooltip,callback):
-    b=Gtk.Button(tooltip_text=tooltip)
-    if label=='EN':b.set_label(label)
+def tool(icon_name,tooltip,callback,width=58):
+    b=Gtk.Button(name='tool',tooltip_text=tooltip,valign=Gtk.Align.CENTER)
+    if icon_name=='EN':
+        b.set_label('EN ▾')
     else:
-        b.add(ui.symbol({'Aa':'preferences-desktop-accessibility','↻':'view-refresh','⏻':'system-shutdown'}[label],px(20)))
+        image=ui.icon(icon_name,r(28))
+        image.set_halign(Gtk.Align.CENTER);image.set_valign(Gtk.Align.CENTER)
+        b.add(image)
     b.get_accessible().set_name(tooltip)
-    b.set_size_request(px(43),px(40))
+    b.set_size_request(r(width),r(52))
     b.connect('clicked',callback)
     controls.add(b)
     return b
+def separator():
+    sep=Gtk.Separator(orientation=Gtk.Orientation.VERTICAL,name='toolsep',valign=Gtk.Align.CENTER)
+    sep.set_size_request(1,r(30))
+    controls.add(sep)
 def enlarge(btn):
     password.get_style_context().remove_class('large') if password.get_style_context().has_class('large') else password.get_style_context().add_class('large')
     password.grab_focus()
-tool('Aa','Large password text',enlarge)
+tool('login-accessibility','Large password text',enlarge)
+separator()
 def keyboard(btn):
-    layout='pk' if btn.get_label()=='EN' else 'us'
-    if subprocess.call(['setxkbmap',layout])==0:btn.set_label('UR' if layout=='pk' else 'EN')
+    layout='pk' if btn.get_label().startswith('EN') else 'us'
+    if subprocess.call(['setxkbmap',layout])==0:btn.set_label('UR ▾' if layout=='pk' else 'EN ▾')
     password.grab_focus()
-tool('EN','Switch between US and Pakistan keyboards',keyboard)
-tool('↻','Restart',lambda *_:confirm('Restart'))
-tool('⏻','Shut down',lambda *_:confirm('Shut down'))
+tool('EN','Switch between US and Pakistan keyboards',keyboard,width=80)
+separator()
+def wifi(btn):
+    # Toggle the radio when NetworkManager allows it from the greeter;
+    # otherwise say so instead of pretending.
+    try:
+        state=subprocess.check_output(['nmcli','-t','radio','wifi'],text=True,timeout=3).strip()
+        target='off' if state=='enabled' else 'on'
+        if subprocess.call(['nmcli','radio','wifi',target],timeout=3)==0:
+            set_hint('Wi-Fi turned '+target+'.')
+        else:
+            set_hint('Wi-Fi controls unavailable.')
+    except (OSError,subprocess.SubprocessError):
+        set_hint('Wi-Fi controls unavailable.')
+    password.grab_focus()
+tool('wifi','Wi-Fi on/off',wifi)
+separator()
+tool('login-power','Restart or shut down',power_menu)
+
 css=Gtk.CssProvider()
 css.load_from_data(f"""
-#login {{background-image:url("{(ui.assets/'lock.jpg').as_uri()}");background-size:cover; border:0;}}
-#brand {{font-size:{px(24)}px;}}
-#time {{font-size:{px(62)}px;font-weight:300;}}
-#date {{font-size:{px(20)}px;}}
-#loginbox {{background:linear-gradient(132deg,rgba(16,75,149,.6),rgba(4,10,38,.76),rgba(29,26,107,.64));border:1px solid #5396d4;border-radius:{px(32)}px;box-shadow:inset 0 2px 14px rgba(48,194,255,.35);padding:{px(34)}px {px(40)}px {px(12)}px;}}
-#avatar {{background:linear-gradient(145deg,#18437b,#080d2d,#1f215d);border-radius:{px(72)}px; border:1px solid #477db1;padding:{px(16)}px;}}
-#account {{font-size:{px(33)}px;}}
-#login entry {{border-radius:{px(13)}px;background:linear-gradient(120deg,#222d67,#0c1743);border-color:#3954ae;font-size:{px(19)}px;min-height:{px(36)}px;}}
-#login entry.large {{font-size:{px(26)}px;}}
-#login #save {{padding:0 {px(7)}px;background:linear-gradient(135deg,#0261bc,#00c9fa);font-size:{px(24)}px;min-width:{px(38)}px;}}
+#login {{background-image:url("{(ui.assets/'lock.jpg').as_uri()}");background-size:cover;border:0;color:white;font-family:Lato;}}
+#brand {{font-size:{r(31)}px;font-weight:600;color:white;}}
+#time {{font-size:{r(78)}px;font-weight:300;color:white;}}
+#date {{font-size:{r(25)}px;font-weight:400;color:#eef4ff;}}
+#loginbox {{background:linear-gradient(150deg,rgba(20,92,172,.55),rgba(5,12,48,.74) 55%,rgba(36,26,112,.56));border:1px solid #2ea8d8;border-radius:{r(34)}px;box-shadow:0 0 {r(34)}px rgba(0,150,255,.28),inset 0 1px 0 rgba(140,225,255,.55),inset 0 0 {r(42)}px rgba(30,110,230,.22);padding:{r(44)}px {r(51)}px {r(28)}px;}}
+#avatar {{background:radial-gradient(circle at 35% 30%,#1d4f92,#0a1238 72%);border:1px solid #3d7fb8;border-radius:{r(999)}px;box-shadow:inset 0 0 {r(26)}px rgba(40,140,255,.35),0 0 {r(18)}px rgba(0,160,255,.22);}}
+#account {{font-size:{r(40)}px;font-weight:600;color:white;}}
+#passrow {{background:linear-gradient(120deg,rgba(16,38,96,.72),rgba(8,18,58,.78));border:1px solid #2c4f9e;border-radius:{r(15)}px;padding:{r(5)}px;box-shadow:inset 0 1px 8px rgba(90,170,255,.18);}}
+#login entry {{border-radius:{r(11)}px;background:transparent;border:0;box-shadow:none;color:white;font-size:{r(27)}px;min-height:{r(54)}px;letter-spacing:{r(3)}px;padding-left:{r(22)}px;caret-color:#7ee7ff;}}
+#login entry.large {{font-size:{r(30)}px;}}
 #login entry.error {{border:2px solid #ff5a7a;box-shadow:0 0 14px rgba(255,60,100,.65);}}
-#help {{background:transparent;border:0;font-size:{max(13,px(15))}px;}}
+#passdivider {{background:rgba(190,215,255,.38);min-width:1px;}}
+#eye {{background:transparent;border:0;box-shadow:none;padding:0;}}
+#eye:hover {{background:rgba(90,170,255,.14);border-radius:{r(11)}px;}}
+#login #save {{padding:0;background:linear-gradient(135deg,#00dcf5,#00a4e8);color:white;font-size:{r(30)}px;font-weight:600;min-width:{r(66)}px;min-height:{r(58)}px;border:1px solid #54e9ff;border-radius:{r(12)}px;box-shadow:0 0 {r(16)}px rgba(0,200,255,.45);}}
+#login #save:disabled {{background:linear-gradient(135deg,#00dcf5,#00a4e8);color:white;opacity:.85;}}
+#caps {{font-size:{max(12,r(15))}px;color:#ffd23d;}}
+#help {{background:transparent;border:0;box-shadow:none;color:#eef4ff;font-size:{max(13,r(17))}px;padding:{r(4)}px;}}
+#tool {{background:linear-gradient(150deg,rgba(20,48,110,.62),rgba(6,12,42,.72));border:1px solid #35619f;border-radius:{r(14)}px;box-shadow:inset 0 1px 0 rgba(140,205,255,.35);color:white;font-size:{r(19)}px;font-weight:600;padding:0;}}
+#tool:hover {{background:linear-gradient(150deg,rgba(30,70,150,.7),rgba(10,20,64,.78));border-color:#4da3dd;}}
+#toolsep {{background:rgba(210,230,255,.38);min-width:1px;}}
 """.encode())
 Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(),css,720)
+
 def prompt(g,caption,kind):
     if kind!=LightDM.PromptType.SECRET:
         g.respond('sadique')
@@ -132,7 +220,7 @@ def prompt(g,caption,kind):
     password.grab_focus()
 def submit(*_):
     if not go.get_sensitive():return
-    if not password.get_text():hint.set_label('Enter your password.');password.grab_focus();return
+    if not password.get_text():set_hint('Enter your password.');password.grab_focus();return
     go.set_sensitive(False)
     password.set_sensitive(False)
     password.set_visibility(False)
@@ -144,9 +232,9 @@ def complete(g):
         try:
             if g.start_session_sync('sadique'):return
         except GLib.Error:pass
-        hint.set_label('Could not start your session.')
+        set_hint('Could not start your session.')
     else:
-        hint.set_label('Incorrect password. Try again.')
+        set_hint('Incorrect password. Try again.')
         password.get_style_context().add_class('error')
         shake()
         GLib.timeout_add(1400,lambda:password.get_style_context().remove_class('error') or False)
@@ -156,8 +244,11 @@ def begin():
     return False
 def caps_check(*_):
     keymap=Gdk.Keymap.get_default()
-    if keymap and keymap.get_caps_lock_state():hint.set_label('Caps Lock is on.')
-    elif hint.get_label()=='Caps Lock is on.':hint.set_label('Forgot password?')
+    if keymap and keymap.get_caps_lock_state():
+        caps.show()
+    else:
+        caps.hide()
+    return False
 password.connect('changed',lambda *_:password.get_style_context().remove_class('error'))
 password.connect('key-release-event',caps_check)
 password.connect('focus-in-event',caps_check)
@@ -171,5 +262,6 @@ try:
 except (GLib.Error,RuntimeError):
     os.execlp('lightdm-gtk-greeter','lightdm-gtk-greeter')
 win.show_all()
+caps.hide()
 begin()
 Gtk.main()

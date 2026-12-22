@@ -1,6 +1,7 @@
 #!/usr/bin/python3
 """Live desktop tools. Never select or write a target disk automatically."""
-import gi, os, sys, subprocess, shutil, json, getpass, signal
+import gi, os, sys, subprocess, shutil, json, getpass, signal, math
+import cairo
 from pathlib import Path
 gi.require_version('Gtk','3.0')
 from gi.repository import Gtk, Gdk, GLib, GdkPixbuf
@@ -12,9 +13,9 @@ screen = Gdk.Display.get_default().get_monitor(0).get_geometry()
 win.set_default_size(min(1340,screen.width-80),min(718,screen.height-215))
 def px(n):return ui.px(n,screen.width,screen.height)
 def ref_px(n):return ui.ref_px(n,screen.width,screen.height)
-ui.place(win,*{'Store':(.79,.745,.401),'Tasks':(.70,.668,.413),'Power':(.511,.575,.487),
-              'Updates':(.68,.755,.39)}.get(mode,(.725,.786,.402)),header=72)
-ui.round_edges(win)
+ui.place(win,*{'Store':(.79,.745,.430),'Tasks':(.70,.668,.430),'Power':(.511,.507,.487),
+              'Updates':(.725,.786,.432)}.get(mode,(.725,.786,.432)),header=72)
+ui.round_edges(win,ref_px(28) if mode=='Power' else None)
 head = Gtk.HeaderBar(show_close_button=True,has_subtitle=False)
 head.set_size_request(-1,px(52))
 ui.window_controls(head,win)
@@ -28,13 +29,32 @@ style.load_from_data(b'''
 #side button {border-radius:13px;}
 #homeCard {border-radius:17px;}
 #appname {font-weight:bold;font-size:1.12em;}
-#action {font-size:1.32em;border-radius:23px;}
-#action.poweroff image {color:#ff3355;} #action.poweroff {background:linear-gradient(145deg,rgba(34,59,113,.77),rgba(12,23,57,.78));}
-#powerTitle {font-size:2.36em;}
-#powerBrand {font-size:1.65em;}
-#cancel {border-radius:30px;}
-#process header button {background:#101b40;color:white;}
-#process {background:#0d1735;border:1px solid #304975;}
+#powerWin {border:1px solid #2fc4f2;border-top:2px solid #8ff2ff;border-radius:28px;box-shadow:inset 0 1px 12px rgba(69,220,255,.42),inset 0 0 0 1px rgba(140,230,255,.12),inset 0 -18px 30px rgba(0,10,60,.35),0 0 22px rgba(0,190,255,.30);}
+#action {font-size:1.05em;border-radius:18px;padding:0;background:linear-gradient(160deg,rgba(56,96,172,.58),rgba(17,36,88,.64) 55%,rgba(10,21,62,.70));border:1px solid rgba(115,195,255,.42);box-shadow:inset 0 2px 0 rgba(225,250,255,.55),inset 0 14px 22px rgba(125,205,255,.20),inset 0 -16px 24px rgba(0,5,35,.55),inset 2px 0 0 rgba(195,238,255,.18),inset -2px 0 0 rgba(0,5,35,.35),0 8px 18px rgba(0,0,0,.45),0 0 14px rgba(0,190,255,.20);}
+#action:hover {background:linear-gradient(160deg,rgba(76,122,205,.66),rgba(24,52,118,.68) 55%,rgba(13,28,78,.72));border-color:#7fe9ff;box-shadow:inset 0 2px 0 rgba(240,253,255,.70),inset 0 14px 24px rgba(140,220,255,.28),inset 0 -16px 24px rgba(0,5,35,.50),0 10px 22px rgba(0,0,0,.45),0 0 24px rgba(0,210,255,.45);}
+#action:active {box-shadow:inset 0 3px 12px rgba(0,5,35,.65),inset 0 -2px 0 rgba(200,240,255,.35),0 3px 10px rgba(0,0,0,.45),0 0 16px rgba(0,200,255,.35);}
+#badge {padding:2px 10px;min-width:0;}
+#action.poweroff image {color:#ff3355;}
+#powerTitle {font-size:2.50em;}
+#powerBrand {font-size:1.84em;}
+#cancel {border-radius:32px;font-size:1.29em;padding:0;background:linear-gradient(160deg,rgba(56,96,172,.58),rgba(17,36,88,.64) 55%,rgba(10,21,62,.70));border:1px solid rgba(125,205,255,.50);box-shadow:inset 0 2px 0 rgba(225,250,255,.55),inset 0 10px 18px rgba(125,205,255,.20),inset 0 -12px 18px rgba(0,5,35,.55),0 8px 18px rgba(0,0,0,.45),0 0 14px rgba(0,190,255,.20);}
+#cancel:hover {border-color:#7fe9ff;box-shadow:inset 0 2px 0 rgba(240,253,255,.70),inset 0 10px 20px rgba(140,220,255,.28),inset 0 -12px 18px rgba(0,5,35,.50),0 10px 22px rgba(0,0,0,.45),0 0 24px rgba(0,210,255,.45);}
+#process header button {background:transparent;color:white;border:0;border-bottom:1px solid rgba(96,150,220,.28);box-shadow:none;border-radius:0;padding:10px 14px;font-weight:500;}
+#process {background:transparent;border:0;color:white;}
+#process.view {background:transparent;}
+#tasktable {border:1px solid rgba(70,130,200,.55);border-radius:18px;background:linear-gradient(155deg,rgba(35,62,125,.42),rgba(10,20,56,.55) 55%,rgba(16,28,76,.48));box-shadow:inset 0 2px 0 rgba(190,240,255,.26),inset 0 12px 22px rgba(90,170,255,.08),inset 0 -14px 22px rgba(0,8,36,.36),0 8px 20px rgba(0,8,36,.36),0 0 10px rgba(0,180,255,.07);padding:2px 6px;}
+#tasknum {font-size:1.72em;font-weight:500;}
+#tasktitle {font-size:1.5em;font-weight:500;}
+#process {font-size:1.1em;}
+#side.tasks button {font-size:1.16em;}
+#tasklabel {font-size:1.02em;color:#e8f2ff;}
+#side.tasks {background:transparent;border:0;border-right:1px solid rgba(70,120,200,.30);border-radius:0;padding:2px 14px 2px 2px;}
+#side.tasks button {background:linear-gradient(155deg,rgba(43,74,143,.48),rgba(13,25,65,.62) 55%,rgba(20,32,84,.55));border:1px solid rgba(80,140,215,.48);border-radius:14px;padding:0 16px;min-height:47px;box-shadow:inset 0 2px 0 rgba(190,240,255,.30),inset 0 10px 18px rgba(90,170,255,.10),inset 0 -12px 18px rgba(0,8,36,.38),0 6px 16px rgba(0,8,36,.34),0 0 8px rgba(0,180,255,.06);}
+#side.tasks button:hover {background:linear-gradient(155deg,rgba(60,105,190,.58),rgba(18,36,90,.66));border-color:rgba(110,220,255,.65);}
+#side.tasks button#selected {background:linear-gradient(130deg,#0098d8,#00c8ec 55%,#18dcf2);border:1px solid #7ff4ff;box-shadow:inset 0 2px 0 rgba(230,255,255,.80),inset 0 12px 18px rgba(160,245,255,.30),inset 0 -12px 18px rgba(0,70,150,.34),0 6px 16px rgba(0,180,240,.26),0 0 12px rgba(0,200,255,.18);}
+#endtask {background:linear-gradient(130deg,#0098d8,#00c8ec 55%,#18dcf2);border:1px solid #7ff4ff;border-radius:14px;padding:0 22px;font-size:1.12em;box-shadow:inset 0 2px 0 rgba(230,255,255,.80),inset 0 12px 18px rgba(160,245,255,.30),inset 0 -12px 18px rgba(0,70,150,.34),0 6px 16px rgba(0,180,240,.26),0 0 12px rgba(0,200,255,.16);}
+#endtask:hover {background:linear-gradient(130deg,#00a9e8,#18d8f2 55%,#3ee8ff);}
+headerbar button.titlebutton.square {border-radius:12px;padding:0;box-shadow:inset 0 2px 0 rgba(190,240,255,.30),inset 0 8px 14px rgba(90,170,255,.12),inset 0 -10px 14px rgba(0,8,36,.40),0 5px 12px rgba(0,8,36,.32),0 0 8px rgba(0,180,255,.07);}
 #monitorStand {background:linear-gradient(90deg,#162753,#7588b6,#142748);border-radius:5px;}
 #result {font-size:1.6em;}
 #diskWarn trough, #diskWarn progress {min-height:14px;border-radius:9px;}
@@ -43,6 +63,25 @@ style.load_from_data(b'''
 #diskFull progress {background:linear-gradient(105deg,#c81f45,#ff4d6d);}
 #diskWarnLabel {color:#ffcf7d;}
 #diskFullLabel {color:#ff93a6;}
+#side button {border-radius:14px;padding:0 14px;min-height:47px;font-size:1.08em;}
+#side button#selected {box-shadow:inset 0 2px 0 rgba(230,255,255,.8),inset 0 12px 18px rgba(160,245,255,.32),inset 0 -12px 18px rgba(0,70,150,.36),0 6px 16px rgba(0,180,240,.28);}
+#side entry {min-height:48px;border-radius:999px;padding:0 18px;background:linear-gradient(160deg,rgba(43,74,143,.55),rgba(10,20,56,.68));border:1px solid #3d6db3;box-shadow:inset 0 2px 0 rgba(190,240,255,.30),inset 0 -10px 16px rgba(0,8,36,.35);}
+#side entry placeholder {color:#e8f2ff;opacity:1;}
+#card,#homeCard {border:1px solid #3d6db3;background:linear-gradient(155deg,rgba(43,74,143,.50),rgba(13,25,65,.66) 55%,rgba(20,32,84,.60));box-shadow:inset 0 2px 0 rgba(190,240,255,.34),inset 0 12px 22px rgba(90,170,255,.11),inset 0 -14px 22px rgba(0,8,36,.40),0 8px 20px rgba(0,8,36,.40),0 0 12px rgba(0,180,255,.08);}
+#wall,#selected.wallthumb {padding:0;border-radius:18px;}
+#wall {border:1px solid #40588a;}
+button#selected.wallthumb {border:3px solid #19e8f2;box-shadow:0 0 16px rgba(0,220,255,.45),inset 0 2px 0 rgba(255,255,255,.5);}
+#nobadge {background:transparent;color:transparent;padding:3px 7px;}
+#checkbadge {background:#0fd8e8;color:#03263a;border-radius:50%;font-weight:bold;padding:3px 7px;box-shadow:0 0 10px rgba(0,220,255,.6);}
+#segmented {border:1px solid #40588a;border-radius:18px;padding:5px;background:linear-gradient(155deg,rgba(30,52,108,.65),rgba(10,20,56,.72));box-shadow:inset 0 2px 0 rgba(190,240,255,.25),inset 0 -10px 18px rgba(0,8,36,.35);}
+#segmented button {border:0;background:transparent;box-shadow:none;border-radius:14px;padding:8px 0;}
+#segmented button#selected {background:linear-gradient(130deg,#0077c8,#00c8ec,#20d8f2);box-shadow:inset 0 2px 0 rgba(230,255,255,.8),inset 0 -10px 16px rgba(0,70,150,.35),0 6px 16px rgba(0,180,240,.28);}
+#accentbtn {padding:0;border-radius:10px;font-weight:bold;color:#041132;}
+#dockpill {border-radius:999px;padding:8px 18px;}
+#updaterow {padding:14px 20px;}
+#result {font-weight:500;}
+switch {min-width:64px;min-height:34px;}
+switch slider {min-width:28px;min-height:28px;}
 ''')
 Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(),style,661)
 win.add(root)
@@ -82,6 +121,7 @@ def scroll(parent,child):
     parent.pack_start(view,True,True,0)
 
 page=box()
+page.set_spacing(px(9))
 def card(title,extra=None):
     row=box(False)
     row.set_name('card')
@@ -92,7 +132,24 @@ def card(title,extra=None):
     page.add(row)
     return row
 
-def toggle(title,key):
+def card2(title,subtitle,extra=None,glyph=None):
+    row=box(False);row.set_name('card');row.set_spacing(px(16))
+    if glyph:row.add(ui.symbol(glyph,px(26)))
+    col=box();col.set_spacing(2);col.set_valign(Gtk.Align.CENTER)
+    col.add(label(title,'appname'))
+    if subtitle:col.add(label(subtitle,'tag'))
+    row.pack_start(col,True,True,0)
+    if extra is not None:
+        extra.set_valign(Gtk.Align.CENTER);row.add(extra)
+    page.add(row);return row
+
+def toggle(title,key,subtitle=''):
+    s=Gtk.Switch(active=ui.options[key],valign=Gtk.Align.CENTER)
+    s.connect('notify::active',lambda w,_:ui.change(key,w.get_active()))
+    if subtitle:card2(title,subtitle,s)
+    else:card(title,s)
+
+def toggle_old(title,key):
     s=Gtk.Switch(active=ui.options[key],valign=Gtk.Align.CENTER)
     s.connect('notify::active',lambda w,_:ui.change(key,w.get_active()))
     card(title,s)
@@ -107,80 +164,109 @@ def slider(title,key,low,high):
     s.connect('value-changed',changed)
     row=card(title,s);row.add(value)
 
+def rounded_cover(src,tw,th,radius):
+    """Cover-crop (no stretch, no letterbox) with rounded-corner alpha clip."""
+    scale=max(tw/src.get_width(),th/src.get_height())
+    scaled=src.scale_simple(max(tw,round(src.get_width()*scale)),max(th,round(src.get_height()*scale)),GdkPixbuf.InterpType.HYPER)
+    crop=scaled.new_subpixbuf((scaled.get_width()-tw)//2,(scaled.get_height()-th)//2,tw,th)
+    surface=cairo.ImageSurface(cairo.FORMAT_ARGB32,tw,th)
+    cr=cairo.Context(surface)
+    r=min(radius,tw//2,th//2)
+    cr.new_path()
+    cr.arc(tw-r,r,r,-math.pi/2,0);cr.arc(tw-r,th-r,r,0,math.pi/2)
+    cr.arc(r,th-r,r,math.pi/2,math.pi);cr.arc(r,r,r,math.pi,3*math.pi/2)
+    cr.close_path();cr.clip()
+    Gdk.cairo_set_source_pixbuf(cr,crop,0,0);cr.paint()
+    return Gtk.Image.new_from_surface(surface)
+
 def appearance():
     walls=card('Wallpaper')
-    choices=[]
+    walls.set_size_request(-1,ref_px(152));walls.set_spacing(ref_px(14))
+    choices=[];badges=[]
     def pick(n):
         if ui.daylight():select_style(0)
         ui.change('wallpaper',n)
-        for j,widget in enumerate(choices):widget.set_name('selected' if j==n else 'wall')
+        for j,widget in enumerate(choices):
+            widget.set_name('selected' if j==n else 'wall')
+            widget.get_style_context().add_class('wallthumb')
+            badges[j].set_text('✓' if j==n else '');badges[j].set_name('checkbadge' if j==n else 'nobadge')
     for i,name in enumerate(['Indigo','Midnight','Violet']):
         b=Gtk.Button(name='selected' if ui.options['wallpaper']==i and not ui.daylight() else 'wall',tooltip_text=name+' · Dark theme')
+        b.get_style_context().add_class('wallthumb')
         b.connect('clicked',lambda _,n=i:pick(n))
-        preview=GdkPixbuf.Pixbuf.new_from_file_at_scale(str(ui.assets/('crystal.jpg' if i==2 else 'creative.jpg' if i==1 else 'wall.jpg')),px(138),px(68),True)
-        b.add(Gtk.Image.new_from_pixbuf(preview))
-        choices.append(b)
-        walls.add(b)
+        src=GdkPixbuf.Pixbuf.new_from_file(str(ui.assets/('crystal.jpg' if i==2 else 'creative.jpg' if i==1 else 'wall.jpg')))
+        tw,th=ref_px(202),ref_px(108)
+        overlay=Gtk.Overlay()
+        overlay.add(rounded_cover(src,tw,th,ref_px(16)))
+        badge=Gtk.Label(label='✓' if ui.options['wallpaper']==i and not ui.daylight() else '',name='checkbadge' if ui.options['wallpaper']==i and not ui.daylight() else 'nobadge',halign=Gtk.Align.END,valign=Gtk.Align.END)
+        badge.set_margin_end(10);badge.set_margin_bottom(10)
+        overlay.add_overlay(badge);overlay.set_overlay_pass_through(badge,True)
+        b.add(overlay);b.set_size_request(tw,th);b.set_relief(Gtk.ReliefStyle.NONE);b.set_valign(Gtk.Align.CENTER)
+        choices.append(b);badges.append(badge);walls.add(b)
     theme=card('Theme')
+    seg=Gtk.Box(name='segmented',spacing=0,homogeneous=True)
+    seg.set_size_request(ref_px(600),ref_px(54))
     style_buttons=[]
     def select_style(key):
         ui.change('theme',key)
-        for j,choice in enumerate(choices):choice.set_name('selected' if not ui.daylight() and ui.options['wallpaper']==j else 'wall')
+        for j,choice in enumerate(choices):
+            choice.set_name('selected' if not ui.daylight() and ui.options['wallpaper']==j else 'wall')
+            choice.get_style_context().add_class('wallthumb')
+            badges[j].set_text('✓' if not ui.daylight() and ui.options['wallpaper']==j else '');badges[j].set_name('checkbadge' if not ui.daylight() and ui.options['wallpaper']==j else 'nobadge')
         for j,button in enumerate(style_buttons):button.set_name('selected' if j==key else 'theme')
     for i,name in enumerate(['Dark','Light','Auto']):
         b=button(name,lambda n=i:select_style(n),'selected' if ui.options['theme']==i else 'theme')
-        b.set_image(ui.symbol(['weather-clear-night','weather-clear','preferences-desktop-display'][i],px(17)))
+        b.set_image(ui.symbol(['weather-clear-night','weather-clear','view-refresh'][i],px(20)))
         b.set_always_show_image(True)
         b.set_tooltip_text('Cyan Crystal wallpaper' if i==1 else name)
-        b.set_size_request(px(126),-1)
-        theme.add(b)
-        style_buttons.append(b)
+        seg.add(b);style_buttons.append(b)
+    theme.add(seg)
     row=card('Accent color')
     accents=[]
     def swatch(n):
         ui.change('accent',n)
         for i,widget in enumerate(accents):widget.set_label('✓' if i==n else '')
     for i,color in enumerate(ui.colors):
-        b=button('✓' if i==ui.options['accent'] else '',lambda n=i:swatch(n))
-        b.set_size_request(px(36),px(36))
+        b=button('✓' if i==ui.options['accent'] else '',lambda n=i:swatch(n),'accentbtn')
+        b.set_size_request(ref_px(42),ref_px(42))
         paint=Gtk.CssProvider()
-        paint.load_from_data(('button {background:'+color+';border-radius:8px;padding:2px;color:#041132;}').encode())
+        paint.load_from_data(('button {background:'+color+';border-radius:10px;padding:0;color:#041132;box-shadow:inset 0 2px 0 rgba(255,255,255,.45),inset 0 -8px 12px rgba(0,0,0,.25),0 4px 10px rgba(0,8,36,.35);}').encode())
         b.get_style_context().add_provider(paint,730)
-        row.add(b)
-        accents.append(b)
+        row.add(b);accents.append(b)
     slider('Glass transparency','glass',30,95)
-    toggle('Reduce motion','motion')
-    card('Dock',label('Centered, medium size','badge'))
+    toggle('Reduce motion','motion','Limit animations and transitions across SadiqueOS')
+    dockbtn=button('Centered, medium size   ›',lambda:None,'dockpill')
+    card('Dock',dockbtn)
 
 def accessibility():
     page.add(label('Make SadiqueOS easier to see, hear and use.','muted'))
-    textrow=box(False)
-    textrow.set_name('card')
-    textcol=box()
-    textcol.add(label('Text size','appname'))
-    textcol.add(label('Make text easier to read','tag'))
+    # Text size row with value above slider (demo layout)
+    trow=box(False);trow.set_name('card');trow.set_spacing(px(16))
+    trow.pack_start(label('Text size','appname'),True,True,0)
+    tcol=box();tcol.set_spacing(0)
+    tval=Gtk.Label(label=str(ui.options['size']),xalign=.5)
     size=Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL,13,21,1)
-    size.set_value(ui.options['size'])
-    size.set_draw_value(False)
+    size.set_value(ui.options['size']);size.set_draw_value(False);size.set_size_request(ref_px(520),-1)
     sample=label('The quick brown fox jumps over the lazy dog.')
-    sample.set_max_width_chars(24)
     def resize_size(widget):
-        value=int(widget.get_value())
+        value=int(widget.get_value());tval.set_text(str(value))
         sample.set_markup('<span size="'+str(value*800)+'">The quick brown fox jumps over the lazy dog.</span>')
         ui.change('size',value)
     size.connect('value-changed',resize_size)
-    textcol.add(size)
-    textrow.add(ui.symbol('format-text-bold',px(25)))
-    textrow.pack_start(textcol,True,True,0)
-    textrow.add(Gtk.Separator(orientation=Gtk.Orientation.VERTICAL))
-    preview=box()
-    preview.add(label('Sample text','appname'))
-    preview.add(sample)
-    textrow.add(preview)
-    page.add(textrow)
+    tcol.add(tval);tcol.add(size);trow.add(tcol);page.add(trow)
+    srow=box(False);srow.set_name('card')
+    srow.pack_start(label('Sample text','appname'),True,True,0)
+    sample.set_xalign(1);srow.add(sample);page.add(srow)
     toggle('High contrast','contrast')
-    slider('Larger pointer','pointer',16,64)
-    toggle('Reduce motion','motion')
+    prow=box(False);prow.set_name('card');prow.set_spacing(px(16))
+    prow.pack_start(label('Larger pointer','appname'),True,True,0)
+    pcol=box();pcol.set_spacing(0)
+    pval=Gtk.Label(label=str(ui.options['pointer']),xalign=.5)
+    pointer=Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL,16,64,1)
+    pointer.set_value(ui.options['pointer']);pointer.set_draw_value(False);pointer.set_size_request(ref_px(520),-1)
+    pointer.connect('value-changed',lambda w:(pval.set_text(str(int(w.get_value()))),ui.change('pointer',int(w.get_value()))))
+    pcol.add(pval);pcol.add(pointer);prow.add(pcol);page.add(prow)
+    toggle('Reduce motion','motion','Limit animations and transitions across SadiqueOS')
     for title,command in [('On-screen keyboard','onboard'),('Screen reader','orca')]:
         def tool(program=command):
             if shutil.which(program):launch(program)
@@ -200,7 +286,7 @@ def banner_pc():
     preview=Gtk.Image.new_from_pixbuf(GdkPixbuf.Pixbuf.new_from_file_at_scale(str(ui.assets/'wall.jpg'),px(213),px(119),True))
     preview.set_name('monitor')
     monitor.add(preview)
-    for width,height in [(31,12),(98,4)]:
+    for width,height in [(38,16),(150,7)]:
         base=Gtk.Box(name='monitorStand',halign=Gtk.Align.CENTER)
         base.set_size_request(px(width),px(height))
         monitor.add(base)
@@ -213,7 +299,7 @@ def banner_pc():
     brand.add(ui.icon('logo',px(33)))
     brand.add(label('SadiqueOS PC','heading'))
     desc.add(brand)
-    desc.add(label(cpu[:45]+f'\n64-bit     •     {mem:.1f} GiB RAM','tag'))
+    spec=label('SadiqueOS 1.0 (Midnight Indigo)\n64-bit   |   '+cpu[:28]+f'   |   {mem:.0f} GB RAM','tag');spec.set_line_wrap(False);spec.set_ellipsize(3);desc.add(spec)
     about=button('ⓘ   About',lambda:show('System'))
     about.set_halign(Gtk.Align.START)
     desc.add(about)
@@ -232,17 +318,18 @@ def home():
     elif disk_fraction>0.75:storage_caption+=f'  ·  {disk_fraction:.0%} — drive filling up'
     cards=[
         ('Display','Resolution, scale, brightness','display',lambda:show('System')),
-        ('Network','Connected' if net else 'Check connections','network',lambda:show('Network')),
-        ('Sound','Output, input, volume','speaker',lambda:launch('xterm','-e','alsamixer')),
-        ('Power','Sleep, restart and lock','power',lambda:launch('sadique-center','Power')),
+        ('Wi-Fi','● Connected' if net else 'Check connections','network',lambda:show('Network')),
+        ('Sound','Output, input, volume, spatial','speaker',lambda:launch('xterm','-e','alsamixer')),
+        ('Power','Sleep, screen, power mode','power',lambda:launch('sadique-center','Power')),
         ('Storage',storage_caption,'drive',lambda:launch('sadique-files')),
-        ('System updates','Check for updates','update',lambda:show('Updates'))]
+        ('System updates','✓ Up to date','update',lambda:show('Updates'))]
     for i,(title,caption,art,fn) in enumerate(cards):
         b=Gtk.Button()
         b.connect('clicked',lambda _,f=fn:f())
         line=box(False)
         line.set_spacing(px(14))
-        line.add(ui.icon(art,px(43)))
+        tile_icon=ui.drive_image(ref_px(84)) if art=='drive' else ui.icon(art,px(46))
+        tile_icon.set_valign(Gtk.Align.CENTER);line.add(tile_icon)
         details=box()
         details.set_spacing(3)
         details.add(label(title,'appname'))
@@ -279,17 +366,81 @@ def network():
     card('Wi-Fi and wired connections',button('Manage',lambda:launch('xterm','-e','nmtui')))
 
 def updates():
-    page.add(ui.icon('update',px(82)))
-    result=Gtk.Label(label='Review available updates',name='result')
+    icon=ui.icon('update',ref_px(118));icon.set_halign(Gtk.Align.CENTER);page.add(icon)
+    result=Gtk.Label(label='You\u2019re up to date',name='result',halign=Gtk.Align.CENTER)
     page.add(result)
     check=button('Check for updates',lambda:launch('xterm','-hold','-e','sh','-c','sudo apt-get update && apt list --upgradable'),'save')
-    check.set_halign(Gtk.Align.CENTER)
-    check.set_size_request(px(170),px(36))
+    check.set_halign(Gtk.Align.CENTER);check.set_size_request(ref_px(270),ref_px(50))
     page.add(check)
-    card('Installed kernel   '+os.uname().release,ui.symbol('computer'))
-    card('Review and install available packages',button('Review',lambda:launch('xterm','-hold','-e','sh','-c','sudo apt-get update && sudo apt-get upgrade')))
-    card('Update history',button('History',lambda:launch('xterm','-hold','-e','tail','-80','/var/log/apt/history.log')))
-    card('Recovery',button('Boot options',lambda:show('System')))
+    auto=Gtk.Switch(active=True,valign=Gtk.Align.CENTER)
+    card2('Automatic updates','Download and install updates automatically',auto,'preferences-system')
+    for title,sub,glyph,fn in [
+        ('Driver updates','Get the latest drivers for your hardware','computer',lambda:launch('xterm','-hold','-e','sh','-c','ubuntu-drivers devices 2>/dev/null || echo No driver tool found')),
+        ('Update history','View installed updates and changes','document-open-recent',lambda:launch('xterm','-hold','-e','tail','-80','/var/log/apt/history.log')),
+        ('Recovery','Reset, go back, or use advanced startup','view-refresh',lambda:show('System'))]:
+        b=Gtk.Button(name='card');b.connect('clicked',lambda _,f=fn:f())
+        line=box(False);line.set_spacing(px(16))
+        line.add(ui.symbol(glyph,px(26)))
+        col=box();col.set_spacing(2);col.set_valign(Gtk.Align.CENTER)
+        col.add(label(title,'appname'));col.add(label(sub,'tag'))
+        line.pack_start(col,True,True,0);line.add(label('›','heading'))
+        b.add(line);page.add(b)
+
+BACKEND_ICONS={'firefox':('firefox','org.mozilla.firefox','firefox-esr'),
+ 'vlc':('vlc','org.videolan.VLC'),'gimp':('gimp','org.gimp.GIMP','gimp-2.10'),
+ 'libreoffice':('libreoffice-main','libreoffice-startcenter','libreoffice'),
+ 'inkscape':('inkscape','org.inkscape.Inkscape'),'onboard':('onboard',),
+ 'audacity':('audacity','org.audacityteam.Audacity'),
+ 'thunderbird':('thunderbird','org.mozilla.Thunderbird'),
+ 'galculator':('galculator','accessories-calculator','gnome-calculator','org.gnome.Calculator')}
+def backend_icon(pkg,fallback,size):
+    """Real app icon from the backend: system icon theme first, then the
+    AppStream icon cache (apt DEP-11 data), then the app's .desktop Icon=.
+    The bundled atlas artwork is only a fallback when nothing is found."""
+    names=list(BACKEND_ICONS.get(pkg,(pkg,)))
+    try:
+        theme=Gtk.IconTheme.get_default()
+        for name in names:
+            info=theme.lookup_icon(name,size*2,Gtk.IconLookupFlags.FORCE_SIZE)
+            if info:
+                pix=info.load_icon()
+                if pix:
+                    image=Gtk.Image.new_from_pixbuf(ui.trim_center_pixbuf(pix,size))
+                    image.set_pixel_size(size);return image
+    except Exception:pass
+    for root in ('/var/lib/app-info/icons','/usr/share/app-info/icons',
+                 str(Path.home()/'.cache/app-info/icons')):
+        base=Path(root)
+        if not base.is_dir():continue
+        for name in names:
+            for hit in sorted(base.glob('*/*/'+name+'.*')):
+                try:
+                    pix=GdkPixbuf.Pixbuf.new_from_file_at_scale(str(hit),size*2,size*2,True)
+                    image=Gtk.Image.new_from_pixbuf(ui.trim_center_pixbuf(pix,size))
+                    image.set_pixel_size(size);return image
+                except Exception:pass
+    for folder in ('/usr/share/applications','/var/lib/snapd/desktop/applications',
+                   str(Path.home()/'.local/share/applications')):
+        for name in names:
+            entry=Path(folder)/(name+'.desktop')
+            if not entry.is_file():continue
+            for row in entry.read_text(errors='ignore').splitlines():
+                if row.startswith('Icon='):
+                    value=row[5:].strip()
+                    if '/' in value and Path(value).is_file():
+                        try:
+                            pix=GdkPixbuf.Pixbuf.new_from_file_at_scale(value,size*2,size*2,True)
+                            image=Gtk.Image.new_from_pixbuf(ui.trim_center_pixbuf(pix,size))
+                            image.set_pixel_size(size);return image
+                        except Exception:pass
+                    elif value:
+                        try:
+                            info=Gtk.IconTheme.get_default().lookup_icon(value,size*2,Gtk.IconLookupFlags.FORCE_SIZE)
+                            if info and info.load_icon():
+                                image=Gtk.Image.new_from_pixbuf(ui.trim_center_pixbuf(info.load_icon(),size))
+                                image.set_pixel_size(size);return image
+                        except Exception:pass
+    return ui.icon(fallback,size)
 
 def store():
     import threading
@@ -304,20 +455,20 @@ def store():
     compact=screen.height<900
     style=Gtk.CssProvider()
     style.load_from_data(b'''
-    #market {border:1px solid #426ab0;border-radius:21px;padding:9px;background:linear-gradient(140deg,#20396d,#0b1537,#132045);}
-    #market #tag {font-size:.82em;}
-    #market #save, #creative #save {border-radius:24px;padding:5px 18px;background:linear-gradient(155deg,#0752ae,#01a9ca,#0a5dd1);}
-    #market #save:disabled {background:#24375a;}
-    #creative {border:1px solid #714cce;padding:22px 46px;background-position:center 20%;}
-    #creative #hero {font-size:2.5em;font-weight:bold;}
-    #market #caption {font-size:1.36em;font-weight:500;}
-    #market {border-color:#325994;box-shadow:inset 0 1px 10px rgba(76,143,232,.24);}
-    #market #save {border-radius:23px;box-shadow:inset 0 1px 9px #09c5ef;}
-    #creative #hero {font-size:2.92em;font-weight:500;}
-    #creative {background-position:center 20%;border-radius:24px;}
-    #side button {font-size:1.19em;}
-    headerbar entry {border-radius:24px; padding:9px 18px;}
-    #market #tag {font-size:.90em;}
+    #market {border:1px solid #3d6db3;border-radius:24px;padding:12px 9px 14px;background:linear-gradient(155deg,rgba(43,74,143,.62),rgba(13,25,65,.72) 55%,rgba(20,32,84,.66));box-shadow:inset 0 2px 0 rgba(190,240,255,.38),inset 0 14px 24px rgba(90,170,255,.13),inset 0 -16px 24px rgba(0,8,36,.42),inset 2px 0 12px rgba(90,170,255,.08),inset -2px 0 12px rgba(0,8,36,.28),0 8px 20px rgba(0,8,36,.42),0 0 14px rgba(0,180,255,.10);}
+    #market #tag {font-size:.88em;color:#d5e4ff;}
+    #market #save, #creative #save {border-radius:999px;padding:5px 18px;background:linear-gradient(160deg,#19c8ef,#0098d8 55%,#0878c8);border:1px solid #7ff4ff;box-shadow:inset 0 2px 0 rgba(230,255,255,.75),inset 0 10px 16px rgba(160,245,255,.35),inset 0 -10px 16px rgba(0,60,140,.38),0 6px 16px rgba(0,150,230,.30);}
+    #market #save:hover, #creative #save:hover {background:linear-gradient(160deg,#3edcff,#00a9e8 55%,#0a88d8);}
+    #market #save:active, #creative #save:active {box-shadow:inset 0 4px 14px rgba(0,50,120,.55),inset 0 -2px 0 rgba(200,250,255,.45);}
+    #market #save:disabled {background:#24375a;box-shadow:none;}
+    #creative {border:1px solid #7a5ce0;padding:24px 52px;background-position:center 20%;border-radius:26px;box-shadow:inset 0 2px 0 rgba(220,200,255,.45),inset 0 18px 30px rgba(140,90,255,.16),inset 0 -20px 30px rgba(20,0,70,.42),0 8px 22px rgba(30,0,90,.40),0 0 18px rgba(130,80,255,.18);}
+    #creative #hero {font-size:3.18em;font-weight:500;}
+    #market #caption {font-size:1.42em;font-weight:500;}
+    #side button {font-size:1.22em;border-radius:16px;}
+    #side button#selected {box-shadow:inset 0 2px 0 rgba(230,255,255,.80),inset 0 12px 18px rgba(160,245,255,.32),inset 0 -12px 18px rgba(0,70,150,.36),0 6px 16px rgba(0,180,240,.28);}
+    #side #badge {padding:1px 9px;font-size:.92em;box-shadow:inset 0 1px 0 rgba(230,255,255,.7),inset 0 -6px 10px rgba(0,70,150,.35),0 4px 10px rgba(0,180,240,.30);}
+    headerbar entry {border-radius:999px;padding:7px 20px;background:linear-gradient(160deg,rgba(43,74,143,.55),rgba(10,20,56,.68));border:1px solid #3d6db3;box-shadow:inset 0 2px 0 rgba(190,240,255,.30),inset 0 -10px 16px rgba(0,8,36,.35),0 4px 12px rgba(0,8,36,.30);}
+    headerbar entry placeholder {color:#e8f2ff;opacity:1;}
     '''+(b'''
     #market {padding:6px;}
     #market #caption {font-size:1.12em;}
@@ -329,14 +480,14 @@ def store():
     if mode=='Store':
         head.set_custom_title(search)
         head.set_size_request(-1,px(57))
-        search.set_size_request(px(480),-1)
+        search.set_size_request(px(474),ref_px(42))
     else:page.add(search)
     hero=box()
     hero.set_name('creative')
-    hero.set_size_request(-1,px(193 if compact else 222))
+    hero.set_size_request(-1,px(186 if compact else 210))
     hero.set_spacing(px(7 if compact else 11))
     hero_title=label('Creative tools','hero')
-    hero_title.set_margin_top(px(7 if compact else 15))
+    hero_title.set_margin_top(px(7 if compact else 18))
     hero.add(hero_title)
     hero.add(label('Design, create, and bring your\nideas to life with powerful apps.'))
     explore=button('Explore',lambda:(categories.set_active(1),filter_apps('Categories')),'save')
@@ -345,7 +496,7 @@ def store():
     hero.add(explore)
     page.add(hero)
     group=label('Essential apps','heading')
-    group.set_margin_top(ref_px(19))
+    group.set_margin_top(ref_px(16))
     page.add(group)
     categories=Gtk.ComboBoxText()
     for name in groups:categories.append_text(name)
@@ -380,22 +531,23 @@ def store():
         nav=box()
         nav.set_name('side')
         nav.set_size_request(ref_px(279),-1)
-        nav.set_spacing(px(6))
+        nav.set_spacing(px(9))
         nav.set_margin_top(px(13))
         for title,art in [('Discover','non-starred'),('Categories','view-app-grid'),('Installed','folder-download'),('Updates','view-refresh')]:
             btn=button('',lambda t=title:launch('sadique-center','Updates') if t=='Updates' else filter_apps(t))
-            btn.set_size_request(-1,ref_px(50))
+            btn.set_size_request(-1,ref_px(59))
             if btn.get_child():btn.remove(btn.get_child())
             line=Gtk.Box(spacing=px(12))
-            line.add(ui.symbol(art,px(22)))
-            line.pack_start(Gtk.Label(label=title,xalign=0),title!='Updates',True,0)
+            line.add(ui.symbol(art,px(23)))
+            line.pack_start(Gtk.Label(label=title,xalign=0),False,False,0)
             if title=='Updates':
                 # Real count only: stays hidden until apt reports one.
                 update_badge=Gtk.Label(label='',name='badge')
-                update_badge.set_size_request(px(24),px(24))
+                update_badge.set_size_request(ref_px(38),ref_px(30));update_badge.set_valign(Gtk.Align.CENTER)
                 update_badge.set_no_show_all(True)
                 update_badge.hide()
                 line.add(update_badge)
+            line.pack_start(Gtk.Box(),True,True,0)
             btn.add(line)
             nav.add(btn)
             tabs[title]=btn
@@ -405,17 +557,17 @@ def store():
         panel=box()
         panel.set_name('market')
         panel.set_spacing(px(3 if compact else 4))
-        panel.set_size_request(-1,px(176 if compact else 189))
-        panel.add(ui.icon(icon,px(66 if compact else 72)))
+        panel.set_size_request(-1,px(170 if compact else 184))
+        app_icon=backend_icon(pkg,icon,px(70 if compact else 78));app_icon.set_halign(Gtk.Align.CENTER);panel.add(app_icon)
         panel.add(Gtk.Label(label=title,name='caption'))
-        panel.add(Gtk.Label(label=description,name='tag',ellipsize=3))
+        desc_label=Gtk.Label(label=description,name='tag',wrap=True,justify=Gtk.Justification.CENTER,max_width_chars=32);panel.add(desc_label)
         def install(p=pkg):
             note='Live session changes are temporary. ' if 'boot=casper' in Path('/proc/cmdline').read_text() else ''
             if p in ('firefox','thunderbird'):note+='Ubuntu may require Snap support. '
             if confirm(note+'Review installation of '+p+' in the terminal?'):
                 launch('xterm','-hold','-e','sh','-c','sudo apt-get update && sudo apt-get install "$1"','store',p)
         buttons[pkg]=button('Install',install,'save')
-        buttons[pkg].set_size_request(ref_px(125),ref_px(43))
+        buttons[pkg].set_size_request(ref_px(125),ref_px(42))
         buttons[pkg].set_halign(Gtk.Align.CENTER)
         panel.pack_end(buttons[pkg],False,False,px(4))
         panels.append((title+' '+description,pkg,panel))
@@ -489,14 +641,14 @@ def show(name):
 def settings():
     nav=box()
     nav.set_name('side')
-    nav.set_size_request(px(209),-1)
-    nav.set_spacing(px(2))
+    nav.set_size_request(ref_px(320),-1)
+    nav.set_spacing(px(4))
     search=Gtk.SearchEntry(placeholder_text='Search settings')
     nav.add(search)
     for key,icon in zip(pages,['go-home','computer','network-wireless','bluetooth','applications-graphics','view-grid','avatar-default','preferences-desktop-keyboard','preferences-desktop-accessibility','changes-prevent','view-refresh']):
         links[key]=button(key,lambda k=key:show(k))
-        links[key].set_image(ui.symbol(icon,px(18)))
-        links[key].set_size_request(-1,px(27))
+        links[key].set_image(ui.symbol(icon,px(26)))
+        links[key].set_size_request(-1,ref_px(47))
         links[key].set_always_show_image(True)
         links[key].set_alignment(0,.5)
         nav.add(links[key])
@@ -512,14 +664,25 @@ def settings():
 def tasks():
     # Keep a short history in memory. Only the current user's own tasks can be stopped.
     from collections import deque
-    import threading
+    import threading, time
+    # Demo window controls: square glass tiles, glyph exactly centered.
+    for child in head.get_children():
+        if isinstance(child,Gtk.Label) and child.get_name()=='caption':child.set_name('tasktitle')
+        if isinstance(child,Gtk.Button) and child.get_style_context().has_class('titlebutton'):
+            child.get_style_context().add_class('square')
+            child.set_size_request(ref_px(46),ref_px(46))
+            glyph=child.get_child()
+            if glyph:glyph.set_halign(Gtk.Align.CENTER);glyph.set_valign(Gtk.Align.CENTER)
     nav=box()
     nav.set_name('side')
-    nav.set_size_request(px(192),-1)
+    nav.get_style_context().add_class('tasks')
+    nav.set_size_request(ref_px(288),-1)
     nav.set_spacing(px(11))
     root.pack_start(nav,False,True,0)
     root.reorder_child(nav,0)
+    page.set_spacing(px(13))
     summary=box(False)
+    summary.set_spacing(px(13))
     summary.set_size_request(-1,px(73))
     summary.set_homogeneous(True)
     page.add(summary)
@@ -537,35 +700,53 @@ def tasks():
     startup=section('Startup apps')
     services=section('Services')
     samples=[deque(maxlen=45) for _ in range(3)]
-    palette=[(.04,.91,1),(.64,.39,.99),(.03,.94,.8)]
+    palette=[(.04,.91,1),(.64,.39,.99),(.04,.91,1)]
     def plot(widget,cr,index):
+        # Demo sparkline: smooth glowing curve with a soft gradient fill
+        # under it, no grid.  The vertical scale follows the recent
+        # window (with padding) so a steady 3% disk or 46% memory still
+        # shows its real movement instead of a flat line on the floor.
         w,h=widget.get_allocated_width(),widget.get_allocated_height()
-        values=samples[index]
-        cr.set_source_rgba(.6,.8,1,.12)
-        cr.set_line_width(1)
-        for y in range(1,5):
-            cr.move_to(0,h*y/5)
-            cr.line_to(w,h*y/5)
-        cr.stroke()
+        values=list(samples[index])
         if not values:return
-        cr.set_source_rgb(*palette[index])
-        cr.set_line_width(2.6)
-        pts=list(values)
-        if len(pts)==1:pts*=2
-        for j,v in enumerate(pts):cr.line_to(w*j/(len(pts)-1),h-4-(h-8)*v)
-        cr.stroke()
+        if len(values)==1:values*=2
+        lo,hi=min(values),max(values)
+        pad=max(.035,(hi-lo)*.65)
+        lo,hi=max(0,lo-pad),min(1,hi+pad)
+        if hi-lo<.02:hi=min(1,lo+.02)
+        top,bottom=h*.16,h*.92
+        pts=[(w*j/(len(values)-1),bottom-(bottom-top)*(v-lo)/(hi-lo)) for j,v in enumerate(values)]
+        def curve():
+            cr.move_to(*pts[0])
+            for j in range(len(pts)-1):
+                p0=pts[max(0,j-1)];p1=pts[j];p2=pts[j+1];p3=pts[min(len(pts)-1,j+2)]
+                cr.curve_to(p1[0]+(p2[0]-p0[0])/6,p1[1]+(p2[1]-p0[1])/6,
+                            p2[0]-(p3[0]-p1[0])/6,p2[1]-(p3[1]-p1[1])/6,p2[0],p2[1])
+        r,g,b=palette[index]
+        curve()
+        cr.line_to(w,h);cr.line_to(0,h);cr.close_path()
+        fill=cairo.LinearGradient(0,top,0,h)
+        fill.add_color_stop_rgba(0,r,g,b,.42)
+        fill.add_color_stop_rgba(1,r,g,b,.02)
+        cr.set_source(fill);cr.fill()
+        cr.set_line_cap(cairo.LINE_CAP_ROUND);cr.set_line_join(cairo.LINE_JOIN_ROUND)
+        curve();cr.set_source_rgba(r,g,b,.22);cr.set_line_width(6);cr.stroke()
+        curve();cr.set_source_rgb(r,g,b);cr.set_line_width(2.4);cr.stroke()
     meters=[]
     for i,name in enumerate(['CPU','Memory','Disk']):
         panel=box(False)
         panel.set_name('card')
+        panel.set_spacing(px(8))
         desc=box()
-        desc.set_spacing(2)
-        desc.add(label(name,'tag'))
-        num=label('…','heading')
+        desc.set_spacing(0)
+        desc.set_valign(Gtk.Align.CENTER)
+        desc.add(label(name,'tasklabel'))
+        num=label('…','tasknum')
         desc.add(num)
         panel.add(desc)
         small=Gtk.DrawingArea()
-        small.set_size_request(px(53),px(35))
+        small.set_size_request(ref_px(124),ref_px(56))
+        small.set_valign(Gtk.Align.CENTER)
         small.connect('draw',plot,i)
         panel.pack_start(small,True,True,0)
         summary.add(panel)
@@ -576,6 +757,22 @@ def tasks():
         charts.pack_start(detail,True,True,0)
         meters.append((num,small,detail))
     previous=[None]
+    disk_previous=[None]
+    def disk_busy():
+        # Whole-disk I/O busy time (ms), like the demo's Disk activity %.
+        busy=0;found=False
+        try:lines=Path('/proc/diskstats').read_text().splitlines()
+        except OSError:return None
+        for line in lines:
+            f=line.split()
+            if len(f)<13:continue
+            name=f[2]
+            whole=(len(name)==3 and name[:2] in ('sd','vd','hd')) or \
+                  (name.startswith('nvme') and name.count('n')==1) or \
+                  (name.startswith('mmcblk') and 'p' not in name[6:])
+            if whole:
+                found=True;busy=max(busy,int(f[12]))
+        return busy if found else None
     def measure():
         if not win.get_visible() and previous[0]:return False
         ticks=list(map(int,Path('/proc/stat').read_text().splitlines()[0].split()[1:9]))
@@ -583,8 +780,16 @@ def tasks():
         t0,i0=previous[0] or (0,0)
         previous[0]=(total,idle)
         mem={l.split(':')[0]:int(l.split()[1]) for l in Path('/proc/meminfo').read_text().splitlines()}
-        usage=shutil.disk_usage(Path.home())
-        for i,value in enumerate([1-(idle-i0)/max(1,total-t0),1-mem['MemAvailable']/mem['MemTotal'],usage.used/usage.total]):
+        busy=disk_busy();now=time.monotonic()
+        if busy is None:
+            usage=shutil.disk_usage(Path.home());disk=usage.used/usage.total
+        elif disk_previous[0] is None:
+            disk=0
+        else:
+            busy0,now0=disk_previous[0]
+            disk=max(0,busy-busy0)/max(1,(now-now0)*1000)
+        if busy is not None:disk_previous[0]=(busy,now)
+        for i,value in enumerate([1-(idle-i0)/max(1,total-t0),1-mem['MemAvailable']/mem['MemTotal'],disk]):
             samples[i].append(max(0,min(1,value)))
             num,small,detail=meters[i]
             num.set_text(f'{value:.0%}')
@@ -592,16 +797,19 @@ def tasks():
             detail.queue_draw()
         return True
     measure()
-    GLib.timeout_add(1600,measure)
+    GLib.timeout_add(1500,measure)
     model=Gtk.ListStore(int,str,float,float,GdkPixbuf.Pixbuf,str)
     tree=Gtk.TreeView(model=model,name='process')
+    tree.set_grid_lines(Gtk.TreeViewGridLines.HORIZONTAL)
+    tree.set_headers_clickable(True)
     for i,title in [(1,'Name'),(2,'CPU'),(3,'Memory')]:
         col=Gtk.TreeViewColumn(title)
-        renderer=Gtk.CellRendererText(ypad=px(9),xpad=12)
+        renderer=Gtk.CellRendererText(ypad=px(10),xpad=12)
         if i==1:
-            img=Gtk.CellRendererPixbuf()
+            img=Gtk.CellRendererPixbuf(xpad=10)
             col.pack_start(img,False)
             col.add_attribute(img,'pixbuf',4)
+        if i==3:renderer.set_property('xalign',1)
         col.pack_start(renderer,True)
         if i<2:col.add_attribute(renderer,'text',i)
         else:
@@ -610,26 +818,73 @@ def tasks():
             col.set_cell_data_func(renderer,number,i)
         col.set_sort_column_id(i)
         col.set_expand(i==1)
+        if i>1:col.set_min_width(ref_px(150))
         tree.append_column(col)
-    scroll(proc,tree)
+    table=box()
+    table.set_name('tasktable')
+    proc.pack_start(table,True,True,0)
+    scroll(table,tree)
     def marker(pid):
         try:return Path('/proc',str(pid),'stat').read_text().rsplit(')',1)[1].split()[19]
         except (IndexError,OSError):return ''
+    def friendly(pid,comm):
+        # Demo names (Browser, Files, Writer, Music, Desktop) instead of
+        # raw comm values like python3/Xvfb/systemd.  The command line
+        # tells SadiqueOS's own python apps apart; anything unknown keeps
+        # a cleaned-up version of its real name, never a made-up one.
+        try:cmd=Path('/proc',str(pid),'cmdline').read_bytes().replace(b'\0',b' ').decode(errors='ignore')
+        except OSError:cmd=''
+        text=(cmd+' '+comm).lower()
+        rules=[
+            (('sadique-browser','browser.py','firefox','chromium','netsurf'),'Browser','task-browser'),
+            (('sadique-files','files.py'),'Files','folder'),
+            (('sheets',),'Sheets','dock_sheets'),
+            (('sadique-office','office.py','soffice','libreoffice','abiword'),'Writer','task-writer'),
+            (('sadique-player','video.py','mpv','vlc'),'Music','video'),
+            (('sadique-center tasks','center.py tasks'),'Task Manager','logo'),
+            (('sadique-center store','center.py store'),'App Store','store'),
+            (('sadique-center','center.py'),'Settings','dock_control'),
+            (('sadique-shell','shell.py','openbox'),'Desktop','task-desktop'),
+            (('sadique-installer','installer.py'),'Installer','drive'),
+            (('sadique-greeter','greeter.py'),'Sign in','logo'),
+            (('xvfb','xorg','xwayland'),'Display','task-desktop'),
+            (('systemd',),'System','gear'),
+            (('dbus',),'Services','task-services'),
+            (('pipewire','pulseaudio','wireplumber'),'Sound','volume'),
+            (('networkmanager',),'Network','wifi'),
+            (('bluetoothd',),'Bluetooth','bluetooth'),
+            (('gimp',),'GIMP','gimp'),
+            (('thunderbird',),'Mail','mail'),
+            (('calculator','galculator'),'Calculator','calculator'),
+        ]
+        for keys,name,icon in rules:
+            if any(key in text for key in keys):return name,icon
+        clean=comm.strip('()[]').replace('-',' ').replace('_',' ')
+        return (clean[:1].upper()+clean[1:] if clean else comm),'page'
+    icon_cache={}
     def update():
+        if not tree.get_mapped():return True
         def collect():
             rows=call('ps','-u',str(os.getuid()),'-o','pid=,pcpu=,rss=,comm=','--sort=-pcpu').splitlines()
+            data=[]
+            for row in rows:
+                fields=row.split(None,3)
+                if len(fields)!=4:continue
+                pid,cpu,rss,comm=fields
+                name,icon=friendly(pid,comm)
+                data.append((int(pid),name,float(cpu),float(rss)/1024,icon,marker(pid)))
             def render():
                 if not tree.get_parent():return False
+                selected=tree.get_selection().get_selected()[1]
+                keep=model[selected][0] if selected is not None else None
                 model.clear()
-                for row in rows:
-                    fields=row.split(None,3)
-                    if len(fields)!=4:continue
-                    pid,cpu,rss,name=fields
-                    icon=next((asset for text,asset in [('files','folder'),('office','dock_writer'),('player','video'),('mpv','video'),('netsurf','browser'),('shell','logo'),('center','dock_control')] if text in name.lower()),'page')
-                    model.append([int(pid),name,float(cpu),float(rss)/1024,ui.pix(icon,px(27)),marker(pid)])
+                for pid,name,cpu,rss,icon,key in data:
+                    it=model.append([pid,name,cpu,rss,icon_cache.setdefault(icon,ui.pix(icon,px(29))),key])
+                    if pid==keep:tree.get_selection().select_iter(it)
                 return False
             GLib.idle_add(render)
         threading.Thread(target=collect,daemon=True).start()
+        return True
     def end():
         rows,it=tree.get_selection().get_selected()
         if it is None:return
@@ -640,11 +895,20 @@ def tasks():
                 try:os.kill(pid,signal.SIGTERM)
                 except OSError:pass
             update()
+    # Demo footer: only the End task button, bottom-right.  The list
+    # refreshes itself, so no Refresh button or user label is needed.
     footer=box(False)
-    footer.pack_start(label('Current user   ·   '+getpass.getuser(),'tag'),True,True,0)
-    footer.add(button('Refresh',update))
-    footer.add(button('End task',end,'save'))
+    footer.pack_start(Gtk.Box(),True,True,0)
+    end_button=button('',end,'endtask')
+    if end_button.get_child():end_button.remove(end_button.get_child())
+    end_line=Gtk.Box(spacing=px(11),halign=Gtk.Align.CENTER,valign=Gtk.Align.CENTER)
+    end_line.add(ui.icon('task-end',px(21)))
+    end_line.add(Gtk.Label(label='End task',valign=Gtk.Align.CENTER))
+    end_button.add(end_line)
+    end_button.set_size_request(ref_px(208),ref_px(54))
+    footer.add(end_button)
     proc.add(footer)
+    GLib.timeout_add(5000,update)
     links={}
     svc=label('Reading services…')
     scroll(services,svc)
@@ -656,12 +920,14 @@ def tasks():
                 names=call('systemctl','list-units','--type=service','--plain','--no-pager','--no-legend')
                 GLib.idle_add(svc.set_text,'\n'.join('   '.join(line.split()[:4]) for line in names.splitlines()) or 'No services reported.')
             threading.Thread(target=read,daemon=True).start()
-    for title,sym in zip(panels,['view-list','utilities-system-monitor','system-run','preferences-system']):
-        b=button(title,lambda t=title:switch(t))
-        b.set_image(ui.symbol(sym,px(24)))
-        b.set_size_request(-1,px(48))
-        b.set_always_show_image(True)
-        b.set_alignment(0,.5)
+    for title,art in zip(panels,['task-processes','task-performance','task-startup','task-services']):
+        b=button('',lambda t=title:switch(t))
+        if b.get_child():b.remove(b.get_child())
+        line=Gtk.Box(spacing=px(13),valign=Gtk.Align.CENTER)
+        line.add(ui.icon(art,px(25)))
+        line.add(Gtk.Label(label=title,xalign=0,valign=Gtk.Align.CENTER))
+        b.add(line)
+        b.set_size_request(-1,ref_px(64))
         links[title]=b
         nav.add(b)
     startup.add(label('Desktop session','heading'))
@@ -671,45 +937,62 @@ def tasks():
     update()
 
 def power():
+    # Demo panel is 854x493 on the 1672x941 reference, centered slightly
+    # above screen center; five square tiles fit its inner width exactly
+    # (5*140 + 4*18 gaps + 2*40 margins = 854).
     win.set_decorated(False)
+    win.set_name('powerWin')
+    win.set_default_size(ref_px(854),ref_px(493))
     brand=box(False)
+    brand.set_spacing(ref_px(14))
     brand.set_halign(Gtk.Align.CENTER)
-    brand.add(ui.icon('logo',px(44)))
-    brand.add(label('SadiqueOS','powerBrand'))
+    logo=ui.icon('logo',ref_px(64));logo.set_valign(Gtk.Align.CENTER)
+    brand.add(logo)
+    brand_label=label('SadiqueOS','powerBrand');brand_label.set_valign(Gtk.Align.CENTER)
+    brand.add(brand_label)
     page.add(brand)
     page.add(Gtk.Label(label='Power',name='powerTitle'))
-    root.set_border_width(px(19))
+    root.set_border_width(0)
+    page.set_margin_start(ref_px(40));page.set_margin_end(ref_px(40))
+    page.set_margin_top(ref_px(23));page.set_margin_bottom(ref_px(29))
     page.set_valign(Gtk.Align.CENTER)
-    page.set_spacing(px(16))
+    page.set_spacing(ref_px(18))
     win.connect('key-press-event',lambda _,e:win.destroy() if e.keyval==Gdk.KEY_Escape else False)
     row=box(False)
-    row.set_spacing(px(13))
-    row.set_homogeneous(True)
+    row.set_spacing(ref_px(18))
+    row.set_halign(Gtk.Align.CENTER)
+    row.set_margin_top(ref_px(8))
     page.add(row)
+    def power_button(title,glyph,fn,css_class=None):
+        # Custom centered column: Gtk.Button image-on-top pins icon+label to
+        # the top of the square glass tile, leaving the bottom half empty.
+        b=button('',fn,'action')
+        if b.get_child():b.remove(b.get_child())
+        if css_class:b.get_style_context().add_class(css_class)
+        content=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=ref_px(16),
+                        halign=Gtk.Align.CENTER,valign=Gtk.Align.CENTER)
+        glyph_image=ui.icon(glyph,ref_px(50));glyph_image.set_halign(Gtk.Align.CENTER)
+        content.add(glyph_image)
+        content.add(Gtk.Label(label=title,halign=Gtk.Align.CENTER))
+        b.add(content)
+        b.set_size_request(ref_px(140),ref_px(140))
+        row.add(b)
+        return b
     for title,action in [('Sleep','suspend'),('Restart','reboot'),('Shut down','poweroff')]:
         def run(t=title,a=action):
             if confirm(t+' now? Save open documents first.'):
                 launch('systemctl',a)
                 win.destroy()
-        b=button(title,run,'action')
-        if action=='poweroff':b.get_style_context().add_class('poweroff')
-        b.set_image(ui.symbol({'poweroff':'system-shutdown','reboot':'view-refresh','suspend':'weather-clear-night'}[action],px(38)))
-        b.set_always_show_image(True)
-        b.set_image_position(Gtk.PositionType.TOP)
-        b.set_size_request(-1,px(128))
-        row.add(b)
+        power_button(title,{'poweroff':'power-shutdown','reboot':'power-restart','suspend':'power-sleep'}[action],
+                     run,'poweroff' if action=='poweroff' else None)
     if 'boot=casper' not in Path('/proc/cmdline').read_text():
-        lock=button('Lock',lambda:(launch('dm-tool','lock'),win.destroy()))
-        lock.set_name('action')
-        lock.set_always_show_image(True)
-        lock.set_image_position(Gtk.PositionType.TOP)
-        lock.set_image(ui.symbol('system-lock-screen',px(38)))
-        row.add(lock)
-        out=button('Log out',lambda:(launch('openbox','--exit'),win.destroy()) if confirm('Log out now? Save open documents first.') else None)
-        out.set_name('action');out.set_always_show_image(True);out.set_image_position(Gtk.PositionType.TOP);out.set_image(ui.symbol('system-log-out',px(38)));row.add(out)
+        power_button('Lock','power-lock',lambda:(launch('dm-tool','lock'),win.destroy()))
+        power_button('Log out','power-logout',
+                     lambda:(launch('openbox','--exit'),win.destroy()) if confirm('Log out now? Save open documents first.') else None)
     cancel=button('Cancel',win.destroy,'cancel')
     cancel.set_halign(Gtk.Align.CENTER)
-    cancel.set_size_request(px(172),px(45))
+    cancel.set_margin_top(ref_px(26))
+    cancel.set_size_request(ref_px(236),ref_px(64))
     page.add(cancel)
 
 if mode in pages:

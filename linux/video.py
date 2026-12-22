@@ -7,16 +7,16 @@ gi.require_version('GdkX11','3.0')
 from gi.repository import Gtk,Gdk,GdkX11,GLib,GdkPixbuf
 import midnight as ui
 ui.install()
-win=Gtk.Window(title='Sadique Player')
+win=Gtk.Window(title='Sadique Player',name='playerWin')
 bounds=Gdk.Display.get_default().get_monitor(0).get_geometry()
 def px(n):return ui.px(n,bounds.width,bounds.height)
 def ref_px(n):return ui.ref_px(n,bounds.width,bounds.height)
 win.set_default_size(min(1160,bounds.width-80),min(648,bounds.height-170))
-ui.place(win,.779,.647,.449,header=74)
+ui.place(win,.78,.44,.42,header=74)
 ui.round_edges(win)
 head=Gtk.HeaderBar(title='Sadique Player',show_close_button=True)
 ui.window_controls(head,win)
-head.set_size_request(-1,round(bounds.height*.077))
+head.set_size_request(-1,round(bounds.height*.088))
 head.pack_start(ui.icon('logo',round(bounds.height*.049)))
 music_title=Gtk.Label(label='Music',name='caption')
 music_title.set_no_show_all(True)
@@ -25,6 +25,7 @@ music_menu=Gtk.MenuButton(tooltip_text='Open, volume and more')
 music_menu.add(ui.symbol('open-menu',22))
 head.pack_end(music_menu)
 music_menu.get_child().show()
+music_menu.hide()  # demo header has no hamburger; menu opens via Ctrl+O/right-click
 music_menu.set_no_show_all(True)
 music_tools=Gtk.Popover.new(music_menu)
 more=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=px(8),border_width=px(10))
@@ -42,7 +43,7 @@ area.add(footer)
 caption=Gtk.Box(name='movieCaption',spacing=ref_px(18),margin=ref_px(28),halign=Gtk.Align.START,valign=Gtk.Align.START)
 back=Gtk.Button(tooltip_text='Exit full screen')
 back.set_name('movieBack')
-back.add(ui.symbol('go-previous',ref_px(30)))
+back.add(ui.icon('arrow-left',ref_px(32)))
 back.connect('clicked',lambda _:fullscreen())
 caption.add(back)
 caption.add(Gtk.Separator(orientation=Gtk.Orientation.VERTICAL))
@@ -55,11 +56,13 @@ caption.hide()
 overlay.add_overlay(caption)
 stack=Gtk.Stack()
 body.pack_start(stack,True,True,0)
-brand=Gtk.Box(spacing=round(bounds.width*.017),valign=Gtk.Align.CENTER,border_width=px(10))
+brand=Gtk.Box(spacing=round(bounds.width*.017),valign=Gtk.Align.START,border_width=px(10),margin_top=px(16))
 art=ui.icon('logo',round(bounds.width*.165))
 art.set_name('cover')
+art.set_halign(Gtk.Align.START);art.set_valign(Gtk.Align.START)
+art.set_size_request(round(bounds.width*.209),round(bounds.width*.209))
 brand.add(art)
-info=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=round(bounds.height*.018),valign=Gtk.Align.CENTER)
+info=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=round(bounds.height*.018),valign=Gtk.Align.START,margin_top=px(6))
 info.add(Gtk.Label(label='Now Playing',name='muted',xalign=0))
 brand.pack_start(info,True,True,0)
 title=Gtk.Label(label='Sadique Player',name='hero',xalign=0,ellipsize=3)
@@ -69,7 +72,7 @@ details.set_xalign(0)
 details.set_ellipsize(3)
 info.add(details)
 waveform=Gtk.DrawingArea()
-waveform.set_size_request(-1,round(bounds.height*.072))
+waveform.set_size_request(-1,round(bounds.height*.064))
 waveform.set_no_show_all(True)
 info.add(waveform)
 peaks=[]
@@ -82,13 +85,12 @@ def plot_wave(widget,cr):
         gradient.add_color_stop_rgb(i/2,*color)
     cr.set_source(gradient)
     step=w/len(peaks)
-    cr.set_line_width(step*.53)
+    cr.set_line_width(max(2.5,step*.42))
     cr.set_line_cap(cairo.LINE_CAP_ROUND)
     for i,value in enumerate(peaks):
         x=step*(i+.5)
-        half=h*(.025+.44*value)
-        cr.move_to(x,h*.5-half)
-        cr.line_to(x,h*.5+half)
+        cr.move_to(x,h-2)
+        cr.line_to(x,h-2-max(3,h*.92*value))
     cr.stroke()
 waveform.connect('draw',plot_wave)
 analysis=None
@@ -112,8 +114,8 @@ def sample_music(owner,path):
             if analysis is job:analysis=None
         if job.returncode or owner is not player or len(pcm)<192:return
         samples=array.array('h',pcm)
-        stride=len(samples)//96
-        levels=[max(map(abs,samples[i*stride:(i+1)*stride])) for i in range(96)]
+        stride=len(samples)//64
+        levels=[max(map(abs,samples[i*stride:(i+1)*stride])) for i in range(64)]
         maximum=max(1,max(levels))
         def ready():
             if owner is player:
@@ -127,21 +129,37 @@ surface=Gtk.DrawingArea()
 stack.add_named(surface,'play')
 queue=Gtk.ListBox()
 side=Gtk.ScrolledWindow()
-side.set_size_request(round(bounds.width*(.17 if bounds.width<900 else .196)),-1)
+side.set_size_request(round(bounds.width*(.17 if bounds.width<900 else .245)),-1)
+side.set_min_content_height(0)
+side.set_propagate_natural_height(False)
 side.add(queue)
-playlist=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,name='queue',spacing=px(14),margin=px(4) if bounds.width<900 else 8)
+playlist=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,name='queue',spacing=px(10),margin=px(4) if bounds.width<900 else 8,margin_top=px(12))
 playlist_style=Gtk.CssProvider()
 playlist_style.load_from_data(b'''
-#queue {padding:16px;border-left:1px solid #405387;}
+window#playerWin {border:1px solid rgba(69,200,242,.55);border-top:1px solid rgba(127,244,255,.8);box-shadow:inset 0 1px 8px rgba(69,200,242,.22),0 0 14px rgba(0,174,255,.12);}
+#queue {padding:10px 16px;border-left:1px solid rgba(64,83,135,.8);}
 #queue list {background:transparent;}
-#queue list row {margin-bottom:10px;border-radius:15px;}
-#queue list row:selected {background:#0e5390;}
-#queue #card {padding:10px;}
-#cover {padding:5px;border-radius:17px;border:1px solid #4574a9;}
-#movieTitle {font-size:1.6em;}
-#movieCaption {background:transparent;border:0;box-shadow:none;} #movieBack {min-width:70px;min-height:64px;border-radius:16px;background:rgba(8,20,48,.72);border:1px solid #4d7cae;} #movieTitle {font-size:1.55em;font-weight:500;} #fullscreenBar {padding:12px 20px;border-radius:28px;border:1px solid #6096bc;background:linear-gradient(140deg,rgba(12,29,57,.91),rgba(9,15,35,.78));}
-#fullscreenBar button {background:transparent;border:0;padding:0;min-width:48px;min-height:48px;border-radius:50%;}
-#fullscreenBar #play {min-width:68px;min-height:68px;background:radial-gradient(circle at 35% 30%,#65f2ff,#00b7e8 48%,#0077d8);border:1px solid #7ff4ff;border-radius:50%;box-shadow:0 0 18px rgba(0,205,255,.55);}
+#queue list row {margin-bottom:18px;border-radius:16px;background:linear-gradient(145deg,rgba(24,44,92,.72),rgba(10,20,50,.78));border:1px solid rgba(80,120,190,.45);box-shadow:inset 0 1px 0 rgba(190,240,255,.28),inset 0 -8px 16px rgba(0,10,40,.35),0 6px 18px rgba(0,8,36,.4);}
+#queue list row:selected {background:linear-gradient(145deg,rgba(14,83,144,.9),rgba(10,40,90,.9));border-color:#45c8f2;}
+#queue #card {padding:10px 14px;background:transparent;border:0;box-shadow:none;}
+#cover {padding:0;border-radius:20px;border:1px solid rgba(90,160,220,.6);}
+#movieCaption {background:transparent;border:0;box-shadow:none;}
+#movieBack {min-width:70px;min-height:64px;padding:0;border-radius:16px;background:linear-gradient(145deg,rgba(20,40,84,.85),rgba(8,18,46,.85));border:1px solid rgba(90,150,210,.65);box-shadow:inset 0 1px 0 rgba(190,240,255,.35),inset 0 -8px 16px rgba(0,10,40,.4),0 6px 18px rgba(0,8,36,.45);}
+#movieBack image {margin:0;padding:0;}
+#movieTitle {font-size:1.55em;font-weight:500;}
+#playerWin #hero {font-size:2.55em;} #playerWin #caption {font-size:1.6em;font-weight:500;} #queue #heading {font-size:1.55em;}
+#seek trough, #volume trough {min-height:9px;border-radius:5px;}
+#seek highlight, #volume highlight {min-height:9px;border-radius:5px;}
+#seek slider, #volume slider {min-width:24px;min-height:24px;margin:-7px;}
+#transport button, #song button {box-shadow:inset 0 1px 0 rgba(190,240,255,.35),inset 0 -8px 16px rgba(0,10,40,.4),0 6px 18px rgba(0,8,36,.45);}
+#transport button image, #song button image, #fullscreenBar button image {margin:0;padding:0;}
+#fullscreenBar {min-height:116px;padding:0 22px;border-radius:38px;border:1px solid rgba(160,235,255,.95);border-bottom-color:rgba(20,70,140,.9);background:linear-gradient(180deg,rgba(52,96,164,.86) 0%,rgba(24,58,116,.92) 22%,rgba(12,34,78,.94) 58%,rgba(6,16,44,.96) 100%);box-shadow:inset 0 2px 0 rgba(225,250,255,.85),inset 0 8px 16px rgba(170,225,255,.18),inset 0 -12px 22px rgba(0,4,24,.68),inset 0 -2px 0 rgba(0,0,20,.75),inset 2px 0 0 rgba(190,240,255,.28),inset -2px 0 0 rgba(0,10,40,.4),0 0 20px rgba(0,190,255,.30),0 12px 34px rgba(0,0,0,.6);}
+#fullscreenBar label {font-size:1.08em;font-weight:400;}
+#fullscreenBar button {background:transparent;border:0;box-shadow:none;padding:0;min-width:54px;min-height:64px;border-radius:16px;}
+#fullscreenBar separator {min-width:1px;min-height:58px;margin:0 14px;background:rgba(165,205,240,.55);}
+#fullscreenBar button:hover {background:rgba(70,140,230,.35);border:1px solid rgba(98,216,255,.6);}
+#fullscreenBar #play {min-width:78px;min-height:78px;background:radial-gradient(circle at 35% 30%,#65f2ff,#00b7e8 48%,#0077d8);border:1px solid #7ff4ff;border-radius:50%;box-shadow:0 0 18px rgba(0,205,255,.55),inset 0 1px 8px rgba(255,255,255,.55);}
+
 ''')
 Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(),playlist_style,674)
 playlist.add(Gtk.Label(label='Up Next',name='heading',xalign=0))
@@ -152,9 +170,14 @@ footer.add(timeline)
 elapsed=Gtk.Label(label='00:00')
 total=Gtk.Label(label='00:00')
 seek=Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL,0,100,1)
+seek.set_name('seek')
+seek.set_valign(Gtk.Align.CENTER)
+elapsed.set_valign(Gtk.Align.CENTER)
+total.set_valign(Gtk.Align.CENTER)
 seek.set_draw_value(False)
 timeline.add(elapsed)
 timeline.pack_start(seek,True,True,0)
+timeline.add(total)
 total.set_no_show_all(True)
 total.hide()
 controls=Gtk.Box(spacing=px(7),name='transport')
@@ -171,6 +194,27 @@ def send(*args):
     try:commands.put_nowait((player,args))
     except fifo.Full:pass
 
+def rounded(pix,radius=20):
+    try:
+        import cairo
+        w,h=pix.get_width(),pix.get_height()
+        surf=cairo.ImageSurface(cairo.FORMAT_ARGB32,w,h)
+        cr=cairo.Context(surf)
+        r=min(radius,w//2,h//2)
+        cr.new_sub_path();cr.arc(w-r,r,r,-1.5708,0);cr.arc(w-r,h-r,r,0,1.5708);cr.arc(r,h-r,r,1.5708,3.1416);cr.arc(r,r,r,3.1416,4.7124);cr.close_path();cr.clip()
+        Gdk.cairo_set_source_pixbuf(cr,pix,0,0);cr.paint()
+        return Gdk.pixbuf_get_from_surface(surf,0,0,w,h)
+    except Exception:
+        return pix
+
+def fit_image(path,width,height,radius=16):
+    """Center-crop to the exact demo aspect; never stretch artwork."""
+    image=GdkPixbuf.Pixbuf.new_from_file(str(path))
+    scale=max(width/image.get_width(),height/image.get_height())
+    scaled=image.scale_simple(max(width,round(image.get_width()*scale)),max(height,round(image.get_height()*scale)),GdkPixbuf.InterpType.BILINEAR)
+    x=(scaled.get_width()-width)//2;y=(scaled.get_height()-height)//2
+    return rounded(scaled.new_subpixbuf(x,y,width,height),radius)
+
 def cover():
     from gi.repository import GdkPixbuf
     if not tracks:return
@@ -179,11 +223,8 @@ def cover():
     for candidate in (path.with_suffix('.jpg'),path.parent/'cover.jpg',path.parent/'folder.jpg',path.parent/'cover.png'):
         if candidate.is_file():
             try:
-                image=GdkPixbuf.Pixbuf.new_from_file_at_scale(str(candidate),size*3,size*3,True)
-                w,h=image.get_width(),image.get_height()
-                side=min(w,h)
-                square=image.new_subpixbuf((w-side)//2,(h-side)//2,side,side)
-                art.set_from_pixbuf(square.scale_simple(size,size,GdkPixbuf.InterpType.BILINEAR))
+                art.set_size_request(size,size)
+                art.set_from_pixbuf(fit_image(candidate,size,size,ref_px(20)))
                 return
             except GLib.Error:pass
     art.set_from_pixbuf(ui.pix('audio',size))
@@ -192,10 +233,10 @@ def update(proc,prop,value):
     if prop=='duration' and value:
         seek.set_range(0,value)
         total.set_text(clock(value))
-        elapsed.set_text(clock(seek.get_value())+' / '+clock(value))
+        elapsed.set_text(clock(seek.get_value()) if music_mode else clock(seek.get_value())+' / '+clock(value))
     elif prop=='time-pos' and value is not None:
         seek.set_value(value)
-        elapsed.set_text(clock(value)+' / '+total.get_text())
+        elapsed.set_text(clock(value) if music_mode else clock(value)+' / '+total.get_text())
     elif prop=='pause':
         transport(not value)
     elif prop=='vid':
@@ -322,12 +363,24 @@ def enqueue(paths):
         for candidate in (file.with_suffix('.jpg'),file.parent/'cover.jpg',file.parent/'folder.jpg'):
             if candidate.is_file():
                 try:
-                    image=GdkPixbuf.Pixbuf.new_from_file_at_scale(str(candidate),82,58,False)
+                    image=fit_image(candidate,ref_px(96),ref_px(77),ref_px(12))
                     break
                 except GLib.Error:pass
         line.add(Gtk.Image.new_from_pixbuf(image) if image else ui.icon('audio' if file.suffix.lower() in ('.wav','.mp3','.flac','.opus','.m4a') else 'video',48))
-        line.add(Gtk.Label(label=Path(path).stem,xalign=0,ellipsize=3,max_width_chars=19))
+        name=Gtk.Label(label=Path(path).stem,xalign=0,ellipsize=3,max_width_chars=19)
+        name.set_valign(Gtk.Align.CENTER)
+        line.pack_start(name,True,True,0)
+        length=Gtk.Label(label='',name='muted')
+        length.set_valign(Gtk.Align.CENTER)
+        line.pack_end(length,False,False,6)
         queue.add(line)
+        def probe(target=length,source=str(path)):
+            try:
+                out=subprocess.run(['ffprobe','-v','error','-show_entries','format=duration','-of','csv=p=0',source],capture_output=True,text=True,timeout=5).stdout.strip()
+                secs=float(out)
+                GLib.idle_add(lambda:(target.set_text('%d:%02d'%divmod(int(secs),60)),False)[1])
+            except Exception:pass
+        threading.Thread(target=probe,daemon=True).start()
     queue.show_all()
     play(first)
 
@@ -350,22 +403,39 @@ def fullscreen():
         restore=(*win.get_position(),*win.get_size())
         area.remove(footer)
         overlay.add_overlay(footer)
-        footer.set_margin_start(ref_px(28))
-        footer.set_margin_end(ref_px(28))
-        footer.set_margin_bottom(round(bounds.height*.028))
+        footer.set_margin_start(ref_px(15))
+        footer.set_margin_end(ref_px(15))
+        footer.set_margin_bottom(ref_px(12))
         footer.set_valign(Gtk.Align.END)
         footer.set_name('fullscreenBar')
-        footer.set_size_request(-1,round(bounds.height*.112))
-        controls.set_spacing(round(bounds.width*.013))
+        footer.set_size_request(-1,ref_px(102))
+        footer.set_border_width(ref_px(12))
+        controls.set_spacing(ref_px(22 if bounds.width>=1400 else 12))
         footer.set_orientation(Gtk.Orientation.HORIZONTAL)
-        footer.set_child_packing(timeline,True,True,0,Gtk.PackType.START)
-        controls.set_halign(Gtk.Align.CENTER)
+        footer.set_child_packing(timeline,False,True,0,Gtk.PackType.START)
+        seek.set_size_request(ref_px(460 if bounds.width>=1400 else 280),-1)
+        timeline.set_margin_start(ref_px(24))
+        total.hide()
+        for btn in (previous,pause,next_track,mute,cc_button,settings_button,expand):
+            btn.set_valign(Gtk.Align.CENTER);btn.set_halign(Gtk.Align.CENTER)
+        previous.set_image(ui.icon('skip-back',ref_px(42)));previous.set_always_show_image(True)
+        next_track.set_image(ui.icon('skip-forward',ref_px(42)));next_track.set_always_show_image(True)
+        cc_button.set_image(ui.icon('cc-box',ref_px(52)));cc_button.set_margin_end(ref_px(32));settings_button.set_margin_end(ref_px(32));cc_button.set_always_show_image(True);cc_button.set_label('')
+        expand.set_image(ui.icon('fullscreen-corners',ref_px(32)));expand.set_always_show_image(True)
+        mute.set_image(ui.icon('volume',ref_px(34)));mute.set_always_show_image(True)
+        controls.set_halign(Gtk.Align.FILL);controls.set_hexpand(True)
         compact=bounds.width<1400
         for btn in extra:btn.hide()
         audio_button.hide();settings_button.show()
-        for i,widget in enumerate((previous,pause,next_track,mute,volume,cc_button,settings_button,expand)):controls.reorder_child(widget,i)
+        controls.pack_start(bar_lead,False,False,0);bar_lead.set_size_request(ref_px(12 if not compact else 8),-1);bar_lead.show()
+        controls.pack_start(bar_spacer,True,True,0);bar_spacer.show()
+        controls.pack_start(bar_gap,False,False,0);bar_gap.set_size_request(ref_px(75 if not compact else 8),-1);bar_gap.show()
+        for sep in (bar_sep1,bar_sep2):
+            if sep.get_parent() is None:controls.pack_start(sep,False,False,0)
+            sep.set_valign(Gtk.Align.CENTER);sep.show()
+        for i,widget in enumerate((bar_lead,previous,pause,next_track,bar_gap,bar_sep1,mute,volume,bar_spacer,bar_sep2,cc_button,settings_button,expand)):controls.reorder_child(widget,i)
         controls.set_name('compact')
-        volume.set_size_request(px(118 if compact else 174),-1)
+        volume.set_size_request(ref_px(95 if compact else 120),-1);controls.set_child_packing(volume,False,True,0,Gtk.PackType.START)
         # Remove client-side titlebar space before allocating the full-size canvas.
         head.hide()
         win.set_decorated(False)
@@ -380,6 +450,7 @@ def fullscreen():
         overlay.remove(footer)
         footer.set_name('bottom')
         footer.set_size_request(-1,-1)
+        footer.set_border_width(0)
         controls.set_spacing(7)
         footer.set_margin_start(0)
         footer.set_margin_end(0)
@@ -387,10 +458,21 @@ def fullscreen():
         footer.set_valign(Gtk.Align.FILL)
         footer.set_orientation(Gtk.Orientation.VERTICAL)
         footer.set_child_packing(timeline,False,True,0,Gtk.PackType.START)
-        controls.set_halign(Gtk.Align.FILL)
+        seek.set_size_request(-1,-1);timeline.set_margin_start(0)
+        controls.set_halign(Gtk.Align.FILL);controls.set_hexpand(False)
         area.add(footer)
         for btn in extra:btn.show()
+        previous.set_image(ui.symbol('media-skip-backward',30));previous.set_always_show_image(True)
+        next_track.set_image(ui.symbol('media-skip-forward',30));next_track.set_always_show_image(True)
+        cc_button.set_image(None);cc_button.set_label('CC')
+        expand.set_image(ui.symbol('view-fullscreen',30));expand.set_always_show_image(True)
         audio_button.show();settings_button.hide()
+        bar_spacer.hide();controls.remove(bar_spacer)
+        for sep in (bar_sep1,bar_sep2):sep.hide();controls.remove(sep)
+        bar_lead.hide();controls.remove(bar_lead)
+        bar_gap.hide();controls.remove(bar_gap)
+        cc_button.set_margin_end(0);settings_button.set_margin_end(0)
+        controls.set_child_packing(volume,True,True,0,Gtk.PackType.START)
         for i,widget in enumerate(control_order):controls.reorder_child(widget,i)
         controls.set_name('transport')
         volume.set_size_request(px(90),-1)
@@ -425,14 +507,15 @@ def add(name,action=None,icon=None):
     btn=Gtk.Button() if action else Gtk.ToggleButton()
     btn.set_tooltip_text(name)
     btn.get_accessible().set_name(name)
-    if icon:btn.add(ui.symbol(icon,23))
+    btn.set_valign(Gtk.Align.CENTER);btn.set_halign(Gtk.Align.CENTER)
+    if icon:btn.add(ui.symbol(icon,30))
     else:btn.set_label(name)
     controls.add(btn)
     if action:btn.connect('clicked',lambda _:action())
     return btn
 
 def transport(playing):
-    pause.set_image(ui.symbol('media-playback-pause' if playing else 'media-playback-start',30))
+    pause.set_image(ui.symbol('media-playback-pause' if playing else 'media-playback-start',32 if full else 38))
     pause.set_always_show_image(True)
     label='Pause' if playing else 'Play'
     pause.set_tooltip_text(label)
@@ -456,13 +539,23 @@ volume=Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL,0,100,1)
 volume.set_value(75)
 volume.set_draw_value(False)
 volume.set_tooltip_text('Volume')
+volume.set_name('volume')
+volume.set_valign(Gtk.Align.CENTER)
 volume.set_size_request(px(90),-1)
 volume.connect('value-changed',lambda s:send('set_property','volume',s.get_value()))
 mute=add('Mute',lambda:send('cycle','mute'),'audio-volume-high')
+mute.set_name('muteBtn')
 controls.pack_start(volume,True,True,0)
+bar_spacer=Gtk.Box();bar_spacer.set_no_show_all(True);bar_spacer.hide()
+bar_lead=Gtk.Box();bar_lead.set_no_show_all(True);bar_lead.hide()
+bar_gap=Gtk.Box();bar_gap.set_no_show_all(True);bar_gap.hide()
+bar_sep1=Gtk.Separator(orientation=Gtk.Orientation.VERTICAL);bar_sep1.set_no_show_all(True);bar_sep1.hide()
+bar_sep2=Gtk.Separator(orientation=Gtk.Orientation.VERTICAL);bar_sep2.set_no_show_all(True);bar_sep2.hide()
 cc_button=add('CC',lambda:send('cycle','sid'))
+cc_button.set_name('ccBtn')
 audio_button=add('Audio',lambda:send('cycle','aid'),'audio-headphones')
 settings_button=add('Settings',lambda:music_tools.popup() if hasattr(music_tools,'popup') else None,'emblem-system')
+settings_button.set_image(ui.symbol('emblem-system',36));settings_button.set_always_show_image(True)
 settings_button.set_no_show_all(True)
 settings_button.hide()
 expand=add('Full screen',fullscreen,'view-fullscreen')
@@ -477,25 +570,32 @@ def music_layout(enabled):
     if full:fullscreen()
     music_mode=enabled
     music_menu.set_active(False)
-    music_menu.set_visible(enabled)
+    music_menu.set_visible(False)
     music_title.set_visible(enabled)
     # GTK mirrors the window title into the header unless a custom title is set.
     head.set_custom_title(Gtk.Label(label='',visible=True) if enabled else None)
     win.set_title('Music' if enabled else 'Sadique Player')
     if enabled:head.set_subtitle(None)
+    if enabled and not win.is_maximized() and win.get_size()[1]>bounds.height*.65:
+        width=win.get_size()[0];height=round(bounds.height*.58)
+        win.resize(width,height)
+        GLib.timeout_add(120,lambda:(win.move(win.get_position()[0],bounds.y+round(bounds.height*.42-height/2)),False)[1])
     if not win.is_maximized():
         width,height=win.get_size()
-        if abs(width-round(bounds.width*.784))<24 and abs(height-round(bounds.height*(.66 if enabled else .566))+56)<32:
-            new_height=max(340,round(bounds.height*(.566 if enabled else .66))-56)
+        if abs(width-round(bounds.width*.756))<24 and abs(height-round(bounds.height*(.58 if enabled else .55))+56)<32:
+            new_height=max(340,round(bounds.height*(.55 if enabled else .58))-56)
             win.resize(width,new_height)
-            win.move(win.get_position()[0],bounds.y+round(bounds.height*(.377 if enabled else .435)-new_height/2))
+            win.move(win.get_position()[0],bounds.y+round(bounds.height*(.42 if enabled else .449)-new_height/2))
     for child in (timeline,controls):
         child.get_parent().remove(child)
         (info if enabled else footer).add(child)
     waveform.set_visible(enabled)
+    total.set_visible(enabled)
+    if enabled:elapsed.set_text(elapsed.get_text().split(' / ')[0])
+    elif ' / ' not in elapsed.get_text():elapsed.set_text(elapsed.get_text()+' / '+total.get_text())
     controls.set_name('song' if enabled else 'transport')
     controls.set_halign(Gtk.Align.CENTER if enabled else Gtk.Align.FILL)
-    controls.set_spacing(round(bounds.width*.012) if enabled else 7)
+    controls.set_spacing(round(bounds.width*.016) if enabled else 7)
     if enabled:
         for i,widget in enumerate(control_order):
             if widget in main_buttons:continue
@@ -530,6 +630,10 @@ def reveal(*_):
     return False
 def keyboard(_,event):
     key=event.keyval
+    if key in (Gdk.KEY_o,Gdk.KEY_O) and event.state&Gdk.ModifierType.CONTROL_MASK:
+        if music_mode:music_tools.popup()
+        else:choose()
+        return True
     if key==Gdk.KEY_Escape and full:fullscreen()
     elif key in (Gdk.KEY_f,Gdk.KEY_F11):fullscreen()
     elif key==Gdk.KEY_space:toggle()
@@ -545,6 +649,7 @@ seek.connect('change-value',lambda _,kind,n:bool(send('seek',n,'absolute')))
 queue.connect('row-activated',lambda _,r:play(r.get_index()))
 win.connect('destroy',lambda *_:(stop(),Gtk.main_quit()))
 win.show_all()
+pause.grab_focus()
 GLib.timeout_add(550,poll)
 if len(sys.argv)>1:enqueue(sys.argv[1:])
 Gtk.main()

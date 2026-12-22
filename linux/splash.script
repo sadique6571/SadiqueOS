@@ -2,13 +2,13 @@ Window.SetBackgroundTopColor(0.008, 0.010, 0.071);
 Window.SetBackgroundBottomColor(0.012, 0.016, 0.098);
 cx = Window.GetWidth()/2;
 cy = Window.GetHeight()/2;
-size = Math.Int(cy*0.62);
+size = Math.Int(cy*0.72);
 logo = Image("mark.png").Scale(size,size);
 brand = Sprite(logo);
 brand.SetPosition(cx-size/2,cy-size*0.81,1);
-title = Image("title.png").Scale(Math.Int(cx*0.49),Math.Int(cy*0.14));
+title = Image("title.png").Scale(Math.Int(cx*0.49),Math.Int(cy*0.196));
 word = Sprite(title);
-word.SetPosition(cx-title.GetWidth()/2,cy+size*0.245,2);
+word.SetPosition(cx-title.GetWidth()/2,cy+size*0.28,2);
 edge = Image("edge.png").Scale(cx*2,Math.Int(cy*0.31));
 trace = Sprite(edge);
 trace.SetPosition(0,cy*2-edge.GetHeight(),0);
@@ -23,21 +23,3 @@ fun pulse() {
     beam.SetOpacity(0.75+0.25*Math.Cos(global.phase*3));
 }
 Plymouth.SetRefreshFunction(pulse);
-# Boot progress percentage under the orbiting dot.  The script plugin
-# reports progress as a 0..1 fraction; only rebuild the text image when
-# the whole percentage changes so early boot does no needless work.
-progress_text = Sprite();
-progress_text.SetOpacity(0.85);
-shown_percent = -1;
-fun boot_progress(duration, progress) {
-    percent = Math.Int(progress*100);
-    if (percent < 0) { percent = 0; }
-    if (percent > 100) { percent = 100; }
-    if (percent != global.shown_percent) {
-        global.shown_percent = percent;
-        text = Image.Text(percent + "%", 0.76, 0.84, 0.98, 1);
-        progress_text.SetImage(text);
-        progress_text.SetPosition(cx-text.GetWidth()/2, cy*1.78, 3);
-    }
-}
-Plymouth.SetBootProgressFunction(boot_progress);

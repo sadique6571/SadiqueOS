@@ -12,15 +12,15 @@ terminal-height: "26%"
   left = 28%
   top = 43%
   width = 44%
-  height = 27%
+  height = 26%
   menu_pixmap_style = "panel_*.png"
   selected_item_pixmap_style = "active_*.png"
   item_color = "#EDF4FF"
   selected_item_color = "#FFFFFF"
   item_font = "Sadique Regular 30"
-  item_height = 53
-  item_spacing = 19
-  item_padding = 6
+  item_height = 39
+  item_spacing = 38
+  item_padding = 36
   item_icon_space = 0
   item_icon_size = 0
 }
@@ -40,6 +40,6 @@ terminal-height: "26%"
   width = 100%
   font = "Sadique Regular 30"
   align = "center"
-  color = "#BCCDF4"
-  text = "Up / Down   Select       Enter   Boot       E   Edit"
+  color = "#EDF4FF"
+  text = "↑ ↓ Select       Enter Boot       E Edit"
 }

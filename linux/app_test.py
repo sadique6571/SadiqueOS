@@ -122,7 +122,7 @@ if mode in ('writer','sheets'):
     data['selectors']['Home'].clicked()
 if mode=='writer':
     data['zoom_scale'].set_value(120)
-    assert data['zoom_label'].get_text()=='120%'
+    assert data['zoom_label'].get_text()=='120% ⌄'
     data['zoom_scale'].set_value(100)
     data['buf'].set_text('SadiqueOS\nField notes')
     data['buf'].select_range(*data['buf'].get_bounds())
@@ -154,7 +154,9 @@ if mode=='writer':
     assert text.get_iter_at_line(2).get_pixbuf()
     assert text.get_iter_at_line(3).has_tag(data['size_tags'][body_pt])
     data['filename'].set_text('Hunza Valley.docx')
-    data['status'].set_text('Page 1   •   English (United States)')
+    # Demo state: cursor in the body, so Normal + left align are selected.
+    data['buf'].place_cursor(data['buf'].get_end_iter())
+    data['status'].set_text('')
 if mode=='sheets':
     for row,val in enumerate(['Units','3','4','=SUM(A2:A3)'],1):data['edit'](row,1,val)
     data['grid'].set_cursor(Gtk.TreePath.new_from_indices([1]),data['grid'].get_columns()[1],False)
@@ -215,6 +217,7 @@ if mode=='sheets':
     data['address'].emit('activate')
     assert data['address'].get_text()=='C3'
     data['address'].emit('activate')
+    data['status'].set_text('')
 if mode=='files':
     assert data['tiles'].get_visible()
     assert [row[1] for row in data['model']]==['Documents','Downloads','Pictures','Music','Videos','Games']
@@ -307,14 +310,14 @@ if mode=='player':
         until(lambda:data['pause'].get_tooltip_text()=='Play')
         data['send']('seek',8,'absolute+exact')
         until(lambda:7.5<=data['seek'].get_value()<=8.5)
-        until(lambda:len(data['peaks'])==96)
+        until(lambda:len(data['peaks'])==64)
         assert max(data['peaks'])>min(data['peaks']) and data['waveform'].get_visible()
         assert data['controls'].get_parent()==data['info'] and len(data['controls'].get_children())==5
         assert data['timeline'].get_parent()==data['info'] and not data['footer'].get_visible()
         snapshot(data['win'],'music')
         assert data['art'].get_pixbuf().get_width()==data['art'].get_pixbuf().get_height()==round(Gdk.Screen.width()*.209)
         assert data['head'].get_custom_title().get_text()=='' and data['music_title'].get_mapped()
-        assert data['pause'].get_mapped() and data['music_menu'].get_visible()
+        assert data['pause'].get_mapped() and not data['music_menu'].get_visible()  # demo: no hamburger
         data['skip'](1)
         until(lambda:data['elapsed'].get_text()!='00:00' and data['stack'].get_visible_child_name()=='play')
         assert data['controls'].get_children()==data['control_order'] and data['footer'].get_visible()
@@ -338,6 +341,16 @@ if mode=='player':
     finally:
         data['stop']()
         subprocess.Popen=real
+if mode=='browser':
+    assert data['WebKit2'] is not None,'WebKit2 engine missing'
+    assert len(data['tabs'])==1 and data['current'][0]['title']=='New Tab'
+    assert data['normalize']('wikipedia.org')=='https://wikipedia.org'
+    assert 'google.com/search' in data['normalize']('hunza valley')
+    data['new_tab']()
+    assert len(data['tabs'])==2
+    data['close_tab'](data['current'][0])
+    assert len(data['tabs'])==1
+    assert len(data['bookmark_bar'].get_children())>=3
 snapshot(data['win'],mode)
 if mode in ('writer','sheets'):
     w,h=data['win'].get_size()

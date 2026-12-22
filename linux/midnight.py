@@ -96,6 +96,40 @@ def pix(name,size):
         return tile.scale_simple(width,size,GdkPixbuf.InterpType.HYPER)
     return GdkPixbuf.Pixbuf.new_from_file_at_scale(str(assets/(name+'.svg')),size,size,True)
 
+def trim_center_pixbuf(source,size):
+    """Trim transparent padding, fit artwork inside size x size, and paste
+    it on a transparent square canvas at the exact center.  Icon artwork
+    (notably the S logo) carries uneven transparent margins, so centering
+    the untrimmed pixbuf leaves the visible glyph off-center in its box."""
+    if not source.get_has_alpha():
+        return source.scale_simple(size,size,GdkPixbuf.InterpType.HYPER)
+    width,height=source.get_width(),source.get_height()
+    data=source.get_pixels();stride=source.get_rowstride();channels=source.get_n_channels()
+    min_x,min_y,max_x,max_y=width,height,-1,-1
+    for y in range(height):
+        row=y*stride
+        for x in range(width):
+            if data[row+x*channels+3]>10:
+                if x<min_x:min_x=x
+                if x>max_x:max_x=x
+                if y<min_y:min_y=y
+                if y>max_y:max_y=y
+    if max_x<0:
+        return source.scale_simple(size,size,GdkPixbuf.InterpType.HYPER)
+    crop=source.new_subpixbuf(min_x,min_y,max_x-min_x+1,max_y-min_y+1)
+    scale=min(size/crop.get_width(),size/crop.get_height())
+    fitted_w=max(1,round(crop.get_width()*scale));fitted_h=max(1,round(crop.get_height()*scale))
+    fitted=crop.scale_simple(fitted_w,fitted_h,GdkPixbuf.InterpType.HYPER)
+    canvas=GdkPixbuf.Pixbuf.new(GdkPixbuf.Colorspace.RGB,True,8,size,size)
+    canvas.fill(0)
+    fitted.composite(canvas,(size-fitted_w)//2,(size-fitted_h)//2,fitted_w,fitted_h,
+                     (size-fitted_w)//2,(size-fitted_h)//2,1,1,GdkPixbuf.InterpType.NEAREST,255)
+    return canvas
+
+@lru_cache(maxsize=100)
+def centered_pix(name,size):
+    return trim_center_pixbuf(pix(name,size*2),size)
+
 def icon(name,size):
     # Render vector artwork at the monitor's device scale, then present it at
     # the requested logical size.  This keeps SVG icons sharp at 125-200%
@@ -190,7 +224,7 @@ def apply():
     headerbar button.titlebutton {min-width:__REF_48__px;min-height:__REF_40__px;padding:0;margin-left:__REF_8__px;border-radius:__REF_11__px;background:linear-gradient(145deg,rgba(32,58,112,.88),rgba(13,27,70,.92));border:1px solid rgba(90,140,200,.45);box-shadow:inset 0 1px 5px rgba(130,210,255,.14);} headerbar button.titlebutton:hover {background:linear-gradient(145deg,#24569a,#17366f);border-color:#62d8ff;} headerbar button.titlebutton.close:hover {background:linear-gradient(145deg,#b33868,#7d1f4c);border-color:#ff8fab;}
 
     #side {padding:__PAD_SM__px; border:1px solid #273c69;border-radius:__RADIUS_CARD__px;background:linear-gradient(145deg,rgba(13,28,66,.8),rgba(5,9,32,.76));}
-    #side button {background:transparent;border-color:transparent;padding:8px;}
+    #side button {background:transparent;border:0;box-shadow:none;padding:8px;}
     #side button:hover {background:rgba(21,73,158,.8);}
     #side button image {margin-right:10px;}
     scrolledwindow, viewport {background:transparent;}
@@ -212,7 +246,7 @@ def apply():
     #mini {font-size:.85em;}
     #side button#selected {padding:8px;}
     #side button {font-size:1.03em;}
-    entry placeholder {color:#e8f2ff;}
+    entry placeholder {color:#c9dcfa;opacity:1;}
     #brandline {font-size:1.5em;}
     #hero {font-weight:500;font-size:1.94em;}
     #rail {padding:9px 12px;color:#bcd2f1;}
@@ -224,13 +258,13 @@ def apply():
     #tag {font-size:.85em;color:#bdccf0;}
     #card, #drive, #bar {box-shadow:inset 0 1px 0 rgba(190,240,255,.35),inset 0 -8px 16px rgba(0,10,40,.35),inset 0 8px 16px rgba(90,170,255,.12),0 6px 18px rgba(0,8,36,.45),0 0 12px rgba(0,180,255,.10);}
     #panel, #launcher, #dock {border:1px solid #45b9e8; border-radius:__RADIUS_PANEL__px;box-shadow:inset 0 1px 8px rgba(45,220,255,.34);}
-    #dock button, #app {background:transparent; border:1px solid transparent;}
+    #dock button, #app {background:transparent; border:1px solid transparent; box-shadow:none;} #dock button {padding:0;} #dock #tile {background:linear-gradient(145deg,rgba(43,74,143,.45),rgba(16,29,77,.35),rgba(42,29,99,.4));border:1px solid rgba(90,140,205,.55);} button label, button image {margin:0;padding:0;}
     button, #panel button, entry, #drive, #card {
       background:linear-gradient(115deg,rgba(34,59,113,.77),rgba(12,23,57,.78));
       color:white; border:1px solid #40588a; border-radius:__RADIUS_CONTROL__px;
       padding:__REF_10__px __REF_17__px; box-shadow:inset 0 1px 0 rgba(190,240,255,.28),inset 0 -6px 12px rgba(0,10,40,.28),0 4px 12px rgba(0,8,36,.35); text-shadow:none;
     }
-    #card {padding:__PAD_MD__px;border-radius:__RADIUS_CARD__px;} #side button image {margin-right:14px;} #dock, #launcher, #panel {box-shadow:inset 0 1px 6px rgba(16,200,255,.26);}
+    #card {padding:__PAD_MD__px;border-radius:__RADIUS_CARD__px;} #side button image {margin-right:10px;} #dock, #launcher, #panel {box-shadow:inset 0 1px 6px rgba(16,200,255,.26);}
     button:hover, #panel button:hover, #app:hover {
       background:linear-gradient(135deg,rgba(70,140,230,.55),rgba(20,50,130,.65)); border-color:ACCENT; box-shadow:inset 0 1px 0 rgba(210,250,255,.5),inset 0 -8px 16px rgba(0,20,70,.3),0 0 16px rgba(0,205,255,.35);
     }
@@ -246,10 +280,10 @@ def apply():
     #side button#selected, #selected, #save, button:checked, switch:checked {
       background:linear-gradient(130deg,#0077c8,#00a9dd,#12c6ee);box-shadow:inset 0 1px 12px rgba(180,250,255,.55),0 0 12px rgba(0,205,255,.28); border:1px solid #62dcff; color:white;
     }
-    scale trough, progressbar trough {background:#2b4476;min-height:12px;border-radius:999px;border:1px solid rgba(98,160,220,.35);}
-    scale highlight, progressbar progress {background:linear-gradient(105deg,#008bff,#00d8f2);min-height:12px;border-radius:999px;}
+    scale trough, progressbar trough {background:#2b4476;min-height:__REF_13__px;border-radius:999px;border:1px solid rgba(98,160,220,.35);}
+    scale highlight, progressbar progress {background:linear-gradient(105deg,#008bff,#00d8f2);min-height:__REF_13__px;border-radius:999px;}
     #diskbar trough, #diskbar progress {min-height:14px;border-radius:9px;}
-    scale slider {background:white;min-width:26px;min-height:26px;border-radius:50%;border:2px solid #bdefff;box-shadow:0 0 10px rgba(0,216,242,.75);margin:-7px;} switch {background:#2b4476;border:1px solid #5277ad;border-radius:999px;min-width:52px;min-height:28px;} switch slider {background:white;border-radius:50%;min-width:24px;min-height:24px;margin:1px;box-shadow:0 1px 5px rgba(0,0,0,.35);} switch:checked {background:linear-gradient(120deg,#008bff,#00c8ec);}
+    scale slider {background:white;min-width:__REF_26__px;min-height:__REF_26__px;border-radius:50%;border:2px solid #bdefff;box-shadow:0 0 10px rgba(0,216,242,.75);margin:-7px;} switch {background:#2b4476;border:1px solid #5277ad;border-radius:999px;min-width:52px;min-height:28px;} switch slider {background:white;border-radius:50%;min-width:24px;min-height:24px;margin:1px;box-shadow:0 1px 5px rgba(0,0,0,.35);} switch:checked {background:linear-gradient(120deg,#008bff,#00c8ec);}
     #muted {color:#c3d6f9;}
     #danger {color:#ff8997;}
     treeview.view, textview text {background:white;color:#101e42;border-color:#d3def1;}
@@ -304,7 +338,7 @@ def apply():
     for token,value in [('__RADIUS_WINDOW__',radius_window),('__RADIUS_PANEL__',radius_panel),
                         ('__RADIUS_CARD__',radius_card),('__RADIUS_CONTROL__',radius_control),
                         ('__PAD_SM__',pad_sm),('__PAD_MD__',pad_md),('__REF_48__',ref_px(48)),('__REF_80__',ref_px(80)),('__REF_58__',ref_px(58)),('__REF_68__',ref_px(68)),('__REF_40__',ref_px(40)),('__REF_11__',ref_px(11)),('__REF_8__',ref_px(8)),
-                        ('__REF_4__',ref_px(4)),('__REF_10__',ref_px(10)),('__REF_17__',ref_px(17))]:
+                        ('__REF_4__',ref_px(4)),('__REF_10__',ref_px(10)),('__REF_13__',ref_px(13)),('__REF_17__',ref_px(17)),('__REF_26__',ref_px(26))]:
         css=css.replace(token,str(value))
     provider.load_from_data(css.replace('TINT',tint).replace('SURFACE',surface)
                            .replace('SIZE',str(size)).replace('ACCENT',accent).encode())
@@ -325,7 +359,7 @@ def install():
     apply()
     Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(),provider,650)
 
-def window_controls(header,win):
+def window_controls(header,win,glyph=22):
     """Demo-sized custom minimize/maximize/close buttons with large SVG glyphs."""
     header.set_show_close_button(False)
     buttons={}
@@ -334,7 +368,7 @@ def window_controls(header,win):
         button.get_style_context().add_class('titlebutton')
         if name=='close':button.get_style_context().add_class('close')
         button.set_size_request(ref_px(48),ref_px(40))
-        button.add(icon(name,ref_px(22)))
+        image=icon(name,ref_px(glyph));image.set_halign(Gtk.Align.CENTER);image.set_valign(Gtk.Align.CENTER);button.add(image)
         button.connect('clicked',lambda *_:callback())
         header.pack_end(button)
         buttons[name]=button
@@ -348,7 +382,7 @@ def window_controls(header,win):
     def state_changed(*_):
         image=maximize.get_child()
         if image:image.destroy()
-        maximize.add(icon('restore' if win.is_maximized() else 'maximize',ref_px(22)))
+        image=icon('restore' if win.is_maximized() else 'maximize',ref_px(glyph));image.set_halign(Gtk.Align.CENTER);image.set_valign(Gtk.Align.CENTER);maximize.add(image)
         maximize.show_all()
         return False
     win.connect('window-state-event',state_changed)
@@ -388,6 +422,13 @@ def place(win,width=.73,height=.76,mid=.435,header=False):
         win.move(rect.x+max(0,(rect.width-w)//2),rect.y+max(0,round(rect.height*mid-h/2)))
         return False
     win.connect('map',lambda *_:GLib.idle_add(center,priority=GLib.PRIORITY_HIGH_IDLE))
+
+def drive_image(width,name='drive'):
+    # drive.svg is an 80x80 glyph whose SSD occupies y=14..63; crop the
+    # transparent bands so the drive renders at the requested visual width
+    # instead of shrinking inside a square allocation.
+    full=pix(name,width)
+    return Gtk.Image.new_from_pixbuf(full.new_subpixbuf(0,round(width*14/80),width,round(width*49/80)))
 
 def symbol(name,size=23):
     img=Gtk.Image.new_from_icon_name(name+'-symbolic',Gtk.IconSize.BUTTON)

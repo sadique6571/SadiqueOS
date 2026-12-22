@@ -11,12 +11,12 @@ gtk-application-prefer-dark-theme=true
 gtk-font-name=Lato 11
 gtk-cursor-theme-size=24
 INI
-cp /usr/local/share/sadique/{mark,title,ray,violet,ring,edge}.png "$theme/"
+cp /usr/local/share/sadique/{mark,title,ray,violet,edge}.png "$theme/"
 cp /usr/local/share/sadique/splash.script "$theme/"
 cat > "$theme/midnight.plymouth" <<EOF
 [Plymouth Theme]
 Name=SadiqueOS
-Description=Midnight Indigo ring
+Description=Midnight Indigo orbiting dot
 ModuleName=script
 [script]
 ImageDir=$theme
