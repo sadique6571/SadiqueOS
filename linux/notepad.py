@@ -8,27 +8,45 @@ from gi.repository import Gtk, Gdk, Gio
 
 CSS = b"""
 window, headerbar, #tools {background: #101431; color: #eef5ff;}
-headerbar {background: linear-gradient(115deg,#182351,#332369,#141c43);
- border-bottom: 1px solid #46407b; padding: 8px 14px;}
+headerbar {background: linear-gradient(132deg,rgba(28,64,124,.58),rgba(8,18,58,.52));
+ border-bottom: 1px solid rgba(69,200,242,.10); box-shadow: inset 0 2px 0 rgba(120,240,255,.85); padding: 8px 14px;}
 headerbar label.title, #status {color: #72edff;}
 headerbar label.subtitle {color: #d2d9ff;}
-button {background: #232d58; color: #eef2ff; border: 1px solid #39477b;
- border-radius: 9px; box-shadow: none; text-shadow: none; padding: 6px 13px;}
+button {background: linear-gradient(115deg,rgba(34,59,113,.77),rgba(12,23,57,.78)); color: white; border: 1px solid #40588a;
+ border-radius: 12px; box-shadow: inset 0 1px 0 rgba(190,240,255,.28),0 4px 12px rgba(0,8,36,.35); text-shadow: none; padding: 6px 13px;}
 headerbar button {background: transparent; border: none; padding: 4px;}
 #tools button#save {background: linear-gradient(110deg,#385ce2,#7933d4); font-weight: bold;}
-button:hover, headerbar button:hover {background: #5046a3;}
+button:hover, headerbar button:hover {background: linear-gradient(135deg,rgba(70,140,230,.55),rgba(20,50,130,.65)); border-color:#45c8f2;}
 textview, textview text {background: linear-gradient(125deg,#211a4c,#131e43,#102648);
  color: #e2edff; caret-color: #54f6ff; font: 16px "DejaVu Sans";}
 textview text selection {background: #6346cf; color: white;}
 #paper {border: 1px solid #3a4880; border-radius: 12px;}
 #status {padding: 12px 20px; font-size: 12px;}
 #brand {color: #85ecff; font-weight: bold; padding: 0 10px;}
+
+dialog, messagedialog, filechooser, popover, menu, tooltip, combobox window {
+ background: linear-gradient(135deg,#10275e,#060d2b 58%,#131748); color: white;
+ border: 1px solid #45d9f5; border-radius: 20px;
+ box-shadow: inset 0 1px 8px rgba(45,220,255,.34), 0 18px 48px rgba(0,0,0,.48);}
+popover, menu, tooltip {padding: 8px;}
+menuitem, popover modelbutton {border-radius: 12px; padding: 8px 12px; color: white;}
+menuitem:hover, menuitem:selected, popover modelbutton:hover {
+ background: linear-gradient(130deg,#008fd2,#00c8ec,#20d8f2); color: white;}
+dialog .dialog-action-area, messagedialog .dialog-action-area {
+ background: rgba(6,13,43,.72); border-top: 1px solid #2d487b; padding: 12px;}
+button.suggested-action, button.default {
+ background: linear-gradient(130deg,#008fd2,#00c8ec,#20d8f2);
+ border: 1px solid #7ff4ff; color: white;}
+entry, combobox button {background: #0a1539; color: white; border: 1px solid #40588a;
+ border-radius: 12px; padding: 9px 13px;}
+scrollbar {background: transparent; border: 0;}
+scrollbar slider {background: rgba(91,139,205,.72); border-radius: 999px; min-width: 9px; min-height: 9px;}
 """
 
 class Editor(Gtk.Window):
     def __init__(self):
         super().__init__(title="Sadique Notepad")
-        self.set_default_size(860, 540)
+        self.set_default_size(min(860, Gdk.Screen.width()-32), min(540, Gdk.Screen.height()-32))
         self.path = None
         self.etag = None
         self.header = Gtk.HeaderBar(title="Sadique Notepad", show_close_button=True)
@@ -154,6 +172,9 @@ class Editor(Gtk.Window):
         return True
 
 def theme():
+    try:
+        import midnight as ui;ui.apply()
+    except Exception:pass
     css = Gtk.CssProvider()
     css.load_from_data(CSS)
     Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(), css, 600)

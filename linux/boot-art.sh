@@ -5,9 +5,9 @@ share=$1
 dir="$share/grub"
 mkdir -p "$dir"
 cp linux/theme.txt "$dir"
-grub-mkfont --name=Sadique --size=30 --range=0x20-0x7e /usr/share/fonts/truetype/dejavu/DejaVuSans.ttf -o "$dir/sadique.pf2"
+grub-mkfont --name=Sadique --size=30 --range=0x20-0x7e,0x2190-0x2193 /usr/share/fonts/truetype/dejavu/DejaVuSans.ttf -o "$dir/sadique.pf2"
 convert -background none -fill white -font DejaVu-Sans -pointsize 90 label:SadiqueOS -depth 8 "PNG32:$share/title.png"
-convert "$share/wall.jpg" -fill '#01041a' -colorize 36% \
+convert "$share/wall.jpg" -resize 1920x1080! -fill '#01041a' -colorize 36% \
     \( "$share/mark.png" -resize 180x180 \) -gravity north -geometry +0+141 -composite \
     -font DejaVu-Sans -pointsize 68 -fill white -annotate +0+327 'SadiqueOS' \
     -strip -interlace none -sampling-factor 4:4:4 -quality 94 "$dir/menu.jpg"
@@ -24,9 +24,14 @@ tile() {
 }
 tile panel '#091138ee' '#3a5588'
 tile active '#00a6ce' '#22dffc'
-convert -size 8x8 xc:none -fill '#19f6ff' -draw 'circle 4,4 4,1' "PNG32:$share/ray.png"
-convert -size 8x8 xc:none -fill '#8837ff' -draw 'circle 4,4 4,1' "PNG32:$share/violet.png"
-convert "$share/wall.jpg" -crop 1920x290+0+790 +repage -resize 1280x120! \
+# Soft high-resolution dots: the old 8x8 hard circles looked pixelated/beaded.
+convert -size 64x64 radial-gradient:'#19f6ff-#19f6ff00' "PNG32:$share/ray.png"
+convert -size 64x64 radial-gradient:'#8837ff-#8837ff00' "PNG32:$share/violet.png"
+# Smooth antialiased loading ring, supersampled 4x then downscaled.
+convert -size 1024x1024 xc:none -stroke '#06dff7' -strokewidth 22 -fill none \
+    -draw 'arc 92,92 932,932 182,357' -stroke '#7241ff' \
+    -draw 'arc 92,92 932,932 2,177' -resize 512x512 "PNG32:$share/ring.png"
+convert "$share/wall.jpg" -resize 1920x1080! -crop 1920x290+0+790 +repage -resize 1280x120! \
     -fill '#030419' -colorize 24% \( -size 1280x120 gradient:black-white \) \
     -alpha off -compose CopyOpacity -composite "PNG32:$share/edge.png"
 # GRUB can spend several seconds reading the initrd from optical media.
@@ -35,6 +40,5 @@ convert -size 1920x1080 gradient:'#020312-#030419' \
     \( "$share/edge.png" -resize 1920x167! \) -gravity south -geometry +0+0 -composite \
     \( "$share/mark.png" -resize 388x388 \) -gravity north -geometry +0+225 -composite \
     \( "$share/title.png" -resize 480x113! \) -gravity north -geometry +0+635 -composite \
-    -stroke '#06dff7' -strokewidth 6 -fill none -draw 'arc 915,841 1005,931 182,357' \
-    -stroke '#7241ff' -draw 'arc 915,841 1005,931 2,177' \
+    \( "$share/ring.png" -resize 90x90 \) -gravity north -geometry +0+841 -composite \
     -strip -interlace none -sampling-factor 4:4:4 -quality 96 "$dir/loading.jpg"

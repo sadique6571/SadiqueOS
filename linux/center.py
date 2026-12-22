@@ -10,14 +10,15 @@ mode = sys.argv[1] if len(sys.argv)>1 else 'Home'
 win = Gtk.Window()
 screen = Gdk.Display.get_default().get_monitor(0).get_geometry()
 win.set_default_size(min(1340,screen.width-80),min(718,screen.height-215))
-def px(n):return round(n*min(1.5,screen.width/1280,screen.height/720))
-ui.place(win,*{'Store':(.79,.745,.401),'Tasks':(.70,.675,.393),'Power':(.511,.575,.48),
-              'Updates':(.68,.755,.39)}.get(mode,(.725,.786,.402)))
+def px(n):return ui.px(n,screen.width,screen.height)
+def ref_px(n):return ui.ref_px(n,screen.width,screen.height)
+ui.place(win,*{'Store':(.79,.745,.401),'Tasks':(.70,.668,.413),'Power':(.511,.575,.487),
+              'Updates':(.68,.755,.39)}.get(mode,(.725,.786,.402)),header=72)
 ui.round_edges(win)
-head = Gtk.HeaderBar(show_close_button=True)
-head.set_decoration_layout(':minimize,maximize,close')
+head = Gtk.HeaderBar(show_close_button=True,has_subtitle=False)
+head.set_size_request(-1,px(52))
+ui.window_controls(head,win)
 head.pack_start(ui.icon('logo',px(37) if mode=='Store' else 36))
-win.set_titlebar(head)
 win.connect('destroy', Gtk.main_quit)
 root = Gtk.Box(spacing=px(15),border_width=px(13) if mode!='Store' else px(11))
 style=Gtk.CssProvider()
@@ -27,7 +28,10 @@ style.load_from_data(b'''
 #side button {border-radius:13px;}
 #homeCard {border-radius:17px;}
 #appname {font-weight:bold;font-size:1.12em;}
-#action {font-size:1.26em;border-radius:23px;}
+#action {font-size:1.32em;border-radius:23px;}
+#action.poweroff image {color:#ff3355;} #action.poweroff {background:linear-gradient(145deg,rgba(34,59,113,.77),rgba(12,23,57,.78));}
+#powerTitle {font-size:2.36em;}
+#powerBrand {font-size:1.65em;}
 #cancel {border-radius:30px;}
 #process header button {background:#101b40;color:white;}
 #process {background:#0d1735;border:1px solid #304975;}
@@ -36,9 +40,10 @@ style.load_from_data(b'''
 ''')
 Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(),style,661)
 win.add(root)
+ui.integrate_header(win,head)
 
 def box(vertical=True):
-    return Gtk.Box(orientation=Gtk.Orientation.VERTICAL if vertical else Gtk.Orientation.HORIZONTAL,spacing=10)
+    return Gtk.Box(orientation=Gtk.Orientation.VERTICAL if vertical else Gtk.Orientation.HORIZONTAL,spacing=px(10))
 
 def label(s,name=''):
     return Gtk.Label(label=s,xalign=0,name=name,wrap=True)
@@ -59,7 +64,7 @@ def launch(*args):
     subprocess.Popen(args)
 
 def confirm(message):
-    d=Gtk.MessageDialog(transient_for=win,modal=True,text=message,buttons=Gtk.ButtonsType.OK_CANCEL)
+    d=Gtk.MessageDialog(transient_for=win,modal=True,text=message,buttons=Gtk.ButtonsType.OK_CANCEL);d.set_default_response(Gtk.ResponseType.CANCEL)
     ok=d.run()==Gtk.ResponseType.OK
     d.destroy()
     return ok
@@ -74,6 +79,8 @@ page=box()
 def card(title,extra=None):
     row=box(False)
     row.set_name('card')
+    glyphs={'High contrast':'weather-clear-night','Larger pointer':'input-mouse','Interface animations':'media-playback-start','On-screen keyboard':'input-keyboard','Screen reader':'audio-volume-high','Installed kernel':'computer','Review and install available packages':'software-update-available','Update history':'document-open-recent','Recovery':'view-refresh'}
+    if title in glyphs:row.add(ui.symbol(glyphs[title],px(22)))
     row.pack_start(label(title),True,True,0)
     if extra is not None: row.add(extra)
     page.add(row)
@@ -85,32 +92,40 @@ def toggle(title,key):
     card(title,s)
 
 def slider(title,key,low,high):
-    s=Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL,low,high,1)
+    s=Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL,low,high,1);s.set_draw_value(False)
     s.set_value(ui.options[key])
     s.set_size_request(px(366),-1)
-    s.connect('value-changed',lambda w:ui.change(key,int(w.get_value())))
-    card(title,s)
+    value=Gtk.Label(label=str(ui.options[key])+('%' if key=='glass' else ''))
+    def changed(w):
+        ui.change(key,int(w.get_value()));value.set_text(str(int(w.get_value()))+('%' if key=='glass' else ''))
+    s.connect('value-changed',changed)
+    row=card(title,s);row.add(value)
 
 def appearance():
     walls=card('Wallpaper')
     choices=[]
     def pick(n):
+        if ui.daylight():select_style(0)
         ui.change('wallpaper',n)
         for j,widget in enumerate(choices):widget.set_name('selected' if j==n else 'wall')
     for i,name in enumerate(['Indigo','Midnight','Violet']):
-        b=Gtk.Button(name='selected' if ui.options['wallpaper']==i else 'wall',tooltip_text=name)
+        b=Gtk.Button(name='selected' if ui.options['wallpaper']==i and not ui.daylight() else 'wall',tooltip_text=name+' · Dark theme')
         b.connect('clicked',lambda _,n=i:pick(n))
-        preview=GdkPixbuf.Pixbuf.new_from_file_at_scale(str(ui.assets/('violet.jpg' if i==2 else 'wall.jpg')),px(138),px(78),True)
-        b.add(Gtk.Image.new_from_pixbuf(preview.flip(True) if i==1 else preview))
+        preview=GdkPixbuf.Pixbuf.new_from_file_at_scale(str(ui.assets/('crystal.jpg' if i==2 else 'creative.jpg' if i==1 else 'wall.jpg')),px(138),px(68),True)
+        b.add(Gtk.Image.new_from_pixbuf(preview))
         choices.append(b)
         walls.add(b)
     theme=card('Theme')
     style_buttons=[]
     def select_style(key):
         ui.change('theme',key)
+        for j,choice in enumerate(choices):choice.set_name('selected' if not ui.daylight() and ui.options['wallpaper']==j else 'wall')
         for j,button in enumerate(style_buttons):button.set_name('selected' if j==key else 'theme')
     for i,name in enumerate(['Dark','Light','Auto']):
         b=button(name,lambda n=i:select_style(n),'selected' if ui.options['theme']==i else 'theme')
+        b.set_image(ui.symbol(['weather-clear-night','weather-clear','preferences-desktop-display'][i],px(17)))
+        b.set_always_show_image(True)
+        b.set_tooltip_text('Cyan Crystal wallpaper' if i==1 else name)
         b.set_size_request(px(126),-1)
         theme.add(b)
         style_buttons.append(b)
@@ -121,15 +136,15 @@ def appearance():
         for i,widget in enumerate(accents):widget.set_label('✓' if i==n else '')
     for i,color in enumerate(ui.colors):
         b=button('✓' if i==ui.options['accent'] else '',lambda n=i:swatch(n))
-        b.set_size_request(px(29),px(29))
+        b.set_size_request(px(36),px(36))
         paint=Gtk.CssProvider()
         paint.load_from_data(('button {background:'+color+';border-radius:8px;padding:2px;color:#041132;}').encode())
         b.get_style_context().add_provider(paint,730)
         row.add(b)
         accents.append(b)
     slider('Glass transparency','glass',30,95)
-    toggle('Interface animations','motion')
-    slider('Dock icon size','dock',32,52)
+    toggle('Reduce motion','motion')
+    card('Dock',label('Centered, medium size','badge'))
 
 def accessibility():
     page.add(label('Make SadiqueOS easier to see, hear and use.','muted'))
@@ -152,11 +167,14 @@ def accessibility():
     textrow.add(ui.symbol('format-text-bold',px(25)))
     textrow.pack_start(textcol,True,True,0)
     textrow.add(Gtk.Separator(orientation=Gtk.Orientation.VERTICAL))
-    textrow.add(sample)
+    preview=box()
+    preview.add(label('Sample text','appname'))
+    preview.add(sample)
+    textrow.add(preview)
     page.add(textrow)
     toggle('High contrast','contrast')
     slider('Larger pointer','pointer',16,64)
-    toggle('Interface animations','motion')
+    toggle('Reduce motion','motion')
     for title,command in [('On-screen keyboard','onboard'),('Screen reader','orca')]:
         def tool(program=command):
             if shutil.which(program):launch(program)
@@ -246,12 +264,12 @@ def network():
     card('Wi-Fi and wired connections',button('Manage',lambda:launch('xterm','-e','nmtui')))
 
 def updates():
-    page.add(ui.icon('update',px(111)))
+    page.add(ui.icon('update',px(82)))
     result=Gtk.Label(label='Review available updates',name='result')
     page.add(result)
     check=button('Check for updates',lambda:launch('xterm','-hold','-e','sh','-c','sudo apt-get update && apt list --upgradable'),'save')
     check.set_halign(Gtk.Align.CENTER)
-    check.set_size_request(px(194),px(39))
+    check.set_size_request(px(170),px(36))
     page.add(check)
     card('Installed kernel   '+os.uname().release,ui.symbol('computer'))
     card('Review and install available packages',button('Review',lambda:launch('xterm','-hold','-e','sh','-c','sudo apt-get update && sudo apt-get upgrade')))
@@ -277,14 +295,14 @@ def store():
     #market #save:disabled {background:#24375a;}
     #creative {border:1px solid #714cce;padding:22px 46px;background-position:center 20%;}
     #creative #hero {font-size:2.5em;font-weight:bold;}
-    #market #caption {font-size:1.32em;font-weight:bold;}
+    #market #caption {font-size:1.36em;font-weight:500;}
     #market {border-color:#325994;box-shadow:inset 0 1px 10px rgba(76,143,232,.24);}
     #market #save {border-radius:23px;box-shadow:inset 0 1px 9px #09c5ef;}
-    #creative #hero {font-size:2.85em;font-weight:500;}
-    #creative {background-position:center 56%;border-radius:24px;}
-    #side button {font-size:1.13em;}
+    #creative #hero {font-size:2.92em;font-weight:500;}
+    #creative {background-position:center 20%;border-radius:24px;}
+    #side button {font-size:1.19em;}
     headerbar entry {border-radius:24px; padding:9px 18px;}
-    #market #tag {font-size:.87em;}
+    #market #tag {font-size:.90em;}
     '''+(b'''
     #market {padding:6px;}
     #market #caption {font-size:1.12em;}
@@ -292,7 +310,7 @@ def store():
     #creative #hero {font-size:2.15em;}
     ''' if compact else b''))
     Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(),style,675)
-    search=Gtk.SearchEntry(placeholder_text='Search apps, tools and more',width_chars=54)
+    search=Gtk.SearchEntry(placeholder_text='Search apps, tools, and more',width_chars=54)
     if mode=='Store':
         head.set_custom_title(search)
         head.set_size_request(-1,px(57))
@@ -300,18 +318,19 @@ def store():
     else:page.add(search)
     hero=box()
     hero.set_name('creative')
-    hero.set_size_request(-1,px(193 if compact else 218))
+    hero.set_size_request(-1,px(193 if compact else 222))
     hero.set_spacing(px(7 if compact else 11))
     hero_title=label('Creative tools','hero')
-    hero_title.set_margin_top(px(7 if compact else 22))
+    hero_title.set_margin_top(px(7 if compact else 15))
     hero.add(hero_title)
-    hero.add(label('Design, create and bring your\nideas to life with powerful apps.'))
+    hero.add(label('Design, create, and bring your\nideas to life with powerful apps.'))
     explore=button('Explore',lambda:(categories.set_active(1),filter_apps('Categories')),'save')
     explore.set_size_request(px(116),px(37))
     explore.set_halign(Gtk.Align.START)
     hero.add(explore)
     page.add(hero)
     group=label('Essential apps','heading')
+    group.set_margin_top(ref_px(19))
     page.add(group)
     categories=Gtk.ComboBoxText()
     for name in groups:categories.append_text(name)
@@ -344,15 +363,21 @@ def store():
     if mode=='Store':
         nav=box()
         nav.set_name('side')
-        nav.set_size_request(px(199),-1)
+        nav.set_size_request(ref_px(279),-1)
         nav.set_spacing(px(6))
         nav.set_margin_top(px(13))
-        for title,art in [('Discover','starred'),('Categories','view-grid'),('Installed','folder-download'),('Updates','view-refresh')]:
-            btn=button(title,lambda t=title:launch('sadique-center','Updates') if t=='Updates' else filter_apps(t))
-            btn.set_always_show_image(True)
-            btn.set_size_request(-1,px(46))
-            btn.set_image(ui.symbol(art,px(22)))
-            btn.set_alignment(0,.5)
+        for title,art in [('Discover','non-starred'),('Categories','view-app-grid'),('Installed','folder-download'),('Updates','view-refresh')]:
+            btn=button('',lambda t=title:launch('sadique-center','Updates') if t=='Updates' else filter_apps(t))
+            btn.set_size_request(-1,ref_px(50))
+            if btn.get_child():btn.remove(btn.get_child())
+            line=Gtk.Box(spacing=px(12))
+            line.add(ui.symbol(art,px(22)))
+            line.pack_start(Gtk.Label(label=title,xalign=0),title!='Updates',True,0)
+            if title=='Updates':
+                badge=Gtk.Label(label='3',name='badge')
+                badge.set_size_request(px(24),px(24))
+                line.add(badge)
+            btn.add(line)
             nav.add(btn)
             tabs[title]=btn
         root.pack_start(nav,False,True,0)
@@ -360,9 +385,9 @@ def store():
     for i,(title,description,pkg,icon) in enumerate(catalog):
         panel=box()
         panel.set_name('market')
-        panel.set_spacing(px(4 if compact else 5))
-        panel.set_size_request(-1,px(176 if compact else 186))
-        panel.add(ui.icon(icon,px(74 if compact else 81)))
+        panel.set_spacing(px(3 if compact else 4))
+        panel.set_size_request(-1,px(176 if compact else 189))
+        panel.add(ui.icon(icon,px(66 if compact else 72)))
         panel.add(Gtk.Label(label=title,name='caption'))
         panel.add(Gtk.Label(label=description,name='tag',ellipsize=3))
         def install(p=pkg):
@@ -371,7 +396,7 @@ def store():
             if confirm(note+'Review installation of '+p+' in the terminal?'):
                 launch('xterm','-hold','-e','sh','-c','sudo apt-get update && sudo apt-get install "$1"','store',p)
         buttons[pkg]=button('Install',install,'save')
-        buttons[pkg].set_size_request(px(98),px(31))
+        buttons[pkg].set_size_request(ref_px(125),ref_px(43))
         buttons[pkg].set_halign(Gtk.Align.CENTER)
         panel.pack_end(buttons[pkg],False,False,px(4))
         panels.append((title+' '+description,pkg,panel))
@@ -433,13 +458,13 @@ def settings():
     nav=box()
     nav.set_name('side')
     nav.set_size_request(px(209),-1)
-    nav.set_spacing(px(6))
+    nav.set_spacing(px(2))
     search=Gtk.SearchEntry(placeholder_text='Search settings')
     nav.add(search)
     for key,icon in zip(pages,['go-home','computer','network-wireless','bluetooth','applications-graphics','view-grid','avatar-default','preferences-desktop-keyboard','preferences-desktop-accessibility','changes-prevent','view-refresh']):
         links[key]=button(key,lambda k=key:show(k))
-        links[key].set_image(ui.symbol(icon,px(20)))
-        links[key].set_size_request(-1,px(34))
+        links[key].set_image(ui.symbol(icon,px(18)))
+        links[key].set_size_request(-1,px(27))
         links[key].set_always_show_image(True)
         links[key].set_alignment(0,.5)
         nav.add(links[key])
@@ -463,6 +488,7 @@ def tasks():
     root.pack_start(nav,False,True,0)
     root.reorder_child(nav,0)
     summary=box(False)
+    summary.set_size_request(-1,px(73))
     summary.set_homogeneous(True)
     page.add(summary)
     panels={}
@@ -497,7 +523,7 @@ def tasks():
         for j,v in enumerate(pts):cr.line_to(w*j/(len(pts)-1),h-4-(h-8)*v)
         cr.stroke()
     meters=[]
-    for i,name in enumerate(['CPU','Memory','Disk space']):
+    for i,name in enumerate(['CPU','Memory','Disk']):
         panel=box(False)
         panel.set_name('card')
         desc=box()
@@ -537,9 +563,9 @@ def tasks():
     GLib.timeout_add(1600,measure)
     model=Gtk.ListStore(int,str,float,float,GdkPixbuf.Pixbuf,str)
     tree=Gtk.TreeView(model=model,name='process')
-    for i,title in [(1,'Name'),(0,'PID'),(2,'CPU'),(3,'Memory')]:
+    for i,title in [(1,'Name'),(2,'CPU'),(3,'Memory')]:
         col=Gtk.TreeViewColumn(title)
-        renderer=Gtk.CellRendererText(ypad=8,xpad=12)
+        renderer=Gtk.CellRendererText(ypad=px(9),xpad=12)
         if i==1:
             img=Gtk.CellRendererPixbuf()
             col.pack_start(img,False)
@@ -548,7 +574,7 @@ def tasks():
         if i<2:col.add_attribute(renderer,'text',i)
         else:
             def number(column,cell,rows,it,index):
-                cell.set_property('text',f'{rows[it][index]:.1f}'+('%' if index==2 else ' MiB'))
+                cell.set_property('text',f'{rows[it][index]:.1f}'+('%' if index==2 else ' MB'))
             col.set_cell_data_func(renderer,number,i)
         col.set_sort_column_id(i)
         col.set_expand(i==1)
@@ -568,7 +594,7 @@ def tasks():
                     if len(fields)!=4:continue
                     pid,cpu,rss,name=fields
                     icon=next((asset for text,asset in [('files','folder'),('office','dock_writer'),('player','video'),('mpv','video'),('netsurf','browser'),('shell','logo'),('center','dock_control')] if text in name.lower()),'page')
-                    model.append([int(pid),name,float(cpu),float(rss)/1024,ui.pix(icon,px(23)),marker(pid)])
+                    model.append([int(pid),name,float(cpu),float(rss)/1024,ui.pix(icon,px(27)),marker(pid)])
                 return False
             GLib.idle_add(render)
         threading.Thread(target=collect,daemon=True).start()
@@ -617,12 +643,12 @@ def power():
     brand=box(False)
     brand.set_halign(Gtk.Align.CENTER)
     brand.add(ui.icon('logo',px(44)))
-    brand.add(label('SadiqueOS','heading'))
+    brand.add(label('SadiqueOS','powerBrand'))
     page.add(brand)
-    page.add(Gtk.Label(label='Power',name='hero'))
-    root.set_border_width(px(23))
+    page.add(Gtk.Label(label='Power',name='powerTitle'))
+    root.set_border_width(px(19))
     page.set_valign(Gtk.Align.CENTER)
-    page.set_spacing(px(19))
+    page.set_spacing(px(16))
     win.connect('key-press-event',lambda _,e:win.destroy() if e.keyval==Gdk.KEY_Escape else False)
     row=box(False)
     row.set_spacing(px(13))
@@ -634,11 +660,11 @@ def power():
                 launch('systemctl',a)
                 win.destroy()
         b=button(title,run,'action')
-        if action=='poweroff':b.get_style_context().add_class('destructive-action')
+        if action=='poweroff':b.get_style_context().add_class('poweroff')
         b.set_image(ui.symbol({'poweroff':'system-shutdown','reboot':'view-refresh','suspend':'weather-clear-night'}[action],px(38)))
         b.set_always_show_image(True)
         b.set_image_position(Gtk.PositionType.TOP)
-        b.set_size_request(-1,px(125))
+        b.set_size_request(-1,px(128))
         row.add(b)
     if 'boot=casper' not in Path('/proc/cmdline').read_text():
         lock=button('Lock',lambda:(launch('dm-tool','lock'),win.destroy()))
@@ -647,9 +673,11 @@ def power():
         lock.set_image_position(Gtk.PositionType.TOP)
         lock.set_image(ui.symbol('system-lock-screen',px(38)))
         row.add(lock)
+        out=button('Log out',lambda:(launch('openbox','--exit'),win.destroy()) if confirm('Log out now? Save open documents first.') else None)
+        out.set_name('action');out.set_always_show_image(True);out.set_image_position(Gtk.PositionType.TOP);out.set_image(ui.symbol('system-log-out',px(38)));row.add(out)
     cancel=button('Cancel',win.destroy,'cancel')
     cancel.set_halign(Gtk.Align.CENTER)
-    cancel.set_size_request(px(164),-1)
+    cancel.set_size_request(px(172),px(45))
     page.add(cancel)
 
 if mode in pages:
@@ -666,6 +694,7 @@ else:
     else:ui.title(head,'SadiqueOS    │    Task Manager' if mode=='Tasks' else head.get_title())
     {'Tasks':tasks,'Power':power,'Store':store}[mode]()
 win.show_all()
+if mode=='Power':head.hide()
 if mode=='Store':store_controls[3]['Discover'].grab_focus()
 elif mode in pages:links[mode].grab_focus()
 Gtk.main()

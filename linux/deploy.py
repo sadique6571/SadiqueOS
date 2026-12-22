@@ -13,7 +13,8 @@ def deploy():
         if req=='partition':
             paths=[d['path'] for d in disks()]
             if not paths:raise SystemExit('No available disks')
-            subprocess.run(['/usr/sbin/gparted',*paths],check=True)
+            env=dict(os.environ,GTK_THEME='Midnight',XDG_CONFIG_DIRS='/etc/xdg')
+            subprocess.run(['/usr/sbin/gparted',*paths],check=True,env=env)
             return
         plan,password,swap,fmt,mb=req
         if plan not in available() or len(password)<10 or any(c in password for c in '\r\n:\0'):

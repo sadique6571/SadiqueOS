@@ -9,7 +9,7 @@ sys.argv=['sadique-'+app]+([mode] if app=='office' else [])
 from pathlib import Path
 if mode in ('files','shell'):
     os.environ['HOME']='/tmp/test/desktop'
-    for sub in ['Pictures','Videos','Music','Downloads','Documents','Projects','.local/share/Trash/files']:
+    for sub in ['Pictures','Videos','Music','Downloads','Documents','Games','.local/share/Trash/files']:
         (Path.home()/sub).mkdir(exist_ok=True,parents=True)
 def load(name):
     return runpy.run_path('/usr/local/bin/sadique-'+name)
@@ -30,14 +30,16 @@ def snapshot(win,name):
     assert ready, 'Layout idle handler starved in '+name
     w=win.get_window()
     assert w and win.get_visible()
-    image=Gdk.pixbuf_get_from_window(w,0,0,min(w.get_width(),Gdk.Screen.width()),min(w.get_height(),Gdk.Screen.height()))
+    assert w.get_width()<=Gdk.Screen.width() and w.get_height()<=Gdk.Screen.height(),(name,w.get_width(),w.get_height(),Gdk.Screen.width(),Gdk.Screen.height())
+    image=Gdk.pixbuf_get_from_window(w,0,0,w.get_width(),w.get_height())
     assert image
     print('geometry',name,w.get_width(),w.get_height(),flush=True)
     if not compact:
         root=Gdk.get_default_root_window()
         view=Gdk.pixbuf_get_from_window(root,0,0,root.get_width(),root.get_height())
-        view.savev(name+'-screen-test.png','png',[],[])
-    image.savev(name+('-small' if compact else '')+'-test.png','png',[],[])
+        assert (view.get_width(),view.get_height())==(Gdk.Screen.width(),Gdk.Screen.height())
+        view.savev(f"{name}-screen-{Gdk.Screen.width()}x{Gdk.Screen.height()}-test.png",'png',[],[])
+    image.savev(f"{name}-{Gdk.Screen.width()}x{Gdk.Screen.height()}"+('-small' if compact else '')+'-test.png','png',[],[])
 if mode!='shell':
     desktop=load('shell')
 if mode=='center':
@@ -71,6 +73,10 @@ data=load(app)
 if mode=='shell':
     ui=data['ui']
     assert (ui.atlas().get_width(),ui.atlas().get_height())==(720,184)
+    assert ui.reference_scale(1672,941)==1
+    assert ui.ref_px(503,1672,941)==503
+    assert ui.ui_scale(2560,1440)>ui.ui_scale(1920,1080)
+    assert ui.pix('mail',96).get_width()==96
     for name in ui.indigo:
         icon=ui.pix(name,48)
         assert icon.get_height()==48 and icon.get_has_alpha()
@@ -87,7 +93,26 @@ if mode=='shell':
     assert data['win'].get_visible()
     snapshot(data['win'],'shell')
     data['win'].destroy()
-    snapshot(data['control'](None),'control')
+    dark=data['control'](None)
+    snapshot(dark,'control')
+    dark.destroy()
+    ui.options['theme']=1
+    data['refresh_theme'](True)
+    assert data['desk'].get_style_context().has_class('light')
+    assert data['dock'].get_style_context().has_class('light')
+    panel=data['control'](None)
+    assert panel.get_style_context().has_class('light')
+    snapshot(panel,'crystal')
+    panel.destroy()
+    dialog=Gtk.MessageDialog(transient_for=data['dock'],modal=True,
+        text='Apply these partition changes?',buttons=Gtk.ButtonsType.OK_CANCEL)
+    dialog.set_default_response(Gtk.ResponseType.OK)
+    dialog.show_all()
+    snapshot(dialog,'popup')
+    dialog.destroy()
+    ui.options['theme']=0
+    data['refresh_theme'](True)
+    assert not data['desk'].get_style_context().has_class('light')
     print('shell PASS')
     sys.exit(0)
 if mode in ('writer','sheets'):
@@ -102,6 +127,7 @@ if mode=='writer':
     data['buf'].set_text('SadiqueOS\nField notes')
     data['buf'].select_range(*data['buf'].get_bounds())
     data['emphasis'].get_children()[0].clicked()
+    data['change_indent'](1)
     data['apply_effect'](None,'strike')
     data['apply_effect'](None,'highlight')
     data['apply_effect'](None,'superscript')
@@ -109,6 +135,7 @@ if mode=='writer':
     data['read']('/tmp/test/check.docx')
     assert data['buf'].get_line_count()==2 and data['buf'].get_start_iter().has_tag(data['tags']['bold'])
     text=data['buf']
+    assert text.get_start_iter().has_tag(data['indent_tags'][1])
     for key in ('strike','highlight','superscript'):
         assert text.get_start_iter().has_tag(data['extra_tags'][key]),key
     text.set_text('Hunza Valley\nA journey through northern Pakistan\n\nHunza Valley, in the Gilgit-Baltistan region of Pakistan, is a breathtaking mountain valley known for its towering peaks, glaciers, and vibrant orchards. Often called a paradise on earth, it offers a rare blend of natural beauty, rich culture, and warm hospitality.\nThe valley is especially famous in autumn, when apricot, apple, and cherry orchards turn brilliant shades of gold, orange, and red against the backdrop of snow-capped mountains, creating a truly unforgettable scene.')
@@ -163,6 +190,11 @@ if mode=='sheets':
     demo.save('/tmp/test/Expenses.xlsx')
     data['read']('/tmp/test/Expenses.xlsx')
     assert data['heading_row']()==2
+    assert data['title_overflow']()
+    cells=data['title_overflow'].__globals__['cells']
+    cells['B1']='Occupied'
+    assert not data['title_overflow']()
+    cells['B1']=None
     data['border_cell'](None)
     assert data['border_cell'].__globals__['cells'].cell(*data['selected']).border.left.style=='thin'
     data['border_cell'](None)
@@ -183,6 +215,10 @@ if mode=='sheets':
     data['address'].emit('activate')
     assert data['address'].get_text()=='C3'
     data['address'].emit('activate')
+if mode=='files':
+    assert data['tiles'].get_visible()
+    assert [row[1] for row in data['model']]==['Documents','Downloads','Pictures','Music','Videos','Games']
+    assert data['ui'].pix('games',64).get_has_alpha()
 if mode=='installer':
     assert not data['start'].get_sensitive()
     # Use the same enumeration, card rendering and click handlers as the live image.
@@ -193,6 +229,10 @@ if mode=='installer':
     scope['live']=True
     data['refresh']()
     assert len(data['cards'])==2 and not data['forward'].get_sensitive()
+    for direction,index in [('back',-1),('back',-2),('forward',-1),('forward',0)]:
+        data[direction].clicked()
+        assert scope['page_index']==index and not data['start'].get_sensitive()
+    assert not data['forward'].get_sensitive()
     data['cards'][0][0].clicked()
     assert data['active']()['disk']['path']=='/dev/vda'
     assert data['swap'].get_active_id()=='0'
@@ -271,7 +311,7 @@ if mode=='player':
         assert data['controls'].get_parent()==data['info'] and len(data['controls'].get_children())==5
         assert data['timeline'].get_parent()==data['info'] and not data['footer'].get_visible()
         snapshot(data['win'],'music')
-        assert data['art'].get_pixbuf().get_width()==data['art'].get_pixbuf().get_height()==round(Gdk.Screen.width()*.196)
+        assert data['art'].get_pixbuf().get_width()==data['art'].get_pixbuf().get_height()==round(Gdk.Screen.width()*.209)
         assert data['head'].get_custom_title().get_text()=='' and data['music_title'].get_mapped()
         assert data['pause'].get_mapped() and data['music_menu'].get_visible()
         data['skip'](1)

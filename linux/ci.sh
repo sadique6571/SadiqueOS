@@ -23,12 +23,16 @@ install -m755 linux/installer.py "$root/usr/local/bin/sadique-installer"
 install -Dm755 linux/deploy.py "$root/usr/local/sbin/sadique-deploy"
 install -Dm700 linux/copy-system.sh "$root/usr/local/sbin/sadique-copy"
 install -Dm644 linux/greeter.conf "$root/etc/lightdm/lightdm-gtk-greeter.conf.d/90-midnight.conf"
-install -Dm644 linux/greeter.css "$root/usr/share/themes/Midnight/gtk-3.0/gtk.css"
+install -Dm644 linux/gtk-theme.css "$root/usr/share/themes/Midnight/gtk-3.0/gtk.css"
+install -Dm644 linux/gtk-theme.css "$share/gtk-theme.css"
+install -Dm644 linux/openbox-theme/themerc "$root/usr/share/themes/Midnight/openbox-3/themerc"
+install -Dm644 linux/openbox-theme/themerc "$share/openbox-themerc"
+install -Dm644 linux/greeter.css "$share/greeter.css"
 cp linux/{theme-setup.sh,splash.script} "$share/"
 cmp design/linux/assets/logo.svg "$share/logo.svg"
 cp linux/start.html "$share/"
 cp linux/indigo-icons.png "$share/"
-cp linux/creative.jpg "$share/"
+cp linux/crystal.jpg linux/creative.jpg "$share/"
 cp linux/hunza.jpg "$root/tmp/hunza.jpg"
 ffmpeg -loglevel error -y -loop 1 -framerate 12 -i linux/hunza.jpg -vf 'scale=960:540:force_original_aspect_ratio=increase,crop=960:540' -t 20 -c:v libx264 -pix_fmt yuv420p -threads 2 "$root/tmp/sample.mp4" 
 bash linux/surfaces.sh "$share"
@@ -51,8 +55,9 @@ export DEBIAN_FRONTEND=noninteractive
 apt-get -o Acquire::Retries=3 update
 apt-get install -y --no-install-recommends python3-gi gir1.2-gtk-3.0 fonts-dejavu-core adwaita-icon-theme openbox xserver-xorg-core xserver-xorg-input-libinput xinit xauth dbus-x11 feh xvfb
 apt-get install -y --no-install-recommends librsvg2-common xterm xinput lightdm lightdm-gtk-greeter libgl1-mesa-dri systemd-sysv dbus-user-session linux-image-generic casper initramfs-tools sudo
-apt-get install -y --no-install-recommends console-setup keyboard-configuration systemd-resolved ca-certificates tzdata x11-xserver-utils fonts-lato alsa-utils rfkill libglib2.0-bin python3-gi-cairo python3-pil fonts-liberation python3-docx python3-openpyxl mupdf netsurf-gtk mpv
+apt-get install -y --no-install-recommends console-setup keyboard-configuration systemd-resolved ca-certificates tzdata x11-xserver-utils fonts-lato alsa-utils rfkill libglib2.0-bin python3-gi-cairo python3-pil fonts-liberation python3-docx python3-openpyxl mupdf netsurf-gtk mpv abiword hunspell-en-us
 apt-get install -y --no-install-recommends zstd grub2-common grub-pc-bin grub-efi-amd64-bin dosfstools gdisk parted squashfs-tools e2fsprogs util-linux plymouth plymouth-themes network-manager iproute2 procps x11-xkb-utils bluez accountsservice gparted ntfs-3g efibootmgr exfatprogs btrfs-progs xfsprogs
+# NOTE: ONLYOFFICE DesktopEditors heavy hai (sainkadon MB), image mein nahi dala; AbiWord halka engine hai.
 apt-get install -y --no-install-recommends gir1.2-lightdm-1 gir1.2-poppler-0.18 ffmpeg
 python3 - <<'VERIFY'
 import gi
@@ -106,6 +111,27 @@ for app in writer sheets shell files installer center viewer player; do
 done
 for app in writer sheets shell files installer center viewer player; do
     GDK_BACKEND=x11 GDK_GL=disable timeout 75 xvfb-run -a -s '-screen 0 1366x768x24' python3 app_test.py "$app" compact
+done
+# Exact design-reference captures for the priority surfaces.
+for app in writer sheets shell files installer center; do
+    GDK_BACKEND=x11 GDK_GL=disable timeout 75 xvfb-run -a -s '-screen 0 1672x941x24' python3 app_test.py "$app"
+done
+# Larger-display captures catch capped scaling and raster-icon softness.
+for app in writer sheets shell installer center; do
+    GDK_BACKEND=x11 GDK_GL=disable timeout 75 xvfb-run -a -s '-screen 0 2560x1440x24' python3 app_test.py "$app"
+done
+# Every resolution offered by the user's Windows display panel, from the
+# 800x600 fallback through 1680x1050.  Compact assertions run at and below
+# 1366x768; larger modes use the normal functional assertions.
+for resolution in 800x600 1024x768 1280x720 1280x1024; do
+  for app in writer sheets shell files installer center viewer player; do
+    GDK_BACKEND=x11 GDK_GL=disable timeout 75 xvfb-run -a -s "-screen 0 ${resolution}x24" python3 app_test.py "$app" compact
+  done
+done
+for resolution in 1440x900 1680x1050; do
+  for app in writer sheets shell files installer center viewer player; do
+    GDK_BACKEND=x11 GDK_GL=disable timeout 75 xvfb-run -a -s "-screen 0 ${resolution}x24" python3 app_test.py "$app"
+  done
 done
 rm -f /tmp/hunza.jpg /tmp/sample.mp4
 apt-get purge -y xvfb
