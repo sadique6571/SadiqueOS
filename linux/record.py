@@ -114,6 +114,11 @@ def wait_text(name,terms,timeout):
         record(4 if name=="result" else 1.5)
         if name=='files' and not files_visible(shot()):continue
         result=ocr(name)
+        # The drive heading can be missed by OCR on the UEFI framebuffer.
+        # Require both the editor control and a matching VM disk card.
+        if name=='installer' and 'manual partitioning' in result:
+            card='windows dual boot' if dual else 'blank disk setup'
+            if card in result and '/dev/vda' in result:return
         if any(s in result for s in terms):return
         if "installation failed" in result:raise RuntimeError(result)
         if name=="result" and "installation" in result and "failed" in result:raise RuntimeError(result[:450])
