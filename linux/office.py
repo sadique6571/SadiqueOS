@@ -28,6 +28,22 @@ css.load_from_data(b"""
 #suite treeview.view {background:white;color:#131d44;border-color:#ccd3e8;}
 #suite treeview header button {background:#eef1fc;color:#1a2450;padding:5px;border:1px solid #d2d8eb;border-radius:0;}
 #suite #plot {background:white;}
+#suite headerbar {background:linear-gradient(125deg,rgba(26,62,110,.6),rgba(7,12,43,.74),rgba(19,29,92,.62));}
+#suite headerbar #caption {font-size:1.24em;}
+#suite #ribbon #bold {font-weight:bold;}
+#suite #ribbon #italic {font-style:italic;}
+
+#suite #ribbon #ink {border-bottom:4px solid #ad47ff;}
+#suite #ribbon #highlight {border-bottom:4px solid #fbe333;}
+#suite #ribbon #styleactive {border:1px solid #16eeff;box-shadow:inset 0 0 9px #0281b9;}
+#suite #ribbon #clipboard button {padding:0 3px;font-size:.81em;min-height:15px;}
+#suite #ribbon #style, #suite #ribbon #styleactive {font-size:.84em;padding:3px 6px;}
+#suite #tabs button {font-size:1em;padding:2px 21px;}
+#suite #foot {font-size:.96em;}
+#suite #ribbon button {padding:3px 7px;font-size:.99em;}
+#suite #formula entry {padding:3px 12px;}
+#suite #ribbon combobox button {padding:3px 6px;}
+#suite #ribbon separator {margin:2px 3px;}
 """)
 Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(),css,675)
 win=Gtk.Window(title='Sadique '+kind)
@@ -36,7 +52,7 @@ win.set_default_size(min(1540,bounds.width-80),min(812,bounds.height-175))
 ui.round_edges(win)
 win.set_name('suite')
 def px(n):return round(n*min(1.5,bounds.width/1280,bounds.height/720))
-ui.place(win,.91,.765 if sheet else .825,.387 if sheet else .414)
+ui.place(win,.906,.79 if sheet else .832,.393 if sheet else .417)
 header=Gtk.HeaderBar(title='Sadique '+kind,show_close_button=True)
 header.set_decoration_layout(':minimize,maximize,close')
 win.set_titlebar(header)
@@ -46,7 +62,7 @@ header.pack_start(Gtk.Separator(orientation=Gtk.Orientation.VERTICAL))
 header.pack_start(ui.icon('dock_'+kind.lower(),px(24)))
 filename=Gtk.Label(xalign=0,ellipsize=Pango.EllipsizeMode.MIDDLE,max_width_chars=38)
 header.pack_start(filename)
-area=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=px(5),border_width=px(7))
+area=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=px(5),border_width=px(9 if sheet else 7))
 win.add(area)
 tabbar=Gtk.Box(name='tabs',spacing=px(3))
 area.add(tabbar)
@@ -58,16 +74,20 @@ def activate_tab(name):
     ribbon.set_visible_child_name(name)
     for k,b in selectors.items():b.set_name('selected' if name==k else 'tab')
 for name in (['File','Home','Insert','Formulas','Data','View'] if sheet else ['File','Home','Insert','Layout','Review','View']):
-    group=Gtk.Box(spacing=px(6),valign=Gtk.Align.CENTER)
+    group=Gtk.Box(spacing=px(9 if sheet else 6),valign=Gtk.Align.CENTER)
     groups[name]=group
     ribbon.add_named(group,name)
     selector=Gtk.Button(label=name)
     selector.connect('clicked',lambda _,n=name:activate_tab(n))
     selectors[name]=selector
-    tabbar.add(selector)
-header.set_size_request(-1,px(54 if sheet else 43))
-tabbar.set_size_request(-1,px(37 if sheet else 30))
-ribbon.set_size_request(-1,px(46 if sheet else 74))
+    if sheet and name=='File':
+        selector.set_label('☰')
+        selector.set_tooltip_text('File')
+        header.pack_end(selector)
+    else:tabbar.add(selector)
+header.set_size_request(-1,px(49 if sheet else 39))
+tabbar.set_size_request(-1,px(33 if sheet else 28))
+ribbon.set_size_request(-1,px(49 if sheet else 80))
 tools=groups['File']
 home=groups['Home']
 scroll=Gtk.ScrolledWindow()
@@ -172,6 +192,35 @@ if not sheet:
             return
         (buf.remove_tag if sel[0].has_tag(tag) else buf.apply_tag)(tag,*sel)
         changed()
+    extra_tags={
+        'strike':buf.create_tag('strike',strikethrough=True),
+        'subscript':buf.create_tag('subscript',rise=-4500,scale=.74),
+        'superscript':buf.create_tag('superscript',rise=7500,scale=.74),
+        'highlight':buf.create_tag('highlight',background='#ffef48'),
+        'ink':buf.create_tag('ink',foreground='#8b1fec')}
+    def apply_effect(_,name):
+        sel=buf.get_selection_bounds()
+        if sel and name in ('subscript','superscript'):
+            buf.remove_tag(extra_tags['subscript' if name=='superscript' else 'superscript'],*sel)
+        style(_,extra_tags[name])
+    copied_format=None
+    def paint_format(b):
+        global copied_format
+        sel=buf.get_selection_bounds()
+        if not sel:
+            status.set_text('Select a text range first.')
+            return
+        choices=[*tags.values(),*extra_tags.values(),*family_tags.values(),*size_tags.values()]
+        if copied_format is None:
+            copied_format=[t for t in choices if sel[0].has_tag(t)]
+            b.set_label('Apply format')
+            status.set_text('Select the destination text and click Apply format.')
+        else:
+            for t in choices:buf.remove_tag(t,*sel)
+            for t in copied_format:buf.apply_tag(t,*sel)
+            copied_format=None
+            b.set_label('Format Painter')
+            changed()
     paste=button('Paste',lambda _:text.emit('paste-clipboard'),home,'edit-paste')
     paste.set_image_position(Gtk.PositionType.TOP)
     def pair():
@@ -181,6 +230,8 @@ if not sheet:
     clipboard=pair()
     for op in ['Cut','Copy']:
         button(op,lambda _,k=op:text.emit(k.lower()+'-clipboard'),clipboard,'edit-'+op.lower())
+    painter=button('Format Painter',paint_format,clipboard,'edit-copy')
+    clipboard.set_name('clipboard')
     divider(home)
     fontbox=pair()
     formats=Gtk.Box(spacing=4)
@@ -188,11 +239,19 @@ if not sheet:
     emphasis=Gtk.Box(spacing=3)
     fontbox.add(emphasis)
     for key,tag in tags.items():
-        button(key[0].upper(),lambda b,t=tag:style(b,t),emphasis).set_tooltip_text(key.title())
+        b=button(key[0].upper(),lambda b,t=tag:style(b,t),emphasis)
+        b.set_name(key)
+        if key=='underline':b.get_child().set_markup('<u>U</u>')
+        b.set_tooltip_text(key.title())
     def clear(_):
         sel=buf.get_selection_bounds()
         if sel:buf.remove_all_tags(*sel);changed()
-    button('Clear',clear,emphasis)
+    for glyph,effect in [('S','strike'),('x₂','subscript'),('x²','superscript'),('A','ink'),('▰','highlight')]:
+        b=button(glyph,lambda w,k=effect:apply_effect(w,k),emphasis)
+        b.set_tooltip_text(effect.title())
+        b.set_name(effect)
+        if effect=='strike':b.get_child().set_markup('<s>S</s>')
+    button('Clear formatting',clear,groups['Review'])
     for title,layout in [('English','us'),('Urdu','pk')]:
         def keyboard(_,lang=layout):
             import subprocess
@@ -231,6 +290,7 @@ if not sheet:
     styles={
         'Title':buf.create_tag('Title',weight=Pango.Weight.BOLD,scale=3.40,family='Liberation Serif',pixels_below_lines=10,justification=Gtk.Justification.CENTER),
         'Subtitle':buf.create_tag('Subtitle',style=Pango.Style.ITALIC,family='Liberation Serif',scale=1.29,pixels_below_lines=15,justification=Gtk.Justification.CENTER),
+        'Heading 2':buf.create_tag('Heading 2',weight=Pango.Weight.BOLD,scale=1.26),
         'Heading 1':buf.create_tag('Heading 1',weight=Pango.Weight.BOLD,scale=1.45)}
     def format_paragraph(name):
         it=buf.get_iter_at_mark(buf.get_insert())
@@ -239,6 +299,7 @@ if not sheet:
         b.forward_to_line_end()
         for t in styles.values():buf.remove_tag(t,a,b)
         if name in styles:buf.apply_tag(styles[name],a,b)
+        show_style()
         changed()
     def insert_image(data,at=None):
         decode=GdkPixbuf.PixbufLoader.new()
@@ -271,7 +332,8 @@ if not sheet:
     paragraph=pair()
     alignbar=Gtk.Box(spacing=3)
     paragraph.add(alignbar)
-    button('Picture',choose_image,paragraph,'insert-image')
+    listbar=Gtk.Box(spacing=px(5))
+    paragraph.add(listbar)
     divider(home)
     def prefix_lines(marker):
         selection=buf.get_selection_bounds()
@@ -282,22 +344,27 @@ if not sheet:
         for n in range(last,first-1,-1):
             buf.insert(buf.get_iter_at_line(n),marker if marker else str(n-first+1)+'. ')
         buf.end_user_action()
-    lists=pair()
-    top=Gtk.Box(spacing=px(4))
-    lists.add(top)
-    button('•  List',lambda _:prefix_lines('• '),top)
-    button('1.  List',lambda _:prefix_lines(''),top)
-    lower=Gtk.Box(spacing=px(4))
-    lists.add(lower)
-    button('A+',lambda _:zoom(2),lower).set_tooltip_text('Zoom in')
-    button('A−',lambda _:zoom(-2),lower).set_tooltip_text('Zoom out')
+    button('• ☰',lambda _:prefix_lines('• '),listbar).set_tooltip_text('Bulleted list')
+    button('1 ☰',lambda _:prefix_lines(''),listbar).set_tooltip_text('Numbered list')
+    button('',choose_image,listbar,'insert-image').set_tooltip_text('Insert picture')
+    button('¶',lambda _:text.set_pixels_below_lines(0 if text.get_pixels_below_lines() else px(5)),listbar).set_tooltip_text('Toggle paragraph spacing')
     divider(home)
-    space=Gtk.Box()
-    home.pack_start(space,True,True,0)
-    for name in ['Normal','Heading 1','Title','Subtitle']:
+    home.pack_start(Gtk.Box(),True,True,0)
+    style_buttons={}
+    for name in ['Normal','Heading 1','Heading 2','Title']:
         b=button('AaBbCc\n'+name,lambda _,k=name:format_paragraph(k),home)
         b.set_name('style')
-        b.set_size_request(px(79),px(60))
+        b.set_size_request(px(79),px(57))
+        style_buttons[name]=b
+    button('Subtitle',lambda _:format_paragraph('Subtitle'),groups['Layout'])
+    def show_style(*_):
+        start=buf.get_iter_at_mark(buf.get_insert())
+        start.set_line_offset(0)
+        active=next((key for key,t in styles.items() if start.has_tag(t)),'Normal')
+        for key,widget in style_buttons.items():
+            widget.set_name('styleactive' if key==active else 'style')
+    buf.connect('notify::cursor-position',show_style)
+    show_style()
     for i in range(4):
         tool=Gtk.Button(tooltip_text=['Left','Center','Right','Justify'][i])
         tool.add(ui.symbol('format-justify-'+['left','center','right','fill'][i],px(15)))
@@ -317,12 +384,17 @@ if not sheet:
         for tag in lookup.values():buf.remove_tag(tag,*selected)
         buf.apply_tag(list(lookup.values())[widget.get_active()],*selected)
         changed()
-    for lookup,initial in [(family_tags,0),(size_tags,3)]:
+    for lookup,initial in [(family_tags,0),(size_tags,2)]:
         combo=Gtk.ComboBoxText()
         for val in lookup:combo.append_text(str(val))
         combo.set_active(initial)
         combo.connect('changed',apply_choice,lookup)
         formats.add(combo)
+    def step_size(delta):
+        i=combo.get_active()+delta
+        if 0<=i<len(sizes):combo.set_active(i)
+    for glyph,d in [('A⁺',1),('A⁻',-1)]:
+        button(glyph,lambda _,v=d:step_size(v),formats).set_tooltip_text('Change font size')
     def align(_,code):
         a=buf.get_iter_at_mark(buf.get_insert())
         a.set_line_offset(0)
@@ -341,6 +413,13 @@ if not sheet:
     count=Gtk.Label(name='tag')
     foot.pack_start(count,False,False,0)
     foot.reorder_child(count,0)
+    for i,(icon,tip,callback) in enumerate([
+            ('document-new','Restore page width',lambda _:zoom(20-points)),
+            ('view-dual','Toggle ruler',lambda _:ruler.set_visible(not ruler.get_visible())),
+            ('view-fullscreen','Toggle enlarged view',lambda _:win.unmaximize() if win.is_maximized() else win.maximize())]):
+        tool=button('',callback,foot,icon)
+        tool.set_tooltip_text(tip)
+        foot.reorder_child(tool,2+i)
     stats_pending=False
     def update_stats():
         global stats_pending
@@ -376,6 +455,14 @@ if not sheet:
                     if b.toggles_tag(None) or b.get_pixbuf():break
                 run=p.add_run(buf.get_text(a,b,True))
                 for key,tag in tags.items():setattr(run,key,a.has_tag(tag))
+                for name in ('strike','subscript','superscript'):
+                    if a.has_tag(extra_tags[name]):setattr(run.font,name,True)
+                if a.has_tag(extra_tags['highlight']):
+                    from docx.enum.text import WD_COLOR_INDEX
+                    run.font.highlight_color=WD_COLOR_INDEX.YELLOW
+                if a.has_tag(extra_tags['ink']):
+                    from docx.shared import RGBColor
+                    run.font.color.rgb=RGBColor.from_string('8B1FEC')
                 for font,tag in family_tags.items():
                     if a.has_tag(tag):run.font.name=font
                 for pt,tag in size_tags.items():
@@ -390,6 +477,9 @@ if not sheet:
             if i:buf.insert(buf.get_end_iter(),'\n')
             for r in p.runs:
                 flags=[t for k,t in tags.items() if getattr(r,k)]
+                flags.extend(extra_tags[k] for k in ('strike','subscript','superscript') if getattr(r.font,k))
+                if r.font.highlight_color is not None and int(r.font.highlight_color)==7:flags.append(extra_tags['highlight'])
+                if str(r.font.color.rgb)=='8B1FEC':flags.append(extra_tags['ink'])
                 if p.style and p.style.name in styles:flags.append(styles[p.style.name])
                 if r.font.name in family_tags:flags.append(family_tags[r.font.name])
                 if r.font.size and r.font.size.pt in size_tags:flags.append(size_tags[r.font.size.pt])
@@ -415,10 +505,10 @@ else:
     field=Gtk.Entry(placeholder_text='Enter a value or =SUM(A1:A5)')
     address=Gtk.Entry(text='A1',width_chars=5,max_length=4)
     grid.set_fixed_height_mode(False)
-    formula=Gtk.Box(spacing=px(6),name='formula')
+    formula=Gtk.Box(spacing=px(9),name='formula')
     address.set_name('cell')
-    address.set_size_request(px(86),-1)
-    formula.set_size_request(-1,px(34))
+    address.set_size_request(px(95),-1)
+    formula.set_size_request(-1,px(29))
     formula.add(address)
     button('×',lambda _:cursor(grid),formula)
     button('✓',lambda _:field.emit('activate'),formula)
@@ -467,8 +557,24 @@ else:
         changed()
     for text,attr in [('B','bold'),('I','italic'),('U','underline'),('S','strike')]:
         tool=Gtk.Button(label=text)
+        tool.set_name(attr)
+        if attr=='strike':tool.get_child().set_markup('<s>S</s>')
         tool.connect('clicked',change_format,attr)
         formatbar.add(tool)
+    def toggle_color(_,fill):
+        from openpyxl.styles import PatternFill
+        from copy import copy
+        cell=cells.cell(*selected)
+        if fill:
+            cell.fill=PatternFill() if cell.fill.patternType=='solid' else PatternFill('solid',fgColor='FFFFEF48')
+        else:
+            f=copy(cell.font)
+            f.color='FF172149' if f.color and f.color.type=='rgb' and f.color.rgb=='FF8B1FEC' else 'FF8B1FEC'
+            cell.font=f
+        grid.queue_draw()
+        changed()
+    for glyph,fill in [('A',False),('▰',True)]:
+        button(glyph,lambda b,flag=fill:toggle_color(b,flag),home).set_name('highlight' if fill else 'ink')
     divider(home)
     def align_cell(_,code):
         from copy import copy
@@ -485,7 +591,8 @@ else:
         cells.cell(*selected).number_format=style
         refresh()
         changed()
-    for text,style in [('General','General'),(',','#,##0'),('.00','0.00'),('%','0%')]:
+    divider(home)
+    for text,style in [('%','0%'),(',','#,##0'),('.00','0.00')]:
         tool=Gtk.Button(label=text)
         tool.connect('clicked',number,style)
         formatbar.add(tool)
@@ -494,14 +601,27 @@ else:
     button('Percent',lambda b:number(b,'0%'),groups['Data'])
     graph_area=Gtk.DrawingArea()
     graph_area.set_no_show_all(True)
-    graph_area.set_size_request(round(bounds.width*.47),px(264))
-    graph_area.set_valign(Gtk.Align.CENTER)
-    graph_area.set_margin_end(px(20))
-    split=Gtk.Box(spacing=5)
+    graph_area.set_halign(Gtk.Align.END)
+    graph_area.set_valign(Gtk.Align.START)
+    graph_area.set_tooltip_text('Double-click to hide chart. Use View to show it again.')
+    graph_area.add_events(Gdk.EventMask.BUTTON_PRESS_MASK)
+    def hide_chart(_,event):
+        if event.type==Gdk.EventType.DOUBLE_BUTTON_PRESS:graph_area.hide()
+        return False
+    graph_area.connect('button-press-event',hide_chart)
+    split=Gtk.Overlay()
     split.set_name('plot')
     area.remove(scroll)
-    split.pack_start(scroll,True,True,0)
-    split.add(graph_area)
+    split.add(scroll)
+    split.add_overlay(graph_area)
+    def fit_chart(_,a):
+        # Proportions of the chart within the sheet, independent of display DPI.
+        w=max(1,round(a.width*.53))
+        h=max(1,round(a.height*.765))
+        graph_area.set_margin_end(round(a.width*.060))
+        graph_area.set_margin_top(round(a.height*.115))
+        if graph_area.get_size_request()!=(w,h):graph_area.set_size_request(w,h)
+    split.connect('size-allocate',fit_chart)
     area.pack_start(split,True,True,0)
     area.reorder_child(foot,-1)
     def heading_row():
@@ -511,23 +631,35 @@ else:
     def extent():
         populated=[cell for row in cells.iter_rows(min_row=1,max_row=100,max_col=16) for cell in row if cell.value is not None]
         return max((c.row for c in populated),default=0),max((c.column for c in populated),default=0)
+    palette=['00BAC5','3237DF','7221F1','DE367A','26A866','FA8E32']
     def draw(widget,context):
-        width=widget.get_allocated_width()
-        height=widget.get_allocated_height()
+        import cairo
+        width,height=790,354
+        context.scale(widget.get_allocated_width()/width,widget.get_allocated_height()/height)
+        def rounded(x,y,w,h,r):
+            r=max(0,min(r,w/2,h/2))
+            context.new_sub_path()
+            for i,(cx,cy) in enumerate(((x+w-r,y+r),(x+w-r,y+h-r),(x+r,y+h-r),(x+r,y+r))):
+                context.arc(cx,cy,r,(i-1)*math.pi/2,i*math.pi/2)
+            context.close_path()
+        rounded(1,1,width-2,height-2,19)
         context.set_source_rgb(1,1,1)
-        context.paint()
-        context.set_source_rgb(.81,.84,.92)
-        context.set_line_width(1.5)
-        context.rectangle(1,1,width-2,height-2)
+        context.fill_preserve()
+        context.set_source_rgb(.78,.81,.9)
+        context.set_line_width(1.7)
         context.stroke()
         last,cols=extent()
         if last<2 or cols<2:return
-        context.select_font_face('Lato')
-        def caption(x,y,text,size=14):
-            context.set_source_rgb(.04,.08,.22)
+        def caption(x,y,text,size=18,limit=160,bold=False):
+            context.save()
+            context.select_font_face('Lato',cairo.FONT_SLANT_NORMAL,cairo.FONT_WEIGHT_BOLD if bold else cairo.FONT_WEIGHT_NORMAL)
+            context.set_source_rgb(.04,.06,.14)
             context.set_font_size(size)
+            text=str(text).replace(chr(0),'')[:96]
+            while text and context.text_extents(text)[2]>limit:text=text[:-1]
             context.move_to(x-context.text_extents(text)[2]*.5,y)
             context.show_text(text)
+            context.restore()
         def calc(r,c):
             try:
                 num=float(display(cells.cell(r,c).value))
@@ -543,34 +675,46 @@ else:
             quantum=10**math.floor(math.log10(high))/2
             high=math.ceil(high/quantum)*quantum
         span=high-low or 1
-        caption(width/2,36,cells.title+' by '+str(cells.cell(first,1).value or 'category'),21)
-        start=76
-        bottom=height-75
-        step=(width-start-15)/len(rows)
-        def y(v):return bottom-(bottom-65)*(v-low)/span
-        ticks=9 if height>290 else 5
+        caption(width/2,34,cells.title+' by '+str(cells.cell(first,1).value or 'category'),24,740,True)
+        start=93
+        bottom=273
+        step=(width-start-24)/len(rows)
+        def y(v):return bottom-219*(v-low)/span
+        ticks=9
         for tick in range(ticks+1):
             value=low+span*tick/ticks
             yy=y(value)
-            caption(36,yy+4,f'{value:,.0f}',13)
+            caption(47,yy+6,f'{value:,.0f}' if span>=9 else f'{value:.2g}',17,86)
             context.set_source_rgb(.87,.89,.95)
-            context.rectangle(start,yy,width-start-12,1)
+            context.rectangle(start,yy,width-start-24,1.5)
             context.fill()
-        colors=[(0,.71,.8),(.19,.21,.86),(.49,.14,.95),(.9,.36,.62),(.3,.78,.38)]
+        def color(j):
+            c=palette[j%len(palette)]
+            return tuple(int(c[i:i+2],16)/255 for i in (0,2,4))
         for i,row in enumerate(values):
-            bar=step*.69/len(row)
+            bar=step*.76/len(row)
             for j,value in enumerate(row):
-                context.set_source_rgb(*colors[j%len(colors)])
-                context.rectangle(start+step*(i+.15)+j*bar,y(value),bar*.94,y(0)-y(value))
+                x=start+step*(i+.12)+j*bar
+                top=min(y(value),y(0))
+                h=abs(y(0)-y(value))
+                if not h:continue
+                gradient=cairo.LinearGradient(x,top,x,top+h)
+                rgb=color(j)
+                gradient.add_color_stop_rgb(0,*[min(1,v*1.13) for v in rgb])
+                gradient.add_color_stop_rgb(1,*rgb)
+                context.set_source(gradient)
+                rounded(x,top,bar*.94,h,4)
                 context.fill()
-            if step>=32 or i%max(1,round(60/step))==0:
-                caption(start+step*(i+.5),bottom+24,str(cells.cell(i+first+1,1).value or i+1)[:11])
-        for j in range(min(cols-1,6)):
-            left=(width-80*min(cols-1,6))/2+j*80
-            context.set_source_rgb(*colors[j%len(colors)])
-            context.rectangle(left,height-31,12,12)
+            if step>=44 or i%max(1,math.ceil(64/step))==0:
+                caption(start+step*(i+.5),301,cells.cell(i+first+1,1).value or i+1,18,max(40,step-6))
+        count=min(cols-1,6)
+        stride=min(119,710/count)
+        for j in range(count):
+            left=(width-stride*count)/2+j*stride+9
+            context.set_source_rgb(*color(j))
+            rounded(left,322,17,17,3)
             context.fill()
-            caption(left+41,height-20,str(cells.cell(first,j+2).value or '')[:7],12)
+            caption(left+54,336,cells.cell(first,j+2).value or '',18,stride-31)
     graph_area.connect('draw',draw)
     def chart(_):
         from openpyxl.chart import BarChart, Reference
@@ -583,6 +727,13 @@ else:
         graph.type='col'
         graph.title=cells.title+' by '+str(cells.cell(first,1).value or 'category')
         graph.add_data(Reference(cells,min_col=2,max_col=cols,min_row=first,max_row=last),titles_from_data=True)
+        graph.width=21
+        graph.height=9.4
+        graph.legend.position='b'
+        graph.gapWidth=95
+        for i,series in enumerate(graph.series):
+            series.graphicalProperties.solidFill=palette[i%len(palette)]
+            series.graphicalProperties.line.noFill=True
         graph.set_categories(Reference(cells,min_col=1,min_row=first+1,max_row=last))
         cells.add_chart(graph,get_column_letter(cols+2)+'2')
         changed()
@@ -590,9 +741,12 @@ else:
         graph_area.queue_draw()
         status.set_text('Chart added to '+cells.title+'.')
     button('Add chart',chart,groups['Insert'],'view-grid')
-    home.pack_start(Gtk.Box(),True,True,0)
-    button('Chart',chart,home,'view-grid')
-    button('Plot',lambda _:graph_area.set_visible(not graph_area.get_visible()),groups['View'])
+    divider(home)
+    button('▂▅▇',chart,home).set_tooltip_text('Insert column chart')
+    def toggle_plot(_):
+        graph_area.set_visible(not graph_area.get_visible())
+    button('Show or hide chart',toggle_plot,groups['View'])
+    button('',toggle_plot,foot,'view-grid').set_tooltip_text('Show or hide chart')
     selected=[1,1]
     def calculate(_,function):
         r,c=selected
@@ -642,6 +796,12 @@ else:
     foot.reorder_child(tabs,0)
     foot.add(sheet_buttons)
     foot.reorder_child(sheet_buttons,0)
+    def adjacent_sheet(delta):
+        pos=tabs.get_active()+delta
+        if 0<=pos<len(book.sheetnames):tabs.set_active(pos)
+    for arrow,delta in [('›',1),('‹',-1)]:
+        b=button(arrow,lambda _,step=delta:adjacent_sheet(step),foot)
+        foot.reorder_child(b,0)
     foot.remove(tabs)
     groups['View'].add(tabs)
     button('New sheet',new_sheet,groups['Insert'])
@@ -696,10 +856,12 @@ else:
         graph_area.queue_draw()
         field.set_text(v)
     for c in range(17):
-        renderer=Gtk.CellRendererText(editable=bool(c),ypad=px(5),xpad=px(8))
+        renderer=Gtk.CellRendererText(editable=bool(c),ypad=px(4),xpad=px(8))
         renderer.connect('edited',lambda _,p,v,j=c:edit(int(p)+1,j,v))
         col=Gtk.TreeViewColumn(get_column_letter(c) if c else '',renderer,text=c)
-        col.set_min_width(round(bounds.width*.075) if c else px(40))
+        col.set_sizing(Gtk.TreeViewColumnSizing.FIXED)
+        col.set_fixed_width(round(bounds.width*(.076 if c<=4 else .058)) if c else px(41))
+        col.set_min_width(px(32))
         col.set_resizable(True)
         col.set_alignment(.5)
         def paint(column,cell,rows,it,idx):
@@ -709,9 +871,19 @@ else:
             cell.set_property('cell-background','#c5f2ff' if focus else '#24217b' if header else '#eaeaf9' if (n%2==0 and rows[it][idx]) or not idx else 'white')
             cell.set_property('foreground','white' if header and not focus else '#172149')
             font=cells.cell(n+1,idx).font if idx else None
+            if idx:
+                fill=cells.cell(n+1,idx).fill
+                if fill.patternType=='solid' and fill.fgColor.type=='rgb':
+                    cell.set_property('cell-background','#'+fill.fgColor.rgb[-6:])
+                if font.color and font.color.type=='rgb':
+                    cell.set_property('foreground','#'+font.color.rgb[-6:])
             alignment=cells.cell(n+1,idx).alignment.horizontal if idx else 'center'
+            if not alignment:
+                if header and idx>1:alignment='center'
+                elif idx and cells.cell(n+1,idx).data_type in ('n','f'):alignment='right'
+            cell.set_property('ypad',px(6 if table_header==2 and n==0 else 4 if rows[it][idx] else 2))
             cell.set_property('xalign',{'center':.5,'right':1.0}.get(alignment,0.0))
-            cell.set_property('family',font.name if font and font.name else 'Lato')
+            cell.set_property('family',font.name if font and font.name and font.name!='Calibri' else 'Lato')
             cell.set_property('size-points',float(font.sz if font and font.sz else 11)*px(100)/100*sheet_zoom.get_value()/100)
             cell.set_property('underline',Pango.Underline.SINGLE if font and font.underline else Pango.Underline.NONE)
             cell.set_property('strikethrough',bool(font and font.strike))
@@ -719,8 +891,23 @@ else:
             cell.set_property('style',Pango.Style.ITALIC if font and font.italic else Pango.Style.NORMAL)
         col.set_cell_data_func(renderer,paint,c)
         grid.append_column(col)
+    def mark_selection(view,cr):
+        if not view.get_realized():return False
+        row,col=selected
+        rect=view.get_background_area(Gtk.TreePath.new_from_indices([row-1]),view.get_columns()[col])
+        x,y=view.convert_bin_window_to_widget_coords(rect.x,rect.y)
+        if y<0 or rect.width<=0:return False
+        cr.set_source_rgb(.0,.76,.91)
+        cr.set_line_width(2.5)
+        cr.rectangle(x+1,y+1,rect.width-2,rect.height-2)
+        cr.stroke()
+        cr.rectangle(x+rect.width-5,y+rect.height-5,7,7)
+        cr.fill()
+        return False
+    grid.connect_after('draw',mark_selection)
     def display_cell(row,column):
         selected[:]=[row,max(1,column)]
+        if column>4 and graph_area.get_visible():graph_area.hide()
         grid.queue_draw()
         cell=cells.cell(*selected)
         address.set_text(cell.coordinate)

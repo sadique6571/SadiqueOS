@@ -102,10 +102,15 @@ if mode=='writer':
     data['buf'].set_text('SadiqueOS\nField notes')
     data['buf'].select_range(*data['buf'].get_bounds())
     data['emphasis'].get_children()[0].clicked()
+    data['apply_effect'](None,'strike')
+    data['apply_effect'](None,'highlight')
+    data['apply_effect'](None,'superscript')
     data['export']('/tmp/test/check.docx')
     data['read']('/tmp/test/check.docx')
     assert data['buf'].get_line_count()==2 and data['buf'].get_start_iter().has_tag(data['tags']['bold'])
     text=data['buf']
+    for key in ('strike','highlight','superscript'):
+        assert text.get_start_iter().has_tag(data['extra_tags'][key]),key
     text.set_text('Hunza Valley\nA journey through northern Pakistan\n\nHunza Valley, in the Gilgit-Baltistan region of Pakistan, is a breathtaking mountain valley known for its towering peaks, glaciers, and vibrant orchards. Often called a paradise on earth, it offers a rare blend of natural beauty, rich culture, and warm hospitality.\nThe valley is especially famous in autumn, when apricot, apple, and cherry orchards turn brilliant shades of gold, orange, and red against the backdrop of snow-capped mountains, creating a truly unforgettable scene.')
     for i,style in enumerate(['Title','Subtitle']):
         start=text.get_iter_at_line(i)
@@ -162,7 +167,9 @@ if mode=='sheets':
     data['export']('/tmp/test/Expenses.xlsx')
     exported=load_workbook('/tmp/test/Expenses.xlsx')
     assert len(exported.active._charts)==1
+    assert exported.active._charts[0].legend.position=='b'
     series=exported.active._charts[0].series[0]
+    assert series.graphicalProperties.solidFill.srgbClr=='00BAC5'
     assert series.val.numRef.f.endswith('$B$3:$B$6'),series.val.numRef.f
     data['filename'].set_text('Expenses.xlsx')
     data['address'].set_text('c3')
@@ -288,7 +295,21 @@ if mode=='player':
         data['stop']()
         subprocess.Popen=real
 snapshot(data['win'],mode)
+if mode in ('writer','sheets'):
+    w,h=data['win'].get_size()
+    assert w<=Gdk.Screen.width() and h<=Gdk.Screen.height(),(mode,w,h)
+    print('Office layout',mode,[(k,data[k].get_allocated_width(),data[k].get_allocated_height()) for k in ('tabbar','ribbon','scroll','foot')])
 if mode=='sheets':
+    graph=data['graph_area']
+    assert graph.get_mapped()
+    split=data['split']
+    w,h=split.get_allocated_width(),split.get_allocated_height()
+    x,y=graph.translate_coordinates(split,0,0)
+    assert abs(graph.get_allocated_width()/w-.53)<.015 and abs(graph.get_allocated_height()/h-.765)<.015
+    assert abs(x/w-.41)<.015 and abs(y/h-.115)<.015,(x,y,w,h)
+    data['toggle_plot'](None)
+    assert not graph.get_visible()
+    data['toggle_plot'](None)
     data['grid'].set_cursor(Gtk.TreePath.new_from_indices([3]),data['grid'].get_columns()[2],False)
     settle_selection()
     observed=(data['address'].get_text(),data['field'].get_text())
