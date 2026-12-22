@@ -50,6 +50,13 @@ if mode=='center':
             def visible():
                 return [pkg for _,pkg,panel in panels if panel.get_visible()]
             assert visible()[:4]==['firefox','vlc','gimp','libreoffice']
+            for pkg in visible()[:4]:
+                btn=buttons[pkg]
+                viewport=btn.get_ancestor(Gtk.Viewport)
+                assert btn.get_mapped() and viewport is not None
+                x,y=btn.translate_coordinates(viewport,0,0)
+                assert x>=0 and y>=0 and x+btn.get_allocated_width()<=viewport.get_allocated_width()
+                assert y+btn.get_allocated_height()<=viewport.get_allocated_height(),(pkg,y,btn.get_allocated_height(),viewport.get_allocated_height())
             search.set_text('vlc')
             assert visible()==['vlc']
             search.set_text('')
@@ -106,13 +113,14 @@ if mode=='writer':
         end.forward_to_line_end()
         text.apply_tag(data['styles'][style],start,end)
     data['insert_image'](Path('/tmp/hunza.jpg').read_bytes(),text.get_iter_at_line(2))
-    text.apply_tag(data['size_tags'][16],text.get_iter_at_line(3),text.get_end_iter())
+    body_pt=12 if compact else 18
+    text.apply_tag(data['size_tags'][body_pt],text.get_iter_at_line(3),text.get_end_iter())
     text.apply_tag(data['family_tags']['Liberation Serif'],text.get_iter_at_line(3),text.get_end_iter())
     data['export']('/tmp/test/Hunza Valley.docx')
     data['read']('/tmp/test/Hunza Valley.docx')
     assert text.get_start_iter().has_tag(data['styles']['Title'])
     assert text.get_iter_at_line(2).get_pixbuf()
-    assert text.get_iter_at_line(3).has_tag(data['size_tags'][16])
+    assert text.get_iter_at_line(3).has_tag(data['size_tags'][body_pt])
     data['filename'].set_text('Hunza Valley.docx')
     data['status'].set_text('Page 1   •   English (United States)')
 if mode=='sheets':

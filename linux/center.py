@@ -228,6 +228,7 @@ def store():
              ('Calculator','Calculations','galculator','calculator')]
     groups={'Internet':{'firefox','thunderbird'},'Creative':{'gimp','inkscape','audacity'},
             'Office':{'libreoffice','galculator'},'Media':{'vlc','audacity'},'Accessibility':{'onboard'}}
+    compact=screen.height<900
     style=Gtk.CssProvider()
     style.load_from_data(b'''
     #market {border:1px solid #426ab0;border-radius:21px;padding:9px;background:linear-gradient(140deg,#20396d,#0b1537,#132045);}
@@ -237,7 +238,12 @@ def store():
     #creative {border:1px solid #714cce;padding:22px 34px;background-position:center 20%;}
     #creative #hero {font-size:2.5em;font-weight:bold;}
     #market #caption {font-size:1.26em;font-weight:bold;}
-    ''')
+    '''+(b'''
+    #market {padding:6px;}
+    #market #caption {font-size:1.12em;}
+    #creative {padding:12px 24px;}
+    #creative #hero {font-size:2.15em;}
+    ''' if compact else b''))
     Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(),style,675)
     search=Gtk.SearchEntry(placeholder_text='Search apps, tools and more',width_chars=54)
     if mode=='Store':
@@ -246,10 +252,10 @@ def store():
     else:page.add(search)
     hero=box()
     hero.set_name('creative')
-    hero.set_size_request(-1,px(225))
-    hero.set_spacing(px(11))
+    hero.set_size_request(-1,px(194 if compact else 225))
+    hero.set_spacing(px(7 if compact else 11))
     hero_title=label('Creative tools','hero')
-    hero_title.set_margin_top(px(14))
+    hero_title.set_margin_top(px(7 if compact else 14))
     hero.add(hero_title)
     hero.add(label('Design, create and bring your\nideas to life with powerful apps.'))
     explore=button('Explore',lambda:(categories.set_active(1),filter_apps('Categories')),'save')
@@ -305,9 +311,9 @@ def store():
     for i,(title,description,pkg,icon) in enumerate(catalog):
         panel=box()
         panel.set_name('market')
-        panel.set_spacing(px(5))
-        panel.set_size_request(-1,px(188))
-        panel.add(ui.icon(icon,px(83)))
+        panel.set_spacing(px(4 if compact else 5))
+        panel.set_size_request(-1,px(176 if compact else 188))
+        panel.add(ui.icon(icon,px(74 if compact else 83)))
         panel.add(Gtk.Label(label=title,name='caption'))
         panel.add(Gtk.Label(label=description,name='tag',ellipsize=3))
         def install(p=pkg):

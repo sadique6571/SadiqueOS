@@ -67,7 +67,7 @@ for name in (['File','Home','Insert','Formulas','Data','View'] if sheet else ['F
     tabbar.add(selector)
 header.set_size_request(-1,px(54 if sheet else 43))
 tabbar.set_size_request(-1,px(37 if sheet else 30))
-ribbon.set_size_request(-1,px(50 if sheet else 81))
+ribbon.set_size_request(-1,px(46 if sheet else 74))
 tools=groups['File']
 home=groups['Home']
 scroll=Gtk.ScrolledWindow()
@@ -139,7 +139,7 @@ def shortcut(_,event):
 win.connect('key-press-event',shortcut)
 if not sheet:
     from docx import Document
-    text=Gtk.TextView(wrap_mode=Gtk.WrapMode.WORD_CHAR,left_margin=px(57),right_margin=px(57),top_margin=px(12),bottom_margin=48)
+    text=Gtk.TextView(wrap_mode=Gtk.WrapMode.WORD_CHAR,left_margin=px(68),right_margin=px(64),top_margin=px(16),bottom_margin=48)
     ruler=Gtk.DrawingArea()
     ruler.set_size_request(-1,px(16))
     def draw_ruler(widget,cr):
@@ -161,7 +161,7 @@ if not sheet:
     scroll.add(text)
     scroll.set_margin_start(max(8,round(bounds.width*.079)))
     scroll.set_margin_end(scroll.get_margin_start())
-    text.set_pixels_below_lines(5)
+    text.set_pixels_below_lines(px(5))
     filename.set_text('Untitled document   ·   DOCX')
     buf=text.get_buffer()
     tags={'bold':buf.create_tag('bold',weight=Pango.Weight.BOLD),'italic':buf.create_tag('italic',style=Pango.Style.ITALIC),'underline':buf.create_tag('underline',underline=Pango.Underline.SINGLE)}
@@ -244,8 +244,8 @@ if not sheet:
         decode=GdkPixbuf.PixbufLoader.new()
         def fit(loader,w,h):
             if w<=0 or h<=0:return
-            maxw=max(230,round(bounds.width*.638))
-            scale=min(maxw/w,round(bounds.height*.42)/h,1)
+            maxw=max(230,round(bounds.width*.635))
+            scale=min(maxw/w,round(bounds.height*.42)/h,1.02)
             loader.set_size(max(1,int(w*scale)),max(1,int(h*scale)))
         decode.connect('size-prepared',fit)
         decode.write(data)
@@ -494,7 +494,7 @@ else:
     button('Percent',lambda b:number(b,'0%'),groups['Data'])
     graph_area=Gtk.DrawingArea()
     graph_area.set_no_show_all(True)
-    graph_area.set_size_request(round(bounds.width*.47),px(265))
+    graph_area.set_size_request(round(bounds.width*.47),px(264))
     graph_area.set_valign(Gtk.Align.CENTER)
     graph_area.set_margin_end(px(20))
     split=Gtk.Box(spacing=5)
