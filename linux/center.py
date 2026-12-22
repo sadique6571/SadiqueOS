@@ -11,11 +11,11 @@ win = Gtk.Window()
 screen = Gdk.Display.get_default().get_monitor(0).get_geometry()
 win.set_default_size(min(1340,screen.width-80),min(718,screen.height-215))
 def px(n):return round(n*min(1.5,screen.width/1280,screen.height/720))
-ui.place(win,*{'Store':(.79,.775),'Tasks':(.70,.69),'Power':(.515,.57,.5)}.get(mode,(.735,.79)))
+ui.place(win,*{'Store':(.79,.764,.437),'Tasks':(.70,.69),'Power':(.515,.57,.5)}.get(mode,(.735,.79)))
 ui.round_edges(win)
 head = Gtk.HeaderBar(show_close_button=True)
 head.set_decoration_layout(':minimize,maximize,close')
-head.pack_start(ui.icon('logo',36))
+head.pack_start(ui.icon('logo',px(37) if mode=='Store' else 36))
 win.set_titlebar(head)
 win.connect('destroy', Gtk.main_quit)
 root = Gtk.Box(spacing=18,border_width=16)
@@ -220,25 +220,46 @@ def updates():
 
 def store():
     import threading
-    catalog=[('VLC','Media player','vlc','video'),('GIMP','Photo editor','gimp','photos'),
-             ('Inkscape','Vector graphics','inkscape','images'),('LibreOffice','Office suite','libreoffice','dock_writer'),
-             ('Onboard','Keyboard','onboard','switches'),('Audacity','Sound editor','audacity','audio'),
-             ('Thunderbird','Email','thunderbird','page'),('Calculator','Calculations','galculator','dock_sheets')]
-    search=Gtk.SearchEntry(placeholder_text='Search apps, tools and more',width_chars=38)
+    catalog=[('Firefox','A fast, private web browser','firefox','firefox'),
+             ('VLC','Play almost any media','vlc','vlc'),('GIMP','Powerful image editing','gimp','gimp'),
+             ('LibreOffice','A complete office suite','libreoffice','libreoffice'),
+             ('Inkscape','Vector graphics','inkscape','images'),('Onboard','Keyboard','onboard','switches'),
+             ('Audacity','Sound editor','audacity','audio'),('Thunderbird','Email','thunderbird','mail'),
+             ('Calculator','Calculations','galculator','calculator')]
+    groups={'Internet':{'firefox','thunderbird'},'Creative':{'gimp','inkscape','audacity'},
+            'Office':{'libreoffice','galculator'},'Media':{'vlc','audacity'},'Accessibility':{'onboard'}}
+    style=Gtk.CssProvider()
+    style.load_from_data(b'''
+    #market {border:1px solid #426ab0;border-radius:21px;padding:9px;background:linear-gradient(140deg,#20396d,#0b1537,#132045);}
+    #market #tag {font-size:.82em;}
+    #market #save, #creative #save {border-radius:24px;padding:5px 18px;background:linear-gradient(155deg,#0752ae,#01a9ca,#0a5dd1);}
+    #market #save:disabled {background:#24375a;}
+    #creative {border:1px solid #714cce;padding:26px;}
+    #creative #hero {font-size:2.5em;font-weight:bold;}
+    #market #caption {font-weight:bold;}
+    ''')
+    Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(),style,675)
+    search=Gtk.SearchEntry(placeholder_text='Search apps, tools and more',width_chars=48)
     if mode=='Store':head.set_custom_title(search)
     else:page.add(search)
     hero=box()
     hero.set_name('creative')
-    hero.set_size_request(-1,px(196))
+    hero.set_size_request(-1,px(232))
+    hero.set_spacing(px(11))
     hero.add(label('Creative tools','hero'))
-    hero.add(label('Design, create and bring your\nideas to life.'))
-    explore=button('Explore',lambda:filter_apps('Creative'),'save')
+    hero.add(label('Design, create and bring your\nideas to life with powerful apps.'))
+    explore=button('Explore',lambda:(categories.set_active(1),filter_apps('Categories')),'save')
+    explore.set_size_request(px(116),px(37))
     explore.set_halign(Gtk.Align.START)
     hero.add(explore)
     page.add(hero)
     group=label('Essential apps','heading')
     page.add(group)
-    if 'boot=casper' in Path('/proc/cmdline').read_text():page.add(label('Live session changes are temporary.','tag'))
+    categories=Gtk.ComboBoxText()
+    for name in groups:categories.append_text(name)
+    categories.set_active(0)
+    categories.set_no_show_all(True)
+    page.add(categories)
     grid=Gtk.Grid(column_homogeneous=True,column_spacing=px(11),row_spacing=px(42))
     page.add(grid)
     buttons={}
@@ -250,24 +271,28 @@ def store():
         query=search.get_text().casefold().strip()
         n=0
         for title,pkg,panel in panels:
-            show_it=query in title.casefold() and (which=='Discover' or which=='Installed' and pkg in installed or which=='Creative' and pkg in ('gimp','inkscape','audacity'))
+            show_it=query in (title+' '+pkg).casefold() and (which=='Discover' or which=='Installed' and pkg in installed or which=='Categories' and pkg in groups[categories.get_active_text()])
             panel.set_visible(show_it)
             if show_it:
                 grid.child_set_property(panel,'left-attach',n%4)
                 grid.child_set_property(panel,'top-attach',n//4)
                 n+=1
+        categories.set_visible(which=='Categories')
         hero.set_visible(which=='Discover' and not query)
         group.set_text(('Essential apps' if which=='Discover' else which) if n else 'No matching applications')
         for key,b in tabs.items():b.set_name('selected' if which==key else 'section')
+    categories.connect('changed',lambda _:filter_apps('Categories'))
     tabs={}
     if mode=='Store':
         nav=box()
         nav.set_name('side')
-        nav.set_size_request(px(170),-1)
-        for title,art in [('Discover','starred'),('Creative','applications-graphics'),('Installed','folder-download'),('Updates','view-refresh')]:
+        nav.set_size_request(px(192),-1)
+        nav.set_spacing(px(13))
+        for title,art in [('Discover','starred'),('Categories','view-grid'),('Installed','folder-download'),('Updates','view-refresh')]:
             btn=button(title,lambda t=title:launch('sadique-center','Updates') if t=='Updates' else filter_apps(t))
             btn.set_always_show_image(True)
-            btn.set_image(ui.symbol(art))
+            btn.set_size_request(-1,px(46))
+            btn.set_image(ui.symbol(art,px(22)))
             btn.set_alignment(0,.5)
             nav.add(btn)
             tabs[title]=btn
@@ -275,26 +300,28 @@ def store():
         root.reorder_child(nav,0)
     for i,(title,description,pkg,icon) in enumerate(catalog):
         panel=box()
-        panel.set_name('card')
-        panel.set_spacing(px(9))
-        theme=Gtk.IconTheme.get_default()
-        try:
-            app_icon=theme.load_icon(pkg,px(83),Gtk.IconLookupFlags.FORCE_SIZE)
-            panel.add(Gtk.Image.new_from_pixbuf(app_icon))
-        except GLib.Error:
-            panel.add(ui.icon(icon,px(83)))
-        panel.add(Gtk.Label(label=title))
-        panel.add(Gtk.Label(label=description,name='tag'))
+        panel.set_name('market')
+        panel.set_spacing(px(5))
+        panel.set_size_request(-1,px(184))
+        panel.add(ui.icon(icon,px(83)))
+        panel.add(Gtk.Label(label=title,name='caption'))
+        panel.add(Gtk.Label(label=description,name='tag',ellipsize=3))
         def install(p=pkg):
-            if confirm('Review installation of '+p+' in the terminal?'):
+            note='Live session changes are temporary. ' if 'boot=casper' in Path('/proc/cmdline').read_text() else ''
+            if p in ('firefox','thunderbird'):note+='Ubuntu may require Snap support. '
+            if confirm(note+'Review installation of '+p+' in the terminal?'):
                 launch('xterm','-hold','-e','sh','-c','sudo apt-get update && sudo apt-get install "$1"','store',p)
         buttons[pkg]=button('Install',install,'save')
-        buttons[pkg].set_size_request(px(120),px(35))
+        buttons[pkg].set_size_request(px(98),px(31))
         buttons[pkg].set_halign(Gtk.Align.CENTER)
         panel.add(buttons[pkg])
         panels.append((title+' '+description,pkg,panel))
         grid.attach(panel,i%4,i//4,1,1)
-    search.connect('search-changed',lambda _:filter_apps(active[0]))
+    search.connect('changed',lambda _:filter_apps(active[0]))
+    if mode=='Store':
+        global store_controls
+        store_controls=(search,panels,buttons,tabs,categories,explore)
+        if len(sys.argv)>2:GLib.idle_add(lambda:search.set_text(sys.argv[2]))
     def refresh():
         packages=call('dpkg-query','-W','-f=${Package} ${Status}\n',*buttons.keys())
         def ready():
@@ -564,7 +591,11 @@ if mode in pages:
 else:
     scroll(root,page)
     head.set_title({'Tasks':'Task Manager','Power':'Power','Store':'App Store'}[mode])
-    ui.title(head,{'Store':'SadiqueOS    │    App Store','Tasks':'SadiqueOS    │    Task Manager'}.get(mode,head.get_title()))
+    if mode=='Store':
+        brand=Gtk.Label(xalign=0)
+        brand.set_markup('<b><big>SadiqueOS</big></b>\n<small>App Store</small>')
+        head.pack_start(brand)
+    else:ui.title(head,'SadiqueOS    │    Task Manager' if mode=='Tasks' else head.get_title())
     {'Tasks':tasks,'Power':power,'Store':store}[mode]()
 win.show_all()
 Gtk.main()

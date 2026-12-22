@@ -27,6 +27,7 @@ install -Dm644 linux/greeter.css "$root/usr/share/themes/Midnight/gtk-3.0/gtk.cs
 cp linux/{theme-setup.sh,splash.script} "$share/"
 cmp design/linux/assets/logo.svg "$share/logo.svg"
 cp linux/start.html "$share/"
+cp linux/indigo-icons.png "$share/"
 cp linux/creative.jpg "$share/"
 cp linux/hunza.jpg "$root/tmp/hunza.jpg"
 ffmpeg -loglevel error -y -loop 1 -framerate 12 -i linux/hunza.jpg -vf 'scale=960:540:force_original_aspect_ratio=increase,crop=960:540' -t 20 -c:v libx264 -pix_fmt yuv420p -threads 2 "$root/tmp/sample.mp4" 

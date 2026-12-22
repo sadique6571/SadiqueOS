@@ -80,6 +80,11 @@ row=Gtk.Box(spacing=px(13),border_width=px(6))
 dock.add(row)
 def launch(*args):
     subprocess.Popen(args)
+def optional_app(executable):
+    path=shutil.which(executable)
+    if not path and Path('/snap/bin',executable).is_file():path='/snap/bin/'+executable
+    if path:launch(path)
+    else:launch('sadique-center','Store',executable)
 def pick(kind):
     dlg=Gtk.FileChooserDialog(title='Open '+kind, action=Gtk.FileChooserAction.OPEN)
     dlg.add_buttons('Cancel',0,'Open',1)
@@ -141,13 +146,15 @@ def menu():
     w.add(body)
     head=Gtk.Box(spacing=px(15))
     body.add(head)
-    search=Gtk.SearchEntry(placeholder_text='Search apps and folders')
+    search=Gtk.SearchEntry(placeholder_text='Search apps and files')
     head.pack_start(search,True,True,0)
     body.set_size_request(px(526),min(px(530),rect.height-px(175)))
     search.connect('stop-search',lambda *_:w.destroy())
     shortcuts=[apps[i] for i in (1,2,3,4,7,5)]+[
         ('dock_sheets','Sheets',lambda:launch('sadique-office','sheets')),
-        apps[6],('dock_pdf','PDF',lambda:pick('PDF')),
+        apps[6],('mail','Mail',lambda:optional_app('thunderbird')),
+        ('calculator','Calculator',lambda:optional_app('galculator')),
+        ('dock_pdf','PDF',lambda:pick('PDF')),
         ('drive','Tasks',lambda:launch('sadique-center','Tasks')),
         ('drive','Install',lambda:launch('sadique-installer')),
         ('page','Notepad',lambda:launch('sadique-notepad')),('switches','Controls',lambda:control(None)),('drive','Terminal',lambda:launch('xterm')),('folder','Documents',lambda:launch('sadique-files',str(Path.home()/'Documents')))]
@@ -175,12 +182,15 @@ def menu():
         for item in grid.get_children():grid.remove(item)
         query=search.get_text().casefold().strip()
         visible=[a for a in shortcuts if query in a[1].casefold()]
+        for item in entries:
+            if query and query in item.get_display_name().casefold():
+                visible.append(('page',item.get_display_name()[:12],lambda v=item:launch('sadique-files',v.get_uri_display())))
         visible.sort(key=lambda a:a[1]=='Install' and not Path('/cdrom/casper').exists())
         if not query and pinned.get_name()=='selected':visible=visible[:10]
         for i,(n,title,fn) in enumerate(visible):
             button=Gtk.Button(name='app')
             col=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=px(6))
-            col.add(ui.icon(n,px(49)))
+            col.add(ui.icon(n,px(54)))
             col.add(Gtk.Label(label=title))
             button.add(col)
             button.connect('clicked',lambda _,f=fn:run(f))
@@ -191,14 +201,18 @@ def menu():
         for b in (pinned,all_apps):b.set_name('selected' if b==button else 'filter')
         fill()
     for b in (pinned,all_apps):b.connect('clicked',switch)
-    fill()
     body.add(Gtk.Separator())
     recent=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=4)
     body.pack_start(recent,True,True,0)
     entries=[item for item in Gtk.RecentManager.get_default().get_items() if item.is_local() and item.exists()][:2]
+    fill()
     recent.add(Gtk.Label(label='Recent' if entries else 'Recent   ·   No files yet',xalign=0,name='muted'))
     for item in entries:
-        btn=Gtk.Button(label=item.get_display_name()[:40])
+        btn=Gtk.Button(label=item.get_display_name()[:40],name='subtle')
+        asset={'.docx':'dock_writer','.xlsx':'dock_sheets','.pdf':'dock_pdf'}.get(Path(item.get_display_name()).suffix.lower(),'page')
+        btn.set_image(ui.icon(asset,px(24)))
+        btn.set_always_show_image(True)
+        btn.set_alignment(0,.5)
         btn.connect('clicked',lambda _,v=item:run(lambda:launch('sadique-files',v.get_uri_display())))
         recent.add(btn)
     # Enter must launch the current result even during SearchEntry's debounce.
@@ -240,7 +254,7 @@ apps=[
     ('logo','SadiqueOS',menu),('folder','Files',lambda:launch('sadique-files')),
     ('dock_writer','Writer',lambda:launch('sadique-office','writer')),
     ('store','Store',lambda:launch('sadique-center','Store')),
-    ('photos','Pictures',lambda:pick('Pictures')),
+    ('photos','Photos',lambda:pick('Pictures')),
     ('browser','Browser',lambda:launch(shutil.which('netsurf-gtk') or 'netsurf',(base/'start.html').as_uri())),
     ('video','Player',lambda:launch('sadique-player')),('dock_control','Settings',settings)]
 apps=[apps[i] for i in (0,1,5,4,3,2,6,7)]

@@ -13,8 +13,24 @@ options = defaults.copy()
 provider = Gtk.CssProvider()
 stamp = None
 
+# Individually clipped icons from the S menu and Store reference artwork.
+indigo=('folder','browser','photos','store','dock_control','dock_writer','dock_sheets',
+        'video','mail','calculator','firefox','vlc','gimp','libreoffice')
+@lru_cache(maxsize=1)
+def atlas():
+    return GdkPixbuf.Pixbuf.new_from_file(str(assets/'indigo-icons.png'))
+
 @lru_cache(maxsize=100)
 def pix(name,size):
+    if name in indigo:
+        i=indigo.index(name)
+        if i<10:
+            tile=atlas().new_subpixbuf(i*72,0,72,72)
+            width=size
+        else:
+            tile=atlas().new_subpixbuf((i-10)*144,72,144,112)
+            width=round(size*144/112)
+        return tile.scale_simple(width,size,GdkPixbuf.InterpType.BILINEAR)
     return GdkPixbuf.Pixbuf.new_from_file_at_scale(str(assets/(name+'.svg')),size,size,True)
 
 def icon(name,size):

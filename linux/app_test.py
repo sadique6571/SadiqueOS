@@ -41,11 +41,28 @@ if mode=='center':
         sys.argv=['sadique-center',section]
         data=load('center')
         snapshot(data['win'],section)
+        if section=='Store':
+            search,panels,buttons,tabs,categories,explore=data['store_controls']
+            def visible():
+                return [pkg for _,pkg,panel in panels if panel.get_visible()]
+            assert visible()[:4]==['firefox','vlc','gimp','libreoffice']
+            search.set_text('vlc')
+            assert visible()==['vlc']
+            search.set_text('')
+            explore.clicked()
+            assert categories.get_visible() and visible()==['gimp','inkscape','audacity']
+            tabs['Discover'].clicked()
+            assert len(visible())==9 and not categories.get_visible()
         data['win'].hide()
     print('Settings and tools PASS')
     sys.exit(0)
 data=load(app)
 if mode=='shell':
+    ui=data['ui']
+    assert (ui.atlas().get_width(),ui.atlas().get_height())==(720,184)
+    for name in ui.indigo:
+        icon=ui.pix(name,48)
+        assert icon.get_height()==48 and icon.get_has_alpha()
     snapshot(data['dock'],'dock')
     data['file_preview'](data['files_button'])
     snapshot(data['file_preview'].__globals__['preview'],'hover')
@@ -58,11 +75,21 @@ if mode=='shell':
     snapshot(data['control'](None),'control')
     print('shell PASS')
     sys.exit(0)
+if mode in ('writer','sheets'):
+    for name,selector in data['selectors'].items():
+        selector.clicked()
+        assert data['ribbon'].get_visible_child_name()==name and data['groups'][name].get_children()
+    data['selectors']['Home'].clicked()
 if mode=='writer':
+    data['zoom_scale'].set_value(120)
+    assert data['zoom_label'].get_text()=='120%'
+    data['zoom_scale'].set_value(100)
     data['buf'].set_text('SadiqueOS\nField notes')
+    data['buf'].select_range(*data['buf'].get_bounds())
+    data['emphasis'].get_children()[0].clicked()
     data['export']('/tmp/test/check.docx')
     data['read']('/tmp/test/check.docx')
-    assert data['buf'].get_line_count()==2
+    assert data['buf'].get_line_count()==2 and data['buf'].get_start_iter().has_tag(data['tags']['bold'])
     text=data['buf']
     text.set_text('Hunza Valley\nA journey through northern Pakistan\n\nOn an autumn morning, the first sunlight reaches the snowy peaks above Hunza. Along the Karakoram Highway the poplars turn gold and the river runs far below the road.\n\nThe path between the villages follows old water channels through terraced orchards.')
     for i,style in enumerate(['Title','Subtitle']):
@@ -78,13 +105,20 @@ if mode=='writer':
     assert text.get_start_iter().has_tag(data['styles']['Title'])
     assert text.get_iter_at_line(2).get_pixbuf()
     assert text.get_iter_at_line(3).has_tag(data['size_tags'][16])
-    data['header'].set_subtitle('Hunza Valley.docx')
+    data['filename'].set_text('Hunza Valley.docx')
     data['status'].set_text('Page 1   •   English (United States)')
 if mode=='sheets':
     for row,val in enumerate(['Units','3','4','=SUM(A2:A3)'],1):data['edit'](row,1,val)
+    data['grid'].set_cursor(Gtk.TreePath.new_from_indices([1]),data['grid'].get_columns()[1],False)
+    assert data['selected']==[2,1]
+    for tool in data['home'].get_children():
+        if isinstance(tool,Gtk.Button) and tool.get_label() in ('B','U'):tool.clicked()
     data['export']('/tmp/test/check.xlsx')
     data['read']('/tmp/test/check.xlsx')
     assert float(data['model'][3][1])==7
+    from openpyxl import load_workbook
+    font=load_workbook('/tmp/test/check.xlsx').active['A2'].font
+    assert font.bold and font.underline=='single'
     data['edit'](2,1,'8')
     assert float(data['model'][3][1])==12
     data['new_sheet'](None)
@@ -96,16 +130,19 @@ if mode=='sheets':
     from openpyxl import Workbook
     demo=Workbook()
     demo.active.title='Expenses'
-    for row in [('Category','April','May','June'),('Rent',42000,42000,42000),('Food',18000,21000,19800),('Travel',8000,5300,8700),('Utilities',4100,5200,6000)]:
+    for row in [('Category','April','May','June'),('Rent',42000,42000,42000),('Food',18500,20300,19900),('Travel',7200,9500,8900),('Utilities',5400,6100,6400)]:
         demo.active.append(row)
     for row in demo.active.iter_rows(min_row=2,min_col=2):
         for cell in row:cell.number_format='#,##0'
+    demo.create_sheet('Summary')
     demo.save('/tmp/test/Expenses.xlsx')
     data['read']('/tmp/test/Expenses.xlsx')
     data['chart'](None)
     data['export']('/tmp/test/Expenses.xlsx')
     assert len(load_workbook('/tmp/test/Expenses.xlsx').active._charts)==1
-    data['header'].set_subtitle('Expenses.xlsx')
+    data['filename'].set_text('Expenses.xlsx')
+    data['grid'].set_cursor(Gtk.TreePath.new_from_indices([1]),data['grid'].get_columns()[3],False)
+    assert data['address'].get_text()=='C2' and data['field'].get_text()=='42000'
 if mode=='installer':
     assert not data['start'].get_sensitive()
     # Use the same enumeration, card rendering and click handlers as the live image.

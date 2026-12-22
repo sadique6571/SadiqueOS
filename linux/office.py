@@ -11,43 +11,82 @@ kind='Sheets' if sheet else 'Writer'
 ext='.xlsx' if sheet else '.docx'
 css=Gtk.CssProvider()
 css.load_from_data(b"""
-window, headerbar {background:#101936; color:#70efff; font:18px Lato;}
-headerbar {background:linear-gradient(120deg,#19254f,#332064); padding:12px;}
-button,entry {border:1px solid #364573; background:#1a2a52; color:white; border-radius:8px; padding:8px 14px; box-shadow:none;}
-button:hover, #save {background:linear-gradient(110deg,#374ddb,#7232cb);}
-textview text {background:#f4f6ff; color:#152346; font:21px Lato; caret-color:#4020bd;}
-textview text selection {background:#6848cf; color:white;}
-treeview.view {background:#162852; color:#eef4ff; border-color:#0e1631; font:17px Lato;}
-treeview.view:selected {background:#5943cf;}
+#suite headerbar {padding:4px 16px;background:linear-gradient(116deg,#102851,#070e30,#132758);border-bottom:0;}
+#suite #tabs button, #suite #ribbon button, #suite #foot button, #suite #formula button {
+  padding:3px 9px; min-width:16px; min-height:20px; background:transparent; border:1px solid transparent; font-size:.91em;}
+#suite #tabs button {padding:4px 17px;}
+#suite #tabs #selected, #suite #tabs button:hover, #suite #ribbon button:hover, #suite #foot button:hover, #suite #formula button:hover {
+  background:linear-gradient(125deg,#094773,#08375b); border-color:#2eedfc; box-shadow:inset 0 0 9px #0787bb; border-radius:9px;}
+#ribbon {padding:6px 12px; border-radius:12px; border:1px solid #3a5685; background:linear-gradient(120deg,rgba(27,53,98,.85),rgba(7,17,48,.82),rgba(20,38,83,.9));}
+#suite #ribbon #style {background:rgba(10,22,56,.65);border:1px solid #456299;padding:6px 13px;}
+#suite #ribbon #style:focus {border-color:#24eaff;}
+#suite separator {background:#435887; margin:3px 6px;}
+#suite #formula entry, #suite #formula #cell, #suite #ribbon combobox button {padding:4px 10px;border-radius:8px;border:1px solid #3f6394;background:#14284c;color:white;}
+#suite #foot {padding:0 12px;font-size:.85em;}
+#suite textview text {background:white;color:#0b1b40;font:20px 'Liberation Serif';caret-color:#4020bd;}
+#suite textview text selection {background:#6848cf; color:white;}
+#suite treeview.view {background:white;color:#131d44;border-color:#ccd3e8;}
+#suite treeview header button {background:#eef1fc;color:#1a2450;padding:5px;border:1px solid #d2d8eb;border-radius:0;}
+#suite #plot {background:white;}
 """)
-Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(),css,600)
+Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(),css,675)
 win=Gtk.Window(title='Sadique '+kind)
 bounds=Gdk.Display.get_default().get_monitor(0).get_geometry()
 win.set_default_size(min(1540,bounds.width-80),min(812,bounds.height-175))
 ui.round_edges(win)
-ui.place(win,.91,.79 if sheet else .82,.415 if sheet else .43)
+win.set_name('suite')
+def px(n):return round(n*min(1.5,bounds.width/1280,bounds.height/720))
+ui.place(win,.91,.82 if sheet else .85,.432 if sheet else .447)
 header=Gtk.HeaderBar(title='Sadique '+kind,show_close_button=True)
 header.set_decoration_layout(':minimize,maximize,close')
 win.set_titlebar(header)
-header.pack_start(Gtk.Image.new_from_pixbuf(GdkPixbuf.Pixbuf.new_from_file_at_scale('/usr/local/share/sadique/dock_'+kind.lower()+'.svg',38,38,True)))
-area=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=12,border_width=16)
+header.pack_start(ui.icon('logo',px(29)))
+ui.title(header,'Sheets' if sheet else 'SadiqueOS Writer')
+header.pack_start(Gtk.Separator(orientation=Gtk.Orientation.VERTICAL))
+header.pack_start(ui.icon('dock_'+kind.lower(),px(24)))
+filename=Gtk.Label(xalign=0,ellipsize=Pango.EllipsizeMode.MIDDLE,max_width_chars=38)
+header.pack_start(filename)
+area=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=px(5),border_width=px(7))
 win.add(area)
-tools=Gtk.Box(spacing=6,name="bar")
-tools.set_name('office')
-area.add(tools)
+tabbar=Gtk.Box(name='tabs',spacing=px(3))
+area.add(tabbar)
+ribbon=Gtk.Stack(name='ribbon')
+area.add(ribbon)
+groups={}
+selectors={}
+def activate_tab(name):
+    ribbon.set_visible_child_name(name)
+    for k,b in selectors.items():b.set_name('selected' if name==k else 'tab')
+for name in (['File','Home','Insert','Formulas','Data','View'] if sheet else ['File','Home','Insert','Layout','Review','View']):
+    group=Gtk.Box(spacing=px(6),valign=Gtk.Align.CENTER)
+    groups[name]=group
+    ribbon.add_named(group,name)
+    selector=Gtk.Button(label=name)
+    selector.connect('clicked',lambda _,n=name:activate_tab(n))
+    selectors[name]=selector
+    tabbar.add(selector)
+tools=groups['File']
+home=groups['Home']
 scroll=Gtk.ScrolledWindow()
 area.pack_start(scroll,True,True,0)
-status=Gtk.Label(xalign=0)
-area.add(status)
+foot=Gtk.Box(name='foot',spacing=px(10))
+status=Gtk.Label(xalign=0,ellipsize=Pango.EllipsizeMode.END)
+foot.pack_start(status,True,True,0)
+area.add(foot)
+def divider(parent):
+    parent.add(Gtk.Separator(orientation=Gtk.Orientation.VERTICAL))
 dirty=False
 def changed(*_):
     global dirty
     dirty=True
     status.set_text('Unsaved changes')
-def button(label,fn):
+def button(label,fn,parent=None,icon=None):
     b=Gtk.Button(label=label)
+    if icon:
+        b.set_image(ui.symbol(icon,px(17)))
+        b.set_always_show_image(True)
     b.connect('clicked',fn)
-    tools.add(b)
+    (tools if parent is None else parent).add(b)
     return b
 def dialog(text,buttons=Gtk.ButtonsType.OK):
     d=Gtk.MessageDialog(transient_for=win,modal=True,text=text,buttons=buttons)
@@ -74,7 +113,7 @@ def save(*_):
         os.replace(name,path)
         Gtk.RecentManager.get_default().add_item(Path(path).resolve().as_uri())
         dirty=False
-        header.set_subtitle(Path(path).name)
+        filename.set_text(Path(path).name)
         status.set_text('Saved   ·   '+path)
     except Exception as exc:dialog(str(exc))
 def load(path):
@@ -82,20 +121,45 @@ def load(path):
     if not path:return
     try:
         read(path)
-        header.set_subtitle(Path(path).name)
+        filename.set_text(Path(path).name)
         dirty=False
         status.set_text('Preview import   ·   Save a copy to preserve unsupported features in the original.')
     except Exception as exc:dialog(str(exc))
 button('Open',lambda _:load(choose(False)) if not dirty or dialog('Discard changes?',Gtk.ButtonsType.YES_NO)==Gtk.ResponseType.YES else None)
 button('Save as',save).set_name('save')
+def shortcut(_,event):
+    if not event.state & Gdk.ModifierType.CONTROL_MASK:return False
+    key=Gdk.keyval_name(event.keyval).lower()
+    if key not in ('s','o'):return False
+    tools.get_children()[int(key=='s')].clicked()
+    return True
+win.connect('key-press-event',shortcut)
 if not sheet:
     from docx import Document
-    text=Gtk.TextView(wrap_mode=Gtk.WrapMode.WORD_CHAR,left_margin=62,right_margin=62,top_margin=18,bottom_margin=48)
+    text=Gtk.TextView(wrap_mode=Gtk.WrapMode.WORD_CHAR,left_margin=px(57),right_margin=px(57),top_margin=px(12),bottom_margin=48)
+    ruler=Gtk.DrawingArea()
+    ruler.set_size_request(-1,px(16))
+    def draw_ruler(widget,cr):
+        width=widget.get_allocated_width()
+        cr.set_source_rgba(.8,.88,1,.9)
+        cr.set_font_size(px(9))
+        for i in range(161):
+            x=px(6)+(width-px(12))*i/160
+            cr.rectangle(x,px(12 if i%5 else 9),1,px(3 if i%5 else 6))
+            if i%10==0 and i<160:
+                cr.move_to(x+3,px(9))
+                cr.show_text(str(i//10))
+        cr.fill()
+    ruler.connect('draw',draw_ruler)
+    area.add(ruler)
+    area.reorder_child(ruler,2)
+    ruler.set_margin_start(round(bounds.width*.079))
+    ruler.set_margin_end(ruler.get_margin_start())
     scroll.add(text)
-    scroll.set_margin_start(max(8,round(bounds.width*.08)))
+    scroll.set_margin_start(max(8,round(bounds.width*.079)))
     scroll.set_margin_end(scroll.get_margin_start())
     text.set_pixels_below_lines(5)
-    header.set_subtitle('Untitled document   ·   DOCX')
+    filename.set_text('Untitled document   ·   DOCX')
     buf=text.get_buffer()
     tags={'bold':buf.create_tag('bold',weight=Pango.Weight.BOLD),'italic':buf.create_tag('italic',style=Pango.Style.ITALIC),'underline':buf.create_tag('underline',underline=Pango.Underline.SINGLE)}
     def style(_,tag):
@@ -105,29 +169,56 @@ if not sheet:
             return
         (buf.remove_tag if sel[0].has_tag(tag) else buf.apply_tag)(tag,*sel)
         changed()
+    paste=button('Paste',lambda _:text.emit('paste-clipboard'),home,'edit-paste')
+    paste.set_image_position(Gtk.PositionType.TOP)
+    def pair():
+        col=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=px(3))
+        home.add(col)
+        return col
+    clipboard=pair()
+    for op in ['Cut','Copy']:
+        button(op,lambda _,k=op:text.emit(k.lower()+'-clipboard'),clipboard,'edit-'+op.lower())
+    divider(home)
+    fontbox=pair()
+    formats=Gtk.Box(spacing=4)
+    fontbox.add(formats)
+    emphasis=Gtk.Box(spacing=3)
+    fontbox.add(emphasis)
     for key,tag in tags.items():
-        button(key[0].upper(),lambda b,t=tag:style(b,t)).set_tooltip_text(key.title())
+        button(key[0].upper(),lambda b,t=tag:style(b,t),emphasis).set_tooltip_text(key.title())
     def clear(_):
         sel=buf.get_selection_bounds()
         if sel:buf.remove_all_tags(*sel);changed()
-    button('Clear',clear)
+    button('Clear',clear,emphasis)
     for title,layout in [('English','us'),('Urdu','pk')]:
         def keyboard(_,lang=layout):
             import subprocess
             subprocess.Popen(['setxkbmap','-layout',lang])
             text.set_direction(Gtk.TextDirection.RTL if lang=='pk' else Gtk.TextDirection.LTR)
             text.grab_focus()
-        button(title,keyboard)
+        button(title,keyboard,groups['Review'])
     def zoom(delta):
         global points
         points=max(12,min(40,points+delta))
-        css_zoom.load_from_data(f'textview text {{font-size:{points}px;}}'.encode())
-        status.set_text(f'Zoom   {points*5}%')
+        css_zoom.load_from_data(f'#suite textview text {{font-size:{points}px;}}'.encode())
+        zoom_label.set_text(f'{points*5}%')
+        zoom_scale.set_value(points*5)
     css_zoom=Gtk.CssProvider()
     Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(),css_zoom,680)
     points=20
-    button('−',lambda _:zoom(-2))
-    button('+',lambda _:zoom(2))
+    button('−',lambda _:zoom(-2),foot)
+    zoom_scale=Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL,60,200,10)
+    zoom_scale.set_size_request(px(110),-1)
+    zoom_scale.set_value(100)
+    zoom_scale.set_draw_value(False)
+    zoom_scale.connect('value-changed',lambda w:zoom(round(w.get_value()/5)-points))
+    foot.add(zoom_scale)
+    button('+',lambda _:zoom(2),foot)
+    zoom_label=Gtk.Label(label='100%')
+    foot.add(zoom_label)
+    button('Actual size',lambda _:zoom(20-points),groups['View'])
+    button('Toggle ruler',lambda _:ruler.set_visible(not ruler.get_visible()),groups['View'])
+    button('Word count',lambda _:status.set_text(str(len(buf.get_text(*buf.get_bounds(),True).split()))+' words'),groups['Review'])
     import io
     from docx.shared import Inches
     from docx.oxml.ns import qn
@@ -149,7 +240,7 @@ if not sheet:
         decode=GdkPixbuf.PixbufLoader.new()
         def fit(loader,w,h):
             if w<=0 or h<=0:return
-            maxw=max(230,min(round(bounds.width*.73)-180,1210))
+            maxw=max(230,round(bounds.width*.638))
             scale=min(maxw/w,round(bounds.height*.42)/h,1)
             loader.set_size(max(1,int(w*scale)),max(1,int(h*scale)))
         decode.connect('size-prepared',fit)
@@ -171,26 +262,22 @@ if not sheet:
         if path:
             try:insert_image(Path(path).read_bytes())
             except (OSError,ValueError,GLib.Error) as exc:dialog(str(exc))
-    button('Picture',choose_image)
-    ribbon=Gtk.Box(spacing=6)
-    area.add(ribbon)
-    area.reorder_child(ribbon,0)
-    for name in ['Normal','Title','Subtitle','Heading 1']:
-        b=Gtk.Button(label=name)
-        b.connect('clicked',lambda _,k=name:format_paragraph(k))
-        ribbon.add(b)
-    for op,icon in [('cut','edit-cut'),('copy','edit-copy'),('paste','edit-paste')]:
-        b=Gtk.Button(tooltip_text=op.title())
-        b.add(ui.symbol(icon,19))
-        b.connect('clicked',lambda _,x=op:text.emit(x+'-clipboard'))
-        ribbon.pack_end(b,False,False,0)
+    button('Picture',choose_image,groups['Insert'],'insert-image')
+    divider(home)
+    paragraph=pair()
+    alignbar=Gtk.Box(spacing=3)
+    paragraph.add(alignbar)
+    button('Picture',choose_image,paragraph,'insert-image')
+    divider(home)
+    for name in ['Normal','Heading 1','Title','Subtitle']:
+        b=button('AaBbCc\n'+name,lambda _,k=name:format_paragraph(k),home)
+        b.set_name('style')
+    for spacing in (0,5,10,15):
+        button('Spacing '+str(spacing),lambda _,v=spacing:text.set_pixels_below_lines(v),groups['Layout'])
     fonts=['Lato','Liberation Serif','Liberation Sans','Liberation Mono','DejaVu Sans']
     sizes=[10,11,12,14,16,18,20,24,28,32,40]
     family_tags={family:buf.create_tag('font-'+family,family=family) for family in fonts}
     size_tags={pt:buf.create_tag('pt-'+str(pt),size_points=float(pt)) for pt in sizes}
-    formats=Gtk.Box(spacing=10)
-    area.add(formats)
-    area.reorder_child(formats,1)
     def apply_choice(widget,lookup):
         selected=buf.get_selection_bounds()
         if not selected:
@@ -219,9 +306,10 @@ if not sheet:
         tool=Gtk.Button(tooltip_text=code.title())
         tool.add(ui.symbol('format-justify-'+code,20))
         tool.connect('clicked',align,i)
-        formats.add(tool)
+        alignbar.add(tool)
     count=Gtk.Label(name='tag')
-    formats.pack_end(count,False,False,0)
+    foot.pack_start(count,False,False,0)
+    foot.reorder_child(count,0)
     def text_stats(*_):
         count.set_text(f'{buf.get_char_count():,} characters')
     buf.connect('changed',text_stats)
@@ -285,49 +373,96 @@ else:
     model=Gtk.ListStore(*([str]*17))
     grid.set_model(model)
     field=Gtk.Entry(placeholder_text='Enter a value or =SUM(A1:A5)')
-    address=Gtk.Label(label='A1   ƒx')
+    address=Gtk.Label(label='A1')
     grid.set_fixed_height_mode(False)
-    tools.add(address)
-    tools.pack_start(field,True,True,0)
-    header.set_subtitle('Untitled workbook   ·   XLSX')
-    ribbon=Gtk.Box(spacing=8)
-    area.add(ribbon)
-    area.reorder_child(ribbon,0)
-    # Keep the plot and the saved Excel chart linked to the same range.
-    formatbar=Gtk.Box(spacing=6)
-    area.add(formatbar)
-    area.reorder_child(formatbar,1)
+    formula=Gtk.Box(spacing=px(6),name='formula')
+    address.set_name('cell')
+    address.set_size_request(px(86),-1)
+    formula.add(address)
+    button('×',lambda _:cursor(grid),formula)
+    button('✓',lambda _:field.emit('activate'),formula)
+    formula.add(Gtk.Label(label='ƒx'))
+    formula.pack_start(field,True,True,0)
+    area.add(formula)
+    area.reorder_child(formula,2)
+    filename.set_text('Untitled workbook   ·   XLSX')
+    formatbar=home
+    clipboard=Gtk.Clipboard.get(Gdk.SELECTION_CLIPBOARD)
+    def paste_cell(*_):
+        def receive(_,value,pos):
+            if value is not None:edit(*pos,value)
+        clipboard.request_text(receive,tuple(selected))
+    def copy_cell(cut):
+        value=cells.cell(*selected).value
+        clipboard.set_text('' if value is None else str(value),-1)
+        if cut:edit(*selected,'')
+    button('Paste',paste_cell,home,'edit-paste')
+    for op in ['Cut','Copy']:
+        button('',lambda _,k=op:copy_cell(k=='Cut'),home,'edit-'+op.lower()).set_tooltip_text(op)
+    divider(home)
+    def set_font(widget,prop):
+        from copy import copy
+        cell=cells.cell(*selected)
+        f=copy(cell.font)
+        val=widget.get_active_text()
+        setattr(f,prop,float(val) if prop=='sz' else val)
+        cell.font=f
+        grid.queue_draw()
+        changed()
+    for prop,options in [('name',['Lato','Liberation Sans','Liberation Serif','DejaVu Sans']),('sz',['11','12','14','16','18','20','24'])]:
+        combo=Gtk.ComboBoxText()
+        for item in options:combo.append_text(item)
+        combo.set_active(0)
+        combo.connect('changed',set_font,prop)
+        home.add(combo)
     def change_format(_,attr):
         from copy import copy
         cell=cells.cell(*selected)
         font=copy(cell.font)
-        setattr(font,attr,not bool(getattr(font,attr)))
+        if attr=='underline':font.underline=None if font.underline else 'single'
+        else:setattr(font,attr,not bool(getattr(font,attr)))
         cell.font=font
         grid.queue_draw()
         changed()
-    for text,attr in [('Bold','bold'),('Italic','italic')]:
+    for text,attr in [('B','bold'),('I','italic'),('U','underline'),('S','strike')]:
         tool=Gtk.Button(label=text)
         tool.connect('clicked',change_format,attr)
         formatbar.add(tool)
+    divider(home)
+    def align_cell(_,code):
+        from copy import copy
+        cell=cells.cell(*selected)
+        a=copy(cell.alignment)
+        a.horizontal=code
+        cell.alignment=a
+        grid.queue_draw()
+        changed()
+    for side in ['left','center','right']:
+        button('',lambda _,k=side:align_cell(_,k),home,'format-justify-'+side).set_tooltip_text(side)
+    divider(home)
     def number(_,style):
         cells.cell(*selected).number_format=style
         refresh()
         changed()
-    for text,style in [('General','General'),('Thousands','#,##0'),('Decimal','0.00'),('Percent','0%')]:
+    for text,style in [('General','General'),(',','#,##0'),('.00','0.00'),('%','0%')]:
         tool=Gtk.Button(label=text)
         tool.connect('clicked',number,style)
         formatbar.add(tool)
-    legend=Gtk.Label(label='Format cells',name='tag')
-    formatbar.pack_end(legend,False,False,0)
+    button('General',lambda b:number(b,'General'),groups['Data'])
+    button('Thousands',lambda b:number(b,'#,##0'),groups['Data'])
+    button('Percent',lambda b:number(b,'0%'),groups['Data'])
     graph_area=Gtk.DrawingArea()
     graph_area.set_no_show_all(True)
-    graph_area.set_size_request(round(bounds.width*.415),200)
+    graph_area.set_size_request(round(bounds.width*.47),px(262))
+    graph_area.set_valign(Gtk.Align.CENTER)
+    graph_area.set_margin_end(px(20))
     split=Gtk.Box(spacing=5)
+    split.set_name('plot')
     area.remove(scroll)
     split.pack_start(scroll,True,True,0)
     split.add(graph_area)
     area.pack_start(split,True,True,0)
-    area.reorder_child(status,-1)
+    area.reorder_child(foot,-1)
     def extent():
         populated=[cell for row in cells.iter_rows(min_row=1,max_row=100,max_col=16) for cell in row if cell.value is not None]
         return max((c.row for c in populated),default=0),max((c.column for c in populated),default=0)
@@ -398,8 +533,9 @@ else:
         graph_area.show()
         graph_area.queue_draw()
         status.set_text('Chart added to '+cells.title+'.')
-    button('Add chart',chart)
-    button('Plot',lambda _:graph_area.set_visible(not graph_area.get_visible()))
+    button('Add chart',chart,groups['Insert'],'view-grid')
+    button('Chart',chart,home,'view-grid')
+    button('Plot',lambda _:graph_area.set_visible(not graph_area.get_visible()),groups['View'])
     selected=[1,1]
     def calculate(_,function):
         r,c=selected
@@ -412,7 +548,7 @@ else:
     for name in ['SUM','AVERAGE','COUNT','MIN','MAX']:
         btn=Gtk.Button(label=name.title())
         btn.connect('clicked',calculate,name)
-        ribbon.add(btn)
+        groups['Formulas'].add(btn)
     tabs=Gtk.ComboBoxText()
     def switch(tab):
         global cells
@@ -421,7 +557,9 @@ else:
             refresh()
             graph_area.set_visible(bool(cells._charts))
             graph_area.queue_draw()
-            field.set_text('')
+            selected[:]=[1,1]
+            grid.set_cursor(Gtk.TreePath.new_from_indices([0]),grid.get_columns()[1],False)
+            cursor(grid)
             status.set_text(cells.title)
     tabs.connect('changed',switch)
     def sync_tabs():
@@ -435,8 +573,11 @@ else:
         changed()
     new=Gtk.Button(label='+ Sheet')
     new.connect('clicked',new_sheet)
-    ribbon.pack_end(new,False,False,0)
-    ribbon.pack_end(tabs,False,False,0)
+    foot.add(new)
+    foot.add(tabs)
+    foot.reorder_child(new,0)
+    foot.reorder_child(tabs,0)
+    button('New sheet',new_sheet,groups['Insert'])
     def display(value):
         if value is None:return ''
         m=re.fullmatch(r'=(SUM|AVERAGE|MIN|MAX|COUNT)\(([A-P][1-9][0-9]{0,2}):([A-P][1-9][0-9]{0,2})\)',str(value).upper())
@@ -469,17 +610,24 @@ else:
         graph_area.queue_draw()
         field.set_text(v)
     for c in range(17):
-        renderer=Gtk.CellRendererText(editable=bool(c),ypad=9,xpad=10)
+        renderer=Gtk.CellRendererText(editable=bool(c),ypad=px(5),xpad=px(8))
         renderer.connect('edited',lambda _,p,v,j=c:edit(int(p)+1,j,v))
         col=Gtk.TreeViewColumn(get_column_letter(c) if c else '',renderer,text=c)
-        col.set_min_width(round(bounds.width*.079) if c else 50)
+        col.set_min_width(round(bounds.width*.075) if c else px(40))
         col.set_resizable(True)
+        col.set_alignment(.5)
         def paint(column,cell,rows,it,idx):
             n=rows.get_path(it).get_indices()[0]
             header=n==0 and bool(rows[it][idx]) and idx!=0
             cell.set_property('cell-background','#24217b' if header else '#eaeaf9' if n%2==0 or not idx else 'white')
             cell.set_property('foreground','white' if header else '#172149')
             font=cells.cell(n+1,idx).font if idx else None
+            alignment=cells.cell(n+1,idx).alignment.horizontal if idx else 'center'
+            cell.set_property('xalign',{'center':.5,'right':1.0}.get(alignment,0.0))
+            cell.set_property('family',font.name if font and font.name else 'Lato')
+            cell.set_property('size-points',float(font.sz if font and font.sz else 11)*px(100)/100)
+            cell.set_property('underline',Pango.Underline.SINGLE if font and font.underline else Pango.Underline.NONE)
+            cell.set_property('strikethrough',bool(font and font.strike))
             cell.set_property('weight',700 if header or font and font.bold else 400)
             cell.set_property('style',Pango.Style.ITALIC if font and font.italic else Pango.Style.NORMAL)
         col.set_cell_data_func(renderer,paint,c)
@@ -489,7 +637,7 @@ else:
         if p is None or not col:return
         selected[:]=[p.get_indices()[0]+1,max(1,grid.get_columns().index(col))]
         cell=cells.cell(*selected)
-        address.set_text(cell.coordinate+'   ƒx')
+        address.set_text(cell.coordinate)
         field.set_text('' if cell.value is None else str(cell.value))
         status.set_text(cell.coordinate+'    ·    '+cells.title)
     grid.connect('cursor-changed',cursor)
@@ -501,9 +649,10 @@ else:
         cells=book.active
         sync_tabs()
     sync_tabs()
-    status.set_text('A1   ·   A1:P100   ·   SUM    AVERAGE    MIN    MAX    COUNT')
+    status.set_text('A1   ·   A1:P100')
 win.connect('delete-event',lambda *_:dirty and dialog('Discard unsaved changes?',Gtk.ButtonsType.YES_NO)!=Gtk.ResponseType.YES)
 win.connect('destroy',Gtk.main_quit)
 win.show_all()
+activate_tab('Home')
 if len(sys.argv)>2:load(sys.argv[2])
 Gtk.main()
