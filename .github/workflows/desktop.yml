@@ -4,7 +4,7 @@ on:
   pull_request:
     paths: ['linux/**', '.github/workflows/desktop.yml', 'design/linux/assets/**']
   push:
-    branches: [main, desktop/midnight-indigo, 'muse/**']
+    branches: [main, desktop/midnight-indigo]
     paths: ['linux/**', '.github/workflows/desktop.yml', 'design/linux/assets/**']
 concurrency:
   group: sadique-desktop-${{ github.ref }}
