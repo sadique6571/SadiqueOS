@@ -130,9 +130,15 @@ if mode=='installer':
     data['refresh']()
     assert not data['forward'].get_sensitive() and not data['options'].get_visible()
     assert 'Select a target' in data['status'].get_text()
-    data['stage'](1)
-    assert not data['tools'].get_visible()
-    data['stage'](0)
+    data['forward'].clicked()
+    assert scope['page_index']==0 and 'Select a target' in data['status'].get_text()
+    data['cards'][0][0].clicked()
+    data['forward'].clicked()
+    assert scope['page_index']==1 and not data['tools'].get_visible()
+    data['back'].clicked()
+    assert scope['page_index']==0 and 'Create GPT' in data['status'].get_text()
+    data['refresh']()
+    assert 'Select a target' in data['status'].get_text()
     assert data['edit'].get_parent().get_parent()==data['nav']
     assert data['tools'].get_visible()
     scope['live']=False
