@@ -141,8 +141,14 @@ if mode=='sheets':
     data['export']('/tmp/test/Expenses.xlsx')
     assert len(load_workbook('/tmp/test/Expenses.xlsx').active._charts)==1
     data['filename'].set_text('Expenses.xlsx')
-    data['grid'].set_cursor(Gtk.TreePath.new_from_indices([1]),data['grid'].get_columns()[3],False)
-    assert data['address'].get_text()=='C2' and data['field'].get_text()=='42000'
+    data['address'].set_text('c2')
+    data['address'].emit('activate')
+    observed=(data['address'].get_text(),data['field'].get_text(),data['selected'])
+    assert observed==('C2','42000',[2,3]),observed
+    data['address'].set_text('Z8')
+    data['address'].emit('activate')
+    assert data['address'].get_text()=='C2'
+    data['address'].emit('activate')
 if mode=='installer':
     assert not data['start'].get_sensitive()
     # Use the same enumeration, card rendering and click handlers as the live image.
@@ -258,4 +264,8 @@ if mode=='player':
         data['stop']()
         subprocess.Popen=real
 snapshot(data['win'],mode)
+if mode=='sheets':
+    data['grid'].set_cursor(Gtk.TreePath.new_from_indices([2]),data['grid'].get_columns()[2],False)
+    observed=(data['address'].get_text(),data['field'].get_text())
+    assert observed==('B3','18500'),observed
 print(mode,'PASS')

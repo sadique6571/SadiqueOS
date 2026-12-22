@@ -36,7 +36,7 @@ win.set_default_size(min(1540,bounds.width-80),min(812,bounds.height-175))
 ui.round_edges(win)
 win.set_name('suite')
 def px(n):return round(n*min(1.5,bounds.width/1280,bounds.height/720))
-ui.place(win,.91,.82 if sheet else .85,.432 if sheet else .447)
+ui.place(win,.91,.82 if sheet else .85,.401 if sheet else .414)
 header=Gtk.HeaderBar(title='Sadique '+kind,show_close_button=True)
 header.set_decoration_layout(':minimize,maximize,close')
 win.set_titlebar(header)
@@ -269,9 +269,17 @@ if not sheet:
     paragraph.add(alignbar)
     button('Picture',choose_image,paragraph,'insert-image')
     divider(home)
+    space=Gtk.Box()
+    home.pack_start(space,True,True,0)
     for name in ['Normal','Heading 1','Title','Subtitle']:
         b=button('AaBbCc\n'+name,lambda _,k=name:format_paragraph(k),home)
         b.set_name('style')
+        b.set_size_request(px(76),px(56))
+    for i in range(4):
+        tool=Gtk.Button(tooltip_text=['Left','Center','Right','Justify'][i])
+        tool.add(ui.symbol('format-justify-'+['left','center','right','fill'][i],px(15)))
+        tool.connect('clicked',lambda b,v=i:align(b,v))
+        groups['Layout'].add(tool)
     for spacing in (0,5,10,15):
         button('Spacing '+str(spacing),lambda _,v=spacing:text.set_pixels_below_lines(v),groups['Layout'])
     fonts=['Lato','Liberation Serif','Liberation Sans','Liberation Mono','DejaVu Sans']
@@ -373,7 +381,7 @@ else:
     model=Gtk.ListStore(*([str]*17))
     grid.set_model(model)
     field=Gtk.Entry(placeholder_text='Enter a value or =SUM(A1:A5)')
-    address=Gtk.Label(label='A1')
+    address=Gtk.Entry(text='A1',width_chars=5,max_length=4)
     grid.set_fixed_height_mode(False)
     formula=Gtk.Box(spacing=px(6),name='formula')
     address.set_name('cell')
@@ -557,9 +565,7 @@ else:
             refresh()
             graph_area.set_visible(bool(cells._charts))
             graph_area.queue_draw()
-            selected[:]=[1,1]
-            grid.set_cursor(Gtk.TreePath.new_from_indices([0]),grid.get_columns()[1],False)
-            cursor(grid)
+            go_to(1,1)
             status.set_text(cells.title)
     tabs.connect('changed',switch)
     def sync_tabs():
@@ -632,14 +638,28 @@ else:
             cell.set_property('style',Pango.Style.ITALIC if font and font.italic else Pango.Style.NORMAL)
         col.set_cell_data_func(renderer,paint,c)
         grid.append_column(col)
-    def cursor(_):
-        p,col=grid.get_cursor()
-        if p is None or not col:return
-        selected[:]=[p.get_indices()[0]+1,max(1,grid.get_columns().index(col))]
+    def display_cell(row,column):
+        selected[:]=[row,max(1,column)]
         cell=cells.cell(*selected)
         address.set_text(cell.coordinate)
         field.set_text('' if cell.value is None else str(cell.value))
         status.set_text(cell.coordinate+'    ·    '+cells.title)
+    def cursor(_):
+        p,col=grid.get_cursor()
+        if p is not None and col is not None:
+            display_cell(p.get_indices()[0]+1,grid.get_columns().index(col))
+    def go_to(row,column):
+        grid.set_cursor(Gtk.TreePath.new_from_indices([row-1]),grid.get_columns()[column],False)
+        display_cell(row,column)
+    def jump(entry):
+        match=re.fullmatch(r'([A-P])([1-9][0-9]?|100)',entry.get_text().strip().upper())
+        if not match:
+            entry.set_text(cells.cell(*selected).coordinate)
+            status.set_text('Enter a cell from A1 to P100.')
+            return
+        grid.grab_focus()
+        go_to(int(match[2]),ord(match[1])-64)
+    address.connect('activate',jump)
     grid.connect('cursor-changed',cursor)
     field.connect('activate',lambda _:edit(*selected,field.get_text()))
     def export(path):book.save(path)
