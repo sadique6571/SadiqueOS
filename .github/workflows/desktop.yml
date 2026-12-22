@@ -1,8 +1,10 @@
 name: SadiqueOS Desktop
 on:
   workflow_dispatch:
+  pull_request:
+    paths: ['linux/**', '.github/workflows/desktop.yml', 'design/linux/assets/**']
   push:
-    branches: [main, desktop/midnight-indigo]
+    branches: [main, desktop/midnight-indigo, 'muse/**']
     paths: ['linux/**', '.github/workflows/desktop.yml', 'design/linux/assets/**']
 concurrency:
   group: sadique-desktop-${{ github.ref }}
