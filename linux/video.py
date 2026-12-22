@@ -39,12 +39,14 @@ overlay.add(body)
 area.pack_start(overlay,True,True,0)
 footer=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=px(4))
 area.add(footer)
-caption=Gtk.Box(name='transport',spacing=px(12),margin=px(22),halign=Gtk.Align.START,valign=Gtk.Align.START)
+caption=Gtk.Box(name='movieCaption',spacing=ref_px(18),margin=ref_px(28),halign=Gtk.Align.START,valign=Gtk.Align.START)
 back=Gtk.Button(tooltip_text='Exit full screen')
-back.add(ui.symbol('go-previous',25))
+back.set_name('movieBack')
+back.add(ui.symbol('go-previous',ref_px(30)))
 back.connect('clicked',lambda _:fullscreen())
 caption.add(back)
-caption.add(ui.icon('logo',32))
+caption.add(Gtk.Separator(orientation=Gtk.Orientation.VERTICAL))
+caption.add(ui.icon('logo',ref_px(44)))
 movie=Gtk.Label(name="movieTitle",xalign=0,ellipsize=3,max_width_chars=42)
 caption.add(movie)
 caption.show_all()
@@ -137,7 +139,7 @@ playlist_style.load_from_data(b'''
 #queue #card {padding:10px;}
 #cover {padding:5px;border-radius:17px;border:1px solid #4574a9;}
 #movieTitle {font-size:1.6em;}
-#fullscreenBar {padding:12px 20px;border-radius:28px;border:1px solid #6096bc;background:linear-gradient(140deg,rgba(12,29,57,.91),rgba(9,15,35,.78));}
+#movieCaption {background:transparent;border:0;box-shadow:none;} #movieBack {min-width:70px;min-height:64px;border-radius:16px;background:rgba(8,20,48,.72);border:1px solid #4d7cae;} #movieTitle {font-size:1.55em;font-weight:500;} #fullscreenBar {padding:12px 20px;border-radius:28px;border:1px solid #6096bc;background:linear-gradient(140deg,rgba(12,29,57,.91),rgba(9,15,35,.78));}
 #fullscreenBar button {background:transparent;border:0;padding:0;min-width:48px;min-height:48px;border-radius:50%;}
 #fullscreenBar #play {min-width:68px;min-height:68px;background:radial-gradient(circle at 35% 30%,#65f2ff,#00b7e8 48%,#0077d8);border:1px solid #7ff4ff;border-radius:50%;box-shadow:0 0 18px rgba(0,205,255,.55);}
 ''')
@@ -153,7 +155,8 @@ seek=Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL,0,100,1)
 seek.set_draw_value(False)
 timeline.add(elapsed)
 timeline.pack_start(seek,True,True,0)
-timeline.add(total)
+total.set_no_show_all(True)
+total.hide()
 controls=Gtk.Box(spacing=px(7),name='transport')
 footer.add(controls)
 tmp=tempfile.TemporaryDirectory()
@@ -189,9 +192,10 @@ def update(proc,prop,value):
     if prop=='duration' and value:
         seek.set_range(0,value)
         total.set_text(clock(value))
+        elapsed.set_text(clock(seek.get_value())+' / '+clock(value))
     elif prop=='time-pos' and value is not None:
         seek.set_value(value)
-        elapsed.set_text(clock(value))
+        elapsed.set_text(clock(value)+' / '+total.get_text())
     elif prop=='pause':
         transport(not value)
     elif prop=='vid':
@@ -358,6 +362,8 @@ def fullscreen():
         controls.set_halign(Gtk.Align.CENTER)
         compact=bounds.width<1400
         for btn in extra:btn.hide()
+        audio_button.hide();settings_button.show()
+        for i,widget in enumerate((previous,pause,next_track,mute,volume,cc_button,settings_button,expand)):controls.reorder_child(widget,i)
         controls.set_name('compact')
         volume.set_size_request(px(118 if compact else 174),-1)
         # Remove client-side titlebar space before allocating the full-size canvas.
@@ -384,6 +390,8 @@ def fullscreen():
         controls.set_halign(Gtk.Align.FILL)
         area.add(footer)
         for btn in extra:btn.show()
+        audio_button.show();settings_button.hide()
+        for i,widget in enumerate(control_order):controls.reorder_child(widget,i)
         controls.set_name('transport')
         volume.set_size_request(px(90),-1)
         if restore:
@@ -452,8 +460,11 @@ volume.set_size_request(px(90),-1)
 volume.connect('value-changed',lambda s:send('set_property','volume',s.get_value()))
 mute=add('Mute',lambda:send('cycle','mute'),'audio-volume-high')
 controls.pack_start(volume,True,True,0)
-add('CC',lambda:send('cycle','sid'))
-add('Audio',lambda:send('cycle','aid'),'audio-headphones')
+cc_button=add('CC',lambda:send('cycle','sid'))
+audio_button=add('Audio',lambda:send('cycle','aid'),'audio-headphones')
+settings_button=add('Settings',lambda:music_tools.popup() if hasattr(music_tools,'popup') else None,'emblem-system')
+settings_button.set_no_show_all(True)
+settings_button.hide()
 expand=add('Full screen',fullscreen,'view-fullscreen')
 music_mode=False
 control_order=controls.get_children()
