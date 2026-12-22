@@ -53,7 +53,7 @@ style.load_from_data(f"""
 #date {{font-size:{px(23)}px;}}
 #dock {{border-color:#26a2db;border-radius:{px(22)}px;}}
 #dock separator {{background:#527399;min-width:1px;}}
-#dock button {{padding:{px(4)}px;border-radius:{px(12)}px;}}
+#dock button {{padding:{px(4)}px;border-radius:{px(12)}px;}} #dock button:hover {{background:radial-gradient(circle at 50% 78%,rgba(255,190,60,.55),rgba(0,220,255,.28) 55%,transparent 78%);border-color:#ffd27a;box-shadow:0 6px 22px rgba(255,170,0,.55),0 0 18px rgba(0,220,255,.45),inset 0 1px 8px rgba(255,255,255,.5);}}
 #launcher, #panel {{background:linear-gradient(135deg,#112755,#071131,#141747);}}
 #app {{padding:7px;}}
 #launcher #app:hover {{background:rgba(37,92,154,.32);border-color:#298fd4;}}
@@ -309,7 +309,8 @@ def file_preview(button):
     card.add(box)
     header=Gtk.Box(spacing=px(9))
     header.add(ui.icon('folder',px(24)))
-    header.add(Gtk.Label(label='Files'))
+    header.pack_start(Gtk.Label(label='Files',xalign=0),True,True,0)
+    for glyph in ('−','□','×'):header.add(Gtk.Label(label=glyph,name='tag'))
     box.add(header)
     box.add(Gtk.Separator())
     # Use the focused file manager only. Never save a picture of an open window.
@@ -334,7 +335,10 @@ def file_preview(button):
             grid.attach(tile,i%3,i//3,1,1)
             i+=1
         box.add(grid)
-    box.add(Gtk.Label(label='Files',name='badge',halign=Gtk.Align.CENTER))
+    tip=Gtk.Label(label='Files',name='badge',halign=Gtk.Align.CENTER)
+    tip.set_size_request(ref_px(150),ref_px(48))
+    box.add(tip)
+    box.add(Gtk.Label(label='▼',name='tag',halign=Gtk.Align.CENTER))
     def locate(w,a):
         x,y=dock.get_position()
         btn=button.get_allocation()
@@ -357,9 +361,11 @@ for name,title,action in apps:
     button.set_size_request(ref_px(68),ref_px(68))
     icon=Gtk.Image.new_from_pixbuf(pix)
     dock_icons.append((name,icon))
-    def resize(_,event,n=name,image=icon):
-        size=ref_px(ui.options['dock']+(6 if event.type==Gdk.EventType.ENTER_NOTIFY else 0))
-        if ui.options['motion']:image.set_from_pixbuf(ui.pix(n,min(ref_px(58),size)))
+    def resize(btn,event,n=name,image=icon):
+        hover=event.type==Gdk.EventType.ENTER_NOTIFY
+        if ui.options['motion']:
+            image.set_from_pixbuf(ui.pix(n,ref_px(76 if hover else 56)))
+            btn.set_size_request(ref_px(88 if hover else 68),ref_px(88 if hover else 68))
         return False
     button.connect('enter-notify-event',resize)
     button.connect('leave-notify-event',resize)
