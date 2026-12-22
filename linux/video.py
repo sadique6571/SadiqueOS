@@ -10,11 +10,12 @@ ui.install()
 win=Gtk.Window(title='Sadique Player')
 bounds=Gdk.Display.get_default().get_monitor(0).get_geometry()
 win.set_default_size(min(1160,bounds.width-80),min(648,bounds.height-170))
-ui.place(win,.784,.66,.435)
+ui.place(win,.779,.647,.449)
 ui.round_edges(win)
 head=Gtk.HeaderBar(title='Sadique Player',show_close_button=True)
 head.set_decoration_layout(':minimize,maximize,close')
-head.pack_start(ui.icon('logo',34))
+head.set_size_request(-1,round(bounds.height*.077))
+head.pack_start(ui.icon('logo',round(bounds.height*.049)))
 music_title=Gtk.Label(label='Music',name='caption')
 music_title.set_no_show_all(True)
 head.pack_start(music_title)
@@ -50,11 +51,11 @@ caption.hide()
 overlay.add_overlay(caption)
 stack=Gtk.Stack()
 body.pack_start(stack,True,True,0)
-brand=Gtk.Box(spacing=round(bounds.width*.019),valign=Gtk.Align.CENTER,border_width=10)
+brand=Gtk.Box(spacing=round(bounds.width*.017),valign=Gtk.Align.CENTER,border_width=10)
 art=ui.icon('logo',round(bounds.width*.165))
 art.set_name('cover')
 brand.add(art)
-info=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=16,valign=Gtk.Align.CENTER)
+info=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=round(bounds.height*.018),valign=Gtk.Align.CENTER)
 info.add(Gtk.Label(label='Now Playing',name='muted',xalign=0))
 brand.pack_start(info,True,True,0)
 title=Gtk.Label(label='Sadique Player',name='hero',xalign=0,ellipsize=3)
@@ -122,18 +123,18 @@ surface=Gtk.DrawingArea()
 stack.add_named(surface,'play')
 queue=Gtk.ListBox()
 side=Gtk.ScrolledWindow()
-side.set_size_request(round(bounds.width*.188),-1)
+side.set_size_request(round(bounds.width*.196),-1)
 side.add(queue)
 playlist=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,name='queue',spacing=14,margin=8)
 playlist_style=Gtk.CssProvider()
 playlist_style.load_from_data(b'''
-#queue {padding:10px;border-left:1px solid #405387;}
+#queue {padding:16px;border-left:1px solid #405387;}
 #queue list {background:transparent;}
 #queue list row {margin-bottom:10px;border-radius:15px;}
 #queue list row:selected {background:#0e5390;}
-#queue #card {padding:7px;}
+#queue #card {padding:10px;}
 #cover {padding:5px;border-radius:17px;border:1px solid #4574a9;}
-#movieTitle {font-size:1.41em;}
+#movieTitle {font-size:1.6em;}
 #fullscreenBar {padding:12px 20px;border-radius:28px;border:1px solid #6096bc;background:linear-gradient(140deg,rgba(12,29,57,.91),rgba(9,15,35,.78));}
 #fullscreenBar button {background:transparent;border:0;padding:8px;}
 #fullscreenBar #play {background:#00a6e4;border-radius:50%;}
@@ -169,7 +170,7 @@ def cover():
     from gi.repository import GdkPixbuf
     if not tracks:return
     path=Path(tracks[index])
-    size=round(bounds.width*.196)
+    size=round(bounds.width*.209)
     for candidate in (path.with_suffix('.jpg'),path.parent/'cover.jpg',path.parent/'folder.jpg',path.parent/'cover.png'):
         if candidate.is_file():
             try:
@@ -345,7 +346,7 @@ def fullscreen():
         overlay.add_overlay(footer)
         footer.set_margin_start(28)
         footer.set_margin_end(28)
-        footer.set_margin_bottom(28)
+        footer.set_margin_bottom(round(bounds.height*.028))
         footer.set_valign(Gtk.Align.END)
         footer.set_name('fullscreenBar')
         footer.set_size_request(-1,round(bounds.height*.112))

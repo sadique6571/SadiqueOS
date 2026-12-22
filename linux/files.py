@@ -11,29 +11,30 @@ home=Path.home()
 win=Gtk.Window(title='Sadique Files')
 rect=Gdk.Display.get_default().get_monitor(0).get_geometry()
 def px(n):return round(n*min(1.5,rect.width/1280,rect.height/720))
-ui.place(win,.776,.739,.395)
+ui.place(win,.776,.743,.404)
 style=Gtk.CssProvider()
 style.load_from_data(f"""
-#shortcutTile {{padding:3px;border-color:transparent;background:transparent;font-size:{px(14)}px;}}\n#shortcutTile:hover {{background:#19437a;}}\n#filesview {{background:transparent;color:white;font-size:{px(14)}px;}}
+#shortcutTile {{padding:3px;border-color:transparent;background:transparent;font-size:{px(15)}px;}}\n#shortcutTile:hover {{background:#19437a;}}\n#filesview {{background:transparent;color:white;font-size:{px(14)}px;}}
 #filesview:selected {{background:#066db0;border-radius:8px;}}
 #path {{border-radius:10px;border:1px solid #425889;padding:7px 14px;background:rgba(6,10,36,.5);}}
-#diskbar {{min-width:{px(320)}px;}}
-#side button {{min-height:{px(30)}px;font-size:1.09em;}}
+#diskbar {{min-width:{px(324)}px;}}
+#side button {{min-height:{px(34)}px;font-size:1.16em;}}
 #side button#selected {{min-height:{px(30)}px;}}
-#drive {{border-radius:{px(12)}px;}}
+#drive {{border-radius:{px(12)}px;padding:5px {px(26)}px;}}
 #path {{padding-left:{px(17)}px;}}
 #diskbar trough, #diskbar progress {{min-height:{px(13)}px;}}
 #diskbar.violet progress {{background:linear-gradient(110deg,#634aff,#d02fff);}}
 """.encode())
 Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(),style,675)
 header=Gtk.HeaderBar(show_close_button=True)
-header.pack_start(ui.icon('logo',px(30)))
+header.set_size_request(-1,px(52))
+header.pack_start(ui.icon('logo',px(33)))
 ui.title(header,'SadiqueOS    │    Files')
 header.set_decoration_layout(':minimize,maximize,close')
 win.set_titlebar(header)
 outer=Gtk.Box(border_width=px(10),spacing=px(14))
 win.add(outer)
-side=Gtk.Box(name="side",orientation=Gtk.Orientation.VERTICAL,spacing=px(7),width_request=px(180))
+side=Gtk.Box(name="side",orientation=Gtk.Orientation.VERTICAL,spacing=px(7),width_request=px(184))
 main=Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
 outer.add(side)
 outer.pack_start(main,True,True,0)
@@ -59,11 +60,11 @@ nav.add(up)
 nav.pack_start(pathbar,True,True,0)
 search=Gtk.SearchEntry(placeholder_text='Search This PC')
 search.connect('search-changed',lambda _:visit(current))
-search.set_size_request(px(208),-1)
+search.set_size_request(px(230),-1)
 nav.add(search)
-drive=Gtk.Box(name='drive',spacing=16,valign=Gtk.Align.START)
-drive.add(Gtk.Image.new_from_pixbuf(GdkPixbuf.Pixbuf.new_from_file_at_scale('/usr/local/share/sadique/drive.svg',px(88),px(65),True)))
-details=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=8)
+drive=Gtk.Box(name='drive',spacing=px(25),valign=Gtk.Align.START)
+drive.add(Gtk.Image.new_from_pixbuf(GdkPixbuf.Pixbuf.new_from_file_at_scale('/usr/local/share/sadique/drive.svg',px(97),px(62),True)))
+details=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=4,valign=Gtk.Align.CENTER)
 volume=Gtk.Label(xalign=0,ellipsize=2)
 details.add(volume)
 used=Gtk.ProgressBar()
@@ -74,6 +75,7 @@ details.add(space)
 drive.pack_start(details,True,True,0)
 drive.pack_end(used,False,True,0)
 heading=Gtk.Label(label='Folders',xalign=0,margin=8,name='heading')
+heading.set_margin_top(px(17))
 main.add(heading)
 model=Gtk.ListStore(GdkPixbuf.Pixbuf,str,str)
 icons=Gtk.IconView.new_with_model(model)
@@ -112,7 +114,7 @@ def render_home():
         item.show_all()
     tiles.show()
 scroll.set_no_show_all(True)
-main.add(Gtk.Label(label='Devices and drives',xalign=0,margin=8,name='heading'))
+main.add(Gtk.Label(label='Devices and drives',xalign=0,margin=8,margin_top=px(18),name='heading'))
 main.add(drive)
 mounts=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=5)
 main.add(mounts)
@@ -176,7 +178,7 @@ def visit(p,history=False):
     model.clear()
     for v in entries:
         art={'Pictures':'images','Videos':'movies','Documents':'documents','Music':'audio','Downloads':'downloads','Projects':'projects'}.get(v.name)
-        picture=ui.icon(art,px(80)).get_pixbuf() if v.is_dir() and art else folder if v.is_dir() else fileicon
+        picture=ui.icon(art,px(84)).get_pixbuf() if v.is_dir() and art else folder if v.is_dir() else fileicon
         model.append([picture,v.name,str(v)])
     current=p
     render_home()

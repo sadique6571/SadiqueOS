@@ -44,7 +44,10 @@ tick()
 style=Gtk.CssProvider()
 style.load_from_data(f"""
 #desktop {{background:#020528;border:0;}}
-#brand {{font-size:{px(30)}px;}}
+#desktop.light, #desktop.light label, #dock.light button {{color:#08162f;}}
+#dock.light #tile {{background:linear-gradient(145deg,#effaff,#bdd8ff);border-color:white;}}
+#dock.light separator {{background:#aac8ed;}}
+#brand {{font-size:{px(30)}px;font-weight:600;}}
 #time {{font-family:Lato;font-weight:300;font-size:{px(67)}px;}}
 #date {{font-size:{px(23)}px;}}
 #dock {{border-color:#26a2db;border-radius:{px(22)}px;}}
@@ -66,6 +69,12 @@ style.load_from_data(f"""
 #panel.light #heading {{color:#091737;}}
 #panel.light button, #panel.light #bar {{background:linear-gradient(135deg,#e4f4ff,#b6d4ff);color:#12244d;border-color:#effbff;}}
 #panel.light button:checked, #panel.light button#selected {{background:linear-gradient(135deg,#0098ff,#224aff);color:white;}}
+#panel.light #weather {{background:linear-gradient(145deg,#0e5aa4,#113774,#072954);box-shadow:inset 0 0 16px #199bfc;}}
+#panel.light scale trough {{background:#91a9cd;}}
+#panel.light scale highlight {{background:linear-gradient(90deg,#054bff,#0499ff);}}
+#panel.light scale slider {{background:white;box-shadow:0 1px 5px #6788c4;}}
+#panel.light button:disabled {{color:#435377;}}
+#panel button image {{margin-right:{px(8)}px;}}
 #panel.light #bar label {{color:#112451;}}
 #dock #tile {{background:linear-gradient(145deg,#25396c,#060c2c,#1a2553);border:1px solid #32467c;}}
 #launcher, #panel {{background:linear-gradient(125deg,rgba(5,47,98,.54),rgba(8,13,46,.74),rgba(42,23,104,.55)),url("{(base/'panel.jpg').as_uri()}");background-size:cover;}}
@@ -73,8 +82,8 @@ style.load_from_data(f"""
 #panel #bar {{border:1px solid #314675; padding:4px {px(16)}px;}}
 #panel scale trough, #panel scale highlight {{min-height:{px(13)}px;border-radius:{px(8)}px;}}
 #panel scale slider {{min-width:{px(20)}px;min-height:{px(20)}px;}}
-#panel #heading {{font-size:{px(23)}px;}}
-#panel #hero {{font-weight:normal;font-size:{px(37)}px;}}
+#panel #heading {{font-size:{px(27)}px;}}
+#panel #hero {{font-weight:normal;font-size:{px(43)}px;}}
 #panel button:checked, #panel #selected {{background:linear-gradient(135deg,#014ca0,#0096b5,#0073c1);border-color:#64efff;}}
 #launcher entry {{background:linear-gradient(115deg,#213963,#162047);color:white;border-color:#385784;padding:{px(9)}px;border-radius:{px(14)}px;}}
 #launcher #filter, #launcher #selected {{padding:{px(9)}px;}}
@@ -83,15 +92,19 @@ style.load_from_data(f"""
 Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(),style,690)
 def wallpaper():
     mode=ui.options['wallpaper']
-    photo=GdkPixbuf.Pixbuf.new_from_file_at_scale(str(base/('violet.jpg' if mode==2 else 'wall.jpg')),rect.width,rect.height,False)
-    background.set_from_pixbuf(photo.flip(True) if mode==1 else photo)
+    light=ui.daylight()
+    if light:desk.get_style_context().add_class('light')
+    else:desk.get_style_context().remove_class('light')
+    filename='crystal.jpg' if light else 'violet.jpg' if mode==2 else 'wall.jpg'
+    photo=GdkPixbuf.Pixbuf.new_from_file_at_scale(str(base/filename),rect.width,rect.height,False)
+    background.set_from_pixbuf(photo.flip(True) if mode==1 and not light else photo)
 wallpaper()
 desk.show_all()
 dock=Gtk.Window(name="dock",decorated=False,resizable=False)
 dock.set_type_hint(Gdk.WindowTypeHint.DOCK)
 dock.set_keep_above(True)
 dock.stick()
-row=Gtk.Box(spacing=px(14),border_width=px(6))
+row=Gtk.Box(spacing=px(13),border_width=px(6))
 dock.add(row)
 def launch(*args):
     subprocess.Popen(args)
@@ -372,7 +385,7 @@ def control(_):
     dismiss_when_unfocused(w)
     b=Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
     w.add(b)
-    hdr=Gtk.Box(spacing=px(12))
+    hdr=Gtk.Box(spacing=px(12),margin_start=px(9))
     hdr.pack_start(Gtk.Label(label='Control Center',name='heading',xalign=0),True,True,0)
     power=Gtk.Button(tooltip_text='Power')
     power.add(ui.symbol('system-shutdown',px(21)))
@@ -384,10 +397,10 @@ def control(_):
     w.set_name('panel')
     if ui.daylight():w.get_style_context().add_class('light')
     w.set_position(Gtk.WindowPosition.NONE)
-    w.set_default_size(px(380),px(496))
+    w.set_default_size(px(382),px(501))
     w.connect('size-allocate',lambda obj,a:obj.move(rect.width-a.width-px(14),max(px(16),(rect.height-a.height)//2)))
     b.set_border_width(px(14))
-    b.set_spacing(px(14))
+    b.set_spacing(px(12))
     def pair():
         line=Gtk.Box(spacing=px(9),homogeneous=True)
         b.add(line)
@@ -400,7 +413,7 @@ def control(_):
     art='sun' if 6<=datetime.datetime.now(zone).hour<18 else 'moon0'
     source=GdkPixbuf.Pixbuf.new_from_file_at_scale(str(base/'nasa'/(art+'.jpg')),px(103),px(103),True)
     weathericon=Gtk.DrawingArea()
-    weathericon.set_size_request(px(158),px(118))
+    weathericon.set_size_request(px(168),px(121))
     def paint_sky(widget,cr):
         import cairo,math
         x,y=widget.get_allocated_width()/2,widget.get_allocated_height()/2
@@ -429,7 +442,7 @@ def control(_):
     report=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=2,valign=Gtk.Align.CENTER)
     for line,style in [('Okara','normal'),(temp,'hero'),(summary,'muted')]:
         report.add(Gtk.Label(label=line,name=style,xalign=0))
-    report.set_margin_end(px(15))
+    report.set_margin_end(px(28))
     weatherbar.add(report)
     b.add(weatherbar)
     radios=pair()
@@ -443,7 +456,7 @@ def control(_):
         return subprocess.run(argv,timeout=3,capture_output=True,text=True).stdout.strip()
     for kind,title in [('wlan','Wi-Fi'),('bluetooth','Bluetooth')]:
         btn=Gtk.Button(label=title)
-        btn.set_image(ui.icon('wifi' if kind=='wlan' else 'bluetooth',px(30)))
+        btn.set_image(ui.symbol('network-wireless-signal-excellent' if kind=='wlan' else 'bluetooth',px(30)))
         btn.set_always_show_image(True)
         def toggle(button,kind=kind,title=title,change=True):
             button.set_sensitive(False)
@@ -469,7 +482,7 @@ def control(_):
         line=Gtk.Box(spacing=12,name='bar')
         line.set_size_request(-1,px(51))
         b.add(line)
-        line.add(ui.icon(icon,px(27)))
+        line.add(ui.symbol('display-brightness' if name=='light' else 'audio-volume-high',px(27)))
         slider=Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL,0,100,1)
         slider.set_name(name)
         slider.set_draw_value(False)
@@ -504,7 +517,7 @@ def control(_):
         background_job(lambda:output('amixer','sget','Master') if name=='audio' else output('xrandr','--verbose'),ready)
     buttons=pair()
     night=Gtk.ToggleButton(label='Night Light')
-    night.set_image(ui.icon('sunlight',px(30)))
+    night.set_image(ui.symbol('display-brightness',px(30)))
     night.set_always_show_image(True)
     def tint(button):
         if monitor[0]:launch('xrandr','--output',monitor[0],'--gamma','1:0.85:0.68' if button.get_active() else '1:1:1')
@@ -530,7 +543,7 @@ def control(_):
 row.add(Gtk.Separator(orientation=Gtk.Orientation.VERTICAL,margin=px(7.3)))
 for asset in ('wifi','volume','switches'):
     button=Gtk.Button(tooltip_text='Control Center')
-    button.add(ui.icon(asset,px(22)))
+    button.add(ui.symbol({'wifi':'network-wireless-signal-excellent','volume':'audio-volume-high','switches':'preferences-system'}[asset],px(23)) if asset!='switches' else ui.icon(asset,px(23)))
     button.connect('clicked',control)
     row.add(button)
 forecast=None
@@ -556,14 +569,17 @@ glass=Gtk.CssProvider()
 dock.get_style_context().add_provider(glass,700)
 def position(*_):
     width,height=dock.get_size()
-    dock.move(rect.x+(rect.width-width)//2,rect.y+rect.height-height-px(23))
+    dock.move(rect.x+(rect.width-width)//2,rect.y+rect.height-height-px(24))
 ui.round_edges(dock,px(22))
 dock.connect('size-allocate',position)
 def refresh_theme(force=False):
     before=ui.options['wallpaper']
-    if ui.read() or force:
+    was_light=desk.get_style_context().has_class('light')
+    if ui.read() or force or was_light!=ui.daylight():
         if not force:ui.apply()
-        if before!=ui.options['wallpaper']:wallpaper()
+        if force or before!=ui.options['wallpaper'] or was_light!=ui.daylight():wallpaper()
+        if ui.daylight():dock.get_style_context().add_class('light')
+        else:dock.get_style_context().remove_class('light')
         for name,img in dock_icons:
             img.set_from_pixbuf(ui.pix(name,px(max(32,min(52,ui.options['dock'])))))
         alpha=ui.options['glass']/100

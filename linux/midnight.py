@@ -152,8 +152,16 @@ def apply():
     css += '\n#creative {border:1px solid #4663ac;border-radius:18px;padding:24px;background-image:url("'+(assets/'creative.jpg').as_uri()+'");background-size:cover;background-position:center;}'
     if not options['contrast']:
         css += '\nwindow { background-image:url("'+(assets/'panel.jpg').as_uri()+'"); background-size:cover; }'
+    if not options['contrast']:
+        css += """
+        headerbar {background:linear-gradient(118deg,rgba(24,52,106,.62),rgba(7,12,38,.64),rgba(24,36,86,.54));border:0;border-bottom:1px solid #2d487b;}
+        headerbar button.titlebutton {min-width:30px;min-height:30px;border-radius:9px;}
+        #side {background:rgba(6,14,44,.32);border:0;border-right:1px solid #253e6b;border-radius:0;}
+        #side button {font-size:1.12em;}
+        #card {border-color:#36527c;box-shadow:inset 0 2px 8px rgba(70,150,234,.14);}
+        """
     if daylight():
-        css += '''
+        css +=  '''
         window, headerbar, #side {background:linear-gradient(125deg,#e9f3ff,#d7e3ff);color:#142651;}
         button, entry, #card, #bar, #drive {background:#f5faff;color:#142651;border-color:#afc2ea;}
         entry placeholder {color:#445574;}

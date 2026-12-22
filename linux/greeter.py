@@ -21,7 +21,7 @@ win.connect('delete-event',lambda *_:True)
 canvas=Gtk.Fixed()
 win.add(canvas)
 brand=Gtk.Box(spacing=px(6))
-brand.add(ui.icon('logo',px(43)))
+brand.add(ui.icon('logo',px(39)))
 brand.add(Gtk.Label(label='SadiqueOS',name='brand'))
 canvas.put(brand,px(31),px(26))
 time=Gtk.Label(name='time')
@@ -35,14 +35,14 @@ def tick():
     GLib.timeout_add_seconds(60-now.second,tick)
     return False
 tick()
-card=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,name='loginbox',spacing=px(10))
+card=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,name='loginbox',spacing=px(13))
 card.set_size_request(px(436),px(366))
 canvas.put(card,(w-px(436))//2,(h-px(366))//2)
 avatar=Gtk.Box(name='avatar',halign=Gtk.Align.CENTER)
-avatar.add(ui.icon('logo',px(96)))
+avatar.add(ui.icon('logo',px(83)))
 card.add(avatar)
 card.add(Gtk.Label(label='Sadique',name='account'))
-row=Gtk.Box(spacing=px(4),margin_top=px(14))
+row=Gtk.Box(spacing=px(4),margin_top=px(10))
 card.add(row)
 password=Gtk.Entry(visibility=False,placeholder_text='Password',width_chars=10,max_length=256)
 password.set_input_purpose(Gtk.InputPurpose.PASSWORD)
@@ -95,12 +95,12 @@ css.load_from_data(f"""
 #brand {{font-size:{px(24)}px;}}
 #time {{font-size:{px(62)}px;font-weight:300;}}
 #date {{font-size:{px(20)}px;}}
-#loginbox {{background:linear-gradient(132deg,rgba(16,75,149,.6),rgba(4,10,38,.76),rgba(29,26,107,.64));border:1px solid #5396d4;border-radius:{px(32)}px;box-shadow:inset 0 2px 14px rgba(48,194,255,.35);padding:{px(28)}px {px(40)}px {px(12)}px;}}
+#loginbox {{background:linear-gradient(132deg,rgba(16,75,149,.6),rgba(4,10,38,.76),rgba(29,26,107,.64));border:1px solid #5396d4;border-radius:{px(32)}px;box-shadow:inset 0 2px 14px rgba(48,194,255,.35);padding:{px(34)}px {px(40)}px {px(12)}px;}}
 #avatar {{background:linear-gradient(145deg,#18437b,#080d2d,#1f215d);border-radius:{px(72)}px; border:1px solid #477db1;padding:{px(16)}px;}}
 #account {{font-size:{px(33)}px;}}
-#login entry {{font-size:{px(19)}px;min-height:{px(36)}px;}}
+#login entry {{border-radius:{px(13)}px;background:linear-gradient(120deg,#222d67,#0c1743);border-color:#3954ae;font-size:{px(19)}px;min-height:{px(36)}px;}}
 #login entry.large {{font-size:{px(26)}px;}}
-#login #save {{font-size:{px(24)}px;min-width:{px(38)}px;}}
+#login #save {{padding:0 {px(7)}px;background:linear-gradient(135deg,#0261bc,#00c9fa);font-size:{px(24)}px;min-width:{px(38)}px;}}
 #help {{background:transparent;border:0;font-size:{max(13,px(15))}px;}}
 """.encode())
 Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(),css,720)

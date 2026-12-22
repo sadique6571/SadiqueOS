@@ -9,15 +9,29 @@ ui.install()
 win=Gtk.Window(title='SadiqueOS Installer')
 ui.round_edges(win)
 win.set_default_size(min(1190,Gdk.Screen.width()-50),min(754,Gdk.Screen.height()-128))
-ui.place(win,.696,.725,.467)
+ui.place(win,.696,.774,.485)
 scale=min(1.5,Gdk.Screen.width()/1280,Gdk.Screen.height()/720)
 def px(n):return round(n*scale)
 head=Gtk.HeaderBar(show_close_button=True,has_subtitle=False)
-head.set_decoration_layout(':minimize,maximize,close')
+head.set_size_request(-1,px(36))
+head.set_decoration_layout(':close')
+style=Gtk.CssProvider()
+style.load_from_data(b'''
+headerbar {background:transparent;border:0;padding:1px 12px;}
+#side {background:transparent;border:0;border-right:1px solid #304877;border-radius:0;}
+#side #rail, #side #selected {font-size:1.19em;padding:6px 14px;}
+#side #done {font-size:1.19em;color:#35e3ff;padding:6px 14px;}
+#hero {font-size:2.1em;}
+#drive {border-radius:17px;background:linear-gradient(110deg,#162e5e,#101736,#132752);border-color:#3c6498;color:white;}
+#drive:hover {border-color:#26eaff;}
+#warning {background:linear-gradient(100deg,#49283d,#191834);border:1px solid #e39225;border-radius:13px;padding:9px;color:#ffd480;}
+#toolbox button {font-size:.92em;padding:5px 8px;}
+''')
+Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(),style,677)
 win.set_titlebar(head)
 frame=Gtk.Box(spacing=12,border_width=12)
 win.add(frame)
-rail=Gtk.Box(name='side',width_request=round(Gdk.Screen.width()*.187),orientation=Gtk.Orientation.VERTICAL,spacing=px(9))
+rail=Gtk.Box(name='side',width_request=round(Gdk.Screen.width()*.181),orientation=Gtk.Orientation.VERTICAL,spacing=px(3))
 brand=Gtk.Box(spacing=4,border_width=12)
 brand.add(ui.icon('logo',px(52)))
 brand_text=Gtk.Label(xalign=0)
@@ -26,9 +40,9 @@ brand.add(brand_text)
 rail.add(brand)
 rail.add(Gtk.Separator())
 stages=[]
-for name in ['Disk','Account','Review','Install']:
+for name in ['Welcome','Language','Disk','Account','Review','Install']:
     step=Gtk.Label(xalign=0,margin=6,name='rail')
-    step.set_size_request(-1,px(44))
+    step.set_size_request(-1,px(42))
     stages.append((step,name))
     rail.add(step)
 rail.pack_end(Gtk.Label(label='English (US)\nAsia/Karachi',name='tag',xalign=0,margin=px(12)),False,False,0)
@@ -49,9 +63,15 @@ for n in range(4):
     sc.add(page)
     stack.add_named(sc,str(n))
 disk,account,review,copy=pages
+# The live image starts at Disk with its region and keyboard already set.
+for index,rows in [(-2,['SadiqueOS   ·   64-bit','Connect the computer to power and back up your files.','Review the target and type its name before installation.']),
+                   (-1,['English (United States)','US keyboard','Pakistan    ·    Asia/Karachi','Change the keyboard in Settings after sign-in.'])]:
+    intro=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=px(12))
+    for value in rows:intro.add(Gtk.Label(label=value,name='card',xalign=0,wrap=True))
+    stack.add_named(intro,str(index))
 # A single selection model drives both keyboard and pointer navigation.
 select=Gtk.ComboBoxText()
-drives=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=10)
+drives=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=px(13))
 disk.add(drives)
 options=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=9)
 options.set_no_show_all(True)
@@ -72,14 +92,16 @@ warning=Gtk.Box(name='warning',spacing=px(16),border_width=px(4))
 warning.add(ui.symbol('dialog-warning',px(38)))
 warning.add(Gtk.Label(label='Back up your files before installing.\nSelecting a drive makes no changes.',xalign=0,wrap=True,max_width_chars=42))
 disk.add(warning)
-tools=Gtk.Box(spacing=8)
+tools=Gtk.Box(spacing=8,name='toolbox')
 edit=Gtk.Button(label='Manual partitioning')
 tools.add(edit)
-rescan=Gtk.Button(label='Refresh drives')
+rescan=Gtk.Button(tooltip_text='Refresh drives')
+rescan.add(ui.symbol('view-refresh',px(18)))
+rescan.get_accessible().set_name('Refresh drives')
 tools.add(rescan)
 tools.set_no_show_all(True)
 edit.show()
-rescan.show()
+rescan.show_all()
 account.add(ui.icon('logo',88))
 account.add(Gtk.Label(label='Sadique',name='heading'))
 account.add(Gtk.Label(label='English (US)   ·   Asia/Karachi   ·   64-bit',name='muted'))
@@ -107,7 +129,7 @@ nav.pack_end(Gtk.Label(),False,False,0)
 start=Gtk.Button(name='save',label='Review installation')
 forward=Gtk.Button(name='save',label='Next   →')
 for b in (start,forward,back):
-    b.set_size_request(px(145),px(44))
+    b.set_size_request(px(125),px(44))
     b.set_no_show_all(True)
     nav.pack_end(b,False,False,0)
 body.add(nav)
@@ -117,13 +139,24 @@ cards=[]
 def stage(n):
     global page_index
     page_index=n
-    for i,(label,title) in enumerate(stages):
+    for i,(label,title) in enumerate(stages,-2):
         label.set_text(('✓' if i<n else '◉' if i==n else '○')+'    '+title)
-        label.set_name('selected' if i==n else 'rail')
+        label.set_name('selected' if i==n else 'done' if i<n else 'rail')
+    status.set_visible(n>=0)
+    if n<0:
+        heading.set_text('Welcome to SadiqueOS' if n==-2 else 'Language and region')
+        stack.set_visible_child_name(str(n))
+        tools.hide()
+        back.set_visible(n==-1)
+        start.hide()
+        forward.show()
+        forward.set_sensitive(True)
+        forward.grab_focus()
+        return
     heading.set_text(['Choose a drive.','Set your password','Review installation','Installing SadiqueOS'][n])
     stack.set_visible_child_name(str(n))
     tools.set_visible(n==0)
-    back.set_visible(0<n<3)
+    back.set_visible(-2<n<3)
     start.set_visible(n==2)
     forward.set_visible(n<2)
     if n<3:
@@ -140,15 +173,16 @@ def stage(n):
             check.grab_focus()
 def advance(*_):
     if busy or not forward.get_sensitive():return
-    if page_index==0:stage(1)
+    if page_index<0:stage(page_index+1)
+    elif page_index==0:stage(1)
     elif page_index==1:stage(2)
 def previous(*_):
-    if busy or page_index not in (1,2):return
+    if busy or page_index not in (-1,0,1,2):return
     check.set_text('')
     stage(page_index-1)
 def navigate(_,event):
     if busy:return False
-    if event.keyval==Gdk.KEY_Escape and page_index in (1,2):
+    if event.keyval==Gdk.KEY_Escape and page_index in (-1,0,1,2):
         previous()
         return True
     if page_index==0 and event.keyval==Gdk.KEY_Down and select.get_active()<0 and devices:
@@ -192,7 +226,7 @@ def drive_card(i,p,title,part):
     card=Gtk.Button(name='drive')
     card.get_accessible().set_name(title+' '+target(p))
     line=Gtk.Box(spacing=px(17),border_width=px(7))
-    line.add(ui.icon('drive',px(71)))
+    line.add(ui.icon('drive',px(81)))
     line.add(Gtk.Separator(orientation=Gtk.Orientation.VERTICAL))
     col=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=4,valign=Gtk.Align.CENTER)
     model=(p['disk'].get('model') or '').strip()

@@ -11,10 +11,11 @@ win = Gtk.Window()
 screen = Gdk.Display.get_default().get_monitor(0).get_geometry()
 win.set_default_size(min(1340,screen.width-80),min(718,screen.height-215))
 def px(n):return round(n*min(1.5,screen.width/1280,screen.height/720))
-ui.place(win,*{'Store':(.79,.745,.401),'Tasks':(.70,.675,.393),'Power':(.511,.575,.48),
+ui.place(win,*{'Store':(.79,.745,.401),'Tasks':(.70,.668,.413),'Power':(.511,.575,.487),
               'Updates':(.68,.755,.39)}.get(mode,(.725,.786,.402)))
 ui.round_edges(win)
-head = Gtk.HeaderBar(show_close_button=True)
+head = Gtk.HeaderBar(show_close_button=True,has_subtitle=False)
+head.set_size_request(-1,px(52))
 head.set_decoration_layout(':minimize,maximize,close')
 head.pack_start(ui.icon('logo',px(37) if mode=='Store' else 36))
 win.set_titlebar(head)
@@ -27,7 +28,10 @@ style.load_from_data(b'''
 #side button {border-radius:13px;}
 #homeCard {border-radius:17px;}
 #appname {font-weight:bold;font-size:1.12em;}
-#action {font-size:1.26em;border-radius:23px;}
+#action {font-size:1.32em;border-radius:23px;}
+#action.destructive-action image {color:#ff1a3b;}
+#powerTitle {font-size:2.36em;}
+#powerBrand {font-size:1.65em;}
 #cancel {border-radius:30px;}
 #process header button {background:#101b40;color:white;}
 #process {background:#0d1735;border:1px solid #304975;}
@@ -74,6 +78,8 @@ page=box()
 def card(title,extra=None):
     row=box(False)
     row.set_name('card')
+    glyphs={'High contrast':'weather-clear-night','Larger pointer':'input-mouse','Interface animations':'media-playback-start','On-screen keyboard':'input-keyboard','Screen reader':'audio-volume-high','Installed kernel':'computer','Review and install available packages':'software-update-available','Update history':'document-open-recent','Recovery':'view-refresh'}
+    if title in glyphs:row.add(ui.symbol(glyphs[title],px(22)))
     row.pack_start(label(title),True,True,0)
     if extra is not None: row.add(extra)
     page.add(row)
@@ -111,6 +117,9 @@ def appearance():
         for j,button in enumerate(style_buttons):button.set_name('selected' if j==key else 'theme')
     for i,name in enumerate(['Dark','Light','Auto']):
         b=button(name,lambda n=i:select_style(n),'selected' if ui.options['theme']==i else 'theme')
+        b.set_image(ui.symbol(['weather-clear-night','weather-clear','preferences-desktop-display'][i],px(17)))
+        b.set_always_show_image(True)
+        b.set_tooltip_text('Cyan Crystal wallpaper' if i==1 else name)
         b.set_size_request(px(126),-1)
         theme.add(b)
         style_buttons.append(b)
@@ -152,7 +161,10 @@ def accessibility():
     textrow.add(ui.symbol('format-text-bold',px(25)))
     textrow.pack_start(textcol,True,True,0)
     textrow.add(Gtk.Separator(orientation=Gtk.Orientation.VERTICAL))
-    textrow.add(sample)
+    preview=box()
+    preview.add(label('Sample text','appname'))
+    preview.add(sample)
+    textrow.add(preview)
     page.add(textrow)
     toggle('High contrast','contrast')
     slider('Larger pointer','pointer',16,64)
@@ -281,7 +293,7 @@ def store():
     #market {border-color:#325994;box-shadow:inset 0 1px 10px rgba(76,143,232,.24);}
     #market #save {border-radius:23px;box-shadow:inset 0 1px 9px #09c5ef;}
     #creative #hero {font-size:2.85em;font-weight:500;}
-    #creative {background-position:center 56%;border-radius:24px;}
+    #creative {background-position:center 40%;border-radius:24px;}
     #side button {font-size:1.13em;}
     headerbar entry {border-radius:24px; padding:9px 18px;}
     #market #tag {font-size:.87em;}
@@ -300,10 +312,10 @@ def store():
     else:page.add(search)
     hero=box()
     hero.set_name('creative')
-    hero.set_size_request(-1,px(193 if compact else 218))
+    hero.set_size_request(-1,px(193 if compact else 222))
     hero.set_spacing(px(7 if compact else 11))
     hero_title=label('Creative tools','hero')
-    hero_title.set_margin_top(px(7 if compact else 22))
+    hero_title.set_margin_top(px(7 if compact else 17))
     hero.add(hero_title)
     hero.add(label('Design, create and bring your\nideas to life with powerful apps.'))
     explore=button('Explore',lambda:(categories.set_active(1),filter_apps('Categories')),'save')
@@ -344,7 +356,7 @@ def store():
     if mode=='Store':
         nav=box()
         nav.set_name('side')
-        nav.set_size_request(px(199),-1)
+        nav.set_size_request(px(195),-1)
         nav.set_spacing(px(6))
         nav.set_margin_top(px(13))
         for title,art in [('Discover','starred'),('Categories','view-grid'),('Installed','folder-download'),('Updates','view-refresh')]:
@@ -362,7 +374,7 @@ def store():
         panel.set_name('market')
         panel.set_spacing(px(4 if compact else 5))
         panel.set_size_request(-1,px(176 if compact else 186))
-        panel.add(ui.icon(icon,px(74 if compact else 81)))
+        panel.add(ui.icon(icon,px(74 if compact else 85)))
         panel.add(Gtk.Label(label=title,name='caption'))
         panel.add(Gtk.Label(label=description,name='tag',ellipsize=3))
         def install(p=pkg):
@@ -463,6 +475,7 @@ def tasks():
     root.pack_start(nav,False,True,0)
     root.reorder_child(nav,0)
     summary=box(False)
+    summary.set_size_request(-1,px(73))
     summary.set_homogeneous(True)
     page.add(summary)
     panels={}
@@ -539,7 +552,7 @@ def tasks():
     tree=Gtk.TreeView(model=model,name='process')
     for i,title in [(1,'Name'),(0,'PID'),(2,'CPU'),(3,'Memory')]:
         col=Gtk.TreeViewColumn(title)
-        renderer=Gtk.CellRendererText(ypad=8,xpad=12)
+        renderer=Gtk.CellRendererText(ypad=px(9),xpad=12)
         if i==1:
             img=Gtk.CellRendererPixbuf()
             col.pack_start(img,False)
@@ -568,7 +581,7 @@ def tasks():
                     if len(fields)!=4:continue
                     pid,cpu,rss,name=fields
                     icon=next((asset for text,asset in [('files','folder'),('office','dock_writer'),('player','video'),('mpv','video'),('netsurf','browser'),('shell','logo'),('center','dock_control')] if text in name.lower()),'page')
-                    model.append([int(pid),name,float(cpu),float(rss)/1024,ui.pix(icon,px(23)),marker(pid)])
+                    model.append([int(pid),name,float(cpu),float(rss)/1024,ui.pix(icon,px(27)),marker(pid)])
                 return False
             GLib.idle_add(render)
         threading.Thread(target=collect,daemon=True).start()
@@ -617,12 +630,12 @@ def power():
     brand=box(False)
     brand.set_halign(Gtk.Align.CENTER)
     brand.add(ui.icon('logo',px(44)))
-    brand.add(label('SadiqueOS','heading'))
+    brand.add(label('SadiqueOS','powerBrand'))
     page.add(brand)
-    page.add(Gtk.Label(label='Power',name='hero'))
-    root.set_border_width(px(23))
+    page.add(Gtk.Label(label='Power',name='powerTitle'))
+    root.set_border_width(px(19))
     page.set_valign(Gtk.Align.CENTER)
-    page.set_spacing(px(19))
+    page.set_spacing(px(16))
     win.connect('key-press-event',lambda _,e:win.destroy() if e.keyval==Gdk.KEY_Escape else False)
     row=box(False)
     row.set_spacing(px(13))
@@ -638,7 +651,7 @@ def power():
         b.set_image(ui.symbol({'poweroff':'system-shutdown','reboot':'view-refresh','suspend':'weather-clear-night'}[action],px(38)))
         b.set_always_show_image(True)
         b.set_image_position(Gtk.PositionType.TOP)
-        b.set_size_request(-1,px(125))
+        b.set_size_request(-1,px(128))
         row.add(b)
     if 'boot=casper' not in Path('/proc/cmdline').read_text():
         lock=button('Lock',lambda:(launch('dm-tool','lock'),win.destroy()))
@@ -649,7 +662,7 @@ def power():
         row.add(lock)
     cancel=button('Cancel',win.destroy,'cancel')
     cancel.set_halign(Gtk.Align.CENTER)
-    cancel.set_size_request(px(164),-1)
+    cancel.set_size_request(px(172),px(45))
     page.add(cancel)
 
 if mode in pages:

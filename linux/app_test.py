@@ -87,7 +87,20 @@ if mode=='shell':
     assert data['win'].get_visible()
     snapshot(data['win'],'shell')
     data['win'].destroy()
-    snapshot(data['control'](None),'control')
+    dark=data['control'](None)
+    snapshot(dark,'control')
+    dark.destroy()
+    ui.options['theme']=1
+    data['refresh_theme'](True)
+    assert data['desk'].get_style_context().has_class('light')
+    assert data['dock'].get_style_context().has_class('light')
+    panel=data['control'](None)
+    assert panel.get_style_context().has_class('light')
+    snapshot(panel,'crystal')
+    panel.destroy()
+    ui.options['theme']=0
+    data['refresh_theme'](True)
+    assert not data['desk'].get_style_context().has_class('light')
     print('shell PASS')
     sys.exit(0)
 if mode in ('writer','sheets'):
@@ -193,6 +206,10 @@ if mode=='installer':
     scope['live']=True
     data['refresh']()
     assert len(data['cards'])==2 and not data['forward'].get_sensitive()
+    for direction,index in [('back',-1),('back',-2),('forward',-1),('forward',0)]:
+        data[direction].clicked()
+        assert scope['page_index']==index and not data['start'].get_sensitive()
+    assert not data['forward'].get_sensitive()
     data['cards'][0][0].clicked()
     assert data['active']()['disk']['path']=='/dev/vda'
     assert data['swap'].get_active_id()=='0'
@@ -271,7 +288,7 @@ if mode=='player':
         assert data['controls'].get_parent()==data['info'] and len(data['controls'].get_children())==5
         assert data['timeline'].get_parent()==data['info'] and not data['footer'].get_visible()
         snapshot(data['win'],'music')
-        assert data['art'].get_pixbuf().get_width()==data['art'].get_pixbuf().get_height()==round(Gdk.Screen.width()*.196)
+        assert data['art'].get_pixbuf().get_width()==data['art'].get_pixbuf().get_height()==round(Gdk.Screen.width()*.209)
         assert data['head'].get_custom_title().get_text()=='' and data['music_title'].get_mapped()
         assert data['pause'].get_mapped() and data['music_menu'].get_visible()
         data['skip'](1)
