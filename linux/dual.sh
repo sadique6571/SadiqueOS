@@ -48,6 +48,7 @@ boot() {
         -drive if=pflash,format=raw,unit=0,file=/usr/share/OVMF/OVMF_CODE_4M.fd,readonly=on \
         -drive if=pflash,format=raw,unit=1,file=vars.fd \
         -drive file=scratch.raw,format=raw,if=virtio -nic none -vga none -device virtio-vga,xres=1920,yres=1080 \
+        -device qemu-xhci -device usb-tablet \
         -qmp unix:test.sock,server=on,wait=off -S "$@" &
     guest=$!
 }

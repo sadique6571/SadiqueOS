@@ -125,16 +125,35 @@ def ocr_words(name):
             try:words.append((f[11].strip().lower(),int(f[6])/w,int(f[7])/h,int(f[8])/w,int(f[9])/h))
             except ValueError:pass
     return words
-def click_text(name,terms,dx=0,dy=0,fallback=None):
+def click_text(name,terms,dx=0,dy=0,fallback=None,region=None,anchor='center'):
+    # OCR block order is not screen order: 'installation' also appears in the
+    # heading, the typed INSTALL text and the status line, so hits[-1] can
+    # click the entry instead of the button. Filter by region and take the
+    # lowest hit, which is the button in the bottom nav row.
     words=ocr_words(name)
     for term in terms:
         hits=[w for w in words if term in w[0]]
+        if region:
+            hits=[w for w in hits if region[0]<=w[1]+w[3]/2<=region[2] and region[1]<=w[2]+w[4]/2<=region[3]]
         if hits:
-            _,x,y,ww,hh=hits[-1]
-            click(min(.99,max(.01,x+ww/2+dx)),min(.99,max(.01,y+hh/2+dy)))
+            _,x,y,ww,hh=max(hits,key=lambda w:w[2])
+            px=x+dx if anchor=='left' else x+ww/2+dx
+            click(min(.99,max(.01,px)),min(.99,max(.01,y+hh/2+dy)))
             return True
-    if fallback:click(*fallback);return False
+    if fallback:click(*fallback)
     return False
+def checkbox_ticked(point):
+    # The unchecked box is dark navy; a ticked Gtk check fills cyan with a
+    # white tick, so bright pixels inside the box prove the state. This
+    # stops blind retries from toggling a ticked box back off.
+    frame=shot('review-backed-up');w,h=frame.size
+    cx,cy=int(point[0]*w),int(point[1]*h)
+    bright=0
+    for yy in range(cy-9,cy+9):
+        for xx in range(cx-9,cx+9):
+            r,g,b=frame.getpixel((xx,yy))
+            if g>170 and b>190:bright+=1
+    return bright>40
 
 def wait_text(name,terms,timeout):
     end=time.monotonic()+timeout
@@ -231,23 +250,40 @@ try:
         type_text('INSTALL /dev/vda3' if dual else 'INSTALL /dev/vda')
         record(2)
         shot('review')
-        # Alt+B mnemonic is unreliable in the guest; click the checkbox
-        # itself, located by OCR just left of the word 'backed'.
-        if not click_text('review',['backed','backup'],dx=-.035,fallback=(.405,.62)):
+        # 'backed' starts ~86px right of the checkbox centre at 1920 wide,
+        # so anchor on the word's left edge, not its centre. Verify the tick
+        # by pixels before any retry: Alt+B after a successful click would
+        # toggle the box back off (the old fallback did exactly that).
+        words=ocr_words('review')
+        hits=[w for w in words if 'backed' in w[0] and .3<w[1]<.6 and .55<w[2]<.7]
+        point=(hits[0][1]-.045,hits[0][2]+hits[0][4]/2) if hits else (.389,.615)
+        if not checkbox_ticked(point):
+            click(*point);record(1)
+        if not checkbox_ticked(point):
             key('alt','b');record(1)
-        shot('review-backed-up')
-        # Click the Install/Review button (bottom right), Enter as fallback.
-        if not click_text('review-ready',['installation','install'],fallback=(.87,.90)):
-            key('ret')
+        if not checkbox_ticked(point):
+            raise RuntimeError('Backup checkbox did not tick at '+str(point)+' words='+str(words)[:440])
+        # Review button is bottom-right; region excludes heading/entry/status.
+        if not click_text('review-ready',['installation'],region=(.6,.72,.9,.86)):
+            key('alt','r')
         record(2)
         confirmation=ocr('confirmation')
-        if 'cancel' not in confirmation and 'install now' not in confirmation and 'back up important' not in confirmation:
-            raise RuntimeError('Installer review missing: '+confirmation[:440])
+        # 'back up important' is on the review page itself and must not pass
+        # as the dialog; require dialog-only text.
+        if 'wrong-drive' not in confirmation and not ('cancel' in confirmation and 'install on' in confirmation):
+            key('alt','r');record(2)
+            confirmation=ocr('confirmation')
+        if 'wrong-drive' not in confirmation and not ('cancel' in confirmation and 'install on' in confirmation):
+            raise RuntimeError('Installer confirmation dialog missing: '+confirmation[:440])
         start_copy=time.monotonic()
-        # Confirmation dialog: click 'Install on /dev/...' by OCR.
-        if not click_text('confirmation-click',['install'],fallback=(.68,.62)):
-            key('alt','i')
-        record(6)
+        # Accept button mnemonic is Alt+I; OCR click is the backup, region
+        # keeps it off the dialog body text. Default response is Cancel, so
+        # never press Enter here.
+        key('alt','i');record(2)
+        probe=ocr('confirmation-after-alt-i')
+        if 'wrong-drive' in probe:
+            click_text('confirmation-click',['install'],region=(.45,.45,.95,.95))
+            record(2)
         probe=ocr('install-started')
         if 'back up important' in probe and 'installing' not in probe:
             raise RuntimeError('Install did not start (still on review): '+probe[:440])
