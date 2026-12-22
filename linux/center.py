@@ -37,6 +37,12 @@ style.load_from_data(b'''
 #process {background:#0d1735;border:1px solid #304975;}
 #monitorStand {background:linear-gradient(90deg,#162753,#7588b6,#142748);border-radius:5px;}
 #result {font-size:1.6em;}
+#diskWarn trough, #diskWarn progress {min-height:14px;border-radius:9px;}
+#diskWarn progress {background:linear-gradient(105deg,#d98a16,#ffb02e);}
+#diskFull trough, #diskFull progress {min-height:14px;border-radius:9px;}
+#diskFull progress {background:linear-gradient(105deg,#c81f45,#ff4d6d);}
+#diskWarnLabel {color:#ffcf7d;}
+#diskFullLabel {color:#ff93a6;}
 ''')
 Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(),style,661)
 win.add(root)
@@ -220,12 +226,16 @@ def home():
     grid=Gtk.Grid(column_spacing=px(12),row_spacing=px(12),column_homogeneous=True)
     page.add(grid)
     net=any(p.read_text().strip()=='up' for p in Path('/sys/class/net').glob('*/operstate'))
+    disk_fraction=used/total if total else 0
+    storage_caption=f'{used/2**30:.1f} GiB of {total/2**30:.1f} GiB used'
+    if disk_fraction>0.90:storage_caption+=f'  ·  {disk_fraction:.0%} — drive almost full'
+    elif disk_fraction>0.75:storage_caption+=f'  ·  {disk_fraction:.0%} — drive filling up'
     cards=[
         ('Display','Resolution, scale, brightness','display',lambda:show('System')),
         ('Network','Connected' if net else 'Check connections','network',lambda:show('Network')),
         ('Sound','Output, input, volume','speaker',lambda:launch('xterm','-e','alsamixer')),
         ('Power','Sleep, restart and lock','power',lambda:launch('sadique-center','Power')),
-        ('Storage',f'{used/2**30:.1f} GiB of {total/2**30:.1f} GiB used','drive',lambda:launch('sadique-files')),
+        ('Storage',storage_caption,'drive',lambda:launch('sadique-files')),
         ('System updates','Check for updates','update',lambda:show('Updates'))]
     for i,(title,caption,art,fn) in enumerate(cards):
         b=Gtk.Button()
@@ -237,8 +247,13 @@ def home():
         details.set_spacing(3)
         details.add(label(title,'appname'))
         b.set_name('homeCard')
-        details.add(label(caption,'tag'))
-        if title=='Storage':details.add(Gtk.ProgressBar(fraction=used/total))
+        caption_name='tag'
+        if title=='Storage' and disk_fraction>0.90:caption_name='diskFullLabel'
+        elif title=='Storage' and disk_fraction>0.75:caption_name='diskWarnLabel'
+        details.add(label(caption,caption_name))
+        if title=='Storage':
+            bar_name='diskFull' if disk_fraction>0.90 else 'diskWarn' if disk_fraction>0.75 else 'diskbar'
+            details.add(Gtk.ProgressBar(fraction=disk_fraction,name=bar_name))
         line.pack_start(details,True,True,0)
         line.add(label('›','heading'))
         b.add(line)
@@ -360,6 +375,7 @@ def store():
         for key,b in tabs.items():b.set_name('selected' if which==key else 'section')
     categories.connect('changed',lambda _:filter_apps('Categories'))
     tabs={}
+    update_badge=None
     if mode=='Store':
         nav=box()
         nav.set_name('side')
@@ -374,9 +390,12 @@ def store():
             line.add(ui.symbol(art,px(22)))
             line.pack_start(Gtk.Label(label=title,xalign=0),title!='Updates',True,0)
             if title=='Updates':
-                badge=Gtk.Label(label='3',name='badge')
-                badge.set_size_request(px(24),px(24))
-                line.add(badge)
+                # Real count only: stays hidden until apt reports one.
+                update_badge=Gtk.Label(label='',name='badge')
+                update_badge.set_size_request(px(24),px(24))
+                update_badge.set_no_show_all(True)
+                update_badge.hide()
+                line.add(update_badge)
             btn.add(line)
             nav.add(btn)
             tabs[title]=btn
@@ -409,6 +428,19 @@ def store():
         if len(sys.argv)>2:GLib.idle_add(lambda:search.set_text(sys.argv[2]))
     def refresh():
         packages=call('dpkg-query','-W','-f=${Package} ${Status}\n',*buttons.keys())
+        if update_badge is not None:
+            # Cached package lists only; never run apt-get update or sudo here.
+            listing=call('apt','list','--upgradable')
+            count=sum(1 for row in listing.splitlines() if '[upgradable from' in row)
+            def show_badge():
+                if count>0:
+                    update_badge.set_text(str(count) if count<100 else '99+')
+                    update_badge.set_tooltip_text(f'{count} package update{"s" if count!=1 else ""} available')
+                    update_badge.show()
+                else:
+                    update_badge.hide()
+                return False
+            GLib.idle_add(show_badge)
         def ready():
             for pkg,b in buttons.items():
                 if b.get_parent() and pkg+' install ok installed' in packages:
@@ -693,7 +725,18 @@ else:
         head.pack_start(brand)
     else:ui.title(head,'SadiqueOS    │    Task Manager' if mode=='Tasks' else head.get_title())
     {'Tasks':tasks,'Power':power,'Store':store}[mode]()
+# Fade in only when interface motion is enabled; Reduce motion shows the
+# window at full opacity immediately.  (options['motion'] is the existing
+# animations-enabled flag used by midnight/shell.)
+if ui.options.get('motion',True):win.set_opacity(0)
 win.show_all()
+if ui.options.get('motion',True):
+    fade_step=[0]
+    def fade_in():
+        fade_step[0]+=1
+        win.set_opacity(min(1,fade_step[0]/12))
+        return fade_step[0]<12
+    GLib.timeout_add(16,fade_in)
 if mode=='Power':head.hide()
 if mode=='Store':store_controls[3]['Discover'].grab_focus()
 elif mode in pages:links[mode].grab_focus()

@@ -135,7 +135,7 @@ options.add(line)
 warning=Gtk.Box(name='warning',spacing=px(16),border_width=px(10))
 warning.set_size_request(ref_px(742),ref_px(105))
 warning.add(ui.symbol('dialog-warning',px(38)))
-warning.add(Gtk.Label(label='Back up your files before installing.\nNo changes have been made.',xalign=0,wrap=True,max_width_chars=42))
+warning.add(Gtk.Label(label='Back up your files before installing — installation can erase the selected drive.\nNo changes have been made yet.',xalign=0,wrap=True,max_width_chars=42))
 disk.add(warning)
 tools=Gtk.Box(spacing=px(8),name='toolbox')
 edit=Gtk.Button(label='Manual partitioning')
@@ -158,6 +158,9 @@ for field in (password,repeat):
 details=Gtk.Label(name='card',xalign=0,wrap=True,max_width_chars=62)
 review.add(details)
 review.add(Gtk.Label(label='Back up important files. Verify the device path before continuing.',xalign=0,name='warning',wrap=True))
+backup_check=Gtk.CheckButton(label='I have backed up important files from this drive (or there is nothing on it to keep).')
+backup_check.set_active(False)
+review.add(backup_check)
 check=Gtk.Entry(placeholder_text='Choose a target first')
 review.add(check)
 copy.add(ui.icon('logo',120))
@@ -213,7 +216,9 @@ def stage(n):
             p=active()
             boot='Preserve EFI  '+p['efi'] if p['root'] else 'Create GPT, BIOS and EFI partitions'
             root=(size.get_text()+' MB' if size.get_text() else 'All remaining space') if not p['root'] else p['root']
-            details.set_text('Target    '+target(p)+'\n\n'+boot+('\nAdd Windows Boot Manager' if p['dual'] else '')+
+            drive=p['disk']
+            model=(drive.get('model') or 'Unknown model').strip()
+            details.set_text('Drive    '+drive['path']+'    ·    '+model+'    ·    '+f"{drive['size']/2**30:.1f} GiB"+'\nTarget    '+target(p)+'\n\n'+boot+('\nAdd Windows Boot Manager' if p['dual'] else '')+
                 '\nLinux root    '+root+'\n'+('Format as ext4 and erase the target' if fmt.get_active() else 'Reuse empty ext4 without formatting')+
                 '\nSwap    '+swap.get_active_text()+'\nAccount    sadique   ·   Asia/Karachi')
             check.grab_focus()
@@ -225,6 +230,7 @@ def advance(*_):
 def previous(*_):
     if busy or page_index not in (-1,0,1,2):return
     check.set_text('')
+    backup_check.set_active(False)
     stage(page_index-1)
 def navigate(_,event):
     if busy:return False
@@ -265,9 +271,9 @@ def validate(*_):
         else:status.set_text('Only empty ext4 can be reused. Formatting erases the selected Linux partition.')
     if page_index==1:
         status.set_text('Passwords match.' if credentials else 'Use at least 10 characters without a colon. Enter the same password twice.')
-    if page_index==2 and p:status.set_text('Type INSTALL '+target(p)+' exactly to continue.')
+    if page_index==2 and p:status.set_text('Confirm your backup, then type INSTALL '+target(p)+' exactly to continue.')
     forward.set_sensitive(ready and (page_index==0 or credentials))
-    start.set_sensitive(bool(ready and credentials and check.get_text()=='INSTALL '+target(p)))
+    start.set_sensitive(bool(ready and credentials and backup_check.get_active() and check.get_text()=='INSTALL '+target(p)))
 def drive_card(i,p,title,part):
     card=Gtk.Button(name='drive')
     card.set_size_request(ref_px(742),ref_px(125))
@@ -290,6 +296,7 @@ def drive_card(i,p,title,part):
 def choose(*_):
     p=active()
     check.set_text('')
+    backup_check.set_active(False)
     for i,(card,dot) in enumerate(cards):
         selected=i==select.get_active()
         card.set_name('selected' if selected else 'drive')
@@ -375,23 +382,31 @@ def finish(ok,reason=''):
     status.set_text('Installation complete. Shut down and remove the live USB before booting.' if ok else
                     'Installation failed. '+reason+' Do not boot the target. Inspect /var/log/sadique-install.log.')
     start.set_label('Restart now' if ok else 'Try again');start.set_sensitive(True)
-    for widget in (select,size,swap,fmt,check,edit,password,repeat):widget.set_sensitive(False)
+    for widget in (select,size,swap,fmt,check,backup_check,edit,password,repeat):widget.set_sensitive(False)
 def install(_):
     global busy
     if start.get_label()=='Restart now':
         subprocess.Popen(['systemctl','reboot']);return
     if start.get_label()=='Try again':
         start.set_label('Install now');stage(0);return
-    if busy or page_index!=2 or not live or not start.get_sensitive():return
+    if busy or page_index!=2 or not live or not start.get_sensitive() or not backup_check.get_active():return
     plan=active()
-    summary='Target: '+target(plan)+'\n'
+    drive=plan['disk']
+    model=(drive.get('model') or 'Unknown model').strip()
+    part=next((v for v in drive.get('children',[]) if v['path']==plan['root']),drive)
+    summary=('Wrong-drive check — read this before continuing.\n\n'
+             'Drive: '+drive['path']+'  ('+model+', '+f"{drive['size']/2**30:.1f} GiB"+')\n'
+             'Target: '+target(plan)+'  ('+f"{part['size']/2**30:.1f} GiB"+')\n'
+             'If this is not the drive you meant, cancel now. '
+             'Installing on the wrong drive will destroy the data on it.\n'
+             'Backup: you confirmed important files are backed up.\n\n')
     if not plan['root']:summary+='Create GPT and new boot partitions. Root MB: '+(size.get_text() or 'remaining space')
     else:summary+='Reuse EFI '+plan['efi']+(' and add Windows Boot Manager' if plan['dual'] else '')
     summary+='\n'+('FORMAT AS EXT4. All files on the target will be lost.' if fmt.get_active() else 'Use empty ext4 without formatting.')
-    summary+='\nSwap: '+swap.get_active_text()+'\nBack up important files before continuing.'
-    if not Path('/sys/firmware/efi').exists():summary+='\nBIOS boot code on '+plan['disk']['path']+' will change.'
+    summary+='\nSwap: '+swap.get_active_text()
+    if not Path('/sys/firmware/efi').exists():summary+='\nBIOS boot code on '+drive['path']+' will change.'
     d=Gtk.MessageDialog(transient_for=win,modal=True,text=summary,buttons=Gtk.ButtonsType.CANCEL)
-    accept=d.add_button('_Install now',Gtk.ResponseType.YES)
+    accept=d.add_button('_Install on '+drive['path'],Gtk.ResponseType.YES)
     accept.set_use_underline(True)
     d.set_default_response(Gtk.ResponseType.CANCEL)
     ok=d.run()==Gtk.ResponseType.YES
@@ -432,6 +447,7 @@ def install(_):
     threading.Thread(target=worker,daemon=True).start()
 select.connect('changed',choose)
 for w in (password,repeat,check,size,swap):w.connect('changed',validate)
+backup_check.connect('toggled',validate)
 start.connect('clicked',install)
 edit.connect('clicked',editor)
 win.connect('delete-event',lambda *_:busy)

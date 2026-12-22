@@ -234,7 +234,15 @@ def apply():
     button:hover, #panel button:hover, #app:hover {
       background:linear-gradient(135deg,rgba(70,140,230,.55),rgba(20,50,130,.65)); border-color:ACCENT; box-shadow:inset 0 1px 0 rgba(210,250,255,.5),inset 0 -8px 16px rgba(0,20,70,.3),0 0 16px rgba(0,205,255,.35);
     }
-    button:focus, entry:focus {border-color:ACCENT;}
+    button:focus, entry:focus, check:focus, radio:focus, switch:focus,
+    scale:focus, combobox:focus, spinbutton:focus, searchentry:focus {
+      border-color:ACCENT; outline:2px solid ACCENT; outline-offset:2px;
+    }
+    #side button:focus, #dock button:focus, #panel button:focus,
+    headerbar button.titlebutton:focus, menuitem:focus,
+    popover modelbutton:focus, list row:focus {
+      border-color:ACCENT; outline:2px solid ACCENT; outline-offset:-2px;
+    }
     #side button#selected, #selected, #save, button:checked, switch:checked {
       background:linear-gradient(130deg,#0077c8,#00a9dd,#12c6ee);box-shadow:inset 0 1px 12px rgba(180,250,255,.55),0 0 12px rgba(0,205,255,.28); border:1px solid #62dcff; color:white;
     }

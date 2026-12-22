@@ -14,15 +14,30 @@ trace = Sprite(edge);
 trace.SetPosition(0,cy*2-edge.GetHeight(),0);
 light = Image("ray.png").Scale(18,18);
 radius = Math.Int(cy*0.084);
-ring = Sprite(Image("ring.png").Scale(radius*2,radius*2));
-ring.SetPosition(cx-radius,cy*1.64-radius,2);
 beam = Sprite(light);
 beam.SetPosition(cx-9+radius,cy*1.64-9,3);
 phase = 0;
 fun pulse() {
     global.phase = global.phase + 0.08;
-    ring.SetOpacity(0.82+0.18*Math.Cos(global.phase*2));
     beam.SetPosition(cx-9+radius*Math.Cos(global.phase),cy*1.64-9+radius*Math.Sin(global.phase),3);
     beam.SetOpacity(0.75+0.25*Math.Cos(global.phase*3));
 }
 Plymouth.SetRefreshFunction(pulse);
+# Boot progress percentage under the orbiting dot.  The script plugin
+# reports progress as a 0..1 fraction; only rebuild the text image when
+# the whole percentage changes so early boot does no needless work.
+progress_text = Sprite();
+progress_text.SetOpacity(0.85);
+shown_percent = -1;
+fun boot_progress(duration, progress) {
+    percent = Math.Int(progress*100);
+    if (percent < 0) { percent = 0; }
+    if (percent > 100) { percent = 100; }
+    if (percent != global.shown_percent) {
+        global.shown_percent = percent;
+        text = Image.Text(percent + "%", 0.76, 0.84, 0.98, 1);
+        progress_text.SetImage(text);
+        progress_text.SetPosition(cx-text.GetWidth()/2, cy*1.78, 3);
+    }
+}
+Plymouth.SetBootProgressFunction(boot_progress);

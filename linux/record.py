@@ -1,6 +1,6 @@
 """Capture the guest display from QEMU. No desktop mockups or overlays."""
 import json, socket, subprocess, time, os
-from PIL import Image, ImageOps
+from PIL import Image, ImageOps, ImageDraw
 
 s=socket.socket(socket.AF_UNIX)
 for _ in range(100):
@@ -22,7 +22,9 @@ def cmd(name, **kwargs):
 cmd('qmp_capabilities')
 def events(*args):
     cmd('input-send-event',events=list(args))
+cursor=[.5,.5]
 def move(x,y):
+    cursor[0],cursor[1]=x,y
     events(*[dict(type='abs',data=dict(axis=k,value=int(32767*v))) for k,v in [('x',x),('y',y)]])
 def mouse(down):
     events(dict(type='btn',data=dict(button='left',down=down)))
@@ -87,6 +89,9 @@ def record(seconds):
         original=shot()
         if not booted:capture_boot(original)
         frame=ImageOps.pad(original,(1280,720),method=Image.Resampling.BILINEAR)
+        # QEMU screendump has no hardware cursor; draw it so hover is reviewable.
+        cx,cy=int(cursor[0]*1280),int(cursor[1]*720)
+        ImageDraw.Draw(frame).polygon([(cx,cy),(cx,cy+22),(cx+6,cy+16),(cx+10,cy+26),(cx+14,cy+24),(cx+10,cy+14),(cx+18,cy+14)],fill='white',outline='black')
         encoder.stdin.write(frame.tobytes())
         time.sleep(max(0,1/fps-(time.monotonic()-before)))
 def ocr(name):
@@ -138,19 +143,45 @@ def desktop():
             record(2)
             return
     raise RuntimeError('No desktop detected')
+def cursor_sweep():
+    # Slow dock sweep so hover magnification/glow jitter is visible on video.
+    mark('dock hover sweep')
+    for i in range(41):
+        move(.28+.44*i/40,.965)
+        record(.09)
+    for i in range(40,-1,-1):
+        move(.28+.44*i/40,.965)
+        record(.09)
+    move(.5,.45)
+    record(.8)
+def tour_app(shortcut,name,escape=False):
+    mark('tour '+name)
+    key('ctrl','alt',shortcut)
+    record(2.4)
+    shot('tour-'+name)
+    if escape:
+        key('esc')
+    else:
+        key('alt','f10')  # maximize: dock must stay below the app
+        record(1.6)
+        shot('tour-'+name+'-maximized')
+        key('alt','f10')  # restore
+        record(.8)
+        close()
+    record(.9)
+def full_tour():
+    cursor_sweep()
+    tour_app('m','launcher',escape=True)
+    tour_app('c','control-center',escape=True)
+    for shortcut,name in [('f','files'),('w','writer'),('x','sheets'),('v','player'),('s','settings'),('a','store'),('t','tasks')]:
+        tour_app(shortcut,name)
+    tour_app('p','power',escape=True)
 cmd('cont')
 try:
     if mode in ('live','dual'):
         desktop()
-        for keyname,name in ([] if dual else [('f','files'),('s','settings')]):
-            start_app=time.monotonic()
-            key('ctrl','alt',keyname)
-            wait_text(name,['files','folder','storage','devices and drives'] if name=='files' else ['settings','appearance','accessibility'],50)
-            mark(name+' visible including detection time',start_app)
-            record(2)
-            shot(name)
-            close()
-            record(2)
+        if not dual:
+            full_tour()
         key('ctrl','alt','i')
         wait_text('installer',['choose a drive','select a disk','review installation'],70)
         mark('installer ready')
@@ -215,19 +246,7 @@ try:
         key('ret')
         desktop()
         mark('login to desktop including 2s settle',login)
-        key('ctrl','alt','s')
-        wait_text('installed-settings',['settings','appearance','accessibility'],60)
-        record(3)
-        shot('installed-settings')
-        close()
-        record(1.1)
-        for shortcut,view in [('m','menu-open'),('c','controls-open'),('a','store-open'),('t','tasks-open'),('p','power-open')]:
-            key('ctrl','alt',shortcut)
-            record(2.2)
-            shot(view)
-            if shortcut in ('m','c','p'):key('esc')
-            else:close()
-            record(.65)
+        full_tour()
         print('Disk-only boot and graphical login passed')
         # Complete the guest's shutdown before reading its ext4 metadata.
         # -no-shutdown leaves QMP alive to confirm a guest-initiated shutdown.

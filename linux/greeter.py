@@ -38,7 +38,24 @@ def tick():
 tick()
 card=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,name='loginbox',spacing=px(13))
 card.set_size_request(px(436),px(366))
-canvas.put(card,(w-px(436))//2,(h-px(366))//2)
+card_x,card_y=(w-px(436))//2,(h-px(366))//2
+canvas.put(card,card_x,card_y)
+shaking=False
+def shake():
+    # Wrong-password shake; skipped entirely when motion is reduced.
+    global shaking
+    if shaking or not ui.options.get('motion',True):return
+    shaking=True
+    offsets=[px(12),-px(12),px(9),-px(9),px(5),-px(5),0]
+    def step(index=0):
+        global shaking
+        canvas.move(card,card_x+offsets[index],card_y)
+        if index+1<len(offsets):
+            GLib.timeout_add(45,step,index+1)
+        else:
+            shaking=False
+        return False
+    step()
 avatar=Gtk.Box(name='avatar',halign=Gtk.Align.CENTER)
 avatar.add(ui.icon('logo',px(83)))
 card.add(avatar)
@@ -102,7 +119,7 @@ css.load_from_data(f"""
 #login entry {{border-radius:{px(13)}px;background:linear-gradient(120deg,#222d67,#0c1743);border-color:#3954ae;font-size:{px(19)}px;min-height:{px(36)}px;}}
 #login entry.large {{font-size:{px(26)}px;}}
 #login #save {{padding:0 {px(7)}px;background:linear-gradient(135deg,#0261bc,#00c9fa);font-size:{px(24)}px;min-width:{px(38)}px;}}
-#login entry.error {{border-color:#ff5a7a;box-shadow:0 0 12px rgba(255,60,100,.55);}}
+#login entry.error {{border:2px solid #ff5a7a;box-shadow:0 0 14px rgba(255,60,100,.65);}}
 #help {{background:transparent;border:0;font-size:{max(13,px(15))}px;}}
 """.encode())
 Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(),css,720)
@@ -131,7 +148,8 @@ def complete(g):
     else:
         hint.set_label('Incorrect password. Try again.')
         password.get_style_context().add_class('error')
-        GLib.timeout_add(900,lambda:password.get_style_context().remove_class('error') or False)
+        shake()
+        GLib.timeout_add(1400,lambda:password.get_style_context().remove_class('error') or False)
     GLib.timeout_add(350,begin)
 def begin():
     client.authenticate('sadique')
@@ -140,6 +158,7 @@ def caps_check(*_):
     keymap=Gdk.Keymap.get_default()
     if keymap and keymap.get_caps_lock_state():hint.set_label('Caps Lock is on.')
     elif hint.get_label()=='Caps Lock is on.':hint.set_label('Forgot password?')
+password.connect('changed',lambda *_:password.get_style_context().remove_class('error'))
 password.connect('key-release-event',caps_check)
 password.connect('focus-in-event',caps_check)
 go.connect('clicked',submit)
