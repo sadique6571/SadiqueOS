@@ -544,13 +544,13 @@ def store():
     compact=screen.height<900
     style=Gtk.CssProvider()
     style.load_from_data(b'''
-    #market {border:1px solid #3d6db3;border-radius:24px;padding:12px 9px 14px;background:linear-gradient(155deg,rgba(43,74,143,.62),rgba(13,25,65,.72) 55%,rgba(20,32,84,.66));box-shadow:inset 0 2px 0 rgba(190,240,255,.38),inset 0 14px 24px rgba(90,170,255,.13),inset 0 -16px 24px rgba(0,8,36,.42),inset 2px 0 12px rgba(90,170,255,.08),inset -2px 0 12px rgba(0,8,36,.28),0 8px 20px rgba(0,8,36,.42),0 0 14px rgba(0,180,255,.10);}
+    #market {border:1px solid #3d6db3;border-radius:24px;padding:8px 9px 10px;background:linear-gradient(155deg,rgba(43,74,143,.62),rgba(13,25,65,.72) 55%,rgba(20,32,84,.66));box-shadow:inset 0 2px 0 rgba(190,240,255,.38),inset 0 14px 24px rgba(90,170,255,.13),inset 0 -16px 24px rgba(0,8,36,.42),inset 2px 0 12px rgba(90,170,255,.08),inset -2px 0 12px rgba(0,8,36,.28),0 8px 20px rgba(0,8,36,.42),0 0 14px rgba(0,180,255,.10);}
     #market #tag {font-size:.88em;color:#d5e4ff;}
     #market #save, #creative #save {border-radius:999px;padding:5px 18px;background:linear-gradient(160deg,#19c8ef,#0098d8 55%,#0878c8);border:1px solid #7ff4ff;box-shadow:inset 0 2px 0 rgba(230,255,255,.75),inset 0 10px 16px rgba(160,245,255,.35),inset 0 -10px 16px rgba(0,60,140,.38),0 6px 16px rgba(0,150,230,.30);}
     #market #save:hover, #creative #save:hover {background:linear-gradient(160deg,#3edcff,#00a9e8 55%,#0a88d8);}
     #market #save:active, #creative #save:active {box-shadow:inset 0 4px 14px rgba(0,50,120,.55),inset 0 -2px 0 rgba(200,250,255,.45);}
     #market #save:disabled {background:#24375a;box-shadow:none;}
-    #creative {border:1px solid #7a5ce0;padding:24px 52px;background-position:center 20%;border-radius:26px;box-shadow:inset 0 2px 0 rgba(220,200,255,.45),inset 0 18px 30px rgba(140,90,255,.16),inset 0 -20px 30px rgba(20,0,70,.42),0 8px 22px rgba(30,0,90,.40),0 0 18px rgba(130,80,255,.18);}
+    #creative {border:1px solid #7a5ce0;padding:18px 52px;background-position:center 20%;border-radius:26px;box-shadow:inset 0 2px 0 rgba(220,200,255,.45),inset 0 18px 30px rgba(140,90,255,.16),inset 0 -20px 30px rgba(20,0,70,.42),0 8px 22px rgba(30,0,90,.40),0 0 18px rgba(130,80,255,.18);}
     #creative #hero {font-size:3.18em;font-weight:500;}
     #market #caption {font-size:1.42em;font-weight:500;}
     #side button {font-size:1.22em;border-radius:16px;}
@@ -573,10 +573,10 @@ def store():
     else:page.add(search)
     hero=box()
     hero.set_name('creative')
-    hero.set_size_request(-1,px(186 if compact else 210))
+    hero.set_size_request(-1,px(186 if compact else 198))
     hero.set_spacing(px(7 if compact else 11))
     hero_title=label('Creative tools','hero')
-    hero_title.set_margin_top(px(7 if compact else 18))
+    hero_title.set_margin_top(px(7 if compact else 12))
     hero.add(hero_title)
     hero.add(label('Design, create, and bring your\nideas to life with powerful apps.'))
     explore=button('Explore',lambda:(categories.set_active(1),filter_apps('Categories')),'save')
@@ -585,7 +585,7 @@ def store():
     hero.add(explore)
     page.add(hero)
     group=label('Essential apps','heading')
-    group.set_margin_top(ref_px(16))
+    group.set_margin_top(ref_px(12))
     page.add(group)
     categories=Gtk.ComboBoxText()
     for name in groups:categories.append_text(name)
@@ -647,7 +647,7 @@ def store():
         panel.set_name('market')
         panel.set_spacing(px(3 if compact else 4))
         panel.set_size_request(-1,px(170 if compact else 184))
-        app_icon=backend_icon(pkg,icon,px(70 if compact else 78));app_icon.set_halign(Gtk.Align.CENTER);panel.add(app_icon)
+        app_icon=backend_icon(pkg,icon,px(70 if compact else 74));app_icon.set_halign(Gtk.Align.CENTER);panel.add(app_icon)
         panel.add(Gtk.Label(label=title,name='caption'))
         desc_label=Gtk.Label(label=description,name='tag',wrap=True,justify=Gtk.Justification.CENTER,max_width_chars=32);panel.add(desc_label)
         def install(p=pkg):
