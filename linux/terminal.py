@@ -912,6 +912,12 @@ class TerminalApp(Gtk.Window):
         self.connect("key-press-event", self._key)
         self.connect("button-press-event", self._window_button)
         self.connect("window-state-event", self._state_changed)
+        try:
+            import midnight as _ui
+            _ui.install_transitions(self)
+            self._ui = _ui
+        except Exception:
+            self._ui = None
         self.new_tab(cwd or str(Path.home()), command)
         GLib.timeout_add(700, self._poll)
         GLib.timeout_add(560, self._blink)
@@ -1089,9 +1095,11 @@ class TerminalApp(Gtk.Window):
         for widget in (logo, title, divider, chip):
             header.pack_start(widget, False, False, 0)
         header.pack_start(Gtk.Box(), True, True, 0)          # spacer
-        self.min_btn = square_button("minus", px(44), "Minimize", self.iconify)
+        self.min_btn = square_button("minus", px(44), "Minimize",
+                                     lambda: self._ui.animate_minimize(self) if self._ui else self.iconify())
         self.max_btn = square_button("max", px(44), "Maximize", self._toggle_max)
-        self.close_btn = square_button("close", px(44), "Band karein", self.close)
+        self.close_btn = square_button("close", px(44), "Band karein",
+                                       lambda: self._ui.animate_close(self) if self._ui else self.close())
         self.close_btn.get_style_context().add_class("closebtn")
         for btn in (self.min_btn, self.max_btn, self.close_btn):
             btn.set_valign(Gtk.Align.CENTER)
@@ -1267,7 +1275,9 @@ class TerminalApp(Gtk.Window):
         self.set_title("SadiqueOS Terminal — %s" % cwd)
 
     def _toggle_max(self):
-        if self.is_maximized():
+        if self._ui:
+            self._ui.animate_toggle_maximize(self)
+        elif self.is_maximized():
             self.unmaximize()
         else:
             self.maximize()

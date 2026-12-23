@@ -1,5 +1,5 @@
 #!/usr/bin/python3
-import getpass, re
+import getpass, os, re
 import gi, subprocess, datetime, json, threading, urllib.request, shutil
 from pathlib import Path
 from functools import lru_cache
@@ -193,8 +193,20 @@ dock.connect('map-event',dock_strut)
 row=Gtk.Box(spacing=ref_px(18),border_width=0,valign=Gtk.Align.CENTER)
 row.set_margin_start(ref_px(32));row.set_margin_end(ref_px(23));row.set_margin_top(ref_px(9));row.set_margin_bottom(ref_px(9))
 dock.add(row)
-def launch(*args):
-    subprocess.Popen(args)
+_launch_origin=[None]  # dock/launcher icon rect for the genie open anim
+def widget_rect(widget):
+    try:
+        top=widget.get_toplevel();x,y=top.get_position()
+        dx,dy=widget.translate_coordinates(top,0,0)
+        a=widget.get_allocation()
+        return (x+dx,y+dy,a.width,a.height)
+    except Exception:
+        return None
+def launch(*args,origin=None):
+    env=dict(os.environ)
+    rect=origin or _launch_origin[0]
+    if rect:env['SADIQUE_ORIGIN']=','.join(str(int(v)) for v in rect)
+    subprocess.Popen(args,env=env)
 def optional_app(executable):
     path=shutil.which(executable)
     if not path and Path('/snap/bin',executable).is_file():path='/snap/bin/'+executable
@@ -270,7 +282,7 @@ def dismiss_when_unfocused(w):
         if w.get_visible():
             def leave(*_):
                 def after_focus_change():
-                    if w.get_visible() and not w.is_active():w.destroy()
+                    if w.get_visible() and not w.is_active():ui.popup_close(w)
                     return False
                 GLib.timeout_add(90,after_focus_change)
                 return False
@@ -279,17 +291,17 @@ def dismiss_when_unfocused(w):
                 if not w.get_visible():return False
                 active=Gdk.Screen.get_default().get_active_window()
                 if active and active!=w.get_window() and not w.is_active():
-                    w.destroy()
+                    ui.popup_close(w)
                     return False
                 return True
             GLib.timeout_add(280,other_window)
         return False
     GLib.timeout_add(360,armed)
 launcher=None
-def menu():
+def menu(origin=None):
     global launcher
     if launcher:
-        launcher.destroy()
+        ui.popup_close(launcher)
         return
     w=Gtk.Window(name='launcher',decorated=False,resizable=False)
     launcher=w
@@ -301,7 +313,8 @@ def menu():
     w.set_keep_above(True)
     w.set_skip_taskbar_hint(True)
     dismiss_when_unfocused(w)
-    w.connect('key-press-event',lambda _,e:w.destroy() if e.keyval==Gdk.KEY_Escape else False)
+    w.connect('key-press-event',lambda _,e:ui.popup_close(w) if e.keyval==Gdk.KEY_Escape else False)
+    ui.popup_transition(w,origin=origin)
     body=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=ref_px(18),border_width=ref_px(26))
     w.add(body)
     head=Gtk.Box(spacing=px(15))
@@ -346,8 +359,9 @@ def menu():
     scroll.set_propagate_natural_height(True)
     scroll.add(grid)
     body.add(scroll)
-    def run(fn):
-        w.destroy()
+    def run(fn,button=None):
+        if button is not None:_launch_origin[0]=widget_rect(button)
+        ui.popup_close(w)
         fn()
     def fill(*_):
         for item in grid.get_children():grid.remove(item)
@@ -364,7 +378,7 @@ def menu():
             img=ui.icon(n,ref_px(72));img.set_halign(Gtk.Align.CENTER);col.add(img)
             lab=Gtk.Label(label=title,xalign=.5,halign=Gtk.Align.CENTER);col.add(lab)
             button.add(col)
-            button.connect('clicked',lambda _,f=fn,t=title:(record_recent(t),run(f)))
+            button.connect('clicked',lambda b,f=fn,t=title:(record_recent(t),run(f,b)))
             grid.attach(button,i%5,i//5,1,1)
         if not visible:grid.attach(Gtk.Label(label='No matching applications'),0,0,4,1)
         grid.show_all()
@@ -498,6 +512,7 @@ def schedule_preview(button,event):
 
 dock_icons=[]
 dock_dots={}
+dock_buttons={}
 for name,title,action in apps:
     button=Gtk.Button(tooltip_text=title,name='tile' if name=='logo' else 'appicon')
     pix=ui.centered_pix(name,ref_px(54 if name=='logo' else 58))
@@ -540,8 +555,9 @@ for name,title,action in apps:
     dot.set_halign(Gtk.Align.CENTER);dot.set_valign(Gtk.Align.END);dot.set_margin_bottom(ref_px(1));dot.set_opacity(0)
     cell.add_overlay(dot)
     dock_dots[title]=dot
+    dock_buttons[title]=button
     button.add(cell)
-    button.connect('clicked',lambda _,f=action,t=title:(hide_preview(),dock_click(t,f)))
+    button.connect('clicked',lambda b,f=action,t=title:(hide_preview(),dock_click(t,f,b)))
     row.pack_start(button,False,False,0)
 def refresh_dots():
     cmds=[]
@@ -787,10 +803,34 @@ def activate_window(info):
     if win is not None:
         win.show();win.focus(0);return True
     return False
-def minimize_window(info):
+def minimize_window(info,origin=None):
     xid=info['xid'] if isinstance(info,dict) else info
     win=foreign_window(xid)
     if win is not None and hasattr(win,'iconify'):
+        # Genie shrink into the dock icon, then iconify for real.
+        try:
+            w,h=win.get_width(),win.get_height()
+            x,y=win.get_origin()
+            pix=Gdk.pixbuf_get_from_window(win,0,0,w,h)
+        except Exception:
+            pix=None
+        if pix and ui.ghost_transition(pix,(x,y,w,h),origin or ui.origin_rect(),
+                                        450,1.0,0.9,'linear',None,mode='lamp-down'):
+            win.hide()
+            def finish():
+                win.iconify()
+                def check():
+                    # Hidden-window iconify can be a no-op; force it so the
+                    # dock can restore the app afterwards.
+                    try:
+                        if win.is_visible():
+                            win.show();win.iconify()
+                    except Exception:pass
+                    return False
+                GLib.timeout_add(80,check)
+                return False
+            GLib.timeout_add(500,finish)
+            return True
         win.iconify();return True
     if shutil.which('wmctrl'):
         return subprocess.run(['wmctrl','-i','-r',hex(xid),'-b','add,hidden']).returncode==0
@@ -970,9 +1010,11 @@ dock_patterns={
     'Player':('sadique player','player'),
     'Settings':('settings','sadique-center','center'),
 }
-def dock_click(title,action):
+def dock_click(title,action,button=None):
+    origin=widget_rect(button) if button is not None else None
+    _launch_origin[0]=origin
     if title=='SadiqueOS':
-        action();return
+        menu(origin);return
     record_recent(title)
     needles=dock_patterns.get(title,())
     best=None;best_score=0
@@ -988,7 +1030,7 @@ def dock_click(title,action):
     if best is None:
         action()
     elif best['active'] and not best['minimized']:
-        minimize_window(best)
+        minimize_window(best,origin)
     else:
         activate_window(best)
 # --- Dock auto-hide over fullscreen / maximized windows ---------------------
@@ -1193,16 +1235,17 @@ def control_tooltip(asset):
     return battery_text()+'\n'+network_text()
 controls=None
 active_modes=[False,False]
-def control(_):
+def control(button=None):
     global controls
     if controls and controls.get_visible():
-        controls.destroy()
+        ui.popup_close(controls)
         return
     w=Gtk.Window(title='Control Center',decorated=False,resizable=False)
     ui.round_edges(w,px(22))
     w.set_keep_above(True)
     w.set_skip_taskbar_hint(True)
-    w.connect('key-press-event',lambda _,e:w.destroy() if e.keyval==Gdk.KEY_Escape else False)
+    w.connect('key-press-event',lambda _,e:ui.popup_close(w) if e.keyval==Gdk.KEY_Escape else False)
+    ui.popup_transition(w,origin=widget_rect(button) if button is not None else None)
     dismiss_when_unfocused(w)
     b=Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
     w.add(b)
@@ -1476,13 +1519,14 @@ row.pack_start(sep,False,False,0)
 popup=None
 def close_popup():
     global popup
-    if popup:popup.destroy();popup=None
+    if popup:ui.popup_close(popup);popup=None
 def make_popup(button,title,width=340):
     global popup
     if popup:close_popup();return None
     w=Gtk.Window(title=title,decorated=False,resizable=False,name='panel')
     ui.round_edges(w,px(18));w.set_keep_above(True);w.set_skip_taskbar_hint(True)
-    w.connect('key-press-event',lambda _,e:w.destroy() if e.keyval==Gdk.KEY_Escape else False)
+    w.connect('key-press-event',lambda _,e:close_popup() if e.keyval==Gdk.KEY_Escape else False)
+    ui.popup_transition(w,origin=widget_rect(button))
     dismiss_when_unfocused(w)
     box=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=px(10),border_width=px(16))
     box.set_size_request(ref_px(width),-1);w.add(box)
@@ -1539,7 +1583,7 @@ def wifi_popup(button):
     devices=run_text('bluetoothctl','devices','Connected')
     box.add(Gtk.Label(label=devices or 'No Bluetooth device connected',xalign=0,wrap=True))
     w.show_all();w.present()
-for asset,tip,action in [('wifi','Wi-Fi & Bluetooth',wifi_popup),('volume','Volume',volume_popup),('switches','Control Center',lambda b:control(None))]:
+for asset,tip,action in [('wifi','Wi-Fi & Bluetooth',wifi_popup),('volume','Volume',volume_popup),('switches','Control Center',lambda b:control(b))]:
     button=Gtk.Button(tooltip_text=tip)
     button.set_size_request(ref_px(46),ref_px(46));button.set_halign(Gtk.Align.CENTER);button.set_valign(Gtk.Align.CENTER)
     glyph=Gtk.Image.new_from_pixbuf(ui.centered_pix(asset,ref_px(32)))

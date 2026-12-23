@@ -1,5 +1,5 @@
 """Shared Midnight Indigo styling and live session preferences."""
-import atexit, json, math, re, shutil, subprocess, cairo
+import atexit, json, math, os, re, shutil, subprocess, time, cairo
 from functools import lru_cache
 from pathlib import Path
 from gi.repository import Gtk, Gdk, GdkPixbuf, GLib
@@ -68,7 +68,7 @@ def token_px(name, width=None, height=None):
     return ref_px(TOKENS[name], width, height)
 colors = ['#00def8','#588bff','#7262ff','#aa7aff','#ff76cf','#ff687e','#ff8a3d','#ffd23d','#8fe33d','#2ee66b','#12d8c8']
 defaults = dict(accent=0, glass=62, size=16, motion=True, contrast=False,
-                pointer=24, wallpaper=0, dock=44, theme=0, sticky=False)
+                pointer=24, wallpaper=0, dock=44, theme=0, sticky=False, effects=True)
 options = defaults.copy()
 provider = Gtk.CssProvider()
 stamp = None
@@ -457,6 +457,13 @@ def change(key, value):
     apply()
     if key == 'pointer':
         _schedule_pointer(value)
+    if key in ('effects','motion'):
+        # Live-apply compositor effects toggle (picom start/stop).
+        try:
+            subprocess.Popen(['sadique-effects','restart'],
+                             stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+        except Exception:
+            pass
 
 def install():
     read()
@@ -477,12 +484,10 @@ def window_controls(header,win,glyph=22):
         header.pack_end(button)
         buttons[name]=button
         return button
-    make('close','Close',win.close)
-    def toggle_maximize():
-        if win.is_maximized():win.unmaximize()
-        else:win.maximize()
-    maximize=make('maximize','Maximize',toggle_maximize)
-    make('minimize','Minimize',win.iconify)
+    install_transitions(win)
+    make('close','Close',lambda:animate_close(win))
+    maximize=make('maximize','Maximize',lambda:animate_toggle_maximize(win))
+    make('minimize','Minimize',lambda:animate_minimize(win))
     def state_changed(*_):
         image=maximize.get_child()
         if image:image.destroy()
@@ -526,6 +531,363 @@ def place(win,width=.73,height=.76,mid=.435,header=False):
         win.move(rect.x+max(0,(rect.width-w)//2),rect.y+max(0,round(rect.height*mid-h/2)))
         return False
     win.connect('map',lambda *_:GLib.idle_add(center,priority=GLib.PRIORITY_HIGH_IDLE))
+
+# --- Window transitions ---------------------------------------------------
+# Openbox has no genie/zoom animation, so every SadiqueOS app animates
+# itself: a snapshot "ghost" of the window grows out of its dock icon on
+# open, shrinks back into the icon on minimize, shrinks+fades on close and
+# stretches smoothly on maximize/restore.  The real window hides during
+# the ~0.3s ghost so content never reflows or jerks.  Reduce motion or
+# Visual effects off = instant, exactly as before.
+_transitions={}
+
+def _motion_on():
+    return bool(options.get('motion',True)) and bool(options.get('effects',True)) \
+        and not os.environ.get('SADIQUE_NO_TRANSITIONS')
+
+def origin_rect():
+    """Dock-icon rect this app was launched from (shell passes it in env)."""
+    raw=os.environ.get('SADIQUE_ORIGIN','')
+    try:
+        x,y,w,h=(int(v) for v in raw.split(','))
+        if w>8 and h>8:return (x,y,w,h)
+    except ValueError:
+        pass
+    rect=Gdk.Display.get_default().get_monitor(0).get_geometry()
+    size=ref_px(76,rect.width,rect.height)
+    return (rect.x+(rect.width-size)//2,rect.y+rect.height-ref_px(118,rect.width,rect.height),size,size)
+
+def _win_rect(win):
+    x,y=win.get_position();w,h=win.get_size()
+    return (x,y,w,h)
+
+def _snapshot(win):
+    try:
+        gdk=win.get_window()
+        if gdk is None:return None
+        w,h=gdk.get_width(),gdk.get_height()
+        if w<40 or h<40:return None
+        return Gdk.pixbuf_get_from_window(gdk,0,0,w,h)
+    except (TypeError,ValueError,GLib.Error,AttributeError):
+        return None
+
+def _ease(p,kind):
+    p=max(0.0,min(1.0,p))
+    if kind=='linear':return p
+    if kind=='in':return p*p*p
+    if kind=='inout':return 4*p*p*p if p<.5 else 1-((-2*p+2)**3)/2
+    if kind=='quint':return 1-(1-p)**5
+    if kind=='quart':return 1-(1-p)**4
+    if kind=='sine':return math.sin(p*math.pi/2)
+    if kind=='back':  # gentle overshoot, settles like UKUI/KWin scale
+        c=1.2;return 1+(c+1)*(p-1)**3+c*(p-1)**2
+    return 1-(1-p)**3  # ease-out: fast start, soft landing
+
+def _lerp(a,b,e):return a+(b-a)*e
+
+def _lamp_strips(frm,to,e,mode):
+    """Magic-lamp row geometry (UKUI/KWin model, own implementation).
+
+    Returns [(src_t0,src_t1,dest_x,dest_y,dest_w,dest_h)] row bands.
+    Row count adapts to window height (28-40): 56 fixed strips cost a
+    full scaled paint each and dropped frames on modest GPUs.
+    Minimize ('lamp-down'): bump up first, then the bottom rows are sucked
+    into the dock icon ahead of the top rows (funnel/neck), finally the
+    whole window squashes into the icon.  Open ('lamp-up') is the exact
+    reverse: the window pours out of the icon, top edge rising first
+    while the neck stays pinned to the icon, then settles with a tiny
+    overshoot.  Plain modes interpolate every row together.
+    """
+    fx,fy,fw,fh=frm;tx,ty,tw,th=to
+    rows=max(28,min(40,round(max(fh,th)/26))) if mode!='plain' else 1
+    out=[]
+    bump=0.0
+    if mode=='lamp-down':
+        # Stage 1 bump: lift ~14px in the first 12% (KWin MaxBumpDistance).
+        bump=-14*math.sin(min(1.0,e/0.12)*math.pi/2) if e<0.12 else -14*(1-(e-0.12)/0.2) if e<0.32 else 0.0
+    for i in range(rows):
+        t0=i/rows;t1=(i+1)/rows;t=(t0+t1)/2
+        if mode=='lamp-down':
+            # Bottom rows lead, top rows lag: sine shape curve.
+            lead=0.45+0.95*(t**1.6)
+            er=max(0.0,min(1.0,e*lead))
+            er=_ease(er,'sine')
+        elif mode=='lamp-up':
+            lead=1.35-0.85*(t**1.4)
+            er=max(0.0,min(1.0,e*lead))
+            er=_ease(er,'sine')
+        else:
+            er=e
+        # Width/centre follow the row progress; height follows overall e
+        # so the neck stretches vertically instead of just shrinking.
+        w=_lerp(fw,tw,er)
+        cx=_lerp(fx+fw/2,tx+tw/2,er)
+        y0=_lerp(fy+t0*fh,ty+t0*th,e)+bump*(1-t*0.4)
+        y1=_lerp(fy+t1*fh,ty+t1*th,e)+bump*(1-t*0.4)
+        out.append((t0,t1,cx-w/2,y0,max(1.0,w),max(1.0,y1-y0+1)))
+    return out
+
+def ghost_transition(pixbuf,frm,to,duration_ms=420,op_from=1.0,op_to=1.0,
+                     ease='out',done=None,mode='lamp-up'):
+    """Animate a window snapshot frm->to, UKUI/KWin style.
+
+    One fixed union-sized popup, redrawn on the frame clock: the old
+    move()/resize() per frame went through the WM and jerked.  Rows are
+    warped (magic-lamp funnel) instead of a plain rectangular stretch.
+    """
+    if pixbuf is None or not _motion_on():
+        if done:done()
+        return False
+    ux=min(frm[0],to[0])-24;uy=min(frm[1],to[1])-32
+    uw=max(frm[0]+frm[2],to[0]+to[2])-ux+24
+    uh=max(frm[1]+frm[3],to[1]+to[3])-uy+24
+    popup=Gtk.Window(type=Gtk.WindowType.POPUP,decorated=False,resizable=False)
+    popup.set_accept_focus(False);popup.set_keep_above(True)
+    popup.set_wmclass('sadique-ghost','sadique-ghost')  # picom: no blur/shadow/fade on the ghost
+    popup.set_skip_taskbar_hint(True);popup.set_skip_pager_hint(True)
+    screen=popup.get_screen();visual=screen.get_rgba_visual() if screen else None
+    composited=bool(visual is not None and screen.is_composited())
+    if composited:
+        popup.set_visual(visual);popup.set_app_paintable(True)
+    else:
+        op_from=op_to=1.0  # no compositor: alpha would be a black box
+    # Cache the snapshot as one cairo surface, downscaled once: motion
+    # hides the softness, and per-strip paints stop re-uploading /
+    # re-scaling a full-resolution pixbuf 40x per frame (the old stall).
+    pw0,ph0=pixbuf.get_width(),pixbuf.get_height()
+    scale=min(1.0,1024.0/max(pw0,ph0))
+    if scale<1.0:
+        pixbuf=pixbuf.scale_simple(max(1,round(pw0*scale)),max(1,round(ph0*scale)),
+                                   GdkPixbuf.InterpType.BILINEAR)
+    surface=Gdk.cairo_surface_create_from_pixbuf(pixbuf,1,None)
+    pattern=cairo.SurfacePattern(surface)
+    pattern.set_filter(cairo.FILTER_BILINEAR)
+    pattern.set_extend(cairo.EXTEND_PAD)
+    area=Gtk.DrawingArea();popup.add(area)
+    state={'e':0.0,'opacity':op_from}
+    pw,ph=pixbuf.get_width(),pixbuf.get_height()
+    def draw(_widget,cr):
+        cr.save();cr.set_operator(cairo.OPERATOR_SOURCE)
+        cr.set_source_rgba(0,0,0,0);cr.paint();cr.restore()
+        e=state['e'];op=max(0.0,min(1.0,state['opacity']))
+        for t0,t1,x,y,w,h in _lamp_strips(frm,to,e,mode):
+            cr.save()
+            cr.rectangle(x-ux,y-uy,w,h);cr.clip()
+            # Map this source row-band onto the warped destination band.
+            cr.translate(x-ux,y-uy)
+            cr.scale(w/pw,h/max(1.0,(t1-t0)*ph))
+            cr.translate(0,-t0*ph)
+            cr.set_source(pattern)
+            cr.paint_with_alpha(op)
+            cr.restore()
+        return False
+    area.connect('draw',draw)
+    popup.move(ux,uy);popup.resize(uw,uh);area.set_size_request(uw,uh)
+    popup.show_all()
+    started={'v':None};finished={'v':False}
+    def step(_widget,_clock):
+        if finished['v']:return False
+        # Drive progress from the frame clock (vsync-aligned), not wall
+        # time sampled whenever the callback happens to run.
+        now=_clock.get_frame_time() if _clock is not None else None
+        if now is None:now=time.monotonic()*1000000
+        if started['v'] is None:started['v']=now
+        p=min(1.0,(now-started['v'])/1000.0/duration_ms)
+        state['e']=_ease(p,ease)
+        state['opacity']=op_from+(op_to-op_from)*_ease(p,'out')
+        area.queue_draw()
+        if p<1:return True
+        finished['v']=True;popup.destroy()
+        if done:done()
+        return False
+    try:
+        area.add_tick_callback(step)
+    except (AttributeError,TypeError):
+        GLib.timeout_add(8,lambda:step(area,None))
+    return True
+
+def _tstate(win):
+    state=_transitions.get(id(win))
+    if state is None:
+        state={'win':win,'busy':False,'opened':False,'iconified':False,
+               'normal':None,'closing':False,'origin':None}
+        _transitions[id(win)]=state
+    return state
+
+def transition_closing(win):
+    state=_transitions.get(id(win))
+    return bool(state and state['closing'])
+
+def _show_again(win,rect=None):
+    if rect:win.move(rect[0],rect[1]);win.resize(rect[2],rect[3])
+    win.set_opacity(1);win.show();win.present()
+
+def _open_transition(win):
+    state=_tstate(win)
+    if state['busy'] or not win.get_visible():return False
+    if not _motion_on():
+        win.set_opacity(1);return False
+    final=_win_rect(win)
+    if final[2]<60 or final[3]<60:return False
+    pixbuf=_snapshot(win)
+    origin=state['origin'] or origin_rect()
+    if pixbuf is None:
+        win.set_opacity(0)
+        steps={'t':0}
+        def fade():
+            steps['t']+=16;p=min(1,steps['t']/300)
+            win.set_opacity(_ease(p,'out'));return p<1
+        GLib.timeout_add(16,fade);return False
+    state['busy']=True
+    win.hide()
+    def done():
+        state['busy']=False;_show_again(win,final)
+    if state.get('popup'):
+        # UKUI slide: rise from the taskbar button + fade, slight scale.
+        w,h=round(final[2]*.97),round(final[3]*.97)
+        frm=(final[0]+(final[2]-w)//2,final[1]+(final[3]-h)//2+ref_px(52),w,h)
+        ghost_transition(pixbuf,frm,final,260,0.0,1.0,'out',done,mode='plain')
+    else:
+        ghost_transition(pixbuf,origin,final,400,0.15,1.0,'linear',done,mode='lamp-up')
+    return False
+
+def install_transitions(win,origin=None,open_anim=True):
+    """Give a window dock-genie open/minimize, shrink close, smooth
+    maximize/restore and Alt+F4 close animation.  Safe to call twice."""
+    if id(win) in _transitions:
+        if origin:_transitions[id(win)]['origin']=origin
+        return win
+    state=_tstate(win);state['origin']=origin
+    def on_map(*_):
+        # First map = launch (grow from dock icon); a map after iconify =
+        # restore (grow back out of the dock icon).
+        if open_anim and (not state['opened'] or state['iconified']):
+            state['opened']=True;state['iconified']=False
+            GLib.timeout_add(30,lambda:_open_transition(win))
+        return False
+    def on_state(_win,event):
+        mask=Gdk.WindowState.ICONIFIED
+        if event.new_window_state & mask:state['iconified']=True
+        return False
+    def on_configure(*_):
+        if not state['busy'] and not win.is_maximized() and win.get_visible():
+            rect=_win_rect(win)
+            if rect[2]>120 and rect[3]>80:state['normal']=rect
+        return False
+    def on_delete(*_):
+        # Alt+F4 / native titlebar close: animate, but let the app's own
+        # delete handler (unsaved-changes confirm) decide first via the
+        # re-emit inside animate_close.  Returning True stops this pass.
+        if state['closing']:return False
+        animate_close(win)
+        return True
+    win.connect('map',on_map)
+    win.connect('window-state-event',on_state)
+    win.connect('configure-event',on_configure)
+    win.connect('delete-event',on_delete)
+    win.connect('destroy',lambda *_:_transitions.pop(id(win),None))
+    return win
+
+def animate_open(win,duration_ms=320):
+    """Arm the dock-genie open transition (call before show_all())."""
+    install_transitions(win)
+    return _motion_on()
+
+def animate_minimize(win):
+    state=_tstate(win)
+    if state['busy']:return
+    if not _motion_on() or not win.get_visible():
+        win.iconify();return
+    rect=_win_rect(win);state['normal']=rect
+    pixbuf=_snapshot(win)
+    if pixbuf is None:
+        win.iconify();return
+    state['busy']=True;win.hide()
+    def done():
+        state['busy']=False;state['iconified']=True
+        win.iconify()
+        # Iconify on a hidden window is a no-op in some WMs; if it did not
+        # take, show at zero opacity and iconify for real so the dock can
+        # restore it later.
+        def check():
+            if win.get_visible():
+                win.set_opacity(0);win.show();win.iconify()
+                GLib.timeout_add(120,lambda:(win.set_opacity(1),False)[1])
+            return False
+        GLib.timeout_add(60,check)
+    ghost_transition(pixbuf,rect,state['origin'] or origin_rect(),
+                     450,1.0,0.9,'linear',done,mode='lamp-down')
+
+def animate_close(win):
+    state=_tstate(win)
+    if state['busy'] or state['closing']:return False
+    state['closing']=True
+    try:
+        event=Gdk.Event.new(Gdk.EventType.DELETE)
+        vetoed=win.emit('delete-event',event)
+    except (TypeError,GLib.Error):
+        vetoed=False
+    if vetoed:
+        state['closing']=False;return False
+    if not _motion_on() or not win.get_visible():
+        win.destroy();return True
+    rect=_win_rect(win);pixbuf=_snapshot(win)
+    if pixbuf is None:
+        win.destroy();return True
+    w,h=round(rect[2]*.92),round(rect[3]*.92)
+    target=(rect[0]+(rect[2]-w)//2,rect[1]+(rect[3]-h)//2+ref_px(18),w,h)
+    state['busy']=True;win.hide()
+    ghost_transition(pixbuf,rect,target,230,1.0,0.0,'in',
+                     lambda:win.destroy(),mode='plain')
+    return True
+
+def animate_toggle_maximize(win):
+    state=_tstate(win)
+    if state['busy']:return
+    if not _motion_on() or not win.get_visible():
+        win.unmaximize() if win.is_maximized() else win.maximize();return
+    rect=_win_rect(win);pixbuf=_snapshot(win)
+    if pixbuf is None:
+        win.unmaximize() if win.is_maximized() else win.maximize();return
+    monitor=Gdk.Display.get_default().get_monitor(0)
+    work=monitor.get_workarea() if hasattr(monitor,'get_workarea') else monitor.get_geometry()
+    if win.is_maximized():
+        target=state['normal']
+        if not target:
+            w,h=round(work.width*.8),round(work.height*.8)
+            target=(work.x+(work.width-w)//2,work.y+(work.height-h)//2,w,h)
+        def done():
+            state['busy']=False;win.unmaximize();_show_again(win,target)
+    else:
+        state['normal']=rect
+        target=(work.x,work.y,work.width,work.height)
+        def done():
+            state['busy']=False;win.maximize();_show_again(win)
+    state['busy']=True;win.hide()
+    ghost_transition(pixbuf,rect,target,340,1.0,1.0,'inout',done,mode='plain')
+
+def popup_transition(win,origin=None):
+    """Launcher/Control/popup scale+fade in from its dock button, and
+    shrink+fade back into it on close (animate_close handles the close
+    via the delete intercept only for toplevels; popups use popup_close)."""
+    install_transitions(win,origin=origin)
+    _tstate(win)['popup']=True
+    return win
+
+def popup_close(win):
+    state=_tstate(win)
+    if state['busy']:return
+    if not _motion_on() or not win.get_visible():
+        win.destroy();return
+    rect=_win_rect(win);pixbuf=_snapshot(win)
+    if pixbuf is None:
+        win.destroy();return
+    # UKUI slide-out: sink back toward the taskbar button + fade.
+    w,h=round(rect[2]*.97),round(rect[3]*.97)
+    target=(rect[0]+(rect[2]-w)//2,rect[1]+(rect[3]-h)//2+ref_px(52),w,h)
+    state['busy']=True;win.hide()
+    ghost_transition(pixbuf,rect,target,220,1.0,0.0,'in',
+                     lambda:win.destroy(),mode='plain')
 
 def drive_image(width,name='drive'):
     # drive.svg is an 80x80 glyph whose SSD occupies y=14..63; crop the
