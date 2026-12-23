@@ -13,6 +13,8 @@ install -m755 linux/browser.py "$root/usr/local/bin/sadique-browser"
 install -m755 linux/terminal.py "$root/usr/local/bin/sadique-terminal"
 install -Dm644 linux/terminal.desktop "$root/usr/local/share/applications/sadique-terminal.desktop"
 install -m755 linux/session "$root/usr/local/bin/sadique-session"
+install -m755 linux/effects.sh "$root/usr/local/bin/sadique-effects"
+install -Dm644 linux/picom.conf "$root/usr/local/share/sadique/picom.conf"
 install -m755 linux/shell.py "$root/usr/local/bin/sadique-shell"
 cp -r design/linux/assets/nasa "$root/usr/local/share/sadique/"
 cp linux/*.svg "$root/usr/local/share/sadique/"
@@ -57,7 +59,7 @@ trap 'cp "$root"/tmp/test/*-test.png work/ 2>/dev/null || :; umount "$root/sys";
 chroot "$root" /bin/bash -e <<'TARGET'
 export DEBIAN_FRONTEND=noninteractive
 apt-get -o Acquire::Retries=3 update
-apt-get install -y --no-install-recommends python3-gi gir1.2-gtk-3.0 fonts-dejavu-core adwaita-icon-theme hicolor-icon-theme appstream openbox xserver-xorg-core xserver-xorg-input-libinput xinit xauth dbus-x11 feh xvfb
+apt-get install -y --no-install-recommends python3-gi gir1.2-gtk-3.0 fonts-dejavu-core adwaita-icon-theme hicolor-icon-theme appstream openbox picom mesa-utils xserver-xorg-core xserver-xorg-input-libinput xinit xauth dbus-x11 feh xvfb
 apt-get install -y --no-install-recommends librsvg2-common xterm xinput lightdm lightdm-gtk-greeter libgl1-mesa-dri systemd-sysv dbus-user-session linux-image-generic casper initramfs-tools sudo
 apt-get install -y --no-install-recommends console-setup keyboard-configuration systemd-resolved ca-certificates tzdata x11-xserver-utils xsettingsd fonts-lato alsa-utils rfkill libglib2.0-bin python3-gi-cairo python3-pil fonts-liberation python3-docx python3-openpyxl mupdf gir1.2-webkit2-4.1 mpv abiword hunspell-en-us
 apt-get install -y --no-install-recommends zstd grub2-common grub-pc-bin grub-efi-amd64-bin dosfstools gdisk parted squashfs-tools e2fsprogs util-linux plymouth plymouth-themes network-manager iproute2 procps x11-xkb-utils xkbset bluez accountsservice gparted ntfs-3g efibootmgr exfatprogs btrfs-progs xfsprogs

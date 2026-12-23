@@ -245,6 +245,7 @@ def appearance():
         b.get_style_context().add_provider(paint,730)
         row.add(b);accents.append(b)
     slider('Glass transparency','glass',30,95)
+    toggle('Visual effects','effects','Blur, shadows, fade and rounded corners (picom)')
     toggle('Reduce motion','motion','Limit animations and transitions across SadiqueOS')
     dockbtn=button('Centered, medium size   ›',lambda:None,'dockpill')
     card('Dock',dockbtn)
@@ -1099,18 +1100,10 @@ else:
         head.pack_start(brand)
     else:ui.title(head,'SadiqueOS    │    Task Manager' if mode=='Tasks' else head.get_title())
     {'Tasks':tasks,'Power':power,'Store':store}[mode]()
-# Fade in only when interface motion is enabled; Reduce motion shows the
-# window at full opacity immediately.  (options['motion'] is the existing
-# animations-enabled flag used by midnight/shell.)
-if ui.options.get('motion',True):win.set_opacity(0)
+# Smooth ease-out open transition (~0.36s, 60fps) via shared helper;
+# Reduce motion shows the window at full opacity immediately.
+ui.animate_open(win)
 win.show_all()
-if ui.options.get('motion',True):
-    fade_step=[0]
-    def fade_in():
-        fade_step[0]+=1
-        win.set_opacity(min(1,fade_step[0]/12))
-        return fade_step[0]<12
-    GLib.timeout_add(16,fade_in)
 if mode=='Power':head.hide()
 if mode=='Store':store_controls[3]['Discover'].grab_focus()
 elif mode in pages:links[mode].grab_focus()

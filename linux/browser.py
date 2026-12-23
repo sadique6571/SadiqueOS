@@ -256,7 +256,7 @@ def select_tab(tab):
 
 def close_tab(tab):
     if len(tabs)==1:
-        win.close();return
+        ui.animate_close(win);return
     index=tabs.index(tab)
     tabs.remove(tab)
     tab['button'].destroy()

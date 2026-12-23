@@ -787,7 +787,7 @@ if not sheet:
     for i,(icon,tip,callback) in enumerate([
             ('view-paged','Page view',lambda:zoom(20-points)),
             ('view-dual','Two pages / ruler',lambda:ruler.set_visible(not ruler.get_visible())),
-            ('accessories-dictionary','Reading view',lambda:win.unmaximize() if win.is_maximized() else win.maximize())]):
+            ('accessories-dictionary','Reading view',lambda:ui.animate_toggle_maximize(win))]):
         tool=button('',lambda _,j=i,cb=callback:pick_view(j,cb),foot,icon,icon_size=ref_px(21))
         swap_icon(tool,['view-page','view-dual','view-book'][i],22,22)
         tool.set_size_request(ref_px(38),ref_px(38));tool.set_margin_end(ref_px(6))

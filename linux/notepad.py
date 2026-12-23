@@ -85,9 +85,16 @@ class Editor(Gtk.Window):
         self.buf = self.view.get_buffer()
         self.buf.connect("modified-changed", self.refresh)
         self.buf.connect("notify::cursor-position", self.refresh)
-        self.connect("delete-event", lambda *_: not self.confirm())
+        self.connect("delete-event", lambda *_: False if self._transition_closing() else not self.confirm())
         self.refresh()
         self.view.grab_focus()
+
+    def _transition_closing(self):
+        try:
+            import midnight as ui
+            return ui.transition_closing(self)
+        except Exception:
+            return False
 
     def set_focus_mode(self, active):
         margin = max(22, (self.get_allocated_width()-600)//2) if active else 22
@@ -182,6 +189,11 @@ def theme():
 if __name__ == "__main__":
     theme()
     editor = Editor()
+    try:
+        import midnight as ui
+        ui.install_transitions(editor)
+    except Exception:
+        pass
     editor.connect("destroy", Gtk.main_quit)
     editor.show_all()
     if len(sys.argv) > 1:
