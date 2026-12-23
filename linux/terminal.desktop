@@ -1,0 +1,8 @@
+[Desktop Entry]
+Name=SadiqueOS Terminal
+Comment=Midnight Indigo glass terminal
+Exec=/usr/local/bin/sadique-terminal
+Icon=/usr/local/share/sadique/logo.svg
+Type=Application
+Categories=System;Utility;TerminalEmulator;
+Terminal=false

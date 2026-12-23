@@ -1,6 +1,6 @@
 """Capture the guest display from QEMU. No desktop mockups or overlays."""
 import json, socket, subprocess, time, os
-from PIL import Image, ImageOps
+from PIL import Image, ImageOps, ImageDraw
 
 s=socket.socket(socket.AF_UNIX)
 for _ in range(100):
@@ -22,7 +22,9 @@ def cmd(name, **kwargs):
 cmd('qmp_capabilities')
 def events(*args):
     cmd('input-send-event',events=list(args))
+cursor=[.5,.5]
 def move(x,y):
+    cursor[0],cursor[1]=x,y
     events(*[dict(type='abs',data=dict(axis=k,value=int(32767*v))) for k,v in [('x',x),('y',y)]])
 def mouse(down):
     events(dict(type='btn',data=dict(button='left',down=down)))
@@ -87,6 +89,9 @@ def record(seconds):
         original=shot()
         if not booted:capture_boot(original)
         frame=ImageOps.pad(original,(1280,720),method=Image.Resampling.BILINEAR)
+        # QEMU screendump has no hardware cursor; draw it so hover is reviewable.
+        cx,cy=int(cursor[0]*1280),int(cursor[1]*720)
+        ImageDraw.Draw(frame).polygon([(cx,cy),(cx,cy+22),(cx+6,cy+16),(cx+10,cy+26),(cx+14,cy+24),(cx+10,cy+14),(cx+18,cy+14)],fill='white',outline='black')
         encoder.stdin.write(frame.tobytes())
         time.sleep(max(0,1/fps-(time.monotonic()-before)))
 def ocr(name):
@@ -106,6 +111,49 @@ def files_visible(im):
         if 110<r<185 and g<90 and b>208:kinds.add('video')
         if r<72 and g>160 and b<g-23:kinds.add('projects')
     return len(kinds)==6 and sum(region.convert('L').histogram()[170:])>420
+
+
+def click(x,y):
+    move(x,y);record(.35);mouse(True);record(.18);mouse(False);record(.6)
+def ocr_words(name):
+    frame=shot(name);w,h=frame.size
+    out=subprocess.check_output(['tesseract',name+'.png','stdout','--psm','11','tsv'],text=True,stderr=subprocess.DEVNULL,env=dict(os.environ,OMP_THREAD_LIMIT='1'))
+    words=[]
+    for line in out.splitlines()[1:]:
+        f=line.split('\t')
+        if len(f)>=12 and f[11].strip():
+            try:words.append((f[11].strip().lower(),int(f[6])/w,int(f[7])/h,int(f[8])/w,int(f[9])/h))
+            except ValueError:pass
+    return words
+def click_text(name,terms,dx=0,dy=0,fallback=None,region=None,anchor='center'):
+    # OCR block order is not screen order: 'installation' also appears in the
+    # heading, the typed INSTALL text and the status line, so hits[-1] can
+    # click the entry instead of the button. Filter by region and take the
+    # lowest hit, which is the button in the bottom nav row.
+    words=ocr_words(name)
+    for term in terms:
+        hits=[w for w in words if term in w[0]]
+        if region:
+            hits=[w for w in hits if region[0]<=w[1]+w[3]/2<=region[2] and region[1]<=w[2]+w[4]/2<=region[3]]
+        if hits:
+            _,x,y,ww,hh=max(hits,key=lambda w:w[2])
+            px=x+dx if anchor=='left' else x+ww/2+dx
+            click(min(.99,max(.01,px)),min(.99,max(.01,y+hh/2+dy)))
+            return True
+    if fallback:click(*fallback)
+    return False
+def checkbox_ticked(point):
+    # The unchecked box is dark navy; a ticked Gtk check fills cyan with a
+    # white tick, so bright pixels inside the box prove the state. This
+    # stops blind retries from toggling a ticked box back off.
+    frame=shot('review-backed-up');w,h=frame.size
+    cx,cy=int(point[0]*w),int(point[1]*h)
+    bright=0
+    for yy in range(cy-9,cy+9):
+        for xx in range(cx-9,cx+9):
+            r,g,b=frame.getpixel((xx,yy))
+            if g>170 and b>190:bright+=1
+    return bright>40
 
 def wait_text(name,terms,timeout):
     end=time.monotonic()+timeout
@@ -138,19 +186,45 @@ def desktop():
             record(2)
             return
     raise RuntimeError('No desktop detected')
+def cursor_sweep():
+    # Slow dock sweep so hover magnification/glow jitter is visible on video.
+    mark('dock hover sweep')
+    for i in range(41):
+        move(.28+.44*i/40,.965)
+        record(.09)
+    for i in range(40,-1,-1):
+        move(.28+.44*i/40,.965)
+        record(.09)
+    move(.5,.45)
+    record(.8)
+def tour_app(shortcut,name,escape=False):
+    mark('tour '+name)
+    key('ctrl','alt',shortcut)
+    record(2.4)
+    shot('tour-'+name)
+    if escape:
+        key('esc')
+    else:
+        key('alt','f10')  # maximize: dock must stay below the app
+        record(1.6)
+        shot('tour-'+name+'-maximized')
+        key('alt','f10')  # restore
+        record(.8)
+        close()
+    record(.9)
+def full_tour():
+    cursor_sweep()
+    tour_app('m','launcher',escape=True)
+    tour_app('c','control-center',escape=True)
+    for shortcut,name in [('f','files'),('w','writer'),('x','sheets'),('v','player'),('s','settings'),('a','store'),('t','tasks')]:
+        tour_app(shortcut,name)
+    tour_app('p','power',escape=True)
 cmd('cont')
 try:
     if mode in ('live','dual'):
         desktop()
-        for keyname,name in ([] if dual else [('f','files'),('s','settings')]):
-            start_app=time.monotonic()
-            key('ctrl','alt',keyname)
-            wait_text(name,['files','folder','storage','devices and drives'] if name=='files' else ['settings','appearance','accessibility'],50)
-            mark(name+' visible including detection time',start_app)
-            record(2)
-            shot(name)
-            close()
-            record(2)
+        if not dual:
+            full_tour()
         key('ctrl','alt','i')
         wait_text('installer',['choose a drive','select a disk','review installation'],70)
         mark('installer ready')
@@ -176,14 +250,44 @@ try:
         type_text('INSTALL /dev/vda3' if dual else 'INSTALL /dev/vda')
         record(2)
         shot('review')
-        key('ret')
+        # 'backed' starts ~86px right of the checkbox centre at 1920 wide,
+        # so anchor on the word's left edge, not its centre. Verify the tick
+        # by pixels before any retry: Alt+B after a successful click would
+        # toggle the box back off (the old fallback did exactly that).
+        words=ocr_words('review')
+        hits=[w for w in words if 'backed' in w[0] and .3<w[1]<.6 and .55<w[2]<.7]
+        point=(hits[0][1]-.045,hits[0][2]+hits[0][4]/2) if hits else (.389,.615)
+        if not checkbox_ticked(point):
+            click(*point);record(1)
+        if not checkbox_ticked(point):
+            key('alt','b');record(1)
+        if not checkbox_ticked(point):
+            raise RuntimeError('Backup checkbox did not tick at '+str(point)+' words='+str(words)[:440])
+        # Review button is bottom-right; region excludes heading/entry/status.
+        if not click_text('review-ready',['installation'],region=(.6,.72,.9,.86)):
+            key('alt','r')
         record(2)
         confirmation=ocr('confirmation')
-        if 'cancel' not in confirmation and 'install now' not in confirmation and 'back up important' not in confirmation:
-            raise RuntimeError('Installer review missing: '+confirmation[:440])
+        # 'back up important' is on the review page itself and must not pass
+        # as the dialog; require dialog-only text.
+        if 'wrong-drive' not in confirmation and not ('cancel' in confirmation and 'install on' in confirmation):
+            key('alt','r');record(2)
+            confirmation=ocr('confirmation')
+        if 'wrong-drive' not in confirmation and not ('cancel' in confirmation and 'install on' in confirmation):
+            raise RuntimeError('Installer confirmation dialog missing: '+confirmation[:440])
         start_copy=time.monotonic()
-        key('alt','i')
-        wait_text('result',['installation complete','remove the live usb'],850)
+        # Accept button mnemonic is Alt+I; OCR click is the backup, region
+        # keeps it off the dialog body text. Default response is Cancel, so
+        # never press Enter here.
+        key('alt','i');record(2)
+        probe=ocr('confirmation-after-alt-i')
+        if 'wrong-drive' in probe:
+            click_text('confirmation-click',['install'],region=(.45,.45,.95,.95))
+            record(2)
+        probe=ocr('install-started')
+        if 'back up important' in probe and 'installing' not in probe:
+            raise RuntimeError('Install did not start (still on review): '+probe[:440])
+        wait_text('result',['installation complete','remove the live usb','restart now'],850)
         mark('install including completion detection',start_copy)
         record(3)
     else:
@@ -215,19 +319,7 @@ try:
         key('ret')
         desktop()
         mark('login to desktop including 2s settle',login)
-        key('ctrl','alt','s')
-        wait_text('installed-settings',['settings','appearance','accessibility'],60)
-        record(3)
-        shot('installed-settings')
-        close()
-        record(1.1)
-        for shortcut,view in [('m','menu-open'),('c','controls-open'),('a','store-open'),('t','tasks-open'),('p','power-open')]:
-            key('ctrl','alt',shortcut)
-            record(2.2)
-            shot(view)
-            if shortcut in ('m','c','p'):key('esc')
-            else:close()
-            record(.65)
+        full_tour()
         print('Disk-only boot and graphical login passed')
         # Complete the guest's shutdown before reading its ext4 metadata.
         # -no-shutdown leaves QMP alive to confirm a guest-initiated shutdown.

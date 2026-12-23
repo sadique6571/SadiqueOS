@@ -26,13 +26,102 @@ python3 - <<'PYEOF'
 from pathlib import Path
 import re
 path=Path.home()/'.config/openbox/rc.xml'
-if path.exists():
-    text=path.read_text()
+# Keybinds are (re)applied on every login, not only when rc.xml is first
+# created, so existing users get new shortcuts too.  Insertion is
+# idempotent: a key that is already bound is never duplicated.  The
+# switcher/screenshot keys are force-replaced because the stock Openbox
+# rc.xml already binds A-Tab to its own NextWindow action.
+forced=[
+    ('A-Tab','pkill -RTMIN+1 -x sadique-shell'),    # app switcher
+    ('A-S-Tab','pkill -RTMIN+4 -x sadique-shell'),  # app switcher, reverse
+    ('W-Tab','pkill -RTMIN+2 -x sadique-shell'),    # workspace switcher
+    ('W-S-Tab','pkill -RTMIN+5 -x sadique-shell'),  # workspace switcher, reverse
+    ('Print','pkill -RTMIN+3 -x sadique-shell'),    # screenshot + preview
+]
+optional=[
+    ('C-A-m','pkill -USR1 -x sadique-shell'),
+    ('C-A-c','pkill -USR2 -x sadique-shell'),
+    ('C-A-t','sadique-center Tasks'),
+    ('C-A-p','sadique-center Power'),
+    ('C-A-a','sadique-center Store'),
+    ('C-A-w','sadique-office writer'),
+    ('C-A-x','sadique-office sheets'),
+    ('C-A-v','sadique-player'),
+    ('C-A-i','sadique-installer'),
+    ('C-A-f','sadique-files'),
+    ('C-A-s','sadique-center Home'),
+]
+def keybind(key,command):
+    return ('    <keybind key="%s"><action name="Execute"><command>%s</command>'
+            '</action></keybind>'%(key,command))
+path.parent.mkdir(parents=True,exist_ok=True)
+text=path.read_text() if path.exists() else ''
+original=text
+if '<openbox_config' not in text:
+    # Missing/empty/corrupt rc.xml (e.g. /etc/xdg/openbox/rc.xml was absent
+    # when the sed above ran): start from a minimal valid config instead of
+    # leaving an empty file that Openbox would silently ignore forever.
+    binds='\n'.join(keybind(k,c) for k,c in forced+optional)
+    text=('<?xml version="1.0" encoding="UTF-8"?>\n'
+          '<openbox_config xmlns="http://openbox.org/3.4/rc">\n'
+          '  <theme><name>Midnight</name></theme>\n'
+          '  <keyboard>\n'+binds+'\n  </keyboard>\n'
+          '</openbox_config>\n')
+else:
+    for key,command in forced:
+        existing=re.search(r'<keybind key="%s">.*?</keybind>'%re.escape(key),
+                           text,flags=re.S)
+        if existing and command not in existing.group(0):
+            # Stock/user binding for this key (e.g. Openbox NextWindow):
+            # remove it so ours can take its place.  An already-correct
+            # binding is left untouched, keeping repeat logins churn-free.
+            text=re.sub(r'[ \t]*<keybind key="%s">.*?</keybind>\n?'%re.escape(key),
+                        '',text,flags=re.S)
+    missing=[keybind(k,c) for k,c in forced if 'key="%s"'%k not in text]
+    missing+=[keybind(k,c) for k,c in optional if 'key="%s"'%k not in text]
+    if missing:
+        block='\n'.join(missing)+'\n'
+        if '</keyboard>' in text:
+            text=text.replace('</keyboard>',block+'  </keyboard>',1)
+        elif '</openbox_config>' in text:
+            text=text.replace('</openbox_config>',
+                              '  <keyboard>\n'+block+'  </keyboard>\n</openbox_config>',1)
     text=re.sub(r'(<theme>\s*<name>)[^<]*(</name>)',r'\g<1>Midnight\g<2>',text,count=1)
     text=re.sub(r'(<font place="ActiveWindow">\s*<name>)[^<]*(</name>)',r'\g<1>Lato\g<2>',text,count=1)
     text=re.sub(r'(<font place="InactiveWindow">\s*<name>)[^<]*(</name>)',r'\g<1>Lato\g<2>',text,count=1)
+if text!=original:
     path.write_text(text)
 PYEOF
+python3 - <<'PYEOF'
+import json,shutil,subprocess
+from pathlib import Path
+try:
+    sticky=json.loads((Path.home()/'.config/sadique/appearance.json').read_text()).get('sticky')
+except Exception:
+    sticky=False
+if sticky and shutil.which('xkbset'):
+    subprocess.Popen(['xkbset','sticky'])
+PYEOF
+python3 - <<'PYEOF'
+# Publish the saved pointer size before the WM/apps start: Xcursor.size,
+# GTK user settings, GNOME cursor-size and ~/.xsettingsd.  xsettingsd then
+# broadcasts later slider changes to running GTK apps.
+import json,sys
+from pathlib import Path
+sys.path.insert(0,'/usr/local/bin')
+try:
+    pointer=json.loads((Path.home()/'.config/sadique/appearance.json').read_text()).get('pointer',24)
+except Exception:
+    pointer=24
+try:
+    import midnight
+    midnight.apply_pointer_external(pointer)
+except Exception:
+    pass
+PYEOF
+if command -v xsettingsd >/dev/null 2>&1; then
+    xsettingsd &
+fi
 openbox &
 if grep -qw sadique.install=1 /proc/cmdline; then
     (sleep 2; sadique-installer) &

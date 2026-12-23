@@ -12,7 +12,7 @@ cp "$root"/boot/initrd.img-* "$iso/casper/initrd"
 cp -r "$root/usr/local/share/sadique/grub/." "$iso/boot/grub/"
 cat > "$iso/boot/grub/grub.cfg" <<'EOF'
 set default=0
-set timeout=3
+set timeout=5
 insmod all_video
 insmod gfxterm
 insmod jpeg
@@ -56,6 +56,9 @@ menuentry "SadiqueOS Basic Graphics" {
  linux /casper/vmlinuz boot=casper noswap systemd.gpt_auto=no systemd.swap=no username=sadique hostname=sadiqueos noprompt ignore_uuid nomodeset ---
  initrd /casper/initrd
 }
+if [ "$grub_platform" = efi ]; then
+menuentry "UEFI Firmware Settings" { fwsetup }
+fi
 menuentry "Restart" { reboot }
 EOF
 grub-script-check "$iso/boot/grub/grub.cfg"

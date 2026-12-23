@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 48 48">
+  <g fill="none" stroke="#dbeafe" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M4 24 Q14 11 24 11 Q34 11 44 24 Q34 37 24 37 Q14 37 4 24 Z"/>
+    <circle cx="24" cy="24" r="6.5"/>
+  </g>
+  <circle cx="24" cy="24" r="2.4" fill="#dbeafe"/>
+</svg>

@@ -11,59 +11,109 @@ sheet=sys.argv[1]=='sheets'
 kind='Sheets' if sheet else 'Writer'
 ext='.xlsx' if sheet else '.docx'
 css=Gtk.CssProvider()
+# Demo rule: plain glyphs/text everywhere; square glass only on the selected
+# tab/align/view button, the style cards and the font/size combos. The global
+# button shadow must be reset explicitly or every plain button keeps a pill.
 css.load_from_data(b"""
-#suite headerbar {padding:4px 16px;background:linear-gradient(116deg,#102851,#070e30,#132758);border-bottom:0;}
+#suite headerbar {padding:4px 16px;background:linear-gradient(125deg,rgba(26,62,110,.6),rgba(7,12,43,.74),rgba(19,29,92,.62));border-bottom:0;box-shadow:inset 0 1px 10px rgba(69,200,242,.30);}
+#suite headerbar #caption {font-size:1.3em;font-weight:bold;}
+#suite headerbar #filename {font-size:1.14em;}
 #suite #tabs button, #suite #ribbon button, #suite #foot button, #suite #formula button {
-  padding:3px 9px; min-width:16px; min-height:20px; background:transparent; border:1px solid transparent; font-size:.91em;}
-#suite #tabs button {padding:4px 17px;}
-#suite #foot #selected, #suite #tabs #selected, #suite #tabs button:hover, #suite #ribbon button:hover, #suite #foot button:hover, #suite #formula button:hover {
-  background:linear-gradient(125deg,#094773,#08375b); border-color:#2eedfc; box-shadow:inset 0 0 9px #0787bb; border-radius:9px;}
-#ribbon {padding:6px 12px; border-radius:12px; border:1px solid #3a5685; background:linear-gradient(120deg,rgba(27,53,98,.85),rgba(7,17,48,.82),rgba(20,38,83,.9));}
-#suite #ribbon #style {background:rgba(10,22,56,.65);border:1px solid #456299;padding:6px 13px;}
-#suite #ribbon #style:focus {border-color:#24eaff;}
-#suite separator {background:#435887; margin:3px 6px;}
-#suite #formula entry, #suite #formula #cell, #suite #ribbon combobox button {padding:4px 10px;border-radius:8px;border:1px solid #3f6394;background:#14284c;color:white;}
-#suite #foot {padding:0 12px;font-size:.85em;}
+  padding:0; min-width:16px; min-height:20px; background:transparent; background-image:none;
+  border:1px solid transparent; box-shadow:none; border-radius:9px; font-size:1em;}
+#suite #tabs button {font-size:1.08em;padding:2px 10px;}
+#suite #tabs #selected, #suite #foot #selected {
+  background:linear-gradient(125deg,#094773,#08375b); border-color:#2eedfc;
+  box-shadow:inset 0 0 9px #0787bb; border-radius:10px;}
+#suite headerbar button {padding:0;background:transparent;background-image:none;border:1px solid transparent;box-shadow:none;border-radius:9px;}
+#suite headerbar button:hover {background:linear-gradient(145deg,rgba(58,108,180,.82),rgba(16,38,92,.88));border-color:rgba(120,215,255,.72);box-shadow:inset 0 1px 0 rgba(215,248,255,.5);}
+#suite #formula button {
+  background:linear-gradient(145deg,rgba(42,78,140,.72),rgba(10,24,64,.82));
+  border:1px solid rgba(105,170,230,.42); border-radius:10px;
+  box-shadow:inset 0 1px 0 rgba(200,240,255,.38),inset 0 -6px 10px rgba(0,8,36,.42),inset 0 6px 10px rgba(100,180,255,.14),0 3px 7px rgba(0,8,36,.38);}
+#suite #ribbon button {background:transparent;border:1px solid transparent;box-shadow:none;border-radius:8px;}
+#suite #ribbon button:active, #suite #formula button:active, #suite #foot button:active {
+  box-shadow:inset 0 2px 7px rgba(0,8,36,.55),inset 0 -1px 0 rgba(160,225,255,.25);}
+#suite #tabs button:hover, #suite #ribbon button:hover, #suite #foot button:hover, #suite #formula button:hover {
+  background:linear-gradient(145deg,rgba(58,108,180,.82),rgba(16,38,92,.88)); border-color:rgba(120,215,255,.72);
+  box-shadow:inset 0 1px 0 rgba(215,248,255,.5),inset 0 -6px 10px rgba(0,8,36,.4),0 0 9px rgba(0,190,255,.22);}
+#suite #tabs #selected:hover, #suite #foot #selected:hover {
+  background:linear-gradient(125deg,#0b568a,#0a4470); border-color:#2eedfc; box-shadow:inset 0 0 9px #0787bb;}
+#ribbon {padding:4px 12px; border-radius:14px; border:1px solid #3a5685;
+  background:linear-gradient(120deg,rgba(27,53,98,.85),rgba(7,17,48,.82),rgba(20,38,83,.9));
+  box-shadow:inset 0 1px 8px rgba(90,190,245,.18);}
+#suite separator {background:#435887; margin:4px 5px;}
+#suite #ribbon separator {margin:6px 4px;}
+#suite #ribbon combobox button {padding:3px 10px;border-radius:9px;border:1px solid #3f6394;
+  background:linear-gradient(120deg,#162c55,#101f45);color:white;box-shadow:inset 0 1px 5px rgba(120,200,250,.16);}
+#suite #ribbon #style, #suite #ribbon #styleactive {font-size:.95em;padding:4px 6px;border-radius:10px;}
+#suite #ribbon #style {background:rgba(10,22,56,.65);border:1px solid #456299;box-shadow:inset 0 1px 6px rgba(120,200,250,.14);}
+#suite #ribbon #styleactive {background:linear-gradient(140deg,#185277,#0a1842);border:1px solid #16eeff;box-shadow:inset 0 0 9px #0281b9;}
+#suite #ribbon #aligned {background:linear-gradient(140deg,#2a4d82,#1a3468);border:1px solid #5b86b8;border-radius:8px;box-shadow:inset 0 1px 6px rgba(140,210,255,.25);}
+#suite #ribbon #bold {font-weight:bold;}
+#suite #ribbon #italic {font-style:italic;}
+#suite #ribbon #ink {border-bottom:4px solid #ad47ff;border-radius:0;}
+#suite #ribbon #highlight {border-bottom:4px solid #fbe333;border-radius:0;}
+#suite #ribbon #emphasis button {font-size:1.12em;}
+#suite #ribbon #sheettools button {font-size:1.1em;}
+#suite #ribbon #sheettools #bold {font-size:1.24em;}
+#suite #ribbon #clipboard button {font-size:.98em;}
+#suite #ruler {border:1px solid #2f4975;background:#0a1634;border-radius:6px;}
+#suite #foot {padding:4px 8px;font-size:1.06em;border-top:1px solid rgba(84,130,190,.35);}
+#suite #foot scale trough {min-height:6px;}
+#suite #foot scale highlight {min-height:6px;}
+#suite #foot scale slider {min-width:20px;min-height:20px;margin:-7px;border-width:1px;}
+#suite #formula entry {padding:3px 14px;border-radius:10px;border:1px solid #3f6394;background:#14284c;color:white;font-size:1.05em;box-shadow:none;}
+#suite #formula #cellpill, #suite #formula #seg {background:#14284c;border:1px solid #3f6394;border-radius:10px;padding:0 6px;}
+#suite #formula #cellpill entry {border:0;background:transparent;padding:3px 4px;box-shadow:none;}
+#suite #formula #seg button {padding:2px 8px;font-size:1.08em;}
+#suite #formula #seg separator {margin:5px 2px;}
 #suite textview text {background:white;color:#0b1b40;font:20px 'Liberation Serif';caret-color:#4020bd;}
 #suite textview text selection {background:#6848cf; color:white;}
 #suite treeview.view {background:white;color:#131d44;border-color:#ccd3e8;}
-#suite treeview header button {background:#eef1fc;color:#1a2450;padding:5px;border:1px solid #d2d8eb;border-radius:0;}
+#suite treeview header button {background:#eef1fc;color:#1a2450;padding:5px;border:1px solid #d2d8eb;border-radius:0;box-shadow:none;}
+#suite treeview header button#colsel {background:#d9f4fb;color:#0b2a4a;border-bottom:2px solid #0bbcd8;}
 #suite #plot {background:white;}
-#suite headerbar {background:linear-gradient(125deg,rgba(26,62,110,.6),rgba(7,12,43,.74),rgba(19,29,92,.62));}
-#suite headerbar #caption {font-size:1.24em;}
-#suite #ribbon #bold {font-weight:bold;}
-#suite #ribbon #italic {font-style:italic;}
-
-#suite #ribbon #ink {border-bottom:4px solid #ad47ff;}
-#suite #ribbon #highlight {border-bottom:4px solid #fbe333;}
-#suite #ribbon #styleactive {border:1px solid #16eeff;box-shadow:inset 0 0 9px #0281b9;}
-#suite #ribbon #clipboard button {padding:0 3px;font-size:.81em;min-height:15px;}
-#suite #ribbon #style, #suite #ribbon #styleactive {font-size:.84em;padding:3px 6px;}
-#suite #tabs button {font-size:1em;padding:2px 21px;}
-#suite #foot {font-size:.96em;}
-#suite #ribbon button {padding:3px 7px;font-size:.99em;}
-#suite #formula entry {padding:3px 12px;}
-#suite #ribbon combobox button {padding:3px 6px;}
-#suite #ribbon separator {margin:2px 3px;}
-#suite #ribbon #aligned {background:#254475;border-color:#4f759d;border-radius:7px;}
-#suite #formula button {font-size:1.08em;}
-#suite #ribbon #clipboard button {font-size:.86em;}
-#suite #ribbon #style, #suite #ribbon #styleactive {font-size:.9em;}
-#suite #tabs button {font-size:1.08em;}
-#suite headerbar #filename {font-size:1.16em;}
-#suite #ribbon #sheettools button {font-size:1.08em;}
-#suite #ribbon #sheettools combobox button {font-size:1em;}
-#suite #tabs button {font-size:1.1em;padding:1px 24px;}
-#suite #ribbon #styleactive {background:linear-gradient(140deg,#185277,#0a1842);border-radius:9px;}
-#suite #ribbon #clipboard button {font-size:.93em;}
-#suite #ribbon #clipboard button image {margin-right:4px;}
-#suite #ribbon #emphasis button {font-size:1.11em;}
-#suite #ruler {border:1px solid #2f4975;background:#0a1634;border-radius:5px;}
-#suite #ribbon #sheettools #bold {font-size:1.22em;}
-#suite headerbar {box-shadow:inset 0 1px 10px rgba(69,200,242,.30);}
-#suite headerbar #caption {font-size:1.34em;}
-#suite #tabs {padding-left:12px;}
-#suite #formula entry {font-size:1.05em;}
+/* Writer demo (16-Writer.jpg): type is ~19px on the 1920 canvas, not the
+   24px base em; plain glyphs in the ribbon, embossed glass only on the
+   selected tab/align/view, the font/size combos, style cards and the
+   title buttons.  Sheets keeps its own sizing. */
+#suite.writer headerbar {padding:4px 32px 4px 22px;}
+#suite.writer headerbar #caption {font-size:.92em;font-weight:600;}
+#suite.writer headerbar #filename {font-size:.86em;}
+/* Sheets ki tarah: plain glyphs, koi embossed box nahi; hover par halka glass. */
+#suite.writer headerbar button.titlebutton {min-width:0;min-height:0;margin-left:9px;padding:0;border-radius:10px;
+  background:transparent;background-image:none;border:1px solid transparent;box-shadow:none;}
+#suite.writer headerbar button.titlebutton:hover {background:linear-gradient(145deg,rgba(58,108,180,.82),rgba(16,38,92,.88));border-color:rgba(120,215,255,.72);box-shadow:inset 0 1px 0 rgba(215,248,255,.5);}
+#suite.writer headerbar button.titlebutton.close:hover {background:linear-gradient(145deg,#b33868,#7d1f4c);border-color:#ff8fab;}
+#suite.writer headerbar button.titlebutton image {margin:0;padding:0;}
+#suite.writer #tabs button {font-size:.80em;padding:2px 6px;}
+#suite.writer #tabs #selected, #suite.writer #foot #selected {
+  background:linear-gradient(140deg,#0a4a6e,#072f52);border-color:#2eedfc;
+  box-shadow:inset 0 1px 0 rgba(190,250,255,.45),inset 0 0 10px rgba(0,200,240,.45),0 0 10px rgba(0,220,255,.35);}
+#suite.writer #ribbon {padding:6px 12px;border-radius:16px;border:1px solid #46679c;
+  background:linear-gradient(118deg,rgba(38,66,118,.88),rgba(10,22,58,.86) 55%,rgba(26,46,98,.9));
+  box-shadow:inset 0 1px 0 rgba(190,235,255,.4),inset 0 0 14px rgba(70,170,245,.16),inset 0 -10px 16px rgba(0,6,30,.35);}
+#suite.writer #ribbon button {font-size:.78em;}
+#suite.writer #ribbon #clipboard button {font-size:.72em;}
+#suite.writer #ribbon #emphasis button, #suite.writer #ribbon #formats button {font-size:.88em;}
+#suite.writer #ribbon combobox button {font-size:.72em;padding:2px 10px;border-color:#4a6ea3;
+  background:linear-gradient(120deg,#1a3464,#12234c);
+  box-shadow:inset 0 1px 0 rgba(190,235,255,.3),inset 0 -6px 10px rgba(0,8,36,.35);}
+#suite.writer #ribbon #style, #suite.writer #ribbon #styleactive {font-size:.66em;padding:3px 4px;border-radius:12px;}
+#suite.writer #ribbon #style {background:linear-gradient(145deg,rgba(24,44,90,.85),rgba(10,20,52,.9));border:1px solid #4a6396;
+  box-shadow:inset 0 1px 0 rgba(190,235,255,.28),inset 0 -8px 12px rgba(0,6,30,.4);}
+#suite.writer #ribbon #styleactive {background:linear-gradient(145deg,#103a5e,#0a1c44);border:1px solid #16eeff;
+  box-shadow:inset 0 1px 0 rgba(190,250,255,.4),inset 0 0 12px rgba(0,190,235,.5),0 0 10px rgba(0,220,255,.3);}
+#suite.writer #ribbon #aligned {background:linear-gradient(140deg,#0d4a70,#083058);border:1px solid #2eedfc;border-radius:9px;
+  box-shadow:inset 0 1px 0 rgba(190,250,255,.4),inset 0 0 9px rgba(0,200,240,.5),0 0 8px rgba(0,220,255,.3);}
+#suite.writer #ribbon #ink, #suite.writer #ribbon #highlight {border-bottom:0;}
+#suite.writer #ruler {border:1px solid #3a5a8c;background:linear-gradient(180deg,#12264e,#0a1736);border-radius:7px;}
+#suite.writer #foot {padding:2px 19px 2px 37px;font-size:.78em;}
+#suite.writer #foot button {font-size:.78em;}
+#suite.writer #foot scale trough {min-height:4px;}
+#suite.writer #foot scale highlight {min-height:4px;}
+#suite.writer #foot scale slider {min-width:18px;min-height:18px;margin:-7px;}
 """)
 Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(),css,675)
 win=Gtk.Window(title='Sadique '+kind)
@@ -71,38 +121,60 @@ bounds=Gdk.Display.get_default().get_monitor(0).get_geometry()
 win.set_default_size(min(1540,bounds.width-80),min(812,bounds.height-175))
 ui.round_edges(win)
 win.set_name('suite')
+win.get_style_context().add_class('sheets' if sheet else 'writer')
 def px(n):return ui.px(n,bounds.width,bounds.height)
 def ref_px(n):return ui.ref_px(n,bounds.width,bounds.height)
-ui.place(win,.906,.803 if sheet else .84,.397 if sheet else .42,header=True)
+ui.place(win,.87 if sheet else .906,.803 if sheet else .831,.397 if sheet else .445,header=True)
 header=Gtk.HeaderBar(title='Sadique '+kind,show_close_button=True)
-if header.find_property('spacing'):header.set_property('spacing',px(14))
-ui.window_controls(header,win)
-header.pack_start(ui.icon('logo',px(29)))
+if header.find_property('spacing'):header.set_property('spacing',px(14) if sheet else ref_px(14))
+ui.window_controls(header,win,glyph=22 if sheet else 30)
+for _b in header.get_children():
+    if _b.get_name()=='titlebutton':_b.set_size_request(ref_px(40 if sheet else 43),ref_px(32 if sheet else 37))
+_logo=ui.icon('logo',px(29) if sheet else ref_px(38));_logo.set_valign(Gtk.Align.CENTER);header.pack_start(_logo)
 ui.title(header,'Sheets' if sheet else 'SadiqueOS Writer')
-header.pack_start(Gtk.Separator(orientation=Gtk.Orientation.VERTICAL,margin_start=px(9),margin_end=px(9)))
+header.pack_start(Gtk.Separator(orientation=Gtk.Orientation.VERTICAL,margin_start=px(9) if sheet else ref_px(12),margin_end=px(9) if sheet else ref_px(12)))
 def document_icon():
     page=Gtk.DrawingArea()
-    page.set_size_request(px(25),px(29))
+    page.set_size_request(px(25) if sheet else ref_px(28),px(29) if sheet else ref_px(32))
+    page.set_halign(Gtk.Align.CENTER);page.set_valign(Gtk.Align.CENTER)
     def draw(widget,cr):
-        cr.scale(widget.get_allocated_width()/25,widget.get_allocated_height()/29)
-        cr.move_to(4,1)
-        cr.line_to(17,1)
-        cr.line_to(24,8)
-        cr.line_to(24,28)
-        cr.line_to(4,28)
+        # HeaderBar may stretch the DrawingArea vertically; preserve the
+        # demo page aspect and centre it instead of stretching the icon.
+        scale=min(widget.get_allocated_width()/25,widget.get_allocated_height()/29)
+        cr.translate((widget.get_allocated_width()-25*scale)/2,
+                     (widget.get_allocated_height()-29*scale)/2)
+        cr.scale(scale,scale)
+        # Demo document: rounded broad page, pale folded corner, gradient,
+        # two long text lines and one short line.
+        import cairo
+        cr.move_to(5.5,1)
+        cr.line_to(16.5,1)
+        cr.line_to(22.5,7)
+        cr.line_to(22.5,25)
+        cr.arc(19.5,25,3,0,1.5708)
+        cr.line_to(5.5,28)
+        cr.arc(5.5,25,3,1.5708,3.1416)
+        cr.line_to(2.5,4)
+        cr.arc(5.5,4,3,3.1416,4.7124)
         cr.close_path()
-        cr.set_source_rgb(*((.02,.72,.39) if sheet else (.03,.55,.99)))
-        cr.fill()
-        cr.set_source_rgba(1,1,1,.56)
-        cr.move_to(17,1)
-        cr.line_to(17,8)
-        cr.line_to(24,8)
+        grad=cairo.LinearGradient(0,0,0,29)
+        if sheet:
+            grad.add_color_stop_rgb(0,.08,.85,.48);grad.add_color_stop_rgb(1,.01,.55,.30)
+        else:
+            grad.add_color_stop_rgb(0,.10,.72,1);grad.add_color_stop_rgb(1,.02,.42,.96)
+        cr.set_source(grad);cr.fill()
+        cr.set_source_rgba(.82,.96,1,.92)
+        cr.move_to(16.5,1)
+        cr.line_to(16.5,7)
+        cr.line_to(22.5,7)
+        cr.close_path()
         cr.fill()
         cr.set_source_rgba(1,1,1,.96)
-        cr.set_line_width(1.3)
-        for y in (12,16,20,24):
-            cr.move_to(8,y)
-            cr.line_to(21 if sheet or y<24 else 16,y)
+        cr.set_line_cap(1)
+        cr.set_line_width(1.55)
+        for y,end in ((12.5,18.5),(16.5,18.5),(20.5,15.5)):
+            cr.move_to(6.5,y)
+            cr.line_to(end,y)
         cr.stroke()
         if sheet:
             for x in (8,14,21):
@@ -122,19 +194,34 @@ def document_icon():
         return False
     page.connect('draw',draw)
     return page
-header.pack_start(document_icon())
 filename=Gtk.Label(xalign=0,ellipsize=Pango.EllipsizeMode.MIDDLE,max_width_chars=38)
 filename.set_name('filename')
-header.pack_start(filename)
-area=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=px(8 if sheet else 5),border_width=px(10 if sheet else 7))
+if sheet:
+    # Demo header has no extra ... button: the file name itself opens File.
+    filemenu=Gtk.MenuButton(tooltip_text='File')
+    filebox=Gtk.Box(spacing=px(8),valign=Gtk.Align.CENTER)
+    filebox.add(document_icon());filebox.add(filename);filemenu.add(filebox)
+    header.pack_start(filemenu)
+else:
+    header.pack_start(document_icon());header.pack_start(filename)
+area=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=px(8) if sheet else ref_px(2),border_width=px(8) if sheet else 0)
 win.add(area)
 ui.integrate_header(win,header)
-tabbar=Gtk.Box(name='tabs',spacing=px(3))
+tabbar=Gtk.Box(name='tabs',spacing=ref_px(10 if sheet else 22))
+tabbar.set_margin_start(ref_px(8 if sheet else 29))
+if not sheet:tabbar.set_margin_top(ref_px(4))
 area.add(tabbar)
 ribbon=Gtk.Stack(name='ribbon')
+# Size the stack to the visible tab only: homogeneous sizing made the ribbon
+# as wide as the widest hidden tab, pushing its rounded right edge off-screen.
+ribbon.set_hhomogeneous(False)
+ribbon.set_vhomogeneous(False)
 ribbon_scroll=Gtk.ScrolledWindow()
 ribbon_scroll.set_policy(Gtk.PolicyType.AUTOMATIC,Gtk.PolicyType.NEVER)
 ribbon_scroll.set_overlay_scrolling(True)
+ribbon_scroll.set_margin_start(ref_px(6 if sheet else 10))
+ribbon_scroll.set_margin_end(ref_px(6 if sheet else 10))
+if not sheet:ribbon_scroll.set_margin_top(ref_px(3))
 ribbon_scroll.add(ribbon)
 area.add(ribbon_scroll)
 groups={}
@@ -142,40 +229,65 @@ selectors={}
 def activate_tab(name):
     ribbon.set_visible_child_name(name)
     for k,b in selectors.items():b.set_name('selected' if name==k else 'tab')
-for name in (['File','Home','Insert','Formulas','Data','View'] if sheet else ['File','Home','Insert','Layout','Review','View']):
-    group=Gtk.Box(spacing=px((18 if bounds.width>=1700 else 12) if sheet else 12),valign=Gtk.Align.CENTER)
+for name in (['Home','Insert','Formulas','Data','View'] if sheet else ['File','Home','Insert','Layout','Review','View']):
+    group=Gtk.Box(spacing=ref_px(4 if sheet else 7),valign=Gtk.Align.CENTER,halign=Gtk.Align.FILL)
     groups[name]=group
     ribbon.add_named(group,name)
-    selector=Gtk.Button(label=name)
+    selector=Gtk.Button(label=name);selector.set_halign(Gtk.Align.CENTER);selector.set_valign(Gtk.Align.CENTER)
+    tab_w={'File':54,'Home':92,'Insert':72,'Layout':80,'Review':80,'View':64}
+    selector.set_size_request(ref_px(72 if sheet and name=='Home' else 34+9*len(name) if sheet else tab_w[name]),ref_px(34))
+    selector.get_child().set_xalign(.5);selector.get_child().set_yalign(.5)
     selector.connect('clicked',lambda _,n=name:activate_tab(n))
     selectors[name]=selector
-    tabbar.add(selector)
-header.set_size_request(-1,px(47 if sheet else 38))
-tabbar.set_size_request(-1,px(32 if sheet else 28))
-ribbon.set_size_request(-1,px(50 if sheet else 80))
-ribbon_scroll.set_size_request(-1,px(50 if sheet else 80))
-tools=groups['File']
+    tabbar.pack_start(selector,False,False,0)
+header.set_size_request(-1,px(38))
+tabbar.set_size_request(-1,ref_px(38 if sheet else 34))
+ribbon.set_size_request(-1,ref_px(54 if sheet else 102))
+ribbon_scroll.set_size_request(-1,ref_px(54 if sheet else 102))
+tools=groups.get('File') or Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=ref_px(4),valign=Gtk.Align.CENTER)
+if sheet:
+    pop=Gtk.Popover();pop.add(tools);filemenu.set_popover(pop)
 home=groups['Home']
 scroll=Gtk.ScrolledWindow()
 area.pack_start(scroll,True,True,0)
-foot=Gtk.Box(name='foot',spacing=px(10))
+foot=Gtk.Box(name='foot',spacing=ref_px(8))
 status=Gtk.Label(xalign=0,ellipsize=Pango.EllipsizeMode.END)
 foot.pack_start(status,True,True,0)
 area.add(foot)
 def divider(parent):
-    parent.add(Gtk.Separator(orientation=Gtk.Orientation.VERTICAL))
+    parent.pack_start(Gtk.Separator(orientation=Gtk.Orientation.VERTICAL,valign=Gtk.Align.FILL),False,False,ref_px(3))
 dirty=False
 def changed(*_):
     global dirty
     dirty=True
     status.set_text('Unsaved changes')
-def button(label,fn,parent=None,icon=None):
+def button(label,fn,parent=None,icon=None,icon_size=None):
     b=Gtk.Button(label=label)
     if icon:
-        b.set_image(ui.symbol(icon,px(17)))
+        img=ui.symbol(icon,icon_size or px(17));img.set_halign(Gtk.Align.CENTER);img.set_valign(Gtk.Align.CENTER)
+        b.set_image(img)
         b.set_always_show_image(True)
+    child=b.get_child()
+    if isinstance(child,Gtk.Alignment):child=child.get_child()
+    if isinstance(child,Gtk.Box):
+        # Icon+label buttons (Paste): centre the whole box and both parts.
+        child.set_halign(Gtk.Align.CENTER);child.set_valign(Gtk.Align.CENTER)
+        child.set_spacing(px(4))
+        for part in child.get_children():
+            part.set_halign(Gtk.Align.CENTER);part.set_valign(Gtk.Align.CENTER)
+            if isinstance(part,Gtk.Label):
+                part.set_justify(Gtk.Justification.CENTER);part.set_xalign(.5);part.set_yalign(.5)
+    elif isinstance(child,Gtk.Label):
+        child.set_justify(Gtk.Justification.CENTER);child.set_xalign(.5);child.set_yalign(.5)
+        child.set_halign(Gtk.Align.CENTER);child.set_valign(Gtk.Align.CENTER)
+    # Plain glyphs keep a square hit area (glass only when selected, per the
+    # demo); text buttons keep the same height and only widen for their label.
+    side=ref_px(38 if parent is foot else 38 if sheet else 40)
+    if len(label)<=3:b.set_size_request(side,side)
+    else:b.set_size_request(max(side,min(ref_px(118),ref_px(28+10*len(label)))),side)
+    b.set_halign(Gtk.Align.CENTER);b.set_valign(Gtk.Align.CENTER)
     b.connect('clicked',fn)
-    (tools if parent is None else parent).add(b)
+    (tools if parent is None else parent).pack_start(b,False,False,0)
     return b
 def dialog(text,buttons=Gtk.ButtonsType.OK):
     d=Gtk.MessageDialog(transient_for=win,modal=True,text=text,buttons=buttons)
@@ -225,36 +337,45 @@ def shortcut(_,event):
 win.connect('key-press-event',shortcut)
 if not sheet:
     from docx import Document
-    text=Gtk.TextView(wrap_mode=Gtk.WrapMode.WORD_CHAR,left_margin=px(66),right_margin=px(65),top_margin=px(16),bottom_margin=48)
+    text=Gtk.TextView(wrap_mode=Gtk.WrapMode.WORD_CHAR,left_margin=px(66),right_margin=px(65),top_margin=px(11),bottom_margin=48)
     ruler=Gtk.DrawingArea(name='ruler')
-    ruler.set_size_request(-1,px(16))
+    ruler.set_size_request(-1,ref_px(23))
+    ruler.set_margin_top(ref_px(7))
     def draw_ruler(widget,cr):
-        width=widget.get_allocated_width()
-        cr.set_source_rgba(.8,.88,1,.9)
-        cr.set_font_size(px(9))
+        width=widget.get_allocated_width();height=widget.get_allocated_height()
+        import cairo
+        grad=cairo.LinearGradient(0,0,0,height)
+        grad.add_color_stop_rgb(0,.07,.14,.32);grad.add_color_stop_rgb(1,.03,.07,.20)
+        cr.set_source(grad);cr.rectangle(0,0,width,height);cr.fill()
+        cr.set_source_rgba(.35,.55,.85,.8);cr.set_line_width(1);cr.rectangle(.5,.5,width-1,height-1);cr.stroke()
+        start=ref_px(46);unit=(width-start)/18
+        cr.set_source_rgba(.85,.92,1,.95)
+        cr.set_font_size(ref_px(12))
         for i in range(181):
-            x=px(6)+(width-px(12))*i/180
-            cr.rectangle(x,px(12 if i%5 else 9),1,px(3 if i%5 else 6))
-            if i%10==0 and 0<i<180:
-                cr.move_to(x+3,px(9))
-                cr.show_text(str(i//10))
+            x=start+unit*i/10
+            if x>width-1:break
+            tick=ref_px(7) if i%10==0 else ref_px(4) if i%5==0 else ref_px(3)
+            cr.rectangle(x,height-tick,1,tick)
+            if i%10==0 and i>=20:
+                label=str(i//10)
+                cr.move_to(min(x,width-ref_px(8))-cr.text_extents(label).width/2,ref_px(13))
+                cr.show_text(label)
         cr.fill()
-        for x in (text.get_left_margin(),width-text.get_right_margin()):
-            for y,dy in [(1,px(6)),(px(15),-px(6))]:
-                cr.move_to(x-px(4),y)
-                cr.line_to(x+px(4),y)
-                cr.line_to(x,y+dy)
-                cr.close_path()
-                cr.fill()
+        for x in (start+unit,start+17*unit):
+            for y,dy in [(1,ref_px(7)),(height-1,-ref_px(7))]:
+                cr.move_to(x-ref_px(5),y);cr.line_to(x+ref_px(5),y);cr.line_to(x,y+dy);cr.close_path();cr.fill()
     ruler.connect('draw',draw_ruler)
     area.add(ruler)
     area.reorder_child(ruler,2)
-    ruler.set_margin_start(round(bounds.width*.079))
-    ruler.set_margin_end(ruler.get_margin_start())
+    # Ruler exactly as wide as the page below it.
+    page_margin=max(8,round(bounds.width*.079)+ref_px(10))
+    ruler.set_margin_start(page_margin)
+    ruler.set_margin_end(page_margin)
     scroll.add(text)
-    scroll.set_margin_start(max(8,round(bounds.width*.079)))
-    scroll.set_margin_end(scroll.get_margin_start())
-    text.set_pixels_below_lines(px(5))
+    scroll.set_margin_start(page_margin)
+    scroll.set_margin_end(page_margin)
+    scroll.set_margin_top(ref_px(20))
+    text.set_pixels_below_lines(px(7))
     filename.set_text('Untitled document   ·   DOCX')
     buf=text.get_buffer()
     tags={'bold':buf.create_tag('bold',weight=Pango.Weight.BOLD),'italic':buf.create_tag('italic',style=Pango.Style.ITALIC),'underline':buf.create_tag('underline',underline=Pango.Underline.SINGLE)}
@@ -286,31 +407,107 @@ if not sheet:
         choices=[*tags.values(),*extra_tags.values(),*family_tags.values(),*size_tags.values()]
         if copied_format is None:
             copied_format=[t for t in choices if sel[0].has_tag(t)]
-            b.set_label('Apply format')
+            b.set_tooltip_text('Apply format')
             status.set_text('Select the destination text and click Apply format.')
         else:
             for t in choices:buf.remove_tag(t,*sel)
             for t in copied_format:buf.apply_tag(t,*sel)
             copied_format=None
-            b.set_label('Format Painter')
+            b.set_tooltip_text('Format Painter')
             changed()
-    paste=button('Paste',lambda _:text.emit('paste-clipboard'),home,'edit-paste')
-    paste.set_image_position(Gtk.PositionType.TOP)
+    def glyph_icon(kind,w=24,h=24):
+        area=Gtk.DrawingArea();area.set_size_request(ref_px(w),ref_px(h))
+        area.set_halign(Gtk.Align.CENTER);area.set_valign(Gtk.Align.CENTER)
+        def draw(widget,cr):
+            cr.scale(widget.get_allocated_width()/24,widget.get_allocated_height()/24)
+            cr.set_source_rgba(1,1,1,.96);cr.set_line_width(1.7)
+            cr.set_line_cap(1);cr.set_line_join(1)
+            def line(x1,y1,x2,y2):cr.move_to(x1,y1);cr.line_to(x2,y2);cr.stroke()
+            def rect(x,y,rw,rh):cr.rectangle(x,y,rw,rh);cr.stroke()
+            if kind=='paste':
+                rect(6,5,12,16);rect(9.5,2.5,5,4)
+            elif kind=='cut':
+                for cy in (6.5,17.5):cr.arc(6.5,cy,3,0,6.29);cr.stroke()
+                line(8.5,8.5,20,18);line(8.5,15.5,20,6)
+            elif kind=='copy':
+                rect(8,7,11,14);line(5,17,5,4);line(5,4,16,4);line(16,4,16,7)
+            elif kind=='painter':
+                line(15,3,8,12);line(8,12,5,19);line(5,19,11,15);line(11,15,18,6);line(15,3,18,6)
+            elif kind.startswith('align'):
+                mode=int(kind[-1])
+                for i,y in enumerate((6,10,14,18)):
+                    length=14 if mode==3 or i%2==0 else 9
+                    x=5 if mode==0 else 19-length if mode==2 else 12-length/2
+                    line(x,y,x+length,y)
+            elif kind in ('bullet','numbered'):
+                for i,y in enumerate((6,12,18)):
+                    if kind=='bullet':
+                        cr.arc(4,y,1.4,0,6.29);cr.fill()
+                    else:
+                        cr.set_font_size(6.5);cr.move_to(1.5,y+2.2);cr.show_text(str(i+1))
+                    line(9,y,21,y)
+            elif kind.startswith('indent'):
+                more=kind.endswith('more')
+                for y in (6,11,16,21):line(10 if more else 4,y,21,y)
+                line(3,11,8,11) if more else line(8,11,3,11)
+                line(6,8,8.5,11) if more else line(5.5,8,3,11)
+                line(6,14,8.5,11) if more else line(5.5,14,3,11)
+            elif kind=='view-page':
+                rect(6,3,12,18);line(9,8,15,8);line(9,12,15,12);line(9,16,13,16)
+            elif kind=='view-dual':
+                rect(3,5,8,14);rect(13,5,8,14)
+            elif kind=='view-book':
+                cr.move_to(12,6);cr.curve_to(9,4,5,4,3,5);cr.line_to(3,19);cr.curve_to(6,18,9,18,12,20)
+                cr.curve_to(15,18,18,18,21,19);cr.line_to(21,5);cr.curve_to(19,4,15,4,12,6);cr.stroke()
+                line(12,6,12,20)
+            return False
+        area.connect('draw',draw)
+        return area
+    def swap_icon(btn,kind,w=22,h=22):
+        box=btn.get_child()
+        if isinstance(box,Gtk.Alignment):box=box.get_child()
+        for part in list(box.get_children()):
+            if isinstance(part,Gtk.Image):box.remove(part)
+        icon=glyph_icon(kind,w,h);box.pack_start(icon,False,False,0);box.reorder_child(icon,0)
+        icon.show()
+    paste=button('',lambda _:text.emit('paste-clipboard'),home)
+    paste.set_size_request(ref_px(64),ref_px(86));paste.set_margin_start(ref_px(4));paste.set_margin_end(ref_px(7))
+    paste.remove(paste.get_child())
+    paste_box=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=ref_px(2),halign=Gtk.Align.CENTER,valign=Gtk.Align.CENTER)
+    paste_icon=glyph_icon('paste',30,32)
+    paste_box.add(paste_icon)
+    for caption in ('Paste','⌄'):
+        part=Gtk.Label(label=caption);part.set_halign(Gtk.Align.CENTER);part.set_xalign(.5)
+        paste_box.add(part)
+    paste.add(paste_box)
+    paste.set_tooltip_text('Paste')
     def pair():
-        col=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=px(3))
-        home.add(col)
+        col=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=ref_px(6),valign=Gtk.Align.CENTER,halign=Gtk.Align.CENTER)
+        home.pack_start(col,False,False,0)
         return col
-    clipboard=pair()
-    for op in ['Cut','Copy']:
-        button(op,lambda _,k=op:text.emit(k.lower()+'-clipboard'),clipboard,'edit-'+op.lower())
-    painter=button('Format Painter',paint_format,clipboard,'draw-brush')
-    clipboard.set_name('clipboard')
-    for control in clipboard.get_children():control.set_halign(Gtk.Align.START)
+    clipboard=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=ref_px(1),valign=Gtk.Align.CENTER,halign=Gtk.Align.START,name='clipboard')
+    home.pack_start(clipboard,False,False,0)
+    for op,icon,fn in [('Cut','edit-cut',lambda _:text.emit('cut-clipboard')),
+                       ('Copy','edit-copy',lambda _:text.emit('copy-clipboard')),
+                       ('Format Painter','color-select',paint_format)]:
+        row=button(op,fn,clipboard,icon,icon_size=ref_px(19))
+        swap_icon(row,{'Cut':'cut','Copy':'copy','Format Painter':'painter'}[op],20,20)
+        row.set_size_request(ref_px(140),ref_px(27))
+        row.set_halign(Gtk.Align.START)
+        box=row.get_child()
+        if isinstance(box,Gtk.Alignment):
+            box.set(0.0,0.5,0.0,0.0);box=box.get_child()
+        box.set_halign(Gtk.Align.START);box.set_spacing(ref_px(7))
+        for part in box.get_children():
+            part.set_halign(Gtk.Align.START)
+            if isinstance(part,Gtk.Label):part.set_xalign(0)
+        row.set_tooltip_text(op)
     divider(home)
     fontbox=pair()
-    formats=Gtk.Box(spacing=px(7))
+    formats=Gtk.Box(name='formats',spacing=ref_px(8),halign=Gtk.Align.START,valign=Gtk.Align.CENTER)
+    formats.set_margin_start(ref_px(5))
     fontbox.add(formats)
-    emphasis=Gtk.Box(name='emphasis',spacing=px(11 if bounds.width>1650 else 6))
+    emphasis=Gtk.Box(name='emphasis',spacing=ref_px(2),halign=Gtk.Align.START,valign=Gtk.Align.CENTER)
     fontbox.add(emphasis)
     for key,tag in tags.items():
         b=button(key[0].upper(),lambda b,t=tag:style(b,t),emphasis)
@@ -320,11 +517,14 @@ if not sheet:
     def clear(_):
         sel=buf.get_selection_bounds()
         if sel:buf.remove_all_tags(*sel);changed()
-    for glyph,effect in [('S','strike'),('x₂','subscript'),('x²','superscript'),('A','ink'),('▰','highlight')]:
+    for glyph,effect in [('S','strike'),('x₂','subscript'),('x²','superscript'),('A ⌄','ink'),('✎ ⌄','highlight')]:
         b=button(glyph,lambda w,k=effect:apply_effect(w,k),emphasis)
+        if effect in ('ink','highlight'):b.set_size_request(ref_px(60),ref_px(40))
         b.set_tooltip_text(effect.title())
         b.set_name(effect)
         if effect=='strike':b.get_child().set_markup('<s>S</s>')
+        if effect=='ink':b.get_child().set_markup('<span underline="single" underline_color="#c04dff">A</span> ⌄')
+        if effect=='highlight':b.get_child().set_markup('<span underline="single" underline_color="#fbe333">✎</span> ⌄')
     button('Clear formatting',clear,groups['Review'])
     for title,layout in [('English','us'),('Urdu','pk')]:
         def keyboard(_,lang=layout):
@@ -337,21 +537,30 @@ if not sheet:
         global points
         points=max(12,min(40,points+delta))
         css_zoom.load_from_data(f'#suite textview text {{font-size:{round(points*bounds.height/960)}px;}}'.encode())
-        zoom_label.set_text(f'{points*5}%')
+        zoom_label.set_text(f'{points*5}% ⌄')
         zoom_scale.set_value(points*5)
     css_zoom=Gtk.CssProvider()
     Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(),css_zoom,680)
     points=20
-    button('−',lambda _:zoom(-2),foot)
-    zoom_scale=Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL,60,200,10)
-    zoom_scale.set_size_request(px(110),-1)
+    foot.pack_start(Gtk.Separator(orientation=Gtk.Orientation.VERTICAL),False,False,ref_px(2))
+    zoom_minus=button('−',lambda _:zoom(-2),foot);zoom_minus.set_size_request(ref_px(30),ref_px(38))
+    zoom_scale=Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL,20,180,10)
+    zoom_scale.set_size_request(ref_px(136),-1)
+    zoom_scale.set_valign(Gtk.Align.CENTER)
     zoom_scale.set_value(100)
     zoom_scale.set_draw_value(False)
     zoom_scale.connect('value-changed',lambda w:zoom(round(w.get_value()/5)-points))
     foot.add(zoom_scale)
-    button('+',lambda _:zoom(2),foot)
-    zoom_label=Gtk.Label(label='100%')
-    foot.add(zoom_label)
+    zoom_plus=button('+',lambda _:zoom(2),foot);zoom_plus.set_size_request(ref_px(30),ref_px(38))
+    foot.pack_start(Gtk.Separator(orientation=Gtk.Orientation.VERTICAL),False,False,ref_px(2))
+    zoom_label=Gtk.Label(label='100% ⌄')
+    zoom_button=Gtk.Button()
+    zoom_button.add(zoom_label)
+    zoom_button.set_size_request(ref_px(48),ref_px(38))
+    zoom_button.set_halign(Gtk.Align.CENTER);zoom_button.set_valign(Gtk.Align.CENTER)
+    zoom_button.set_tooltip_text('Actual size')
+    zoom_button.connect('clicked',lambda _:zoom(20-points))
+    foot.add(zoom_button)
     zoom(0)
     button('Actual size',lambda _:zoom(20-points),groups['View'])
     button('Toggle ruler',lambda _:ruler.set_visible(not ruler.get_visible()),groups['View'])
@@ -362,8 +571,8 @@ if not sheet:
     import math
     images={}
     styles={
-        'Title':buf.create_tag('Title',weight=Pango.Weight.BOLD,scale=3.71,family='Liberation Serif',pixels_below_lines=px(6),justification=Gtk.Justification.CENTER),
-        'Subtitle':buf.create_tag('Subtitle',style=Pango.Style.ITALIC,family='Liberation Serif',scale=1.32,pixels_below_lines=px(9),justification=Gtk.Justification.CENTER),
+        'Title':buf.create_tag('Title',weight=Pango.Weight.BOLD,scale=3.38,family='Liberation Serif',pixels_below_lines=0,justification=Gtk.Justification.CENTER),
+        'Subtitle':buf.create_tag('Subtitle',style=Pango.Style.ITALIC,family='Liberation Serif',scale=1.24,pixels_below_lines=px(13),justification=Gtk.Justification.CENTER),
         'Heading 2':buf.create_tag('Heading 2',weight=Pango.Weight.BOLD,scale=1.26),
         'Heading 1':buf.create_tag('Heading 1',weight=Pango.Weight.BOLD,scale=1.45)}
     def subtitle_rules(view,cr):
@@ -381,8 +590,8 @@ if not sheet:
                 if last.y==start.y and last.x>start.x:
                     y=start.y-visible.y+start.height*.55
                     left,right=start.x-visible.x,last.x-visible.x
-                    gap=px(16)
-                    length=min(px(82),left-view.get_left_margin()-gap,visible.width-right-view.get_right_margin()-gap)
+                    gap=px(13)
+                    length=min(px(64),left-view.get_left_margin()-gap,visible.width-right-view.get_right_margin()-gap)
                     if length>px(12):
                         cr.set_line_width(1.6)
                         cr.set_source_rgb(.28,.39,.66)
@@ -431,10 +640,10 @@ if not sheet:
             except (OSError,ValueError,GLib.Error) as exc:dialog(str(exc))
     button('Picture',choose_image,groups['Insert'],'insert-image')
     divider(home)
-    paragraph=pair()
-    alignbar=Gtk.Box(spacing=px(12))
+    paragraph=pair();paragraph.set_margin_start(ref_px(23))
+    alignbar=Gtk.Box(spacing=ref_px(3),halign=Gtk.Align.START,valign=Gtk.Align.CENTER)
     paragraph.add(alignbar)
-    listbar=Gtk.Box(spacing=px(16 if bounds.width>=1700 else 6))
+    listbar=Gtk.Box(spacing=ref_px(17),halign=Gtk.Align.START,valign=Gtk.Align.CENTER)
     paragraph.add(listbar)
     def prefix_lines(marker):
         selection=buf.get_selection_bounds()
@@ -445,8 +654,9 @@ if not sheet:
         for n in range(last,first-1,-1):
             buf.insert(buf.get_iter_at_line(n),marker if marker else str(n-first+1)+'. ')
         buf.end_user_action()
-    button('• ☰',lambda _:prefix_lines('• '),listbar).set_tooltip_text('Bulleted list')
-    button('1 ☰',lambda _:prefix_lines(''),listbar).set_tooltip_text('Numbered list')
+    bullet_btn=button('⌄',lambda _:prefix_lines('• '),listbar,'view-list-bullet',icon_size=ref_px(21));bullet_btn.set_tooltip_text('Bulleted list');swap_icon(bullet_btn,'bullet',24,20)
+    numbered_btn=button('⌄',lambda _:prefix_lines(''),listbar,'view-list-ordered',icon_size=ref_px(21));numbered_btn.set_tooltip_text('Numbered list');swap_icon(numbered_btn,'numbered',24,20)
+    for tool in listbar.get_children():tool.set_size_request(ref_px(48),ref_px(40))
     indent_tags={i:buf.create_tag('indent-'+str(i),indent=px(24*i)) for i in range(1,7)}
     def change_indent(delta):
         a,b=buf.get_selection_bounds() or (buf.get_iter_at_mark(buf.get_insert()),)*2
@@ -463,19 +673,34 @@ if not sheet:
             if level:buf.apply_tag(indent_tags[level],start,end)
         changed()
     for delta,direction in [(-1,'less'),(1,'more')]:
-        button('',lambda _,v=delta:change_indent(v),listbar,'format-indent-'+direction).set_tooltip_text('Decrease indent' if delta<0 else 'Increase indent')
-    button('¶',lambda _:text.set_pixels_below_lines(0 if text.get_pixels_below_lines() else px(5)),listbar).set_tooltip_text('Toggle paragraph spacing')
+        indent_btn=button('',lambda _,v=delta:change_indent(v),listbar,'format-indent-'+direction,icon_size=ref_px(21))
+        indent_btn.set_tooltip_text('Decrease indent' if delta<0 else 'Increase indent');swap_icon(indent_btn,'indent-'+direction,24,20)
+        indent_btn.set_size_request(ref_px(48),ref_px(40))
+    pilcrow=button('¶',lambda _:text.set_pixels_below_lines(0 if text.get_pixels_below_lines() else px(7)),listbar)
+    pilcrow.set_tooltip_text('Toggle paragraph spacing');pilcrow.set_size_request(ref_px(48),ref_px(40))
     divider(home)
-    home.pack_start(Gtk.Box(),False,False,0)
     style_buttons={}
     for name in ['Normal','Heading 1','Heading 2','Title']:
         b=button('AaBbCc\n'+name,lambda _,k=name:format_paragraph(k),home)
         b.get_child().set_justify(Gtk.Justification.CENTER)
+        b.get_child().set_markup(('<span size="x-large"><b>AaBbCc</b></span>\n'+name) if name=='Title'
+                                 else '<span size="large">AaBbCc</span>\n'+name)
         b.set_name('style')
-        b.set_size_request(ref_px(110 if bounds.width>=1500 else 84),ref_px(74 if bounds.width>=1500 else 62))
+        b.set_size_request(ref_px(105),ref_px(80));b.set_margin_start(ref_px(4))
         b.set_no_show_all(bounds.width<1100)
         b.set_visible(bounds.width>=1100)
         style_buttons[name]=b
+    def style_menu(tool):
+        menu=Gtk.Menu()
+        for name in ['Normal','Heading 1','Heading 2','Title','Subtitle']:
+            item=Gtk.MenuItem(label=name)
+            item.connect('activate',lambda _,k=name:format_paragraph(k))
+            menu.append(item)
+        menu.show_all()
+        menu.popup_at_widget(tool,Gdk.Gravity.SOUTH_WEST,Gdk.Gravity.NORTH_WEST,None)
+    chevron=button('⌄',style_menu,home)
+    chevron.set_size_request(ref_px(13),ref_px(80))
+    chevron.set_tooltip_text('More styles')
     button('Subtitle',lambda _:format_paragraph('Subtitle'),groups['Layout'])
     def show_style(*_):
         start=buf.get_iter_at_mark(buf.get_insert())
@@ -495,7 +720,7 @@ if not sheet:
         groups['Layout'].add(tool)
     for spacing in (0,5,10,15):
         button('Spacing '+str(spacing),lambda _,v=spacing:text.set_pixels_below_lines(v),groups['Layout'])
-    fonts=['Lato','Liberation Serif','Liberation Sans','Liberation Mono','DejaVu Sans']
+    fonts=['Segoe UI','Lato','Liberation Serif','Liberation Sans','Liberation Mono','DejaVu Sans']
     sizes=[10,11,12,14,16,18,20,24,28,32,40]
     family_tags={family:buf.create_tag('font-'+family,family=family) for family in fonts}
     size_tags={pt:buf.create_tag('pt-'+str(pt),size_points=float(pt)) for pt in sizes}
@@ -510,7 +735,7 @@ if not sheet:
     for lookup,initial in [(family_tags,0),(size_tags,2)]:
         combo=Gtk.ComboBoxText()
         for val in lookup:combo.append_text(str(val))
-        combo.set_active(initial)
+        combo.set_active(initial);combo.set_size_request(ref_px(186 if lookup is family_tags else 68),ref_px(33));combo.set_valign(Gtk.Align.CENTER)
         combo.connect('changed',apply_choice,lookup)
         formats.add(combo)
     def step_size(delta):
@@ -532,20 +757,44 @@ if not sheet:
     for i,code in enumerate(['left','center','right','fill']):
         justification[i]=buf.create_tag('align-'+code,justification=getattr(Gtk.Justification,code.upper()))
         tool=Gtk.Button(tooltip_text=code.title())
-        tool.add(ui.symbol('format-justify-'+code,px(16)))
+        tool.set_size_request(ref_px(46),ref_px(40));tool.set_halign(Gtk.Align.CENTER);tool.set_valign(Gtk.Align.CENTER);tool.add(glyph_icon('align'+str(i),24,22))
         tool.connect('clicked',align,i)
         writer_align.append(tool)
-        alignbar.add(tool)
+        alignbar.pack_start(tool,False,False,0)
+    def rim_glow(widget,cr):
+        import cairo,math
+        w,h=widget.get_allocated_width(),widget.get_allocated_height()
+        for inset,alpha in [(1,.5),(2.5,.26),(4.5,.13),(7,.06)]:
+            r=max(4,ref_px(24)-inset);x,y=inset,inset;rw,rh=w-2*inset,h-2*inset
+            cr.new_path()
+            cr.arc(x+rw-r,y+r,r,-math.pi/2,0);cr.arc(x+rw-r,y+rh-r,r,0,math.pi/2)
+            cr.arc(x+r,y+rh-r,r,math.pi/2,math.pi);cr.arc(x+r,y+r,r,math.pi,3*math.pi/2);cr.close_path()
+            cr.set_source_rgba(.25,.85,1,alpha);cr.set_line_width(1.6);cr.stroke()
+        return False
+    win.connect_after('draw',rim_glow)
     count=Gtk.Label(name='tag')
-    foot.pack_start(count,False,False,0)
-    foot.reorder_child(count,0)
+    page_label=Gtk.Label(label='Page 1 of 1')
+    lang_label=Gtk.Label(label='English (United States)')
+    for index,widget in enumerate([page_label,Gtk.Separator(orientation=Gtk.Orientation.VERTICAL),
+                                    count,Gtk.Separator(orientation=Gtk.Orientation.VERTICAL),lang_label]):
+        foot.pack_start(widget,False,False,0)
+        foot.reorder_child(widget,index)
+        if isinstance(widget,Gtk.Label):widget.set_margin_end(ref_px(10))
+    view_tools=[]
+    def pick_view(index,callback):
+        for j,tool in enumerate(view_tools):tool.set_name('selected' if j==index else 'view')
+        callback()
     for i,(icon,tip,callback) in enumerate([
-            ('document-new','Restore page width',lambda _:zoom(20-points)),
-            ('view-dual','Toggle ruler',lambda _:ruler.set_visible(not ruler.get_visible())),
-            ('view-fullscreen','Toggle enlarged view',lambda _:win.unmaximize() if win.is_maximized() else win.maximize())]):
-        tool=button('',callback,foot,icon)
+            ('view-paged','Page view',lambda:zoom(20-points)),
+            ('view-dual','Two pages / ruler',lambda:ruler.set_visible(not ruler.get_visible())),
+            ('accessories-dictionary','Reading view',lambda:win.unmaximize() if win.is_maximized() else win.maximize())]):
+        tool=button('',lambda _,j=i,cb=callback:pick_view(j,cb),foot,icon,icon_size=ref_px(21))
+        swap_icon(tool,['view-page','view-dual','view-book'][i],22,22)
+        tool.set_size_request(ref_px(38),ref_px(38));tool.set_margin_end(ref_px(6))
         tool.set_tooltip_text(tip)
-        foot.reorder_child(tool,2+i)
+        tool.set_name('selected' if i==0 else 'view')
+        view_tools.append(tool)
+        foot.reorder_child(tool,6+i)
     stats_pending=False
     def update_stats():
         global stats_pending
@@ -967,10 +1216,11 @@ if not sheet:
         view.get_selection().connect('changed',lambda sel:jump(view,sel.get_selected()[1]) if sel.get_selected()[1] else None)
         win2.show_all()
     button('Spelling',spellcheck,groups['Review'],'tools-check-spelling')
-    # Live count with characters and paragraphs too.
+    # Footer shows the demo word count; characters stay in its tooltip.
     def rich_stats(*_):
         value=buf.get_text(*buf.get_bounds(),True)
-        count.set_text(str(len(value.split()))+' words · '+str(len(value))+' characters')
+        count.set_text(str(len(value.split()))+' words')
+        count.set_tooltip_text(str(len(value))+' characters')
     buf.connect_after('changed',lambda *_:GLib.idle_add(rich_stats))
     rich_stats()
     # Word keyboard shortcuts.
@@ -1244,7 +1494,7 @@ if not sheet:
         buf.place_cursor(buf.get_start_iter())
     buf.connect('changed',changed)
     text.grab_focus()
-    status.set_text('Select text to format    ·    DOCX')
+    status.set_text('')
 else:
     from openpyxl import Workbook,load_workbook
     from openpyxl.utils import get_column_letter
@@ -1258,20 +1508,25 @@ else:
     field=Gtk.Entry(placeholder_text='Enter a value or =SUM(A1:A5)')
     address=Gtk.Entry(text='A1',width_chars=5,max_length=4)
     grid.set_fixed_height_mode(False)
-    formula=Gtk.Box(spacing=px(8),name='formula')
-    address.set_name('cell')
-    address.set_size_request(px(102),-1)
-    formula.set_size_request(-1,px(32))
-    seg=Gtk.CssProvider();seg.load_from_data(b"#formula entry{border-radius:8px;} #formula #seg{background:#14284c;border:1px solid #3f6394;border-radius:8px;padding:0 4px;} #formula #seg button{padding:2px 7px;}")
-    Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(),seg,680)
-    formula.add(address)
-    segment=Gtk.Box(spacing=0,name='seg')
-    button('×',lambda _:cursor(grid),segment)
+    formula=Gtk.Box(spacing=ref_px(12),name='formula')
+    formula.set_margin_start(ref_px(6));formula.set_margin_end(ref_px(6))
+    formula.set_size_request(-1,ref_px(42))
+    address.set_size_request(ref_px(84),-1)
+    cellpill=Gtk.Box(spacing=0,name='cellpill',valign=Gtk.Align.CENTER)
+    cellpill.add(address)
+    chev=Gtk.Label(label='⌄  ');chev.set_valign(Gtk.Align.CENTER)
+    cellpill.add(chev)
+    formula.add(cellpill)
+    segment=Gtk.Box(spacing=0,name='seg',valign=Gtk.Align.CENTER)
+    button('×',lambda _:cursor(grid),segment).set_size_request(ref_px(38),ref_px(40))
     segment.add(Gtk.Separator(orientation=Gtk.Orientation.VERTICAL))
-    button('✓',lambda _:field.emit('activate'),segment)
+    button('✓',lambda _:field.emit('activate'),segment).set_size_request(ref_px(38),ref_px(40))
     segment.add(Gtk.Separator(orientation=Gtk.Orientation.VERTICAL))
-    segment.add(Gtk.Label(label=' ƒx '))
+    fx=Gtk.Label();fx.set_markup('<i> ƒx </i>');fx.set_size_request(ref_px(40),ref_px(40))
+    fx.set_xalign(.5);fx.set_yalign(.5)
+    segment.add(fx)
     formula.add(segment)
+    field.set_valign(Gtk.Align.CENTER)
     formula.pack_start(field,True,True,0)
     area.add(formula)
     area.reorder_child(formula,2)
@@ -1287,9 +1542,9 @@ else:
         value=cells.cell(*selected).value
         clipboard.set_text('' if value is None else str(value),-1)
         if cut:edit(*selected,'')
-    button('Paste',paste_cell,home,'edit-paste')
+    button('Paste ⌄',paste_cell,home,'edit-paste',icon_size=ref_px(20)).set_size_request(ref_px(88),ref_px(38))
     for op in ['Cut','Copy']:
-        button('',lambda _,k=op:copy_cell(k=='Cut'),home,'edit-'+op.lower()).set_tooltip_text(op)
+        button('',lambda _,k=op:copy_cell(k=='Cut'),home,'edit-'+op.lower(),icon_size=ref_px(20)).set_tooltip_text(op)
     divider(home)
     def set_font(widget,prop):
         from copy import copy
@@ -1300,12 +1555,12 @@ else:
         cell.font=f
         grid.queue_draw()
         changed()
-    for prop,options in [('name',['Lato','Liberation Sans','Liberation Serif','DejaVu Sans']),('sz',['11','12','14','16','18','20','24'])]:
+    for prop,options in [('name',['Segoe UI','Lato','Liberation Sans','Liberation Serif','DejaVu Sans']),('sz',['11','12','14','16','18','20','24'])]:
         combo=Gtk.ComboBoxText()
         for item in options:combo.append_text(item)
-        combo.set_active(0)
+        combo.set_active(0);combo.set_size_request(ref_px(142 if prop=='name' else 64),ref_px(36));combo.set_valign(Gtk.Align.CENTER)
         combo.connect('changed',set_font,prop)
-        home.add(combo)
+        home.pack_start(combo,False,False,0)
     def change_format(_,attr):
         from copy import copy
         cell=cells.cell(*selected)
@@ -1316,12 +1571,13 @@ else:
         grid.queue_draw()
         changed()
     for text,attr in [('B','bold'),('I','italic'),('U','underline'),('S','strike')]:
-        tool=Gtk.Button(label=text)
+        tool=Gtk.Button(label=text);tool.set_size_request(ref_px(34),ref_px(38));tool.set_halign(Gtk.Align.CENTER);tool.set_valign(Gtk.Align.CENTER)
+        tool.get_child().set_xalign(.5);tool.get_child().set_yalign(.5)
         tool.set_name(attr)
         if attr=='underline':tool.get_child().set_markup('<u>U</u>')
         if attr=='strike':tool.get_child().set_markup('<s>S</s>')
         tool.connect('clicked',change_format,attr)
-        formatbar.add(tool)
+        formatbar.pack_start(tool,False,False,0)
     def toggle_color(_,fill):
         from openpyxl.styles import PatternFill
         from copy import copy
@@ -1334,8 +1590,11 @@ else:
             cell.font=f
         grid.queue_draw()
         changed()
-    for glyph,fill in [('A',False),('▰',True)]:
-        button(glyph,lambda b,flag=fill:toggle_color(b,flag),home).set_name('highlight' if fill else 'ink')
+    divider(home)
+    for glyph,fill in [('A',False),('▰ ⌄',True)]:
+        tool=button(glyph,lambda b,flag=fill:toggle_color(b,flag),home)
+        tool.set_name('highlight' if fill else 'ink')
+        tool.set_size_request(ref_px(50 if fill else 36),ref_px(38))
     divider(home)
     alignment_buttons={}
     def indicate_alignment(cell):
@@ -1352,7 +1611,8 @@ else:
         grid.queue_draw()
         changed()
     for side in ['left','center','right']:
-        alignment_buttons[side]=button('',lambda _,k=side:align_cell(_,k),home,'format-justify-'+side)
+        alignment_buttons[side]=button('',lambda _,k=side:align_cell(_,k),home,'format-justify-'+side,icon_size=ref_px(20))
+        alignment_buttons[side].set_size_request(ref_px(36),ref_px(38))
         alignment_buttons[side].set_tooltip_text(side)
     divider(home)
     def border_cell(_):
@@ -1362,25 +1622,34 @@ else:
         cell.border=Border() if cell.border.left and cell.border.left.style else Border(left=line,right=line,top=line,bottom=line)
         grid.queue_draw()
         changed()
-    button('',border_cell,home,'view-grid').set_tooltip_text('Toggle outside borders')
-    def wrap_cell(_):
-        from copy import copy
-        cell=cells.cell(*selected);a=copy(cell.alignment);a.wrap_text=not a.wrap_text;cell.alignment=a;grid.queue_draw();changed()
-    button('Wrap',wrap_cell,home).set_tooltip_text('Wrap text')
     def valign_cell(_,code):
         from copy import copy
         cell=cells.cell(*selected);a=copy(cell.alignment);a.vertical=code;cell.alignment=a;grid.queue_draw();changed()
+    def cycle_valign(_):
+        order=['top','center','bottom']
+        current=cells.cell(*selected).alignment.vertical
+        valign_cell(_,order[(order.index(current)+1)%3] if current in order else 'center')
+    button('⌄',cycle_valign,home,'object-flip-vertical',icon_size=ref_px(20)).set_size_request(ref_px(50),ref_px(38))
+    home.get_children()[-1].set_tooltip_text('Vertical alignment (Top/Center/Bottom in Data)')
+    divider(home)
+    button('⌄',border_cell,home,'view-grid',icon_size=ref_px(20)).set_size_request(ref_px(50),ref_px(38))
+    home.get_children()[-1].set_tooltip_text('Toggle outside borders')
+    def wrap_cell(_):
+        from copy import copy
+        cell=cells.cell(*selected);a=copy(cell.alignment);a.wrap_text=not a.wrap_text;cell.alignment=a;grid.queue_draw();changed()
+    # Wrap and vertical alignment live in Data now, not on the Home ribbon.
+    button('Wrap',wrap_cell,groups['Data']).set_tooltip_text('Wrap text')
     for code in ['top','center','bottom']:
-        button(code.title(),lambda _,k=code:valign_cell(_,k),home).set_tooltip_text('Vertical '+code)
+        vb=button(code.title(),lambda _,k=code:valign_cell(_,k),groups['Data']);vb.set_tooltip_text('Vertical '+code)
     def number(_,style):
         cells.cell(*selected).number_format=style
         refresh()
         changed()
     divider(home)
-    for text,style in [('%','0%'),(',','#,##0'),('.00','0.00')]:
-        tool=Gtk.Button(label=text)
+    for text,style in [('%','0%'),(',','#,##0'),('.00 ⌄','0.00')]:
+        tool=Gtk.Button(label=text);tool.set_size_request(ref_px(54 if text.startswith('.') else 36),ref_px(38));tool.set_halign(Gtk.Align.CENTER);tool.set_valign(Gtk.Align.CENTER);tool.get_child().set_xalign(.5);tool.get_child().set_yalign(.5)
         tool.connect('clicked',number,style)
-        formatbar.add(tool)
+        formatbar.pack_start(tool,False,False,0)
     button('General',lambda b:number(b,'General'),groups['Data'])
     button('Thousands',lambda b:number(b,'#,##0'),groups['Data'])
     button('Percent',lambda b:number(b,'0%'),groups['Data'])
@@ -1398,6 +1667,7 @@ else:
     graph_area.connect('button-press-event',hide_chart)
     split=Gtk.Overlay()
     split.set_name('plot')
+    split.set_margin_start(ref_px(6));split.set_margin_end(ref_px(6))
     area.remove(scroll)
     split.add(scroll)
     split.add_overlay(graph_area)
@@ -1579,7 +1849,8 @@ else:
     chart_button=Gtk.Button(tooltip_text='Insert column chart')
     chart_button.get_accessible().set_name('Insert column chart')
     bars=Gtk.DrawingArea()
-    bars.set_size_request(px(26),px(22))
+    bars.set_size_request(ref_px(24),ref_px(24));bars.set_halign(Gtk.Align.CENTER);bars.set_valign(Gtk.Align.CENTER)
+    chart_button.set_size_request(ref_px(54),ref_px(38));chart_button.set_halign(Gtk.Align.CENTER);chart_button.set_valign(Gtk.Align.CENTER)
     def chart_symbol(widget,context):
         context.scale(widget.get_allocated_width()/26,widget.get_allocated_height()/22)
         context.set_line_width(1.35)
@@ -1588,14 +1859,27 @@ else:
         context.stroke()
         return False
     bars.connect('draw',chart_symbol)
-    chart_button.add(bars)
+    chart_box=Gtk.Box(spacing=ref_px(3),halign=Gtk.Align.CENTER,valign=Gtk.Align.CENTER)
+    chart_box.add(bars)
+    chart_box.add(Gtk.Label(label='⌄'))
+    chart_button.add(chart_box)
     chart_button.connect('clicked',chart)
-    home.add(chart_button)
+    home.pack_start(chart_button,False,False,0)
     def toggle_plot(_):
         graph_area.set_visible(not graph_area.get_visible())
     button('Show or hide chart',toggle_plot,groups['View'])
-    button('',toggle_plot,foot,'view-grid').set_tooltip_text('Show or hide chart')
+    view_tools=[]
+    def pick_view(index):
+        for j,tool in enumerate(view_tools):tool.set_name('selected' if j==index else 'view')
+        if index==0 and not graph_area.get_visible():graph_area.show()
+        if index>0 and graph_area.get_visible():graph_area.hide()
+    for i,(icon,tip) in enumerate([('view-grid','Grid view'),('view-list','List view'),('view-paged','Page view')]):
+        tool=button('',lambda _,j=i:pick_view(j),foot,icon,icon_size=ref_px(24))
+        tool.set_tooltip_text(tip)
+        tool.set_name('selected' if i==0 else 'view')
+        view_tools.append(tool)
     selected=[1,1]
+    anchor=[1,1]
     spark_data={}
     undo_stack=[];redo_stack=[];suppress_undo=[False]
     def snapshot():
@@ -1642,14 +1926,14 @@ else:
             for b in sheet_buttons.get_children():
                 b.set_name('selected' if b.get_label()==cells.title else 'tab')
             go_to(1,1)
-            status.set_text(cells.title)
     tabs.connect('changed',switch)
-    sheet_buttons=Gtk.Box(spacing=px(5))
+    sheet_buttons=Gtk.Box(spacing=ref_px(8))
     def sync_tabs():
         for b in sheet_buttons.get_children():b.destroy()
         for name in book.sheetnames:
             b=button(name,lambda _,n=name:tabs.set_active_id(n),sheet_buttons)
-            b.set_name('selected' if name==cells.title else 'tab')
+            b.set_size_request(ref_px(max(96,30+11*len(name))),ref_px(38))
+            b.set_name('selected' if name==cells.title else 'tab');b.set_halign(Gtk.Align.CENTER);b.set_valign(Gtk.Align.CENTER);b.get_child().set_xalign(.5);b.get_child().set_yalign(.5)
         sheet_buttons.show_all()
         tabs.remove_all()
         for title in book.sheetnames:tabs.append(title,title)
@@ -1660,6 +1944,8 @@ else:
         sync_tabs()
         changed()
     new=Gtk.Button(label='+',tooltip_text='New sheet')
+    new.set_size_request(ref_px(38),ref_px(38));new.set_halign(Gtk.Align.CENTER);new.set_valign(Gtk.Align.CENTER)
+    new.get_child().set_xalign(.5);new.get_child().set_yalign(.5)
     new.connect('clicked',new_sheet)
     foot.add(new)
     foot.add(tabs)
@@ -1672,6 +1958,10 @@ else:
         if 0<=pos<len(book.sheetnames):tabs.set_active(pos)
     for arrow,delta in [('›',1),('‹',-1)]:
         b=button(arrow,lambda _,step=delta:adjacent_sheet(step),foot)
+        # Demo back/forward glyphs are large, centred in a square hit area.
+        b.set_size_request(ref_px(44),ref_px(42))
+        b.get_child().set_markup('<span size="26000" weight="bold">'+('&lt;' if delta<0 else '&gt;')+'</span>')
+        b.get_child().set_xalign(.5);b.get_child().set_yalign(.5)
         foot.reorder_child(b,0)
     foot.remove(tabs)
     groups['View'].add(tabs)
@@ -1679,17 +1969,29 @@ else:
     sheet_zoom=Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL,70,160,10)
     sheet_zoom.set_value(100)
     sheet_zoom.set_draw_value(False)
-    sheet_zoom.set_size_request(px(118),-1)
-    scale_label=Gtk.Label(label='100%')
+    sheet_zoom.set_size_request(ref_px(126),-1)
+    sheet_zoom.set_valign(Gtk.Align.CENTER)
+    scale_label=Gtk.Label(label='100% ⌄')
     def rescale(widget):
-        scale_label.set_text(str(round(widget.get_value()))+'%')
+        scale_label.set_text(str(round(widget.get_value()))+'% ⌄')
         for col in grid.get_columns():col.queue_resize()
         grid.queue_draw()
     sheet_zoom.connect('value-changed',rescale)
+    # Demo zoom group is tight and centred: small gaps, no wide right padding.
+    foot.set_spacing(ref_px(3))
+    foot.pack_start(Gtk.Separator(orientation=Gtk.Orientation.VERTICAL),False,False,0)
     button('−',lambda _:sheet_zoom.set_value(sheet_zoom.get_value()-10),foot)
     foot.add(sheet_zoom)
     button('+',lambda _:sheet_zoom.set_value(sheet_zoom.get_value()+10),foot)
-    foot.add(scale_label)
+    foot.pack_start(Gtk.Separator(orientation=Gtk.Orientation.VERTICAL),False,False,0)
+    scale_label.set_xalign(.5);scale_label.set_yalign(.5)
+    scale_label.set_halign(Gtk.Align.CENTER);scale_label.set_valign(Gtk.Align.CENTER)
+    zoom_button=Gtk.Button();zoom_button.add(scale_label)
+    zoom_button.set_size_request(ref_px(66),ref_px(38))
+    zoom_button.set_halign(Gtk.Align.CENTER);zoom_button.set_valign(Gtk.Align.CENTER)
+    zoom_button.set_tooltip_text('Actual size')
+    zoom_button.connect('clicked',lambda _:sheet_zoom.set_value(100))
+    foot.add(zoom_button)
     class FormulaError(Exception):pass
     class Table(list):
         def __init__(self,rows):super().__init__([v for row in rows for v in row]);self.rows=rows
@@ -1968,7 +2270,7 @@ else:
         renderer.connect('edited',lambda _,p,v,j=c:edit(int(p)+1,j,v))
         col=Gtk.TreeViewColumn(get_column_letter(c) if c else '',renderer,text=c)
         col.set_sizing(Gtk.TreeViewColumnSizing.FIXED)
-        col.set_fixed_width(ref_px(145 if c==1 else 125 if c<=4 else 105) if c else ref_px(54))
+        col.set_fixed_width(ref_px(132 if c==1 else 128 if c<=4 else 94) if c else ref_px(34))
         col.set_min_width(px(32))
         col.set_resizable(True)
         col.set_alignment(.5)
@@ -1976,7 +2278,8 @@ else:
             n=rows.get_path(it).get_indices()[0]
             header=n+1==table_header and bool(rows[it][idx]) and idx!=0
             focus=idx and selected==[n+1,idx]
-            cell.set_property('cell-background','#24217b' if header and focus else 'white' if focus else '#24217b' if header else '#eaeaf9' if (n%2==0 and rows[it][idx]) or not idx else 'white')
+            banded=idx and rows[it][idx] and n+1>table_header and (n+1-table_header)%2==0
+            cell.set_property('cell-background','#24217b' if header and focus else 'white' if focus else '#24217b' if header else '#a9e4f4' if not idx and n+1==selected[0] else '#eef1fc' if not idx else '#eaeaf9' if banded else 'white')
             cell.set_property('foreground','white' if header and not focus else '#172149')
             font=cells.cell(n+1,idx).font if idx else None
             if idx:
@@ -1993,14 +2296,14 @@ else:
             if idx==1 and n==0 and title_overflow():
                 cell.set_property('text','' if not cell.get_property('editing') else rows[it][idx])
             if idx==2 and n==0 and title_overflow():
-                cell.set_property('cell-background','#eaeaf9')
+                cell.set_property('cell-background','white')
             alignment=cells.cell(n+1,idx).alignment.horizontal if idx else 'center'
             if not alignment:
                 if header and idx>1:alignment='center'
                 elif idx and cells.cell(n+1,idx).data_type in ('n','f'):alignment='right'
             hidden='hidden_rows' in globals() and n+1 in hidden_rows
             if hidden:cell.set_property('cell-background','white');cell.set_property('foreground','white')
-            cell.set_property('ypad',0 if hidden else px(10 if table_header==2 and n==0 else 4 if rows[it][idx] else 1))
+            cell.set_property('ypad',0 if hidden else px(8 if table_header==2 and n==0 else 3 if rows[it][idx] else 1))
             cell.set_property('xpad',px(4 if table_header==2 and n==0 else 7))
             cell.set_property('xalign',{'center':.5,'right':1.0}.get(alignment,0.0))
             cell.set_property('family',font.name if font and font.name and font.name!='Calibri' else 'Lato')
@@ -2013,6 +2316,14 @@ else:
         grid.append_column(col)
     def mark_selection(view,cr):
         if not view.get_realized():return False
+        # Clip to the cell area (bin window): selection, borders and title
+        # must stay inside exact cell bounds, never over the column/row headers.
+        bin_win=view.get_bin_window()
+        if bin_win is not None:
+            bx,by=bin_win.get_position()
+            cr.save();cr.rectangle(bx,by,bin_win.get_width(),bin_win.get_height());cr.clip()
+        else:
+            bx=by=0
         visible=view.get_visible_range()
         if visible:
             if title_overflow() and visible[0].get_indices()[0]==0:
@@ -2060,6 +2371,9 @@ else:
                 b=view.get_background_area(Gtk.TreePath.new_from_indices([r2-1]),view.get_columns()[c2])
                 x1,y1=view.convert_bin_window_to_widget_coords(a.x,a.y)
                 x2,y2=view.convert_bin_window_to_widget_coords(b.x+b.width,b.y+b.height)
+                if bin_win is not None:
+                    x1=max(x1,bx);y1=max(y1,by)
+                    x2=min(x2,bx+bin_win.get_width());y2=min(y2,by+bin_win.get_height())
                 cr.set_source_rgba(.0,.76,.91,.10);cr.rectangle(x1,y1,x2-x1,y2-y1);cr.fill()
                 cr.set_source_rgb(.0,.76,.91);cr.set_line_width(2);cr.rectangle(x1+1,y1+1,x2-x1-2,y2-y1-2);cr.stroke()
         for (sr,sc),vals in list(spark_data.items()):
@@ -2076,31 +2390,39 @@ else:
         row,col=selected
         rect=view.get_background_area(Gtk.TreePath.new_from_indices([row-1]),view.get_columns()[col])
         x,y=view.convert_bin_window_to_widget_coords(rect.x,rect.y)
-        if y<0 or rect.width<=0:return False
+        if bin_win is not None:x=max(x,bx);y=max(y,by)
+        if y<by or rect.width<=0:
+            if bin_win is not None:cr.restore()
+            return False
         cr.set_source_rgb(.0,.76,.91)
         cr.set_line_width(2.5)
         cr.rectangle(x+1,y+1,rect.width-2,rect.height-2)
         cr.stroke()
         cr.rectangle(x+rect.width-5,y+rect.height-5,7,7)
         cr.fill()
+        if bin_win is not None:cr.restore()
         return False
     grid.connect_after('draw',mark_selection)
-    def display_cell(row,column):
+    def display_cell(row,column,keep_anchor=False):
         selected[:]=[row,max(1,column)]
+        if not keep_anchor:anchor[:]=list(selected)
         if column>4 and graph_area.get_visible():graph_area.hide()
+        for index,column_widget in enumerate(grid.get_columns()):
+            header_button=column_widget.get_button()
+            if header_button is not None:
+                header_button.set_name('colsel' if index==selected[1] else 'colhead')
         grid.queue_draw()
         cell=cells.cell(*selected)
         indicate_alignment(cell)
         address.set_text(cell.coordinate)
         field.set_text('' if cell.value is None else str(cell.value))
-        status.set_text(cell.coordinate+'    ·    '+cells.title)
     def cursor(_):
         p,col=grid.get_cursor()
         if p is not None and col is not None:
             display_cell(p.get_indices()[0]+1,grid.get_columns().index(col))
-    def go_to(row,column):
+    def go_to(row,column,keep_anchor=False):
         grid.set_cursor(Gtk.TreePath.new_from_indices([row-1]),grid.get_columns()[column],False)
-        display_cell(row,column)
+        display_cell(row,column,keep_anchor)
     def jump(entry):
         match=re.fullmatch(r'([A-P])([1-9][0-9]?|100)',entry.get_text().strip().upper())
         if not match:
@@ -2128,7 +2450,6 @@ else:
             pending_cursor=GLib.idle_add(settle_cursor,priority=GLib.PRIORITY_HIGH_IDLE)
     grid.connect('cursor-changed',schedule_cursor)
     field.connect('activate',lambda _:edit(*selected,field.get_text()))
-    anchor=[1,1]
     def sel_range():
         return (min(anchor[0],selected[0]),min(anchor[1],selected[1]),max(anchor[0],selected[0]),max(anchor[1],selected[1]))
     def batch(fn):
@@ -2222,14 +2543,14 @@ else:
             w=csv.writer(f)
             for r in range(1,last+1):w.writerow([display(cells.cell(r,c).value) for c in range(1,cols+1)])
         status.set_text('Saved CSV   ·   '+path)
-    for label,fn,group in [('Copy range',lambda _:copy_range(),groups['Home']),('Paste range',paste_range,groups['Home']),
-            ('Fill down',lambda _:fill('down'),groups['Home']),('Fill right',lambda _:fill('right'),groups['Home']),
+    for label,fn,group in [('Copy range',lambda _:copy_range(),groups['Data']),('Paste range',paste_range,groups['Data']),
+            ('Fill down',lambda _:fill('down'),groups['Data']),('Fill right',lambda _:fill('right'),groups['Data']),
             ('Insert row',lambda _:insert_delete('ins_row'),groups['Insert']),('Delete row',lambda _:insert_delete('del_row'),groups['Insert']),
             ('Insert column',lambda _:insert_delete('ins_col'),groups['Insert']),('Delete column',lambda _:insert_delete('del_col'),groups['Insert']),
             ('Sort A-Z',lambda _:sort_column(False),groups['Data']),('Sort Z-A',lambda _:sort_column(True),groups['Data']),
             ('Filter',filter_column,groups['Data']),('Freeze panes',freeze,groups['View']),
             ('Rename sheet',rename_sheet,groups['View']),('Delete sheet',delete_sheet,groups['View']),
-            ('Export CSV',export_csv,groups['File'])]:
+            ('Export CSV',export_csv,tools)]:
         button(label,fn,group)
     for name in ['IF','ROUND','ABS','SQRT','POWER','MOD','COUNT','COUNTA','PRODUCT','CONCAT','LEN','UPPER','LOWER','AND','OR','NOT','IFERROR','TODAY']:
         btn=Gtk.Button(label=name.title())
@@ -2366,10 +2687,10 @@ else:
             for r in range(first+1+len(keep),last+1):
                 for c in range(1,cols+1):edit(r,c,'')
         batch(work);status.set_text(f'Removed {removed} duplicate rows')
-    for label,fn,group in [('Conditional formatting',cond_format,groups['Home']),
+    for label,fn,group in [('Conditional formatting',cond_format,groups['Data']),
             ('Data validation',data_validation,groups['Data']),('Pick value',pick_value,groups['Data']),
             ('Pivot table',pivot_table,groups['Insert']),('Sparkline',sparkline,groups['Insert']),
-            ('Page setup',page_setup,groups['File']),('Named range',named_range,groups['Formulas']),
+            ('Page setup',page_setup,tools),('Named range',named_range,groups['Formulas']),
             ('Text to columns',text_to_columns,groups['Data']),('Remove duplicates',remove_duplicates,groups['Data'])]:
         button(label,fn,group)
     for name in ['VLOOKUP','HLOOKUP','INDEX','MATCH']:
@@ -2392,7 +2713,7 @@ else:
         if shift and key in ('Up','Down','Left','Right'):
             r,c=selected
             r+= {'Up':-1,'Down':1}.get(key,0);c+= {'Left':-1,'Right':1}.get(key,0)
-            go_to(max(1,min(100,r)),max(1,min(16,c)));grid.queue_draw();return True
+            go_to(max(1,min(100,r)),max(1,min(16,c)),True);grid.queue_draw();return True
         return False
     win.connect('key-press-event',sheet_keys)
     def grid_press(_,event):
@@ -2421,7 +2742,7 @@ else:
         cells=book.active
         sync_tabs()
     sync_tabs()
-    status.set_text('A1   ·   A1:P100')
+    status.set_text('')
 win.connect('delete-event',lambda *_:dirty and dialog('Discard unsaved changes?',Gtk.ButtonsType.YES_NO)!=Gtk.ResponseType.YES)
 win.connect('destroy',Gtk.main_quit)
 win.show_all()

@@ -9,11 +9,15 @@ install -m755 linux/office.py "$root/usr/local/bin/sadique-office"
 install -m755 linux/video.py "$root/usr/local/bin/sadique-player"
 install -m755 linux/viewer.py "$root/usr/local/bin/sadique-viewer"
 install -m755 linux/files.py "$root/usr/local/bin/sadique-files"
+install -m755 linux/browser.py "$root/usr/local/bin/sadique-browser"
+install -m755 linux/terminal.py "$root/usr/local/bin/sadique-terminal"
+install -Dm644 linux/terminal.desktop "$root/usr/local/share/applications/sadique-terminal.desktop"
 install -m755 linux/session "$root/usr/local/bin/sadique-session"
 install -m755 linux/shell.py "$root/usr/local/bin/sadique-shell"
 cp -r design/linux/assets/nasa "$root/usr/local/share/sadique/"
 cp linux/*.svg "$root/usr/local/share/sadique/"
 cp design/linux/assets/*.svg "$root/usr/local/share/sadique/"
+cp design/linux/assets/COLLOID-*.txt "$root/usr/local/share/sadique/"
 convert -background none design/linux/assets/logo.svg -resize 32x32 "$root/usr/local/share/sadique/note-icon.png"
 share="$root/usr/local/share/sadique"
 install -m644 linux/{midnight,disks}.py "$root/usr/local/bin/"
@@ -53,10 +57,10 @@ trap 'cp "$root"/tmp/test/*-test.png work/ 2>/dev/null || :; umount "$root/sys";
 chroot "$root" /bin/bash -e <<'TARGET'
 export DEBIAN_FRONTEND=noninteractive
 apt-get -o Acquire::Retries=3 update
-apt-get install -y --no-install-recommends python3-gi gir1.2-gtk-3.0 fonts-dejavu-core adwaita-icon-theme openbox xserver-xorg-core xserver-xorg-input-libinput xinit xauth dbus-x11 feh xvfb
+apt-get install -y --no-install-recommends python3-gi gir1.2-gtk-3.0 fonts-dejavu-core adwaita-icon-theme hicolor-icon-theme appstream openbox xserver-xorg-core xserver-xorg-input-libinput xinit xauth dbus-x11 feh xvfb
 apt-get install -y --no-install-recommends librsvg2-common xterm xinput lightdm lightdm-gtk-greeter libgl1-mesa-dri systemd-sysv dbus-user-session linux-image-generic casper initramfs-tools sudo
-apt-get install -y --no-install-recommends console-setup keyboard-configuration systemd-resolved ca-certificates tzdata x11-xserver-utils fonts-lato alsa-utils rfkill libglib2.0-bin python3-gi-cairo python3-pil fonts-liberation python3-docx python3-openpyxl mupdf netsurf-gtk mpv abiword hunspell-en-us
-apt-get install -y --no-install-recommends zstd grub2-common grub-pc-bin grub-efi-amd64-bin dosfstools gdisk parted squashfs-tools e2fsprogs util-linux plymouth plymouth-themes network-manager iproute2 procps x11-xkb-utils bluez accountsservice gparted ntfs-3g efibootmgr exfatprogs btrfs-progs xfsprogs
+apt-get install -y --no-install-recommends console-setup keyboard-configuration systemd-resolved ca-certificates tzdata x11-xserver-utils xsettingsd fonts-lato alsa-utils rfkill libglib2.0-bin python3-gi-cairo python3-pil fonts-liberation python3-docx python3-openpyxl mupdf gir1.2-webkit2-4.1 mpv abiword hunspell-en-us
+apt-get install -y --no-install-recommends zstd grub2-common grub-pc-bin grub-efi-amd64-bin dosfstools gdisk parted squashfs-tools e2fsprogs util-linux plymouth plymouth-themes network-manager iproute2 procps x11-xkb-utils xkbset bluez accountsservice gparted ntfs-3g efibootmgr exfatprogs btrfs-progs xfsprogs
 # NOTE: ONLYOFFICE DesktopEditors heavy hai (sainkadon MB), image mein nahi dala; AbiWord halka engine hai.
 apt-get install -y --no-install-recommends gir1.2-lightdm-1 gir1.2-poppler-0.18 ffmpeg
 python3 - <<'VERIFY'
@@ -104,16 +108,16 @@ echo 'COMPRESSLEVEL=2' >> /etc/initramfs-tools/conf.d/sadique
 update-initramfs -u -k all
 export PYTHONPATH=/usr/local/bin
 cd /tmp/test
-python3 -m py_compile /usr/local/bin/sadique-office /usr/local/bin/sadique-player /usr/local/bin/sadique-shell /usr/local/bin/sadique-files
+python3 -m py_compile /usr/local/bin/sadique-office /usr/local/bin/sadique-player /usr/local/bin/sadique-shell /usr/local/bin/sadique-files /usr/local/bin/sadique-browser /usr/local/bin/sadique-terminal
 GDK_BACKEND=x11 GDK_GL=disable xvfb-run -a python3 test_editor.py
-for app in writer sheets shell files installer center viewer player; do
+for app in writer sheets shell files installer center viewer player browser; do
     GDK_BACKEND=x11 GDK_GL=disable timeout 75 xvfb-run -a -s '-screen 0 1920x1080x24' python3 app_test.py "$app"
 done
 for app in writer sheets shell files installer center viewer player; do
     GDK_BACKEND=x11 GDK_GL=disable timeout 75 xvfb-run -a -s '-screen 0 1366x768x24' python3 app_test.py "$app" compact
 done
 # Exact design-reference captures for the priority surfaces.
-for app in writer sheets shell files installer center; do
+for app in writer sheets shell files installer center browser; do
     GDK_BACKEND=x11 GDK_GL=disable timeout 75 xvfb-run -a -s '-screen 0 1672x941x24' python3 app_test.py "$app"
 done
 # Larger-display captures catch capped scaling and raster-icon softness.

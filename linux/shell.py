@@ -53,18 +53,18 @@ style.load_from_data(f"""
 #date {{font-size:{px(23)}px;}}
 #dock {{border-color:#26a2db;border-radius:{px(22)}px;}}
 #dock separator {{background:#527399;min-width:1px;}}
-#dock button {{padding:{px(4)}px;border-radius:{px(12)}px;}} #runDot {{color:#19f6ff;font-size:10px;text-shadow:0 0 6px #19f6ff;}} #dock button:hover {{background:radial-gradient(circle at 50% 78%,rgba(255,190,60,.55),rgba(0,220,255,.28) 55%,transparent 78%);border-color:#ffd27a;box-shadow:0 6px 22px rgba(255,170,0,.55),0 0 18px rgba(0,220,255,.45),inset 0 1px 8px rgba(255,255,255,.5);}}
+#dock button {{padding:0;border-radius:{ref_px(16)}px;background:transparent;border:1px solid transparent;box-shadow:none;}} #dock #tile {{border-radius:{ref_px(16)}px;}} #dock separator {{min-width:1px;}} #dock button image, #dock button label {{margin:0;padding:0;}} #runDot {{color:#19f6ff;font-size:10px;text-shadow:0 0 6px #19f6ff;}} #dock button:hover {{background:radial-gradient(circle at 50% 78%,rgba(255,190,60,.55),rgba(0,220,255,.28) 55%,transparent 78%);border-color:#ffd27a;box-shadow:0 6px 22px rgba(255,170,0,.55),0 0 18px rgba(0,220,255,.45),inset 0 1px 8px rgba(255,255,255,.5);}}
 #launcher, #panel {{background:linear-gradient(135deg,#112755,#071131,#141747);}}
-#app {{padding:7px;}}
+#app {{padding:{ref_px(4)}px;background:transparent;border:1px solid transparent;box-shadow:none;}}
 #launcher #app:hover {{background:rgba(37,92,154,.32);border-color:#298fd4;}}
-#launcher #subtle {{padding:2px 5px;}}
+#launcher #subtle {{padding:{ref_px(4)}px {ref_px(6)}px;background:transparent;border:1px solid transparent;box-shadow:none;}}
 #launcher #subtle image {{margin-right:{px(10)}px;}}
 #launcher #subtle:hover {{background:rgba(39,103,188,.4);}}
 #launcher #filter image, #launcher #selected image {{margin-right:9px;}}
-#launcher #app label {{font-size:{px(15)}px;}}
+#launcher #app label {{font-size:{ref_px(17)}px;}}
 #launcher separator {{background:#354b76;}}
 #launcher #selected {{background:linear-gradient(130deg,#005baf,#00acc7,#077bbb);}}
-#panel #weather {{background:linear-gradient(130deg,#071848,#154479,#0a2357);color:white;border-radius:{ref_px(24)}px;padding:{ref_px(10)}px;}}
+#panel #weather {{background:linear-gradient(160deg,#123a7d,#154479 45%,#0a2357);color:white;border:1px solid rgba(140,220,255,.55);border-radius:{ref_px(24)}px;padding:{ref_px(10)}px;box-shadow:inset 0 2px 0 rgba(220,250,255,.55),inset 0 14px 24px rgba(120,200,255,.16),inset 0 -14px 24px rgba(0,5,35,.55),inset 2px 0 0 rgba(180,235,255,.20),inset -2px 0 0 rgba(0,5,35,.35),0 8px 20px rgba(0,0,0,.45),0 0 16px rgba(0,190,255,.20);}}
 #panel #weather label {{color:white;}}
 #panel.light {{background:linear-gradient(135deg,#cae5ff,#ddecff,#becff7);color:#081935;border-color:white;}}
 #panel.light #heading {{color:#091737;}}
@@ -75,20 +75,51 @@ style.load_from_data(f"""
 #panel.light scale highlight {{background:linear-gradient(90deg,#054bff,#0499ff);}}
 #panel.light scale slider {{background:white;box-shadow:0 1px 5px #6788c4;}}
 #panel.light button:disabled {{color:#435377;}}
-#panel button image {{margin-right:{px(8)}px;}}
+#panel button image, #panel button label {{margin:0;padding:0;}}
+#panel #powerBtn {{padding:0;margin:0;min-width:{ref_px(52)}px;min-height:{ref_px(52)}px;border-radius:{ref_px(16)}px;background:linear-gradient(160deg,rgba(96,150,225,.95),rgba(43,74,143,.92) 48%,rgba(13,25,70,.96));border:1px solid rgba(170,230,255,.75);box-shadow:inset 0 2px 0 rgba(235,252,255,.75),inset 0 10px 16px rgba(150,220,255,.28),inset 0 -10px 16px rgba(0,5,35,.60),inset 2px 0 0 rgba(200,240,255,.28),inset -2px 0 0 rgba(0,5,35,.40),0 6px 16px rgba(0,0,0,.50),0 0 16px rgba(0,205,255,.35);}} #panel #powerBtn:hover {{background:linear-gradient(160deg,rgba(120,175,245,.98),rgba(37,92,154,.95) 50%,rgba(16,35,90,.96));border-color:#7fe9ff;box-shadow:inset 0 2px 0 rgba(255,255,255,.85),inset 0 10px 18px rgba(160,230,255,.38),inset 0 -10px 16px rgba(0,5,35,.55),0 8px 20px rgba(0,0,0,.50),0 0 22px rgba(0,220,255,.55);}} #panel #powerBtn:active {{box-shadow:inset 0 3px 10px rgba(0,5,35,.65),inset 0 -2px 0 rgba(200,240,255,.35),0 2px 8px rgba(0,0,0,.45);}}
+#panel #powerBtn image {{margin:0;padding:0;}}
 #panel.light #bar label {{color:#112451;}}
-#dock #tile {{background:linear-gradient(145deg,#2b4a8f,#101d4d,#2a1d63);border:1px solid #4d76b8;box-shadow:inset 0 1px 7px rgba(120,220,255,.35);}} #launcher #app:focus {{border-color:transparent;box-shadow:none;outline:none;}}
+#dock #tile {{background:linear-gradient(145deg,rgba(43,74,143,.45),rgba(16,29,77,.35),rgba(42,29,99,.4));border:1px solid rgba(90,140,205,.55);box-shadow:inset 0 1px 7px rgba(120,220,255,.35);}}
+/* Visible keyboard focus ring everywhere (dock, launcher, panel, popups). */
+button:focus, entry:focus, scale:focus, #launcher #app:focus, #dock button:focus, #panel button:focus {{outline:2px solid #19f6ff;outline-offset:2px;border-color:#19f6ff;box-shadow:0 0 0 3px rgba(25,246,255,.35),0 0 14px rgba(25,246,255,.45);}}
+#launcher entry:focus {{outline:none;border-color:#19c8e8;box-shadow:inset 0 1px 8px rgba(25,200,232,.25);}}
+#switcher {{background:linear-gradient(125deg,rgba(5,47,98,.62),rgba(8,13,46,.82),rgba(42,23,104,.62)),url("{(base/'panel.jpg').as_uri()}");background-size:cover;border:1px solid #3e82bb;border-radius:{px(22)}px;color:white;}}
+#switcher label {{color:white;}}
+#switcher #card {{background:rgba(16,39,94,.45);border:1px solid rgba(90,140,205,.45);border-radius:{px(16)}px;padding:{px(10)}px;}}
+#switcher.motion #card {{transition:all 140ms ease-in-out;}}
+#switcher #card.selected, #switcher #card:focus {{background:linear-gradient(140deg,rgba(0,140,220,.75),rgba(0,90,200,.55),rgba(70,40,180,.65));border-color:#19f6ff;box-shadow:0 0 0 2px rgba(25,246,255,.55),0 8px 24px rgba(0,160,255,.45),inset 0 1px 8px rgba(255,255,255,.35);outline:none;}}
+#switcher #cardTitle {{font-size:{px(14)}px;font-weight:600;}}
+#switcher #cardSub {{font-size:{px(11)}px;color:#b9d2f7;}}
+#launcher #hint {{font-size:{px(11)}px;color:#8fb3e8;}}
+#launcher #recentApp {{padding:{px(4)}px {px(10)}px;border-radius:{px(12)}px;background:rgba(37,92,154,.30);border:1px solid rgba(90,140,205,.5);}}
+#launcher #recentApp:hover {{background:rgba(39,103,188,.5);border-color:#19f6ff;}}
+#shotPreview {{background:linear-gradient(125deg,rgba(5,47,98,.66),rgba(8,13,46,.86),rgba(42,23,104,.66)),url("{(base/'panel.jpg').as_uri()}");background-size:cover;border:1px solid #3e82bb;border-radius:{px(18)}px;color:white;}}
+#shotPreview label {{color:white;}}
 #launcher, #panel {{background:linear-gradient(125deg,rgba(5,47,98,.54),rgba(8,13,46,.74),rgba(42,23,104,.55)),url("{(base/'panel.jpg').as_uri()}");background-size:cover;}}
-#panel button {{border-radius:{px(12)}px;padding:5px;}}
-#panel #bar {{border:1px solid #314675; padding:4px {px(16)}px;}}
-#panel scale trough, #panel scale highlight {{min-height:{px(13)}px;border-radius:{px(8)}px;}}
-#panel scale slider {{min-width:{ref_px(26)}px;min-height:{ref_px(26)}px;}}
-#panel #heading {{font-size:{px(27)}px;}}
-#panel #hero {{font-weight:normal;font-size:{px(43)}px;}}
-#panel button:checked, #panel #selected {{background:linear-gradient(135deg,#0098ff,#0a5cff,#224aff);border-color:#64efff;color:white;box-shadow:inset 0 1px 0 rgba(220,250,255,.6),0 0 18px rgba(0,140,255,.55);}}
-#launcher entry {{background:linear-gradient(115deg,#213963,#162047);color:white;border-color:#385784;padding:{px(9)}px;border-radius:{px(14)}px;}}
-#launcher #filter, #launcher #selected {{padding:{px(9)}px;}}
-#launcher #user {{padding:{px(8)}px;border-radius:50%;background:#192e57;}}
+/* Demo top border glow: bright cyan line along the TOP edge and
+   following both rounded top corners (border-radius matches the
+   round_edges shape radius, inset corner shadows carry the glow
+   around the arc); bottom corners stay faint. */
+#panel {{background:radial-gradient(circle at 0 0,rgba(220,255,255,0.12),rgba(0,235,255,0.06) 10%,transparent 30%),radial-gradient(circle at 100% 0,rgba(220,255,255,0.12),rgba(0,235,255,0.06) 10%,transparent 30%),radial-gradient(circle at 0 100%,rgba(220,255,255,0.11),rgba(0,235,255,0.05) 10%,transparent 30%),radial-gradient(circle at 100% 100%,rgba(220,255,255,0.11),rgba(0,235,255,0.05) 10%,transparent 30%),linear-gradient(125deg,rgba(5,47,98,0.3),rgba(8,13,46,0.41),rgba(42,23,104,0.3)),url("{(base/'panel.jpg').as_uri()}");background-size:cover;border:2px solid rgba(170,248,255,0.3);border-radius:{px(22)}px;box-shadow:inset 0 2px 0 rgba(240,255,255,0.28),inset 0 -2px 0 rgba(200,250,255,0.22),inset 2px 0 0 rgba(220,255,255,0.22),inset -2px 0 0 rgba(220,255,255,0.22),inset 6px 6px 6px rgba(0,235,255,0.12),inset -6px 6px 6px rgba(0,235,255,0.12),inset 6px -6px 6px rgba(0,235,255,0.11),inset -6px -6px 6px rgba(0,235,255,0.11),0 0 12px rgba(0,225,255,0.15),0 0 4px rgba(190,250,255,0.19);}}
+#panel.light {{background:radial-gradient(circle at 0 0,rgba(255,255,255,0.25),rgba(120,235,255,0.1) 10%,transparent 30%),radial-gradient(circle at 100% 0,rgba(255,255,255,0.25),rgba(120,235,255,0.1) 10%,transparent 30%),radial-gradient(circle at 0 100%,rgba(255,255,255,0.22),rgba(120,235,255,0.09) 10%,transparent 30%),radial-gradient(circle at 100% 100%,rgba(255,255,255,0.22),rgba(120,235,255,0.09) 10%,transparent 30%),linear-gradient(135deg,#cae5ff,#ddecff,#becff7);border:2px solid rgba(140,235,255,0.3);border-radius:{px(22)}px;box-shadow:inset 0 2px 0 rgba(255,255,255,0.33),inset 0 -3px 0 rgba(255,255,255,0.22),inset 3px 0 0 rgba(255,255,255,0.22),inset -3px 0 0 rgba(255,255,255,0.22),inset 6px 6px 6px rgba(100,225,255,0.1),inset -6px 6px 6px rgba(100,225,255,0.1),inset 6px -6px 6px rgba(100,225,255,0.09),inset -6px -6px 6px rgba(100,225,255,0.09),0 0 12px rgba(0,210,255,0.14),0 0 4px rgba(190,250,255,0.19);}}
+/* Embossed glass: bright top rim + inner top light, deep bottom shade,
+   side rims and a soft drop shadow so every tile/bar reads raised. */
+#panel button {{border-radius:{ref_px(18)}px;padding:{ref_px(6)}px;background:linear-gradient(165deg,rgba(86,138,215,.72),rgba(30,56,125,.78) 46%,rgba(13,26,72,.88));border:1px solid rgba(155,222,255,.62);box-shadow:inset 0 2px 0 rgba(230,250,255,.62),inset 0 12px 20px rgba(140,210,255,.20),inset 0 -12px 20px rgba(0,5,35,.58),inset 2px 0 0 rgba(190,238,255,.22),inset -2px 0 0 rgba(0,5,35,.38),0 7px 18px rgba(0,0,0,.48),0 0 14px rgba(0,190,255,.20);}}
+#panel button:hover {{background:linear-gradient(165deg,rgba(110,165,240,.80),rgba(40,75,160,.82) 46%,rgba(17,35,92,.90));border-color:rgba(190,242,255,.85);box-shadow:inset 0 2px 0 rgba(245,253,255,.78),inset 0 12px 22px rgba(160,225,255,.30),inset 0 -12px 20px rgba(0,5,35,.52),inset 2px 0 0 rgba(210,246,255,.30),inset -2px 0 0 rgba(0,5,35,.34),0 9px 22px rgba(0,0,0,.50),0 0 20px rgba(0,215,255,.38);}}
+#panel button:active {{box-shadow:inset 0 4px 14px rgba(0,5,35,.68),inset 0 -2px 0 rgba(200,240,255,.38),inset 2px 0 6px rgba(0,5,35,.35),0 3px 10px rgba(0,0,0,.45),0 0 10px rgba(0,190,255,.22);}}
+#panel.light button, #panel.light #bar {{background:linear-gradient(165deg,#ffffff,#dcefff 42%,#aecdf5);border:1px solid rgba(255,255,255,.95);box-shadow:inset 0 2px 0 rgba(255,255,255,.95),inset 0 12px 20px rgba(255,255,255,.55),inset 0 -12px 20px rgba(70,120,200,.38),inset 2px 0 0 rgba(255,255,255,.65),inset -2px 0 0 rgba(70,120,200,.28),0 7px 18px rgba(60,110,190,.35),0 0 14px rgba(0,200,255,.28);}}
+#panel #bar {{background:linear-gradient(165deg,rgba(86,138,215,.62),rgba(28,52,118,.72) 46%,rgba(12,24,68,.84));border:1px solid rgba(155,222,255,.58);padding:{ref_px(6)}px {ref_px(18)}px;border-radius:{ref_px(18)}px;box-shadow:inset 0 2px 0 rgba(230,250,255,.58),inset 0 12px 20px rgba(140,210,255,.18),inset 0 -12px 20px rgba(0,5,35,.56),inset 2px 0 0 rgba(190,238,255,.20),inset -2px 0 0 rgba(0,5,35,.36),0 7px 18px rgba(0,0,0,.46),0 0 14px rgba(0,190,255,.18);}}
+#panel scale trough, #panel scale highlight {{min-height:{ref_px(15)}px;border-radius:{ref_px(8)}px;}}
+#panel scale trough {{background:linear-gradient(180deg,rgba(4,12,45,.85),rgba(45,80,150,.75));border:1px solid rgba(140,215,255,.45);box-shadow:inset 0 3px 7px rgba(0,0,0,.65),inset 0 -1px 0 rgba(200,242,255,.45);}}
+#panel scale highlight {{background:linear-gradient(180deg,#7ff2ff,#00b7f2 52%,#0066e8);box-shadow:inset 0 2px 0 rgba(255,255,255,.75),inset 0 -3px 6px rgba(0,40,140,.55),0 0 12px rgba(0,205,255,.45);}}
+#panel scale slider {{min-width:{ref_px(26)}px;min-height:{ref_px(26)}px;background:radial-gradient(circle at 35% 28%,#ffffff,#dff6ff 55%,#9fd4f2);border:1px solid rgba(255,255,255,.95);box-shadow:inset 0 2px 3px rgba(255,255,255,.95),inset 0 -4px 7px rgba(70,130,200,.55),0 4px 10px rgba(0,0,0,.50),0 0 14px rgba(0,220,255,.55);}}
+#panel #heading {{font-size:{ref_px(31)}px;}}
+#panel #hero {{font-weight:normal;font-size:{ref_px(54)}px;}}
+#panel button:checked, #panel #selected {{background:linear-gradient(165deg,#35c4ff,#0098ff 42%,#0a5cff 78%,#224aff);border:1px solid rgba(200,250,255,.9);color:white;box-shadow:inset 0 2px 0 rgba(240,254,255,.85),inset 0 14px 24px rgba(170,240,255,.38),inset 0 -14px 24px rgba(0,20,120,.55),inset 2px 0 0 rgba(220,250,255,.35),inset -2px 0 0 rgba(0,20,120,.40),0 8px 22px rgba(0,0,0,.48),0 0 24px rgba(0,170,255,.65);}}
+#launcher {{background:radial-gradient(circle at 0 0,rgba(220,255,255,0.12),rgba(0,235,255,0.06) 10%,transparent 30%),radial-gradient(circle at 100% 0,rgba(220,255,255,0.12),rgba(0,235,255,0.06) 10%,transparent 30%),radial-gradient(circle at 0 100%,rgba(220,255,255,0.11),rgba(0,235,255,0.05) 10%,transparent 30%),radial-gradient(circle at 100% 100%,rgba(220,255,255,0.11),rgba(0,235,255,0.05) 10%,transparent 30%),linear-gradient(125deg,rgba(5,47,98,0.3),rgba(8,13,46,0.41),rgba(42,23,104,0.3)),url("{(base/'panel.jpg').as_uri()}");background-size:cover;border:2px solid rgba(170,248,255,0.3);border-radius:{px(22)}px;box-shadow:inset 0 2px 0 rgba(240,255,255,0.28),inset 0 -2px 0 rgba(200,250,255,0.22),inset 2px 0 0 rgba(220,255,255,0.22),inset -2px 0 0 rgba(220,255,255,0.22),inset 6px 6px 6px rgba(0,235,255,0.12),inset -6px 6px 6px rgba(0,235,255,0.12),inset 6px -6px 6px rgba(0,235,255,0.11),inset -6px -6px 6px rgba(0,235,255,0.11),0 0 12px rgba(0,225,255,0.15),0 0 4px rgba(190,250,255,0.19);}}
+#launcher entry {{background:linear-gradient(165deg,rgba(86,138,215,.55),rgba(28,52,118,.65) 46%,rgba(12,24,68,.80));box-shadow:inset 0 2px 0 rgba(230,250,255,.55),inset 0 12px 20px rgba(140,210,255,.16),inset 0 -12px 20px rgba(0,5,35,.55),inset 2px 0 0 rgba(190,238,255,.20),inset -2px 0 0 rgba(0,5,35,.36),0 7px 18px rgba(0,0,0,.45),0 0 14px rgba(0,190,255,.18);color:white;border-color:#385784;padding:{ref_px(12)}px {ref_px(16)}px {ref_px(12)}px {ref_px(54)}px;border-radius:{ref_px(16)}px;font-size:{ref_px(18)}px;min-height:{ref_px(30)}px;}} #launcher entry placeholder {{color:#d7e6ff;opacity:1;}} #launcher #searchHint {{color:#c9dcf7;font-size:{ref_px(18)}px;}}
+#launcher #filter, #launcher #selected {{padding:{ref_px(10)}px;border-radius:{ref_px(16)}px;font-size:{ref_px(18)}px;}} #launcher #filter {{background:linear-gradient(165deg,rgba(86,138,215,.62),rgba(28,52,118,.72) 46%,rgba(12,24,68,.84));border:1px solid rgba(155,222,255,.58);box-shadow:inset 0 2px 0 rgba(230,250,255,.58),inset 0 12px 20px rgba(140,210,255,.18),inset 0 -12px 20px rgba(0,5,35,.56),inset 2px 0 0 rgba(190,238,255,.20),inset -2px 0 0 rgba(0,5,35,.36),0 7px 18px rgba(0,0,0,.46),0 0 14px rgba(0,190,255,.18);}} #launcher #selected {{background:linear-gradient(165deg,#35e0ff,#00b7f2 45%,#0098ff);border:1px solid rgba(200,250,255,.9);color:white;box-shadow:inset 0 2px 0 rgba(240,254,255,.85),inset 0 14px 24px rgba(170,240,255,.38),inset 0 -14px 24px rgba(0,20,120,.45),0 8px 22px rgba(0,0,0,.48),0 0 24px rgba(0,200,255,.65);}} #launcher #app {{border-radius:{ref_px(16)}px;}} #launcher #app:hover {{background:linear-gradient(165deg,rgba(86,138,215,.45),rgba(28,52,118,.55) 46%,rgba(12,24,68,.65));border:1px solid rgba(155,222,255,.55);box-shadow:inset 0 2px 0 rgba(230,250,255,.55),inset 0 -12px 20px rgba(0,5,35,.50),0 7px 18px rgba(0,0,0,.45),0 0 16px rgba(0,200,255,.35);}} #launcher #app image, #launcher #app label {{margin:0;padding:0;}}
+#launcher #user {{padding:{ref_px(12)}px;border-radius:50%;background:linear-gradient(165deg,rgba(86,138,215,.72),rgba(28,52,118,.80) 46%,rgba(12,24,68,.90));border:1px solid rgba(155,222,255,.62);box-shadow:inset 0 2px 0 rgba(230,250,255,.62),inset 0 -10px 16px rgba(0,5,35,.58),0 6px 16px rgba(0,0,0,.48),0 0 14px rgba(0,190,255,.25);}} #launcher #footerBtn {{padding:0;min-width:{ref_px(52)}px;min-height:{ref_px(52)}px;border-radius:{ref_px(14)}px;background:linear-gradient(165deg,rgba(86,138,215,.72),rgba(30,56,125,.78) 46%,rgba(13,26,72,.88));border:1px solid rgba(155,222,255,.62);box-shadow:inset 0 2px 0 rgba(230,250,255,.62),inset 0 12px 20px rgba(140,210,255,.20),inset 0 -12px 20px rgba(0,5,35,.58),inset 2px 0 0 rgba(190,238,255,.22),inset -2px 0 0 rgba(0,5,35,.38),0 7px 18px rgba(0,0,0,.48),0 0 14px rgba(0,190,255,.20);}} #launcher #footerBtn image {{margin:0;padding:0;}} #launcher #subtle {{border-radius:{ref_px(12)}px;}} #launcher #subtle:hover {{background:linear-gradient(165deg,rgba(86,138,215,.50),rgba(28,52,118,.60) 46%,rgba(12,24,68,.72));border:1px solid rgba(155,222,255,.50);box-shadow:inset 0 2px 0 rgba(230,250,255,.50),inset 0 -10px 16px rgba(0,5,35,.50),0 6px 16px rgba(0,0,0,.42),0 0 14px rgba(0,200,255,.28);}}
 """.encode())
 Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(),style,690)
 def wallpaper():
@@ -103,9 +134,64 @@ wallpaper()
 desk.show_all()
 dock=Gtk.Window(name="dock",decorated=False,resizable=False)
 dock.set_type_hint(Gdk.WindowTypeHint.DOCK)
-dock.set_keep_above(True)
+# No keep-above: dock lives on the desktop layer. A bottom strut reserves
+# its strip so maximized apps stop above it instead of sliding underneath.
+dock.set_keep_above(False)
+dock.set_skip_taskbar_hint(True)
+dock.set_skip_pager_hint(True)
 dock.stick()
-row=Gtk.Box(spacing=ref_px(24),border_width=ref_px(14))
+dock_overlay=False  # True while auto-hidden/revealed over a fullscreen/maximized app
+dock_bottom_margin=31  # ref px under the dock; position() must use the same value
+_dock_x11=[None]
+def dock_strut(*_):
+    # Gdk.property_change does not exist in this PyGObject build, so the
+    # strut is written through libX11 directly (same for EWMH reads below:
+    # Gdk.property_get raises "Could not caller allocate argument 6").
+    win=dock.get_window()
+    if not win or not hasattr(win,'get_xid'):return
+    width,height=dock.get_size()
+    if width<10 or height<10:return  # not allocated yet; size-allocate refires
+    if _dock_x11[0] is None:
+        try:
+            import ctypes
+            lib=ctypes.CDLL('libX11.so.6')
+            lib.XOpenDisplay.restype=ctypes.c_void_p
+            lib.XOpenDisplay.argtypes=[ctypes.c_char_p]
+            lib.XInternAtom.restype=ctypes.c_ulong
+            lib.XInternAtom.argtypes=[ctypes.c_void_p,ctypes.c_char_p,ctypes.c_int]
+            lib.XChangeProperty.argtypes=[ctypes.c_void_p,ctypes.c_ulong,ctypes.c_ulong,
+                ctypes.c_ulong,ctypes.c_int,ctypes.c_int,ctypes.c_void_p,ctypes.c_int]
+            lib.XFlush.argtypes=[ctypes.c_void_p]
+            display=lib.XOpenDisplay(None)
+            _dock_x11[0]=(ctypes,lib,display) if display else False
+        except OSError:
+            _dock_x11[0]=False
+    if not _dock_x11[0]:return
+    ctypes,lib,display=_dock_x11[0]
+    # Geometry from position()'s formula, not get_position(): at realize /
+    # size-allocate time the WM has not moved the dock yet, so the live
+    # position is stale (0,0) and would reserve the whole screen height.
+    x=max(0,rect.x+(rect.width-width)//2)
+    # In overlay (auto-hide) mode reserve nothing, so the maximized app can
+    # use the full height and revealing the dock on hover never resizes it.
+    bottom=0 if dock_overlay else min(rect.height,height+ref_px(dock_bottom_margin))
+    # _NET_WM_STRUT_PARTIAL: left,right,top,bottom, then start/end pairs;
+    # the bottom strip spans only the dock's own x range.
+    values=[0,0,0,bottom,0,0,0,0,0,0,x,x+width-1]
+    cardinal=lib.XInternAtom(display,b'CARDINAL',False)
+    for name,data in (('_NET_WM_STRUT_PARTIAL',values),('_NET_WM_STRUT',values[:4])):
+        atom=lib.XInternAtom(display,name.encode(),False)
+        buf=(ctypes.c_ulong*len(data))(*data)
+        lib.XChangeProperty(display,win.get_xid(),atom,cardinal,32,0,buf,len(data))
+    lib.XFlush(display)
+dock.connect('realize',dock_strut)
+dock.connect('size-allocate',dock_strut)
+dock.connect('configure-event',dock_strut)
+dock.connect('map-event',dock_strut)
+# Demo ratios (01-Desktop, 1672 ref): dock 992x94, app centres 91 apart,
+# icon 58 (62% of dock height), tray centres 58 apart, glyph 34.
+row=Gtk.Box(spacing=ref_px(18),border_width=0,valign=Gtk.Align.CENTER)
+row.set_margin_start(ref_px(32));row.set_margin_end(ref_px(23));row.set_margin_top(ref_px(9));row.set_margin_bottom(ref_px(9))
 dock.add(row)
 def launch(*args):
     subprocess.Popen(args)
@@ -133,6 +219,51 @@ def window(title):
     return w,box
 def settings():
     launch('sadique-center','Home')
+# --- Recent apps (launcher) -------------------------------------------------
+recent_apps_file=Path.home()/'.config/sadique/recent-apps.json'
+def recent_apps():
+    try:
+        data=json.loads(recent_apps_file.read_text())
+        return [t for t in data if isinstance(t,str)][:6] if isinstance(data,list) else []
+    except (OSError,ValueError):
+        return []
+def record_recent(title):
+    if not title or title=='SadiqueOS':return
+    titles=[title]+[t for t in recent_apps() if t!=title]
+    try:
+        recent_apps_file.parent.mkdir(parents=True,exist_ok=True)
+        recent_apps_file.write_text(json.dumps(titles[:6]))
+    except OSError:
+        pass
+# --- Night light (schedule 19:00-07:00 Asia/Karachi, manual override) -------
+night_light={'on':False,'manual':False,'monitor':None}
+def night_monitor():
+    if night_light['monitor']:return night_light['monitor']
+    try:
+        out=subprocess.run(['xrandr','--query'],timeout=3,capture_output=True,text=True).stdout
+    except (OSError,subprocess.SubprocessError):
+        return None
+    for line in out.splitlines():
+        if ' connected' in line:
+            night_light['monitor']=line.split()[0]
+            break
+    return night_light['monitor']
+def apply_night_light(on,manual=False):
+    if manual:night_light['manual']=True
+    night_light['on']=bool(on)
+    if 'active_modes' in globals():active_modes[0]=bool(on)
+    monitor=night_monitor()
+    if monitor:
+        launch('xrandr','--output',monitor,'--gamma','1:0.85:0.68' if on else '1:1:1')
+def night_schedule_check():
+    # Auto schedule only until the user toggles Night Light by hand this
+    # session; a manual choice then wins for the rest of the session.
+    if not night_light['manual']:
+        hour=datetime.datetime.now(zone).hour
+        want=hour>=19 or hour<7
+        if want!=night_light['on'] or not night_light['monitor']:
+            apply_night_light(want)
+    return True
 def dismiss_when_unfocused(w):
     # Some X servers send a transient FocusOut while mapping the search field.
     def armed():
@@ -171,14 +302,24 @@ def menu():
     w.set_skip_taskbar_hint(True)
     dismiss_when_unfocused(w)
     w.connect('key-press-event',lambda _,e:w.destroy() if e.keyval==Gdk.KEY_Escape else False)
-    body=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=px(14),border_width=px(18))
+    body=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=ref_px(18),border_width=ref_px(26))
     w.add(body)
     head=Gtk.Box(spacing=px(15))
     body.add(head)
-    search=Gtk.SearchEntry(placeholder_text='Search apps and files')
-    head.pack_start(search,True,True,0)
-    body.set_size_request(px(524),min(px(524),rect.height-px(180)))
-    search.connect('stop-search',lambda *_:w.destroy())
+    search=Gtk.Entry(placeholder_text='Search apps and files')
+    # no entry icon: GTK shrinks it; overlay glyph below is demo-sized
+    search.set_size_request(-1,ref_px(54))
+    # Overlay hint: the theme's placeholder node renders near-invisible on
+    # the glass panel, so draw the demo hint ourselves and hide it on type.
+    search_wrap=Gtk.Overlay()
+    search_wrap.add(search)
+    glyph=ui.symbol('system-search',ref_px(24));glyph.set_halign(Gtk.Align.START);glyph.set_valign(Gtk.Align.CENTER);glyph.set_margin_start(ref_px(18))
+    search_wrap.add_overlay(glyph);search_wrap.set_overlay_pass_through(glyph,True)
+    hint=Gtk.Label(label='Search apps and files',name='searchHint',halign=Gtk.Align.START,valign=Gtk.Align.CENTER,margin_start=ref_px(58))
+    search_wrap.add_overlay(hint);search_wrap.set_overlay_pass_through(hint,True)
+    search.connect('changed',lambda e:hint.set_visible(not e.get_text()))
+    head.pack_start(search_wrap,True,True,0)
+    body.set_size_request(ref_px(682),-1)
     shortcuts=[apps[i] for i in (1,2,3,4,7,5)]+[
         ('dock_sheets','Sheets',lambda:launch('sadique-office','sheets')),
         apps[6],('mail','Mail',lambda:optional_app('thunderbird')),
@@ -186,21 +327,22 @@ def menu():
         ('dock_pdf','PDF',lambda:pick('PDF')),
         ('drive','Tasks',lambda:launch('sadique-center','Tasks')),
         ('drive','Install',lambda:launch('sadique-installer')),
-        ('page','Notepad',lambda:launch('sadique-notepad')),('switches','Controls',lambda:control(None)),('drive','Terminal',lambda:launch('xterm')),('folder','Documents',lambda:launch('sadique-files',str(Path.home()/'Documents')))]
-    filters=Gtk.Box(spacing=px(20),homogeneous=True)
+        ('page','Notepad',lambda:launch('sadique-notepad')),('switches','Controls',lambda:control(None)),('drive','Terminal',lambda:launch('sadique-terminal')),('folder','Documents',lambda:launch('sadique-files',str(Path.home()/'Documents')))]
+    filters=Gtk.Box(spacing=ref_px(20),homogeneous=True)
     body.add(filters)
     pinned=Gtk.Button(label='Pinned',name='selected')
     all_apps=Gtk.Button(label='All apps',name='filter')
     for button,asset in [(pinned,'pin'),(all_apps,'view-app-grid')]:
-        button.set_image(ui.symbol(asset,px(19)))
+        button.set_image(ui.icon(asset,ref_px(24)) if asset=='pin' else ui.symbol(asset,ref_px(22)))
+        button.set_size_request(-1,ref_px(54))
         button.set_always_show_image(True)
     filters.add(pinned)
     filters.add(all_apps)
-    grid=Gtk.Grid(column_spacing=px(5),row_spacing=px(18),column_homogeneous=True)
+    grid=Gtk.Grid(column_spacing=ref_px(10),row_spacing=ref_px(10),column_homogeneous=True)
     scroll=Gtk.ScrolledWindow()
     scroll.set_policy(Gtk.PolicyType.NEVER,Gtk.PolicyType.AUTOMATIC)
-    scroll.set_min_content_height(px(185))
-    scroll.set_max_content_height(px(238))
+    scroll.set_min_content_height(ref_px(254))
+    scroll.set_max_content_height(ref_px(254))
     scroll.set_propagate_natural_height(True)
     scroll.add(grid)
     body.add(scroll)
@@ -218,11 +360,11 @@ def menu():
         if not query and pinned.get_name()=='selected':visible=visible[:10]
         for i,(n,title,fn) in enumerate(visible):
             button=Gtk.Button(name='app')
-            col=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=px(6))
-            col.add(ui.icon(n,ref_px(64)))
-            col.add(Gtk.Label(label=title))
+            col=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=ref_px(8),halign=Gtk.Align.CENTER,valign=Gtk.Align.CENTER)
+            img=ui.icon(n,ref_px(72));img.set_halign(Gtk.Align.CENTER);col.add(img)
+            lab=Gtk.Label(label=title,xalign=.5,halign=Gtk.Align.CENTER);col.add(lab)
             button.add(col)
-            button.connect('clicked',lambda _,f=fn:run(f))
+            button.connect('clicked',lambda _,f=fn,t=title:(record_recent(t),run(f)))
             grid.attach(button,i%5,i//5,1,1)
         if not visible:grid.attach(Gtk.Label(label='No matching applications'),0,0,4,1)
         grid.show_all()
@@ -231,15 +373,16 @@ def menu():
         fill()
     for b in (pinned,all_apps):b.connect('clicked',switch)
     body.add(Gtk.Separator())
-    recent=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=px(7))
+    recent=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=ref_px(8))
     body.pack_start(recent,True,True,0)
-    entries=[item for item in Gtk.RecentManager.get_default().get_items() if item.is_local() and item.exists()][:2]
+    entries=sorted((item for item in Gtk.RecentManager.get_default().get_items() if item.is_local() and item.exists()),key=lambda item:item.get_modified(),reverse=True)[:2]
     fill()
     recent.add(Gtk.Label(label='Recent' if entries else 'Recent   ·   No files yet',xalign=0,name='muted'))
     for item in entries:
         btn=Gtk.Button(label=item.get_display_name()[:40],name='subtle')
         asset={'.docx':'dock_writer','.xlsx':'dock_sheets','.pdf':'dock_pdf'}.get(Path(item.get_display_name()).suffix.lower(),'page')
-        btn.set_image(ui.icon(asset,px(28)))
+        btn.set_image(ui.icon(asset,ref_px(36)))
+        btn.set_size_request(-1,ref_px(46))
         btn.set_always_show_image(True)
         btn.set_alignment(0,.5)
         btn.connect('clicked',lambda _,v=item:run(lambda:launch('sadique-files',v.get_uri_display())))
@@ -247,25 +390,25 @@ def menu():
     # Enter must launch the current result even during SearchEntry's debounce.
     search.connect('changed',fill)
     search.connect('activate',lambda _:next((b.clicked() for b in reversed(grid.get_children()) if isinstance(b,Gtk.Button)),None))
-    bottom=Gtk.Box(spacing=px(12))
+    bottom=Gtk.Box(spacing=ref_px(12))
     body.add(Gtk.Separator())
     body.add(bottom)
-    user=ui.symbol('avatar-default',px(20))
+    user=ui.symbol('avatar-default',ref_px(24))
     user.set_name('user')
     bottom.add(user)
-    bottom.pack_start(Gtk.Label(label=getpass.getuser().title(),xalign=0),True,True,0)
-    if 'boot=casper' not in Path('/proc/cmdline').read_text():
-        lock=Gtk.Button(tooltip_text='Lock')
+    bottom.pack_start(Gtk.Label(label='Sadique' if getpass.getuser()=='root' else getpass.getuser().title(),xalign=0),True,True,0)
+    if True:
+        lock=Gtk.Button(tooltip_text='Lock',name='footerBtn')
         lock.get_accessible().set_name('Lock')
-        lock.add(ui.symbol('system-lock-screen',px(21)))
+        lock.add(ui.symbol('system-lock-screen',ref_px(24)))
         lock.connect('clicked',lambda _:run(lambda:launch('dm-tool','lock')))
         bottom.add(lock)
-    power=Gtk.Button(tooltip_text='Power')
+    power=Gtk.Button(tooltip_text='Power',name='footerBtn')
     power.get_accessible().set_name('Power')
-    power.add(ui.symbol('system-shutdown',px(21)))
+    power.add(ui.symbol('system-shutdown',ref_px(24)))
     power.connect('clicked',lambda _:run(lambda:launch('sadique-center','Power')))
     bottom.add(power)
-    w.connect('size-allocate',lambda win,a:win.move((rect.width-a.width)//2,max(0,rect.height-px(118)-a.height)))
+    w.connect('size-allocate',lambda win,a:win.move((rect.width-a.width)//2,max(ref_px(16),rect.height-ref_px(172)-a.height)))
     w.show_all()
     w.present()
     search.grab_focus()
@@ -284,7 +427,7 @@ apps=[
     ('dock_writer','Writer',lambda:launch('sadique-office','writer')),
     ('store','Store',lambda:launch('sadique-center','Store')),
     ('photos','Photos',lambda:pick('Pictures')),
-    ('browser','Browser',lambda:launch(shutil.which('netsurf-gtk') or 'netsurf',(base/'start.html').as_uri())),
+    ('browser','Browser',lambda:launch('sadique-browser')),
     ('video','Player',lambda:launch('sadique-player')),('dock_control','Settings',settings)]
 apps=[apps[i] for i in (0,1,5,4,3,2,6,7)]
 preview=None
@@ -318,8 +461,7 @@ def file_preview(button):
     try:
         front=Gdk.Screen.get_default().get_active_window()
         if front:
-            ok,kind,bits,title=Gdk.property_get(front,Gdk.Atom.intern('_NET_WM_NAME',False),Gdk.Atom.intern('UTF8_STRING',False),0,256,0)
-            if ok and bytes(title).rstrip(b'\x00') in (b'Sadique Files',b'Files'):
+            if prop_text(front,'_NET_WM_NAME') in ('Sadique Files','Files'):
                 img=Gdk.pixbuf_get_from_window(front,0,0,front.get_width(),front.get_height())
                 if img:capture=img.scale_simple(px(247),px(131),GdkPixbuf.InterpType.BILINEAR)
     except (TypeError,ValueError,GLib.Error,AttributeError):pass
@@ -358,14 +500,29 @@ dock_icons=[]
 dock_dots={}
 for name,title,action in apps:
     button=Gtk.Button(tooltip_text=title,name='tile' if name=='logo' else 'appicon')
-    pix=ui.pix(name,ref_px(58))
-    button.set_size_request(ref_px(76),ref_px(80))
+    pix=ui.centered_pix(name,ref_px(54 if name=='logo' else 58))
+    button.set_size_request(ref_px(76),ref_px(76));button.set_halign(Gtk.Align.CENTER);button.set_valign(Gtk.Align.CENTER)
     icon=Gtk.Image.new_from_pixbuf(pix)
+    # Fixed cell: magnifying never changes layout, so no jitter/shift.
+    icon.set_size_request(ref_px(58),ref_px(58));icon.set_margin_start(0);icon.set_margin_end(0);icon.set_margin_top(0);icon.set_margin_bottom(0)
+    icon.set_halign(Gtk.Align.CENTER);icon.set_valign(Gtk.Align.CENTER)
     dock_icons.append((name,icon))
-    def resize(btn,event,n=name,image=icon):
+    anim={'src':None,'size':54 if name=='logo' else 58}
+    def resize(btn,event,n=name,image=icon,anim=anim):
         hover=event.type==Gdk.EventType.ENTER_NOTIFY
-        if ui.options['motion']:
-            image.set_from_pixbuf(ui.pix(n,ref_px(68 if hover else 58)))
+        if event.detail==Gdk.NotifyType.INFERIOR:return False
+        target=(62 if hover else 54) if n=='logo' else (66 if hover else 58)
+        if anim['src']:GLib.source_remove(anim['src']);anim['src']=None
+        if not ui.options['motion']:
+            anim['size']=target;image.set_from_pixbuf(ui.centered_pix(n,ref_px(target)));return False
+        start=anim['size'];steps=9;step=[0]
+        def tick():
+            step[0]+=1;t=step[0]/steps;t=1-(1-t)**3
+            anim['size']=round(start+(target-start)*t)
+            image.set_from_pixbuf(ui.centered_pix(n,ref_px(anim['size'])))
+            if step[0]>=steps:anim['src']=None;return False
+            return True
+        anim['src']=GLib.timeout_add(16,tick)
         return False
     button.connect('enter-notify-event',resize)
     button.connect('leave-notify-event',resize)
@@ -374,26 +531,666 @@ for name,title,action in apps:
         button.set_has_tooltip(False)
         button.connect('enter-notify-event',schedule_preview)
         button.connect('leave-notify-event',hide_preview)
-    cell=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=0)
+    # Overlay: icon stays exactly centered; running dot floats at bottom
+    # edge instead of pushing the icon above center.
+    cell=Gtk.Overlay(halign=Gtk.Align.CENTER,valign=Gtk.Align.CENTER)
+    cell.set_size_request(ref_px(76),ref_px(76))
     cell.add(icon)
     dot=Gtk.Label(label='●',name='runDot')
-    dot.set_size_request(-1,ref_px(12));dot.set_opacity(0)
-    cell.add(dot)
+    dot.set_halign(Gtk.Align.CENTER);dot.set_valign(Gtk.Align.END);dot.set_margin_bottom(ref_px(1));dot.set_opacity(0)
+    cell.add_overlay(dot)
     dock_dots[title]=dot
     button.add(cell)
-    button.connect('clicked',lambda _,f=action:(hide_preview(),f()))
-    row.add(button)
+    button.connect('clicked',lambda _,f=action,t=title:(hide_preview(),dock_click(t,f)))
+    row.pack_start(button,False,False,0)
 def refresh_dots():
     cmds=[]
     for proc in Path('/proc').glob('[0-9]*/cmdline'):
         try:cmds.append(proc.read_bytes().replace(b'\0',b' ').decode(errors='ignore'))
         except OSError:pass
     joined='\n'.join(cmds)
-    checks={'Files':'sadique-files','Browser':'netsurf','Store':'sadique-center Store','Photos':'sadique-viewer','Writer':'sadique-office writer','Player':'sadique-player','Settings':'sadique-center Home'}
+    checks={'Files':'sadique-files','Browser':'sadique-browser','Store':'sadique-center Store','Photos':'sadique-viewer','Writer':'sadique-office writer','Player':'sadique-player','Settings':'sadique-center Home'}
     for title,needle in checks.items():
         if title in dock_dots:dock_dots[title].set_opacity(1 if needle in joined else 0)
     return True
 refresh_dots();GLib.timeout_add(2000,refresh_dots)
+# --- X11 window helpers (EWMH via libX11; Gdk.property_get/change are
+# broken/absent in this PyGObject build, so properties go through Xlib) ----
+import ctypes, struct, time
+try:
+    gi.require_version('GdkX11','3.0')
+    from gi.repository import GdkX11
+except (ValueError,ImportError):
+    GdkX11=None
+_x11=[None]
+_x11_error_handler=[None]  # kept alive: Xlib holds only the function pointer
+_atom_cache={}
+def x11():
+    if _x11[0] is None:
+        try:
+            lib=ctypes.CDLL('libX11.so.6')
+            lib.XOpenDisplay.restype=ctypes.c_void_p
+            lib.XOpenDisplay.argtypes=[ctypes.c_char_p]
+            lib.XInternAtom.restype=ctypes.c_ulong
+            lib.XInternAtom.argtypes=[ctypes.c_void_p,ctypes.c_char_p,ctypes.c_int]
+            lib.XDefaultRootWindow.restype=ctypes.c_ulong
+            lib.XDefaultRootWindow.argtypes=[ctypes.c_void_p]
+            lib.XSendEvent.argtypes=[ctypes.c_void_p,ctypes.c_ulong,ctypes.c_int,
+                                      ctypes.c_long,ctypes.c_void_p]
+            lib.XGetWindowProperty.restype=ctypes.c_int
+            lib.XGetWindowProperty.argtypes=[ctypes.c_void_p,ctypes.c_ulong,ctypes.c_ulong,
+                ctypes.c_long,ctypes.c_long,ctypes.c_int,ctypes.c_ulong,
+                ctypes.POINTER(ctypes.c_ulong),ctypes.POINTER(ctypes.c_int),
+                ctypes.POINTER(ctypes.c_ulong),ctypes.POINTER(ctypes.c_ulong),
+                ctypes.POINTER(ctypes.POINTER(ctypes.c_ubyte))]
+            lib.XFree.argtypes=[ctypes.c_void_p]
+            lib.XFlush.argtypes=[ctypes.c_void_p]
+            # Reading a window that closed a moment ago (stale xid in the
+            # client list) must not kill the shell: Xlib's default error
+            # handler exits the process on BadWindow.
+            _x11_error_handler[0]=ctypes.CFUNCTYPE(
+                ctypes.c_int,ctypes.c_void_p,ctypes.c_void_p)(lambda *_:0)
+            lib.XSetErrorHandler(_x11_error_handler[0])
+            display=lib.XOpenDisplay(None)
+            _x11[0]=(lib,display) if display else False
+        except OSError:
+            _x11[0]=False
+    return _x11[0] or None
+def atom_id(name):
+    if name not in _atom_cache:
+        conn=x11()
+        _atom_cache[name]=conn[0].XInternAtom(conn[1],name.encode(),False) if conn else None
+    return _atom_cache[name]
+def send_client_message(window_xid,atom_name,data):
+    """Send an EWMH client message to the root window (activate/desktop)."""
+    conn=x11()
+    if not conn:return False
+    lib,display=conn
+    class ClientMessage(ctypes.Structure):
+        _fields_=[('type',ctypes.c_int),('serial',ctypes.c_ulong),
+                  ('send_event',ctypes.c_int),('display',ctypes.c_void_p),
+                  ('window',ctypes.c_ulong),('message_type',ctypes.c_ulong),
+                  ('format',ctypes.c_int),('data',ctypes.c_long*5)]
+    event=ClientMessage()
+    event.type=33  # ClientMessage
+    event.send_event=True
+    event.display=display
+    event.window=window_xid
+    event.message_type=atom_id(atom_name)
+    event.format=32
+    for i,value in enumerate((list(data)+[0]*5)[:5]):
+        event.data[i]=value
+    root=lib.XDefaultRootWindow(display)
+    mask=(1<<20)|(1<<19)  # SubstructureRedirectMask | SubstructureNotifyMask
+    ok=lib.XSendEvent(display,root,False,mask,ctypes.byref(event))
+    lib.XFlush(display)
+    return bool(ok)
+def root_window():
+    return Gdk.get_default_root_window()
+def prop_raw(win,atom_name,type_name):
+    """(format, raw bytes) of an X property, (0, b'') when absent."""
+    if win is None:return 0,b''
+    conn=x11()
+    if not conn:return 0,b''
+    lib,display=conn
+    if isinstance(win,int):
+        xid=win
+    else:
+        try:
+            xid=win.get_xid()
+        except (TypeError,GLib.Error,AttributeError):
+            return 0,b''
+    actual=ctypes.c_ulong();fmt=ctypes.c_int()
+    count=ctypes.c_ulong();after=ctypes.c_ulong()
+    data=ctypes.POINTER(ctypes.c_ubyte)()
+    status=lib.XGetWindowProperty(display,xid,atom_id(atom_name),0,1<<20,False,
+        atom_id(type_name) or 0,ctypes.byref(actual),ctypes.byref(fmt),
+        ctypes.byref(count),ctypes.byref(after),ctypes.byref(data))
+    if status!=0 or not data:return 0,b''
+    try:
+        # Format-32 values come back in long-sized (8-byte) slots.
+        size=count.value*(8 if fmt.value==32 else fmt.value//8)
+        return fmt.value,ctypes.string_at(data,size)
+    finally:
+        lib.XFree(data)
+def prop_ints(win,atom_name,type_name='CARDINAL'):
+    fmt,raw=prop_raw(win,atom_name,type_name)
+    if fmt==32:
+        count=len(raw)//8
+        return [value & 0xFFFFFFFF for value in
+                struct.unpack('=%dQ'%count,raw[:count*8])] if count else []
+    if fmt==16:
+        count=len(raw)//2
+        return list(struct.unpack('=%dH'%count,raw[:count*2])) if count else []
+    if fmt==8:
+        return list(raw)
+    return []
+def prop_bytes(win,atom_name,type_name='UTF8_STRING'):
+    return prop_raw(win,atom_name,type_name)[1]
+def prop_text(win,atom_name):
+    for type_name in ('UTF8_STRING','STRING'):
+        raw=prop_bytes(win,atom_name,type_name)
+        if raw:
+            return raw.split(b'\x00')[0].decode('utf-8','replace').strip()
+    return ''
+def foreign_window(xid):
+    if GdkX11 is None or not xid:return None
+    # GTK 3 exposes X11Window; there is no GdkX11.Window in this build.
+    cls=getattr(GdkX11,'X11Window',None) or getattr(GdkX11,'Window',None)
+    if cls is None:return None
+    try:
+        return cls.foreign_new_for_display(Gdk.Display.get_default(),xid)
+    except (TypeError,ValueError,GLib.Error,AttributeError):
+        return None
+def own_xids():
+    xids=set()
+    for name in ('desk','dock','launcher','controls','preview','popup','switcher_win','shot_win'):
+        win=globals().get(name)
+        gdk_win=win.get_window() if win else None
+        if gdk_win is not None and hasattr(gdk_win,'get_xid'):
+            try:xids.add(gdk_win.get_xid())
+            except (TypeError,GLib.Error,AttributeError):pass
+    return xids
+def active_xid():
+    values=prop_ints(root_window(),'_NET_ACTIVE_WINDOW','WINDOW')
+    return values[0] if values else 0
+def window_states(xid):
+    return set(prop_ints(xid,'_NET_WM_STATE','ATOM'))
+def list_windows():
+    """Open app windows, most-recently-used first (stacking order reversed)."""
+    root=root_window()
+    xids=prop_ints(root,'_NET_CLIENT_LIST_STACKING','WINDOW') or \
+         prop_ints(root,'_NET_CLIENT_LIST','WINDOW')
+    if not xids:  # wmctrl / xdotool fallback when EWMH lists are unavailable
+        if shutil.which('wmctrl'):
+            try:
+                out=subprocess.run(['wmctrl','-l'],timeout=3,capture_output=True,text=True).stdout
+                xids=[int(line.split()[0],16) for line in out.splitlines() if line.split()]
+            except (OSError,ValueError,subprocess.SubprocessError):
+                xids=[]
+        if not xids and shutil.which('xdotool'):
+            try:
+                out=subprocess.run(['xdotool','search','--onlyvisible','--name',''],
+                                   timeout=3,capture_output=True,text=True).stdout
+                xids=[int(value) for value in out.split() if value.isdigit()]
+            except (OSError,ValueError,subprocess.SubprocessError):
+                xids=[]
+    skip_types={atom_id(name) for name in ('_NET_WM_WINDOW_TYPE_DOCK',
+                '_NET_WM_WINDOW_TYPE_DESKTOP','_NET_WM_WINDOW_TYPE_SPLASH')}
+    skip_taskbar=atom_id('_NET_WM_STATE_SKIP_TASKBAR')
+    hidden=atom_id('_NET_WM_STATE_HIDDEN')
+    mine=own_xids()
+    active=active_xid()
+    windows=[]
+    for xid in reversed(xids):
+        if not xid or xid in mine:continue
+        win=foreign_window(xid)
+        if win is None:continue
+        types=set(prop_ints(win,'_NET_WM_WINDOW_TYPE','ATOM'))
+        states=set(prop_ints(win,'_NET_WM_STATE','ATOM'))
+        if types & skip_types or skip_taskbar in states:continue
+        title=prop_text(win,'_NET_WM_NAME') or prop_text(win,'WM_NAME')
+        wm_class=prop_text(win,'WM_CLASS')
+        if not title and not wm_class:continue
+        desktop=prop_ints(win,'_NET_WM_DESKTOP')
+        windows.append({'xid':xid,'title':title or wm_class,'class':wm_class,
+                        'desktop':desktop[0] if desktop else 0,
+                        'minimized':hidden in states,'active':xid==active})
+    return windows
+def window_icon(xid,size):
+    values=prop_ints(foreign_window(xid),'_NET_WM_ICON')
+    if len(values)>=3:
+        width,height=values[0],values[1]
+        if 0<width<=512 and 0<height<=512 and len(values)>=2+width*height:
+            rgba=bytearray()
+            for argb in values[2:2+width*height]:
+                rgba+=bytes(((argb>>16)&255,(argb>>8)&255,argb&255,(argb>>24)&255))
+            try:
+                pix=GdkPixbuf.Pixbuf.new_from_bytes(GLib.Bytes.new(bytes(rgba)),
+                        GdkPixbuf.Colorspace.RGB,True,8,width,height,width*4)
+                return pix.scale_simple(size,size,GdkPixbuf.InterpType.BILINEAR)
+            except (TypeError,ValueError,GLib.Error):
+                pass
+    return None
+def window_thumbnail(info,width,height):
+    if info.get('minimized'):return None
+    current=prop_ints(root_window(),'_NET_CURRENT_DESKTOP')
+    if current and info.get('desktop',0) not in (current[0],0xFFFFFFFF):
+        return None  # other workspace: capture would be blank/garbage
+    win=foreign_window(info['xid'])
+    if win is None:return None
+    try:
+        win_width,win_height=win.get_width(),win.get_height()
+        if win_width<40 or win_height<40:return None
+        pix=Gdk.pixbuf_get_from_window(win,0,0,win_width,win_height)
+        if not pix:return None
+        scale=min(width/win_width,height/win_height,1.0)
+        return pix.scale_simple(max(1,round(win_width*scale)),
+                                max(1,round(win_height*scale)),
+                                GdkPixbuf.InterpType.BILINEAR)
+    except (TypeError,ValueError,GLib.Error,AttributeError):
+        return None
+def server_time():
+    # GdkX11.x11_get_server_time hangs in this build (verified under
+    # Xvfb+Openbox: it never returns, freezing the shell). Timestamp 0
+    # (CurrentTime) is accepted by Openbox for _NET_ACTIVE_WINDOW.
+    return 0
+def activate_window(info):
+    xid=info['xid'] if isinstance(info,dict) else info
+    if send_client_message(xid,'_NET_ACTIVE_WINDOW',[2,server_time(),active_xid(),0,0]):
+        return True
+    if shutil.which('wmctrl'):
+        return subprocess.run(['wmctrl','-i','-a',hex(xid)]).returncode==0
+    if shutil.which('xdotool'):
+        return subprocess.run(['xdotool','windowactivate',str(xid)]).returncode==0
+    win=foreign_window(xid)
+    if win is not None:
+        win.show();win.focus(0);return True
+    return False
+def minimize_window(info):
+    xid=info['xid'] if isinstance(info,dict) else info
+    win=foreign_window(xid)
+    if win is not None and hasattr(win,'iconify'):
+        win.iconify();return True
+    if shutil.which('wmctrl'):
+        return subprocess.run(['wmctrl','-i','-r',hex(xid),'-b','add,hidden']).returncode==0
+    if shutil.which('xdotool'):
+        return subprocess.run(['xdotool','windowminimize',str(xid)]).returncode==0
+    return False
+def switch_desktop(index):
+    root=root_window()
+    root_xid=root.get_xid() if root is not None and hasattr(root,'get_xid') else 0
+    if send_client_message(root_xid,'_NET_CURRENT_DESKTOP',[index,server_time(),0,0,0]):
+        return True
+    if shutil.which('wmctrl'):
+        return subprocess.run(['wmctrl','-s',str(index)]).returncode==0
+    if shutil.which('xdotool'):
+        return subprocess.run(['xdotool','set_desktop',str(index)]).returncode==0
+    return False
+# --- Alt+Tab app switcher / Super+Tab workspace switcher --------------------
+switcher_win=None
+switcher_state=None
+def close_switcher(activate=False):
+    global switcher_win,switcher_state
+    state,switcher_state=switcher_state,None
+    win,switcher_win=switcher_win,None
+    if win:win.destroy()
+    if activate and state and state['items']:
+        item=state['items'][state['index']]
+        if state['kind']=='app':activate_window(item)
+        else:switch_desktop(item['index'])
+    return False
+def switcher_advance(direction):
+    state=switcher_state
+    if not state or not state['items']:return
+    state['index']=(state['index']+direction)%len(state['items'])
+    state['last_nav']=time.monotonic()
+    for i,card in enumerate(state['cards']):
+        context=card.get_style_context()
+        if i==state['index']:context.add_class('selected')
+        else:context.remove_class('selected')
+def open_switcher(kind,direction=1):
+    global switcher_win,switcher_state
+    if switcher_state and switcher_state['kind']==kind:
+        switcher_advance(direction)  # repeated Alt+Tab while held
+        return True
+    if switcher_state:close_switcher()
+    if kind=='app':
+        items=list_windows()
+        if not items:return True
+        index=1 if direction>0 and len(items)>1 and items[0]['active'] else \
+              (len(items)-1 if direction<0 else 0)
+        heading='Switch app'
+    else:
+        root=root_window()
+        count=prop_ints(root,'_NET_NUMBER_OF_DESKTOPS')
+        total=max(1,count[0] if count else 1)
+        current_values=prop_ints(root,'_NET_CURRENT_DESKTOP')
+        current=current_values[0] if current_values else 0
+        names=[part.decode('utf-8','replace')
+               for part in prop_bytes(root,'_NET_DESKTOP_NAMES').split(b'\x00') if part]
+        counts=[0]*total
+        for info in list_windows():
+            if 0<=info['desktop']<total:counts[info['desktop']]+=1
+        items=[{'index':i,'title':names[i] if i<len(names) and names[i] else f'Workspace {i+1}',
+                'current':i==current,'windows':counts[i]} for i in range(total)]
+        index=(current+direction)%total
+        heading='Workspaces'
+    w=Gtk.Window(name='switcher',decorated=False,resizable=False)
+    switcher_win=w
+    ui.round_edges(w,px(22))
+    if ui.options['motion']:w.get_style_context().add_class('motion')
+    w.set_keep_above(True)
+    w.set_skip_taskbar_hint(True)
+    w.set_skip_pager_hint(True)
+    w.stick()
+    body=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=px(10),border_width=px(16))
+    w.add(body)
+    body.add(Gtk.Label(label=heading,name='heading',xalign=0))
+    flow=Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE,
+                     max_children_per_line=6,min_children_per_line=1,
+                     column_spacing=px(10),row_spacing=px(10),homogeneous=True)
+    flow.set_size_request(min(rect.width-px(120),px(176)*min(len(items),6)+px(80)),-1)
+    body.add(flow)
+    modifier='Alt' if kind=='app' else 'Super'
+    body.add(Gtk.Label(label=f'{modifier}+Tab / arrows to choose  ·  release {modifier} or Enter to open  ·  Esc to cancel',
+                       name='cardSub',xalign=0))
+    cards=[]
+    state={'kind':kind,'items':items,'index':index,'cards':cards,
+           'opened':time.monotonic(),'last_nav':time.monotonic(),'armed':False}
+    switcher_state=state
+    for i,item in enumerate(items):
+        card=Gtk.Button(name='card')
+        card.set_can_focus(False)
+        col=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=px(6))
+        if kind=='app':
+            thumb=window_thumbnail(item,px(156),px(92))
+            if thumb:
+                col.add(Gtk.Image.new_from_pixbuf(thumb))
+            else:
+                icon=window_icon(item['xid'],px(56))
+                col.add(Gtk.Image.new_from_pixbuf(icon) if icon else ui.symbol('view-app-grid',px(52)))
+            title=Gtk.Label(label=item['title'],name='cardTitle',ellipsize=3)
+            title.set_max_width_chars(20)
+            col.add(title)
+            sub=item['class'].split()[-1] if item['class'] else ''
+            if item['minimized']:sub=(sub+'  ·  minimized').strip(' ·')
+            col.add(Gtk.Label(label=sub or 'App',name='cardSub',ellipsize=3))
+        else:
+            col.add(Gtk.Label(label=str(i+1),name='hero'))
+            title=Gtk.Label(label=item['title'],name='cardTitle',ellipsize=3)
+            title.set_max_width_chars(18)
+            col.add(title)
+            detail=f"{item['windows']} window" + ('s' if item['windows']!=1 else '')
+            if item['current']:detail+='  ·  current'
+            col.add(Gtk.Label(label=detail,name='cardSub'))
+        card.add(col)
+        card.connect('clicked',lambda _,n=i:(state.__setitem__('index',n),close_switcher(True)))
+        flow.add(card)
+        cards.append(card)
+    switcher_advance(0)
+    def on_key_press(_,event):
+        key=event.keyval
+        if key==Gdk.KEY_Escape:
+            close_switcher();return True
+        if key in (Gdk.KEY_Return,Gdk.KEY_KP_Enter):
+            close_switcher(True);return True
+        if key==Gdk.KEY_ISO_Left_Tab or (key==Gdk.KEY_Tab and
+                event.state & Gdk.ModifierType.SHIFT_MASK):
+            switcher_advance(-1);return True
+        if key in (Gdk.KEY_Tab,Gdk.KEY_Right,Gdk.KEY_Down):
+            switcher_advance(1);return True
+        if key in (Gdk.KEY_Left,Gdk.KEY_Up):
+            switcher_advance(-1);return True
+        return False
+    def on_key_release(_,event):
+        release_keys=(Gdk.KEY_Alt_L,Gdk.KEY_Alt_R) if kind=='app' else \
+                     (Gdk.KEY_Super_L,Gdk.KEY_Super_R,Gdk.KEY_Meta_L,Gdk.KEY_Meta_R)
+        if event.keyval in release_keys:
+            close_switcher(True);return True
+        return False
+    w.connect('key-press-event',on_key_press)
+    w.connect('key-release-event',on_key_release)
+    w.connect('destroy',lambda *_:close_switcher() if switcher_win is w else None)
+    w.connect('size-allocate',lambda win,a:win.move(rect.x+(rect.width-a.width)//2,
+                                                     rect.y+(rect.height-a.height)//2))
+    w.show_all()
+    w.present()
+    w.grab_focus()
+    # Fallback if the modifier-release event is missed (quick tap, focus
+    # race): once we have seen the modifier held and it goes up, activate.
+    # If it is never seen held, activate 0.9s after the last navigation.
+    mask=Gdk.ModifierType.MOD1_MASK if kind=='app' else Gdk.ModifierType.SUPER_MASK
+    def poll_modifier():
+        if switcher_state is not state:return False
+        held=False
+        try:
+            seat=Gdk.Display.get_default().get_default_seat()
+            keyboard=seat.get_keyboard() if seat else None
+            if keyboard:held=bool(keyboard.get_modifier_state() & mask)
+        except (TypeError,GLib.Error,AttributeError):
+            held=False
+        now=time.monotonic()
+        if held:
+            state['armed']=True
+        elif state['armed']:
+            close_switcher(True);return False
+        elif now-state['last_nav']>0.9 and now-state['opened']>0.9:
+            close_switcher(True);return False
+        return True
+    GLib.timeout_add(100,poll_modifier)
+    return True
+# --- Dock click: focus/minimize running app instead of relaunching ----------
+dock_patterns={
+    'Files':('sadique files','files'),
+    'Browser':('sadique browser','sadique-browser','browser'),
+    'Photos':('sadiqueos viewer','photos','viewer'),
+    'Store':('app store','store','sadique-center','center'),
+    'Writer':('sadique writer','writer'),
+    'Player':('sadique player','player'),
+    'Settings':('settings','sadique-center','center'),
+}
+def dock_click(title,action):
+    if title=='SadiqueOS':
+        action();return
+    record_recent(title)
+    needles=dock_patterns.get(title,())
+    best=None;best_score=0
+    for info in list_windows():
+        hay_title=info['title'].casefold()
+        hay_class=info['class'].casefold()
+        score=0
+        for needle in needles:
+            if needle in hay_title:score=max(score,2)
+            elif needle in hay_class:score=max(score,1)
+        if score>best_score:
+            best,best_score=info,score
+    if best is None:
+        action()
+    elif best['active'] and not best['minimized']:
+        minimize_window(best)
+    else:
+        activate_window(best)
+# --- Dock auto-hide over fullscreen / maximized windows ---------------------
+dock_revealed=[False]  # dock currently floated over a maximized/fullscreen app
+def dock_obstructed():
+    """(xid, is_fullscreen) of a maximized/fullscreen app on this
+    workspace owning the bottom strip, else None. Any such window counts,
+    not only the active one: a maximized app behind a small focused
+    window still covers the dock."""
+    root=root_window()
+    current=prop_ints(root,'_NET_CURRENT_DESKTOP')
+    current=current[0] if current else 0
+    mine=own_xids()
+    fullscreen=atom_id('_NET_WM_STATE_FULLSCREEN')
+    max_vert=atom_id('_NET_WM_STATE_MAXIMIZED_VERT')
+    max_horz=atom_id('_NET_WM_STATE_MAXIMIZED_HORZ')
+    hidden=atom_id('_NET_WM_STATE_HIDDEN')
+    skip_types={atom_id(name) for name in ('_NET_WM_WINDOW_TYPE_DOCK',
+                '_NET_WM_WINDOW_TYPE_DESKTOP','_NET_WM_WINDOW_TYPE_SPLASH')}
+    xids=(prop_ints(root,'_NET_CLIENT_LIST_STACKING','WINDOW') or
+          prop_ints(root,'_NET_CLIENT_LIST','WINDOW'))
+    for xid in xids:
+        if not xid or xid in mine:continue
+        if set(prop_ints(xid,'_NET_WM_WINDOW_TYPE','ATOM')) & skip_types:continue
+        states=window_states(xid)
+        if hidden in states:continue  # minimized: strip is free again
+        if not (fullscreen in states or
+                (max_vert in states and max_horz in states)):continue
+        desktop=prop_ints(xid,'_NET_WM_DESKTOP')
+        if desktop and desktop[0] not in (current,0xFFFFFFFF):continue
+        return xid,fullscreen in states
+    return None
+def dock_autohide():
+    global dock_overlay
+    popup_open=any(win is not None and win.get_visible() for win in
+                   (launcher,controls,preview,popup,shot_win))
+    obstructed=dock_obstructed()
+    if not obstructed:
+        if dock_overlay:
+            dock_overlay=False
+            dock_revealed[0]=False
+            dock.set_keep_above(False)
+            dock.set_keep_below(False)
+            dock.show_all();position();dock_strut()
+        elif not dock.get_visible():
+            dock.show_all();position()
+        return True
+    obstruct_xid,obstruct_fullscreen=obstructed
+    if not dock_overlay:
+        dock_overlay=True
+        dock_strut()  # drop the strut so the app expands once, not on hover
+    pointer_x=pointer_y=None
+    try:
+        seat=Gdk.Display.get_default().get_default_seat()
+        pointer=seat.get_pointer() if seat else None
+        if pointer:
+            _,pointer_x,pointer_y=pointer.get_position()
+    except (TypeError,GLib.Error,AttributeError):
+        pass
+    near_bottom=pointer_y is not None and pointer_y>=rect.y+rect.height-px(4)
+    dock_x,dock_y=dock.get_position()
+    dock_w,dock_h=dock.get_size()
+    over_dock=(pointer_x is not None and dock.get_visible() and
+               dock_x-px(8)<=pointer_x<=dock_x+dock_w+px(8) and
+               pointer_y>=dock_y-px(12))
+    if near_bottom or popup_open or over_dock:
+        # Bottom-edge reveal: float over the app until the pointer leaves.
+        if not dock.get_visible():
+            dock.show_all();position()
+        if not dock_revealed[0]:
+            dock_revealed[0]=True
+            dock.set_keep_below(False)
+            dock.set_keep_above(True)
+            win=dock.get_window()
+            if win:win.raise_()
+        if obstruct_fullscreen:
+            # Openbox keeps fullscreen windows above the dock/above layers;
+            # activating the dock is what raises it over a fullscreen app
+            # (verified under Openbox/Xvfb). The first request, sent in the
+            # same poll that maps the dock, is ignored, so retry on later
+            # polls until the dock is actually the active window.
+            win=dock.get_window()
+            if win and active_xid()!=win.get_xid():
+                send_client_message(win.get_xid(),'_NET_ACTIVE_WINDOW',
+                                    [2,server_time(),active_xid(),0,0])
+    elif dock.get_visible():
+        # Back under the app layer: a mapped dock-type window stays above
+        # normal windows in Openbox, so keep-below plus hiding is what
+        # puts the maximized/fullscreen app on top.
+        hide_preview()
+        dock_revealed[0]=False
+        dock.set_keep_above(False)
+        dock.hide()
+        # After hide: Openbox drops _NET_WM_STATE on withdraw, so set
+        # keep-below last to leave the dock under the app in stacking order.
+        dock.set_keep_below(True)
+        win=dock.get_window()
+        if win:win.lower()
+        if obstruct_fullscreen:
+            # Hand focus back to the fullscreen app we borrowed it from.
+            send_client_message(obstruct_xid,'_NET_ACTIVE_WINDOW',
+                                [2,server_time(),active_xid(),0,0])
+    return True
+# --- Screenshot (Print key): save to ~/Pictures + preview popup -------------
+shot_win=None
+def take_screenshot():
+    global shot_win
+    try:
+        root=root_window()
+        pix=Gdk.pixbuf_get_from_window(root,rect.x,rect.y,rect.width,rect.height)
+    except (TypeError,ValueError,GLib.Error,AttributeError):
+        pix=None
+    if not pix:return True
+    pictures=Path.home()/'Pictures'
+    try:
+        pictures.mkdir(parents=True,exist_ok=True)
+        stamp=datetime.datetime.now(zone).strftime('%Y%m%d-%H%M%S')
+        path=pictures/f'Screenshot-{stamp}.png'
+        pix.savev(str(path),'png',[],[])
+    except (OSError,GLib.Error):
+        return True
+    if shot_win:shot_win.destroy()
+    w=Gtk.Window(name='shotPreview',decorated=False,resizable=False)
+    shot_win=w
+    ui.round_edges(w,px(18))
+    w.set_keep_above(True)
+    w.set_skip_taskbar_hint(True)
+    w.set_skip_pager_hint(True)
+    w.connect('key-press-event',lambda _,e:w.destroy() if e.keyval==Gdk.KEY_Escape else False)
+    w.connect('destroy',lambda *_:globals().update(shot_win=None) if shot_win is w else None)
+    dismiss_when_unfocused(w)
+    box=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=px(8),border_width=px(14))
+    w.add(box)
+    box.add(Gtk.Label(label='Screenshot saved',name='heading',xalign=0))
+    thumb_width=px(300)
+    thumb_height=max(1,round(pix.get_height()*thumb_width/max(1,pix.get_width())))
+    box.add(Gtk.Image.new_from_pixbuf(pix.scale_simple(thumb_width,thumb_height,
+                                                       GdkPixbuf.InterpType.BILINEAR)))
+    name_label=Gtk.Label(label=path.name,name='muted',xalign=0,ellipsize=3)
+    name_label.set_max_width_chars(42)
+    box.add(name_label)
+    buttons=Gtk.Box(spacing=px(8),homogeneous=True)
+    open_folder=Gtk.Button(label='Open folder')
+    open_folder.connect('clicked',lambda _:(launch('sadique-files',str(pictures)),w.destroy()))
+    close=Gtk.Button(label='Close')
+    close.connect('clicked',lambda _:w.destroy())
+    buttons.add(open_folder);buttons.add(close)
+    box.add(buttons)
+    w.connect('size-allocate',lambda win,a:win.move(
+        rect.x+rect.width-a.width-px(18),rect.y+rect.height-a.height-px(120)))
+    w.show_all();w.present()
+    def auto_close():
+        if shot_win is w:w.destroy()
+        return False
+    GLib.timeout_add_seconds(10,auto_close)
+    return True
+# --- Battery / network hover tooltips for dock control buttons --------------
+def battery_text():
+    base=Path('/sys/class/power_supply')
+    try:
+        supplies=sorted(base.iterdir()) if base.is_dir() else []
+    except OSError:
+        supplies=[]
+    for supply in supplies:
+        try:
+            if (supply/'type').read_text().strip()!='Battery':continue
+            capacity=(supply/'capacity').read_text().strip()
+            status=(supply/'status').read_text().strip()
+            return f'Battery {capacity}% · {status}'
+        except OSError:
+            continue
+    return 'Battery: none (AC power)'
+def network_text():
+    if shutil.which('nmcli'):
+        active=run_text('nmcli','-t','-f','NAME,TYPE','connection','show','--active')
+        if active:
+            name,kind=(active.splitlines()[0].split(':')+[''])[:2]
+            detail=f'{name} ({kind})' if kind else name
+            wifi=run_text('nmcli','-t','-f','IN-USE,SIGNAL,SSID','device','wifi','list')
+            for line in wifi.splitlines():
+                parts=line.split(':')
+                if len(parts)>=3 and parts[0].strip()=='*':
+                    detail+=f' · signal {parts[1]}%'
+                    break
+            return 'Network: '+detail
+    if shutil.which('ip'):
+        route=run_text('ip','route','get','1.1.1.1')
+        match=re.search(r'dev (\S+).*?src (\S+)',route)
+        if match:return f'Network: {match[1]} · {match[2]}'
+        addresses=run_text('ip','-brief','address','show','scope','global')
+        if addresses:
+            first=addresses.splitlines()[0].split()
+            if len(first)>=3:return f'Network: {first[0]} · {first[2]}'
+    return 'Network: not connected'
+def control_tooltip(asset):
+    if asset=='wifi':
+        return network_text()
+    if asset=='volume':
+        match=re.search(r'\[(\d+)%\]',run_text('amixer','sget','Master'))
+        volume=f'Volume {match[1]}%' if match else 'Volume'
+        return volume+'\n'+battery_text()
+    return battery_text()+'\n'+network_text()
 controls=None
 active_modes=[False,False]
 def control(_):
@@ -409,10 +1206,25 @@ def control(_):
     dismiss_when_unfocused(w)
     b=Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
     w.add(b)
-    hdr=Gtk.Box(spacing=px(12),margin_start=px(9))
+    hdr=Gtk.Box(spacing=ref_px(12),margin_start=ref_px(6))
     hdr.pack_start(Gtk.Label(label='Control Center',name='heading',xalign=0),True,True,0)
-    power=Gtk.Button(tooltip_text='Power',name='subtle')
-    power.add(ui.symbol('system-shutdown',px(26)))
+    power=Gtk.Button(tooltip_text='Power',name='powerBtn',halign=Gtk.Align.CENTER,valign=Gtk.Align.CENTER)
+    power.set_size_request(ref_px(52),ref_px(52))
+    power.set_margin_start(0);power.set_margin_end(0);power.set_margin_top(0);power.set_margin_bottom(0)
+    try:
+        raw=Gtk.IconTheme.get_default().load_icon('system-shutdown-symbolic',ref_px(72),0)
+        centered=ui.trim_center_pixbuf(raw,ref_px(36))
+        # Symbolic icons render black; recolor to white keeping alpha shape.
+        pixels=centered.get_pixels();stride=centered.get_rowstride();ch=centered.get_n_channels()
+        for yy in range(centered.get_height()):
+            for xx in range(centered.get_width()):
+                i=yy*stride+xx*ch;pixels[i]=pixels[i+1]=pixels[i+2]=255
+        glyph=Gtk.Image.new_from_pixbuf(centered)
+    except Exception:
+        glyph=ui.symbol('system-shutdown',ref_px(36))
+    glyph.set_halign(Gtk.Align.CENTER);glyph.set_valign(Gtk.Align.CENTER)
+    glyph.set_margin_start(0);glyph.set_margin_end(0);glyph.set_margin_top(0);glyph.set_margin_bottom(0)
+    power.add(glyph)
     power.connect('clicked',lambda _:launch('sadique-center','Power'))
     hdr.add(power)
     b.add(hdr)
@@ -421,14 +1233,23 @@ def control(_):
     w.set_name('panel')
     if ui.daylight():w.get_style_context().add_class('light')
     w.set_position(Gtk.WindowPosition.NONE)
-    w.set_default_size(ref_px(503),ref_px(661))
+    w.set_default_size(ref_px(498),ref_px(655))
     w.connect('size-allocate',lambda obj,a:obj.move(rect.width-a.width-ref_px(16),ref_px(132)))
-    b.set_border_width(px(14))
-    b.set_spacing(px(12))
+    b.set_border_width(ref_px(22))
+    b.set_spacing(ref_px(16))
     def pair():
-        line=Gtk.Box(spacing=px(9),homogeneous=True)
+        line=Gtk.Box(spacing=ref_px(14),homogeneous=True)
         b.add(line)
         return line
+    def tile(btn,icon,title,size=30):
+        # Custom centered content: Gtk.Button's built-in image+label box is
+        # offset by theme margins, so icon+text never sat exact-center.
+        content=Gtk.Box(spacing=ref_px(14),halign=Gtk.Align.START,valign=Gtk.Align.CENTER,margin_start=ref_px(26))
+        img=ui.symbol(icon,ref_px(size+6));img.set_size_request(ref_px(42),ref_px(42));img.set_halign(Gtk.Align.CENTER);img.set_valign(Gtk.Align.CENTER)
+        lab=Gtk.Label(label=title);lab.set_halign(Gtk.Align.START);lab.set_valign(Gtk.Align.CENTER);lab.set_xalign(0);lab.set_yalign(.5)
+        content.add(img);content.add(lab);btn.add(content)
+        btn.set_halign(Gtk.Align.FILL);btn.set_valign(Gtk.Align.FILL)
+        return btn
     current=forecast and forecast.get('current')
     air=forecast and forecast.get('air') or {}
     code=current['weather_code'] if current else -1
@@ -447,9 +1268,18 @@ def control(_):
     elif code<=77:summary='Snow'
     elif code<95:summary='Showers'
     else:summary='Storm'
-    if aqi is not None:summary+=f'  ·  AQI {round(aqi)}'
     temp=str(round(current['temperature_2m']))+'°C' if current else '—°C'
-    weatherbar=Gtk.Box(name='weather',spacing=px(16))
+    # Wind / humidity / AQI detail line (all already fetched by weather()).
+    detail_parts=[]
+    if current:
+        if current.get('wind_speed_10m') is not None:
+            detail_parts.append(f"Wind {round(current['wind_speed_10m'])} km/h")
+        if current.get('relative_humidity_2m') is not None:
+            detail_parts.append(f"Humidity {round(current['relative_humidity_2m'])}%")
+    if aqi is not None:
+        detail_parts.append(f'AQI {round(aqi)}')
+    weather_detail='  ·  '.join(detail_parts)
+    weatherbar=Gtk.Box(name='weather',spacing=ref_px(12))
     daytime=bool(current.get('is_day',1)) if current else 6<=datetime.datetime.now(zone).hour<18
     # Original NASA artwork: yellow SDO sun by day, real moon phase by night.
     if daytime:
@@ -459,53 +1289,30 @@ def control(_):
         age=(datetime.datetime.now(datetime.timezone.utc)-known_new).total_seconds()/86400
         phase=(age%29.53058867)/29.53058867
         artwork=f"moon{(4+round(phase*8))%8}.jpg"
-    source=GdkPixbuf.Pixbuf.new_from_file_at_scale(str(base/'nasa'/artwork),px(150),px(150),True)
+    source=GdkPixbuf.Pixbuf.new_from_file_at_scale(str(base/'nasa'/artwork),ref_px(150),ref_px(150),True)
     weathericon=Gtk.DrawingArea()
-    weathericon.set_size_request(px(168),px(121))
+    weathericon.set_size_request(ref_px(196),ref_px(160))
     frame=[0]
     def paint_sky(widget,cr):
         import cairo,math
         width,height=widget.get_allocated_width(),widget.get_allocated_height()
         x,y=width/2,height/2
-        radius=min(width,height)*.36
-        t=frame[0]/20.0
-        pulse=.5+.5*math.sin(t*1.7)
-        # Sky glow: warm for the NASA sun, cool for the moon.
-        glow=cairo.RadialGradient(x,y,radius*.2,x,y,radius*(1.9+.12*pulse))
-        if daytime:
-            glow.add_color_stop_rgba(0,1,.82,.25,.62)
-            glow.add_color_stop_rgba(.48,1,.58,.08,.34)
-            glow.add_color_stop_rgba(1,1,.42,.02,0)
-        else:
-            glow.add_color_stop_rgba(0,.78,.88,1,.48)
-            glow.add_color_stop_rgba(.55,.42,.58,1,.22)
-            glow.add_color_stop_rgba(1,.25,.35,.9,0)
+        radius=min(width,height)*.34
+        t=frame[0]/8.0
+        # No ring around the sun/moon: no glow disc, no corona rays and no
+        # outline stroke -- just the NASA disc itself on the weather card.
+        if not daytime:
             for i in range(26):
                 sx=(i*47)%max(1,int(width));sy=(i*29)%max(1,int(height))
                 tw=.35+.65*abs(math.sin(t*1.3+i))
                 cr.set_source_rgba(1,1,1,.55*tw)
                 cr.arc(sx,sy,1.15,0,2*math.pi);cr.fill()
-        cr.set_source(glow);cr.paint()
-        if daytime:
-            # Slowly rotating corona rays around the original NASA sun.
-            cr.set_line_cap(cairo.LINE_CAP_ROUND)
-            for index in range(16):
-                angle=index*math.pi/8+t*.12
-                inner=radius*1.04
-                outer=radius*(1.34+.10*math.sin(t*2+index) if index%2==0 else 1.22)
-                cr.set_source_rgba(1,.72,.16,.72 if index%2==0 else .42)
-                cr.set_line_width(max(2,radius*.055))
-                cr.move_to(x+math.cos(angle)*inner,y+math.sin(angle)*inner)
-                cr.line_to(x+math.cos(angle)*outer,y+math.sin(angle)*outer)
-                cr.stroke()
         # Clip the square NASA image to the disc; never replace its texture.
         cr.save();cr.arc(x,y,radius,0,2*math.pi);cr.clip()
         scale=(radius*2)/min(source.get_width(),source.get_height())
         cr.translate(x,y);cr.scale(scale,scale)
         Gdk.cairo_set_source_pixbuf(cr,source,-source.get_width()/2,-source.get_height()/2)
         cr.paint();cr.restore()
-        cr.set_source_rgba(1,.78,.25,.85) if daytime else cr.set_source_rgba(.82,.90,1,.75)
-        cr.set_line_width(max(1.5,radius*.028));cr.arc(x,y,radius,0,2*math.pi);cr.stroke()
         def cloud(cx,cy,scale,alpha,tone=(.93,.97,1)):
             for dx,dy,r in [(-.62,.10,.42),(-.25,-.12,.58),(.18,-.16,.66),(.58,.08,.46),(0,.16,.72)]:
                 grad=cairo.RadialGradient(cx+dx*radius*scale,cy+dy*radius*scale,0,cx+dx*radius*scale,cy+dy*radius*scale,r*radius*scale)
@@ -545,17 +1352,26 @@ def control(_):
             cr.move_to(x+radius*.55,y+radius*.05);cr.line_to(x+radius*.28,y+radius*.55)
             cr.line_to(x+radius*.52,y+radius*.55);cr.line_to(x+radius*.18,y+radius*1.08);cr.stroke()
     weathericon.connect('draw',paint_sky)
-    if ui.options['motion']:
+    # Animate only when something actually moves (clouds/fog/rain/snow/
+    # storm/night stars). A clear day is static: no timer, no redraws.
+    # The old 50ms timer redrew the whole card 20x/sec even after the
+    # sun ring was removed, and get_visible() stays True for a child of
+    # a hidden window, so it never idled. 8fps is plenty for weather.
+    animated=bool(not daytime or code>=1 or cloud_cover>=35 or fog or smog)
+    if ui.options['motion'] and animated:
         def animate():
-            if not weathericon.get_visible():return False
+            top=weathericon.get_toplevel()
+            if not weathericon.get_mapped() or not top.get_visible():return False
             frame[0]+=1;weathericon.queue_draw();return True
-        GLib.timeout_add(50,animate)
+        GLib.timeout_add(125,animate)
     weatherbar.add(weathericon)
     weatherbar.pack_start(Gtk.Box(),True,True,0)
     report=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=px(2),valign=Gtk.Align.CENTER)
-    for line,style in [('Okara','normal'),(temp,'hero'),(summary,'muted')]:
+    report_lines=[('Okara','normal'),(temp,'hero'),(summary,'muted')]
+    if weather_detail:report_lines.append((weather_detail,'muted'))
+    for line,style in report_lines:
         report.add(Gtk.Label(label=line,name=style,xalign=0))
-    report.set_margin_end(px(28))
+    report.set_margin_end(ref_px(22))
     weatherbar.add(report)
     b.add(weatherbar)
     radios=pair()
@@ -568,9 +1384,7 @@ def control(_):
     def output(*argv):
         return subprocess.run(argv,timeout=3,capture_output=True,text=True).stdout.strip()
     for kind,title in [('wlan','Wi-Fi'),('bluetooth','Bluetooth')]:
-        btn=Gtk.Button(label=title)
-        btn.set_image(ui.symbol('network-wireless-signal-excellent' if kind=='wlan' else 'bluetooth',px(30)))
-        btn.set_always_show_image(True)
+        btn=tile(Gtk.Button(),'network-wireless-signal-excellent' if kind=='wlan' else 'bluetooth',title)
         def toggle(button,kind=kind,title=title,change=True):
             button.set_sensitive(False)
             def query():
@@ -589,17 +1403,24 @@ def control(_):
         radios.add(btn)
     monitor=[None]
     def brightness(n):
-        if monitor[0]:launch('xrandr','--output',monitor[0],'--brightness',str(max(n,20)/100))
+        if monitor[0]:
+            # Keep night-light gamma in the same call; a bare --brightness
+            # would reset the gamma ramp and silently cancel Night Light.
+            launch('xrandr','--output',monitor[0],'--brightness',str(max(n,20)/100),
+                   '--gamma','1:0.85:0.68' if night_light['on'] else '1:1:1')
     def audio(n):launch('amixer','-q','sset','Master',str(n)+'%')
     def make_slider(name,icon,callback):
-        line=Gtk.Box(spacing=px(12),name='bar')
-        line.set_size_request(-1,ref_px(75))
+        line=Gtk.Box(spacing=ref_px(14),name='bar')
+        line.set_size_request(-1,ref_px(70))
         b.add(line)
-        line.add(ui.symbol('display-brightness' if name=='light' else 'audio-volume-high',px(27)))
+        sicon=ui.symbol('display-brightness' if name=='light' else 'audio-volume-high',ref_px(30))
+        sicon.set_halign(Gtk.Align.CENTER);sicon.set_valign(Gtk.Align.CENTER);line.add(sicon)
         slider=Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL,0,100,1)
         slider.set_name(name)
-        slider.set_draw_value(False)
-        label=Gtk.Label(label='…')
+        slider.set_draw_value(False);slider.set_valign(Gtk.Align.CENTER)
+        slider.set_value(72 if name=='light' else 58)
+        label=Gtk.Label(label='…',xalign=.5,yalign=.5,valign=Gtk.Align.CENTER)
+        label.set_size_request(ref_px(38),-1)
         slider.set_sensitive(False)
         pending=[None]
         def adjust(s):
@@ -614,11 +1435,11 @@ def control(_):
         def ready(raw):
             if name=='audio':
                 value=re.search(r'\[(\d+)%\]',raw)
-                if not value:label.hide();return
+                if not value:label.set_text('—');return
                 n=int(value[1])
             else:
                 monitor[0]=next((l.split()[0] for l in raw.splitlines() if ' connected ' in l),None)
-                if not monitor[0]:label.hide();return
+                if not monitor[0]:label.set_text('—');return
                 match=re.search(r'Brightness: ([0-9.]+)',raw)
                 n=round(float(match[1])*100) if match else 100
             slider.set_value(n)
@@ -626,20 +1447,15 @@ def control(_):
             slider.connect('value-changed',adjust)
             slider.set_sensitive(True)
         line.pack_start(slider,True,True,0)
-        line.add(label)
         background_job(lambda:output('amixer','sget','Master') if name=='audio' else output('xrandr','--verbose'),ready)
     buttons=pair()
-    night=Gtk.ToggleButton(label='Night Light')
-    night.set_image(ui.symbol('display-brightness',px(30)))
-    night.set_always_show_image(True)
-    def tint(button):
-        if monitor[0]:launch('xrandr','--output',monitor[0],'--gamma','1:0.85:0.68' if button.get_active() else '1:1:1')
-    night.set_active(active_modes[0])
-    night.connect('toggled',lambda btn:(active_modes.__setitem__(0,btn.get_active()),tint(btn)))
+    night=tile(Gtk.ToggleButton(tooltip_text='Auto on 7 PM-7 AM (Asia/Karachi) until you toggle it yourself'),'display-brightness','Night Light')
+    # Sync from the schedule/manual state without marking it manual; only a
+    # real user toggle counts as a manual override for this session.
+    night.set_active(night_light['on'])
+    night.connect('toggled',lambda btn:apply_night_light(btn.get_active(),manual=True))
     buttons.add(night)
-    focus=Gtk.ToggleButton(label='Focus',tooltip_text='Hide the clock and date while working')
-    focus.set_image(ui.symbol('find-location',px(29)))
-    focus.set_always_show_image(True)
+    focus=tile(Gtk.ToggleButton(tooltip_text='Hide the clock and date while working'),'find-location','Focus',29)
     focus.set_active(active_modes[1])
     def focus_mode(btn):
         active_modes[1]=btn.get_active()
@@ -647,18 +1463,97 @@ def control(_):
     focus.connect('toggled',focus_mode)
     buttons.add(focus)
     for line in (buttons,radios):
-        for item in line.get_children():item.set_size_request(-1,px(63))
+        for item in line.get_children():item.set_size_request(-1,ref_px(82))
     make_slider('light','sunlight',brightness)
     make_slider('audio','volume',audio)
     w.show_all()
     w.present()
+    w.set_focus(None)
     return w
-row.add(Gtk.Separator(orientation=Gtk.Orientation.VERTICAL,margin=px(7.3)))
-for asset in ('wifi','volume','switches'):
-    button=Gtk.Button(tooltip_text='Control Center')
-    button.add(ui.symbol({'wifi':'network-wireless-signal-excellent','volume':'audio-volume-high','switches':'preferences-system'}[asset],px(23)) if asset!='switches' else ui.icon(asset,px(23)))
-    button.connect('clicked',control)
-    row.add(button)
+sep=Gtk.Separator(orientation=Gtk.Orientation.VERTICAL,valign=Gtk.Align.CENTER)
+sep.set_size_request(1,ref_px(56))
+row.pack_start(sep,False,False,0)
+popup=None
+def close_popup():
+    global popup
+    if popup:popup.destroy();popup=None
+def make_popup(button,title,width=340):
+    global popup
+    if popup:close_popup();return None
+    w=Gtk.Window(title=title,decorated=False,resizable=False,name='panel')
+    ui.round_edges(w,px(18));w.set_keep_above(True);w.set_skip_taskbar_hint(True)
+    w.connect('key-press-event',lambda _,e:w.destroy() if e.keyval==Gdk.KEY_Escape else False)
+    dismiss_when_unfocused(w)
+    box=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=px(10),border_width=px(16))
+    box.set_size_request(ref_px(width),-1);w.add(box)
+    box.add(Gtk.Label(label=title,name='heading',xalign=0))
+    def locate(obj,a):
+        x,y=dock.get_position();btn=button.get_allocation()
+        obj.move(max(rect.x+8,min(x+btn.x+btn.width//2-a.width//2,rect.x+rect.width-a.width-8)),y-a.height-px(14))
+    w.connect('size-allocate',locate)
+    popup=w;w.connect('destroy',lambda *_:globals().update(popup=None))
+    return w,box
+def run_text(*argv):
+    try:return subprocess.run(argv,timeout=4,capture_output=True,text=True).stdout.strip()
+    except (OSError,subprocess.SubprocessError):return ''
+def volume_popup(button):
+    made=make_popup(button,'Volume',320)
+    if not made:return
+    w,box=made
+    line=Gtk.Box(spacing=px(12));box.add(line)
+    line.add(ui.symbol('audio-volume-high',px(27)))
+    slider=Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL,0,100,1)
+    slider.set_draw_value(False);label=Gtk.Label(label='…')
+    match=re.search(r'\[(\d+)%\]',run_text('amixer','sget','Master'))
+    slider.set_value(int(match[1]) if match else 50);label.set_text(str(int(slider.get_value()))+'%')
+    def adjust(s):
+        value=int(s.get_value());label.set_text(str(value)+'%')
+        launch('amixer','-q','sset','Master',str(value)+'%')
+    slider.connect('value-changed',adjust)
+    line.pack_start(slider,True,True,0);line.add(label)
+    mute=Gtk.Button(label='Mute / Unmute')
+    mute.connect('clicked',lambda _:launch('amixer','-q','sset','Master','toggle'))
+    box.add(mute);w.show_all();w.present()
+def wifi_popup(button):
+    made=make_popup(button,'Wi-Fi & Bluetooth',380)
+    if not made:return
+    w,box=made
+    box.add(Gtk.Label(label='Connected',name='muted',xalign=0))
+    connected=run_text('nmcli','-t','-f','NAME,TYPE','connection','show','--active')
+    box.add(Gtk.Label(label=connected.split(':')[0] if connected else 'Not connected',xalign=0))
+    box.add(Gtk.Label(label='Available Wi-Fi',name='muted',xalign=0))
+    seen=[]
+    for entry in run_text('nmcli','-t','-f','SSID,SIGNAL,SECURITY','device','wifi','list').splitlines():
+        parts=entry.split(':')
+        if parts and parts[0] and parts[0] not in seen:
+            seen.append(parts[0])
+            btn=Gtk.Button(label=parts[0]+('   '+parts[1]+'%' if len(parts)>1 else ''))
+            btn.connect('clicked',lambda _,s=parts[0]:launch('nmcli','device','wifi','connect',s))
+            box.add(btn)
+    if not seen:box.add(Gtk.Label(label='No networks found',xalign=0))
+    box.add(Gtk.Separator())
+    box.add(Gtk.Label(label='Bluetooth',name='muted',xalign=0))
+    bt=Gtk.Button(label='Bluetooth settings')
+    bt.connect('clicked',lambda _:(close_popup(),launch('sadique-center','Bluetooth')))
+    box.add(bt)
+    devices=run_text('bluetoothctl','devices','Connected')
+    box.add(Gtk.Label(label=devices or 'No Bluetooth device connected',xalign=0,wrap=True))
+    w.show_all();w.present()
+for asset,tip,action in [('wifi','Wi-Fi & Bluetooth',wifi_popup),('volume','Volume',volume_popup),('switches','Control Center',lambda b:control(None))]:
+    button=Gtk.Button(tooltip_text=tip)
+    button.set_size_request(ref_px(46),ref_px(46));button.set_halign(Gtk.Align.CENTER);button.set_valign(Gtk.Align.CENTER)
+    glyph=Gtk.Image.new_from_pixbuf(ui.centered_pix(asset,ref_px(32)))
+    glyph.set_halign(Gtk.Align.CENTER);glyph.set_valign(Gtk.Align.CENTER);glyph.set_margin_start(0);glyph.set_margin_end(0);glyph.set_margin_top(0);glyph.set_margin_bottom(0)
+    button.add(glyph)
+    button.connect('clicked',lambda _,a=action,b=button:a(b))
+    # Live hover tooltip: battery (sysfs) + network (nmcli, ip fallback),
+    # refreshed on every hover so it is never stale.
+    def hover_tip(widget,x,y,keyboard,tooltip,a=asset,label=tip):
+        tooltip.set_text(label+'\n'+control_tooltip(a))
+        return True
+    button.connect('query-tooltip',hover_tip)
+    button.set_margin_start(ref_px(-3));button.set_margin_end(ref_px(-3))
+    row.pack_start(button,False,False,0)
 forecast=None
 def weather():
     def fetch():
@@ -688,7 +1583,9 @@ glass=Gtk.CssProvider()
 dock.get_style_context().add_provider(glass,700)
 def position(*_):
     width,height=dock.get_size()
-    dock.move(rect.x+(rect.width-width)//2,rect.y+rect.height-height-px(24))
+    dock.move(rect.x+(rect.width-width)//2,
+              rect.y+rect.height-height-ref_px(dock_bottom_margin))
+    dock_strut()
 ui.round_edges(dock,px(22))
 dock.connect('size-allocate',position)
 def refresh_theme(force=False):
@@ -700,7 +1597,7 @@ def refresh_theme(force=False):
         if ui.daylight():dock.get_style_context().add_class('light')
         else:dock.get_style_context().remove_class('light')
         for name,img in dock_icons:
-            img.set_from_pixbuf(ui.pix(name,px(max(32,min(52,ui.options['dock'])))))
+            img.set_from_pixbuf(ui.centered_pix(name,ref_px(54 if name=='logo' else 58)))
         alpha=ui.options['glass']/100
         if ui.daylight():
             glass.load_from_data(b'#dock {background:linear-gradient(125deg,#d3eaff,#b3d3fc,#b9c9fb);border-color:white;}')
@@ -712,7 +1609,7 @@ dock.show_all()
 position()
 def sync_desktop():
     active=Gdk.Screen.get_default().get_active_window()
-    own=(desk,dock,launcher,controls,preview)
+    own=(desk,dock,launcher,controls,preview,switcher_win,shot_win)
     if active:
         working=all(not w or active!=w.get_window() for w in own)
     else:
@@ -721,6 +1618,9 @@ def sync_desktop():
     for item in (clock,today):item.set_visible(not working and not active_modes[1])
     return True
 GLib.timeout_add(240,sync_desktop)
+GLib.timeout_add(250,dock_autohide)
+night_schedule_check()
+GLib.timeout_add_seconds(60,night_schedule_check)
 GLib.timeout_add_seconds(2,refresh_theme)
 GLib.timeout_add_seconds(6,lambda:(weather(),False)[1])
 GLib.timeout_add_seconds(1800,weather)
@@ -733,4 +1633,19 @@ def open_controls():
     return True
 GLib.unix_signal_add(GLib.PRIORITY_DEFAULT,signal.SIGUSR1,open_menu)
 GLib.unix_signal_add(GLib.PRIORITY_DEFAULT,signal.SIGUSR2,open_controls)
+# SIGUSR1/SIGUSR2 are taken (menu/control), so the switchers and screenshot
+# use real-time signals, sent by the Openbox keybinds in linux/session:
+#   RTMIN+1 Alt+Tab app switcher      RTMIN+4 Alt+Shift+Tab (reverse)
+#   RTMIN+2 Super+Tab workspaces      RTMIN+5 Super+Shift+Tab (reverse)
+#   RTMIN+3 Print screenshot
+if hasattr(signal,'SIGRTMIN'):
+    GLib.unix_signal_add(GLib.PRIORITY_DEFAULT,signal.SIGRTMIN+1,
+                         lambda:open_switcher('app',1))
+    GLib.unix_signal_add(GLib.PRIORITY_DEFAULT,signal.SIGRTMIN+2,
+                         lambda:open_switcher('workspace',1))
+    GLib.unix_signal_add(GLib.PRIORITY_DEFAULT,signal.SIGRTMIN+3,take_screenshot)
+    GLib.unix_signal_add(GLib.PRIORITY_DEFAULT,signal.SIGRTMIN+4,
+                         lambda:open_switcher('app',-1))
+    GLib.unix_signal_add(GLib.PRIORITY_DEFAULT,signal.SIGRTMIN+5,
+                         lambda:open_switcher('workspace',-1))
 Gtk.main()
