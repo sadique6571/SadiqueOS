@@ -22,7 +22,7 @@ cp design/linux/assets/*.svg "$root/usr/local/share/sadique/"
 cp design/linux/assets/COLLOID-*.txt "$root/usr/local/share/sadique/"
 convert -background none design/linux/assets/logo.svg -resize 32x32 "$root/usr/local/share/sadique/note-icon.png"
 share="$root/usr/local/share/sadique"
-install -m644 linux/{midnight,disks}.py "$root/usr/local/bin/"
+install -m644 linux/{midnight,disks,partitions}.py "$root/usr/local/bin/"
 install -m755 linux/center.py "$root/usr/local/bin/sadique-center"
 install -m755 linux/greeter.py "$root/usr/local/bin/sadique-greeter"
 install -m755 linux/installer.py "$root/usr/local/bin/sadique-installer"
@@ -62,7 +62,7 @@ apt-get -o Acquire::Retries=3 update
 apt-get install -y --no-install-recommends python3-gi gir1.2-gtk-3.0 fonts-dejavu-core adwaita-icon-theme hicolor-icon-theme appstream openbox picom mesa-utils xserver-xorg-core xserver-xorg-input-libinput xinit xauth dbus-x11 feh xvfb
 apt-get install -y --no-install-recommends librsvg2-common xterm xinput lightdm lightdm-gtk-greeter libgl1-mesa-dri systemd-sysv dbus-user-session linux-image-generic casper initramfs-tools sudo
 apt-get install -y --no-install-recommends console-setup keyboard-configuration systemd-resolved ca-certificates tzdata x11-xserver-utils xsettingsd fonts-lato alsa-utils rfkill libglib2.0-bin python3-gi-cairo python3-pil fonts-liberation python3-docx python3-openpyxl mupdf gir1.2-webkit2-4.1 mpv abiword hunspell-en-us
-apt-get install -y --no-install-recommends zstd grub2-common grub-pc-bin grub-efi-amd64-bin dosfstools gdisk parted squashfs-tools e2fsprogs util-linux plymouth plymouth-themes network-manager iproute2 procps x11-xkb-utils xkbset bluez accountsservice gparted ntfs-3g efibootmgr exfatprogs btrfs-progs xfsprogs
+apt-get install -y --no-install-recommends zstd grub2-common grub-pc-bin grub-efi-amd64-bin os-prober dosfstools gdisk parted squashfs-tools e2fsprogs util-linux plymouth plymouth-themes network-manager iproute2 procps x11-xkb-utils xkbset bluez accountsservice ntfs-3g efibootmgr exfatprogs btrfs-progs xfsprogs fatresize
 # NOTE: ONLYOFFICE DesktopEditors heavy hai (sainkadon MB), image mein nahi dala; AbiWord halka engine hai.
 apt-get install -y --no-install-recommends gir1.2-lightdm-1 gir1.2-poppler-0.18 ffmpeg
 python3 - <<'VERIFY'

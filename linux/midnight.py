@@ -67,8 +67,9 @@ def ref_px(value, width=None, height=None):
 def token_px(name, width=None, height=None):
     return ref_px(TOKENS[name], width, height)
 colors = ['#00def8','#588bff','#7262ff','#aa7aff','#ff76cf','#ff687e','#ff8a3d','#ffd23d','#8fe33d','#2ee66b','#12d8c8']
-defaults = dict(accent=0, glass=62, size=16, motion=True, contrast=False,
-                pointer=24, wallpaper=0, dock=44, theme=0, sticky=False, effects=True)
+defaults = dict(accent=0, glass=62, glass_blur=14, size=16, motion=True, contrast=False,
+                pointer=24, wallpaper=0, dock=44, theme=0, sticky=False, effects=True,
+                tiling=True)
 options = defaults.copy()
 provider = Gtk.CssProvider()
 stamp = None
@@ -279,10 +280,19 @@ def _schedule_pointer(value):
 
 atexit.register(_flush_pointer)
 
-def daylight():
-    import time
-    return not options['contrast'] and (options['theme']==1 or
-        options['theme']==2 and 7<=time.localtime().tm_hour<18)
+def daylight(now=None):
+    # Auto theme follows approximate sunrise/sunset for Pakistan by month
+    # (no network/location lookup); the shell re-checks every 2 seconds and
+    # swaps wallpaper + glass live when the boundary is crossed.
+    import datetime
+    if options['contrast']:return False
+    if options['theme']==1:return True
+    if options['theme']!=2:return False
+    now=now or datetime.datetime.now()
+    sunrise=(7.15,6.9,6.4,5.8,5.35,5.15,5.3,5.65,6.05,6.45,6.85,7.15)
+    sunset=(17.6,18.05,18.45,18.8,19.15,19.35,19.3,19.05,18.55,18.05,17.65,17.55)
+    hour=now.hour+now.minute/60
+    return sunrise[now.month-1]<=hour<sunset[now.month-1]
 
 def apply():
     accent = colors[options['accent'] % len(colors)]
@@ -304,6 +314,7 @@ def apply():
       color:white; font-family:Lato; font-size:SIZEpx;
     }
     window {border:1px solid #45c8f2;border-top:2px solid #7ff4ff; border-radius:__RADIUS_WINDOW__px;box-shadow:inset 0 1px 10px rgba(69,200,242,.38),inset 0 0 0 1px rgba(120,220,255,.10),0 0 18px rgba(0,174,255,.16);}
+    #sadiqueGhost {background:transparent;background-image:none;border:0;border-radius:0;box-shadow:none;}
     decoration {margin:0; padding:0; box-shadow:none; border:0; border-radius:__RADIUS_WINDOW__px; background:transparent;} window > box, window > scrolledwindow {border-radius:0 0 __RADIUS_WINDOW__px __RADIUS_WINDOW__px;}
     headerbar {margin:0;padding:__PAD_SM__px __PAD_MD__px;background:linear-gradient(132deg,rgba(28,64,124,.58),rgba(8,18,58,.52),rgba(28,42,102,.54));border:0;border-bottom:1px solid rgba(69,200,242,.10);border-radius:__RADIUS_WINDOW__px __RADIUS_WINDOW__px 0 0;box-shadow:inset 0 2px 0 rgba(120,240,255,.85),inset 0 1px 14px rgba(69,200,242,.45),0 1px 0 rgba(0,220,255,.25);} #windowShell {border-radius:__RADIUS_WINDOW__px;}
     headerbar button.titlebutton {min-width:__REF_48__px;min-height:__REF_40__px;padding:0;margin-left:__REF_8__px;border-radius:__REF_11__px;background:linear-gradient(145deg,rgba(32,58,112,.88),rgba(13,27,70,.92));border:1px solid rgba(90,140,200,.45);box-shadow:inset 0 1px 5px rgba(130,210,255,.14);} headerbar button.titlebutton:hover {background:linear-gradient(145deg,#24569a,#17366f);border-color:#62d8ff;} headerbar button.titlebutton.close:hover {background:linear-gradient(145deg,#b33868,#7d1f4c);border-color:#ff8fab;}
@@ -373,7 +384,7 @@ def apply():
     #danger {color:#ff8997;}
     treeview.view, textview text {background:white;color:#101e42;border-color:#d3def1;}
     dialog, messagedialog, filechooser, popover, menu, tooltip, combobox window {
-      background:linear-gradient(135deg,#10275e,#060d2b 58%,#131748);color:white;
+      background:linear-gradient(135deg,rgba(16,39,94,.88),rgba(6,13,43,.90) 58%,rgba(19,23,72,.88));color:white;
       border:1px solid #45d9f5;border-radius:__RADIUS_PANEL__px;
       box-shadow:inset 0 1px 8px rgba(45,220,255,.34),0 18px 48px rgba(0,0,0,.48);
     }
@@ -385,6 +396,29 @@ def apply():
     dialog .dialog-action-area, messagedialog .dialog-action-area {
       background:rgba(6,13,43,.72);border-top:1px solid #2d487b;padding:__PAD_MD__px;
     }
+    /* Custom confirm dialog (themed_dialog): undecorated, so no old
+       window-manager title/status bar ever appears on it.  Halka
+       whole-perimeter glow + embossed glass, like the installer. */
+    #sadiqueDialog {border:1px solid rgba(69,200,242,.65);border-top:1px solid rgba(127,244,255,.9);
+      border-radius:__RADIUS_PANEL__px;
+      box-shadow:inset 0 1px 0 rgba(190,240,255,.35),inset 0 14px 26px rgba(69,200,242,.08),
+        inset 0 -20px 30px rgba(0,8,36,.38),0 14px 34px rgba(0,8,36,.5),0 0 16px rgba(0,174,255,.16);}
+    #dialogHeader {padding:__PAD_MD__px;background:linear-gradient(118deg,rgba(30,68,132,.55),rgba(9,20,62,.5),rgba(30,44,108,.5));
+      border-bottom:1px solid rgba(69,200,242,.28);border-radius:__RADIUS_PANEL__px __RADIUS_PANEL__px 0 0;
+      box-shadow:inset 0 1px 0 rgba(190,240,255,.4),inset 0 -10px 18px rgba(0,10,40,.35);}
+    #dialogTitle {font-size:1.32em;font-weight:bold;color:white;}
+    #dialogBody {color:#e8f1ff;}
+    #dialogBtn, #dialogBtnPrimary, #dialogBtnDanger {padding:0;font-size:1.05em;
+      border-radius:__RADIUS_CONTROL__px;
+      box-shadow:inset 0 1px 0 rgba(190,240,255,.35),inset 0 -10px 16px rgba(0,10,40,.4),
+        0 5px 14px rgba(0,8,36,.4),0 0 9px rgba(0,180,255,.1);}
+    #dialogBtn {background:linear-gradient(145deg,rgba(38,66,124,.88),rgba(14,28,72,.92));
+      border:1px solid rgba(92,140,205,.6);color:white;}
+    #dialogBtn:hover {border-color:rgba(38,234,255,.9);}
+    #dialogBtnPrimary {background:linear-gradient(130deg,rgba(0,119,200,.94),rgba(0,169,221,.92),rgba(18,198,238,.9));
+      border:1px solid rgba(127,244,255,.8);color:white;}
+    #dialogBtnDanger {background:linear-gradient(130deg,rgba(165,31,77,.94),rgba(232,62,107,.92));
+      border:1px solid rgba(255,154,171,.8);color:white;}
     button.suggested-action, button.default {
       background:linear-gradient(130deg,#008fd2,#00c8ec,#20d8f2);border:1px solid #7ff4ff;color:white;
       box-shadow:inset 0 1px 14px rgba(180,250,255,.72),0 0 14px rgba(0,205,255,.34);
@@ -401,10 +435,18 @@ def apply():
     """
     css += '\n#creative {border:1px solid #4663ac;border-radius:18px;padding:24px;background-image:url("'+(assets/'creative.jpg').as_uri()+'");background-size:cover;background-position:center;}'
     if not options['contrast']:
-        css += '\nwindow { background-image:linear-gradient(128deg,rgba(24,58,118,.58),rgba(7,14,48,.62),rgba(24,34,92,.58)),url("'+(assets/'panel.jpg').as_uri()+'"); background-size:cover; }'
+        # Frosted glass: translucent tint only, NO opaque panel.jpg under it.
+        # The image used to cover the window fully, so picom blur behind
+        # the window was invisible and the glass looked clear/sharp.
+        # Alpha ~0.80 keeps text readable even with effects off, while
+        # blurred wallpaper still glows through on GLX.
+        alpha=max(.42,min(.95,options.get('glass',62)/100+.18))
+        css += ('\nwindow { background-image:linear-gradient(128deg,rgba(24,58,118,%.2f),rgba(7,14,48,%.2f),rgba(24,34,92,%.2f)); }'
+                '\n#panel, #launcher, #commandbar { background-image:linear-gradient(125deg,rgba(5,47,98,%.2f),rgba(8,13,46,%.2f),rgba(42,23,104,%.2f)); }'
+                % (alpha,alpha+.04,alpha,alpha-.04,alpha+.06,alpha-.04))
     if not options['contrast']:
         css += """
-        headerbar {background:linear-gradient(118deg,rgba(30,68,132,.56),rgba(9,20,62,.52),rgba(30,44,108,.52));border:0;border-bottom:1px solid rgba(69,200,242,.10);border-radius:__RADIUS_WINDOW__px __RADIUS_WINDOW__px 0 0;}
+        headerbar {background:linear-gradient(118deg,rgba(30,68,132,.72),rgba(9,20,62,.68),rgba(30,44,108,.68));border:0;border-bottom:1px solid rgba(69,200,242,.10);border-radius:__RADIUS_WINDOW__px __RADIUS_WINDOW__px 0 0;}
 
         #side {background:rgba(6,14,44,.32);border:0;border-right:1px solid #253e6b;border-radius:0;}
         #side button {font-size:1.12em;}
@@ -457,13 +499,24 @@ def change(key, value):
     apply()
     if key == 'pointer':
         _schedule_pointer(value)
-    if key in ('effects','motion'):
-        # Live-apply compositor effects toggle (picom start/stop).
+    if key in ('effects','motion','glass_blur'):
+        # Live-apply compositor effects; debounce blur-slider drags so picom
+        # restarts once with the final strength, not on every tick.
+        global _effects_timer
         try:
-            subprocess.Popen(['sadique-effects','restart'],
-                             stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+            if globals().get('_effects_timer'):
+                GLib.source_remove(_effects_timer)
         except Exception:
             pass
+        def restart_effects():
+            globals()['_effects_timer']=None
+            try:
+                subprocess.Popen(['sadique-effects','restart'],
+                                 stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+            except Exception:
+                pass
+            return False
+        _effects_timer=GLib.timeout_add(350,restart_effects)
 
 def install():
     read()
@@ -641,14 +694,23 @@ def ghost_transition(pixbuf,frm,to,duration_ms=420,op_from=1.0,op_to=1.0,
     ux=min(frm[0],to[0])-24;uy=min(frm[1],to[1])-32
     uw=max(frm[0]+frm[2],to[0]+to[2])-ux+24
     uh=max(frm[1]+frm[3],to[1]+to[3])-uy+24
-    popup=Gtk.Window(type=Gtk.WindowType.POPUP,decorated=False,resizable=False)
+    popup=Gtk.Window(type=Gtk.WindowType.POPUP,decorated=False,resizable=False,
+                     name='sadiqueGhost')
     popup.set_accept_focus(False);popup.set_keep_above(True)
     popup.set_wmclass('sadique-ghost','sadique-ghost')  # picom: no blur/shadow/fade on the ghost
     popup.set_skip_taskbar_hint(True);popup.set_skip_pager_hint(True)
     screen=popup.get_screen();visual=screen.get_rgba_visual() if screen else None
     composited=bool(visual is not None and screen.is_composited())
+    # Always app-paintable with a transparent background (#sadiqueGhost in
+    # the CSS): the themed `window` background is a dark translucent
+    # gradient, and it showed as a black rectangle around the ghost.
+    popup.set_app_paintable(True)
+    try:
+        popup.override_background_color(Gtk.StateFlags.NORMAL,Gdk.RGBA(0,0,0,0))
+    except (AttributeError,TypeError):
+        pass
     if composited:
-        popup.set_visual(visual);popup.set_app_paintable(True)
+        popup.set_visual(visual)
     else:
         op_from=op_to=1.0  # no compositor: alpha would be a black box
     # Cache the snapshot as one cairo surface, downscaled once: motion
@@ -663,9 +725,21 @@ def ghost_transition(pixbuf,frm,to,duration_ms=420,op_from=1.0,op_to=1.0,
     pattern=cairo.SurfacePattern(surface)
     pattern.set_filter(cairo.FILTER_BILINEAR)
     pattern.set_extend(cairo.EXTEND_PAD)
-    area=Gtk.DrawingArea();popup.add(area)
     state={'e':0.0,'opacity':op_from}
     pw,ph=pixbuf.get_width(),pixbuf.get_height()
+    def apply_shape(e):
+        # Clip the union-sized popup to the warped strips themselves.
+        # Without this the transparent corners still showed as a dark
+        # rectangle (themed window background / no-compositor backing
+        # store), flashing on every open/close.
+        region=cairo.Region()
+        for _t0,_t1,x,y,w,h in _lamp_strips(frm,to,e,mode):
+            region.union(cairo.RectangleInt(
+                max(0,math.floor(x-ux)),max(0,math.floor(y-uy)),
+                max(1,math.ceil(w)+1),max(1,math.ceil(h)+1)))
+        gdk=popup.get_window()
+        if gdk is not None:
+            gdk.shape_combine_region(region,0,0)
     def draw(_widget,cr):
         cr.save();cr.set_operator(cairo.OPERATOR_SOURCE)
         cr.set_source_rgba(0,0,0,0);cr.paint();cr.restore()
@@ -681,8 +755,12 @@ def ghost_transition(pixbuf,frm,to,duration_ms=420,op_from=1.0,op_to=1.0,
             cr.paint_with_alpha(op)
             cr.restore()
         return False
-    area.connect('draw',draw)
-    popup.move(ux,uy);popup.resize(uw,uh);area.set_size_request(uw,uh)
+    # Draw on the popup itself, not a child DrawingArea: a double-buffered
+    # child composites its transparent clear OVER the window background,
+    # so the dark themed background survived as a black rectangle.
+    popup.connect('draw',draw)
+    popup.move(ux,uy);popup.resize(uw,uh);popup.set_size_request(uw,uh)
+    popup.realize();apply_shape(0.0)
     popup.show_all()
     started={'v':None};finished={'v':False}
     def step(_widget,_clock):
@@ -695,15 +773,16 @@ def ghost_transition(pixbuf,frm,to,duration_ms=420,op_from=1.0,op_to=1.0,
         p=min(1.0,(now-started['v'])/1000.0/duration_ms)
         state['e']=_ease(p,ease)
         state['opacity']=op_from+(op_to-op_from)*_ease(p,'out')
-        area.queue_draw()
+        apply_shape(state['e'])
+        popup.queue_draw()
         if p<1:return True
         finished['v']=True;popup.destroy()
         if done:done()
         return False
     try:
-        area.add_tick_callback(step)
+        popup.add_tick_callback(step)
     except (AttributeError,TypeError):
-        GLib.timeout_add(8,lambda:step(area,None))
+        GLib.timeout_add(8,lambda:step(popup,None))
     return True
 
 def _tstate(win):
@@ -743,10 +822,12 @@ def _open_transition(win):
     def done():
         state['busy']=False;_show_again(win,final)
     if state.get('popup'):
-        # UKUI slide: rise from the taskbar button + fade, slight scale.
+        # Slide + fade + slight scale: Control rises from the dock,
+        # Command Bar drops from the top edge (direction='down').
         w,h=round(final[2]*.97),round(final[3]*.97)
-        frm=(final[0]+(final[2]-w)//2,final[1]+(final[3]-h)//2+ref_px(52),w,h)
-        ghost_transition(pixbuf,frm,final,260,0.0,1.0,'out',done,mode='plain')
+        drop=-ref_px(72) if state.get('popup_direction')=='down' else ref_px(72)
+        frm=(final[0]+(final[2]-w)//2,final[1]+(final[3]-h)//2+drop,w,h)
+        ghost_transition(pixbuf,frm,final,280,0.0,1.0,'out',done,mode='plain')
     else:
         ghost_transition(pixbuf,origin,final,400,0.15,1.0,'linear',done,mode='lamp-up')
     return False
@@ -866,12 +947,12 @@ def animate_toggle_maximize(win):
     state['busy']=True;win.hide()
     ghost_transition(pixbuf,rect,target,340,1.0,1.0,'inout',done,mode='plain')
 
-def popup_transition(win,origin=None):
-    """Launcher/Control/popup scale+fade in from its dock button, and
-    shrink+fade back into it on close (animate_close handles the close
-    via the delete intercept only for toplevels; popups use popup_close)."""
+def popup_transition(win,origin=None,direction='up'):
+    """Popup slide+fade: direction='up' rises from the dock (Launcher,
+    Control Center), direction='down' drops from the top (Command Bar).
+    Close reverses the same slide via popup_close."""
     install_transitions(win,origin=origin)
-    _tstate(win)['popup']=True
+    state=_tstate(win);state['popup']=True;state['popup_direction']=direction
     return win
 
 def popup_close(win):
@@ -882,9 +963,10 @@ def popup_close(win):
     rect=_win_rect(win);pixbuf=_snapshot(win)
     if pixbuf is None:
         win.destroy();return
-    # UKUI slide-out: sink back toward the taskbar button + fade.
+    # Slide back the way it came (dock = down, command bar = up) + fade.
     w,h=round(rect[2]*.97),round(rect[3]*.97)
-    target=(rect[0]+(rect[2]-w)//2,rect[1]+(rect[3]-h)//2+ref_px(52),w,h)
+    drop=-ref_px(72) if state.get('popup_direction')=='down' else ref_px(72)
+    target=(rect[0]+(rect[2]-w)//2,rect[1]+(rect[3]-h)//2+drop,w,h)
     state['busy']=True;win.hide()
     ghost_transition(pixbuf,rect,target,220,1.0,0.0,'in',
                      lambda:win.destroy(),mode='plain')
@@ -904,3 +986,107 @@ def symbol(name,size=23):
 def title(header,caption):
     header.set_custom_title(Gtk.Label())
     header.pack_start(Gtk.Label(label=caption,xalign=0,name='caption'))
+
+def _warning_mark(size):
+    """Amber outline triangle with a centred bang, drawn vectorially
+    (same mark as the installer's warning card, no asset needed)."""
+    mark=Gtk.DrawingArea()
+    mark.set_size_request(size,size)
+    mark.set_valign(Gtk.Align.CENTER);mark.set_halign(Gtk.Align.CENTER)
+    def draw(widget,cr):
+        width,height=widget.get_allocated_width(),widget.get_allocated_height()
+        cx,top=width/2,ref_px(4)
+        cr.set_source_rgba(1,.72,.12,.18)
+        cr.move_to(cx,top-ref_px(3));cr.line_to(width-ref_px(1),height-ref_px(1))
+        cr.line_to(ref_px(1),height-ref_px(1));cr.close_path();cr.fill()
+        cr.set_source_rgb(1,.74,.14);cr.set_line_width(max(2,ref_px(3)))
+        cr.set_line_join(1);cr.set_line_cap(1)
+        cr.move_to(cx,top);cr.line_to(width-ref_px(4),height-ref_px(5))
+        cr.line_to(ref_px(4),height-ref_px(5));cr.close_path();cr.stroke()
+        cr.move_to(cx,height*.42);cr.line_to(cx,height*.68);cr.stroke()
+        cr.arc(cx,height*.82,max(2,ref_px(2)),0,6.2832);cr.fill()
+        return False
+    mark.connect('draw',draw)
+    return mark
+
+def themed_dialog(parent,title_text,body,actions,default=None,warning=False):
+    """Modal OK/confirm dialog in the Midnight Indigo glass style.
+
+    Gtk.MessageDialog gets the window manager's own title/status bar,
+    which looks old beside the undecorated installer.  This dialog is
+    undecorated with its own glass header, halka whole-perimeter glow
+    and equal square glass buttons with centred labels, so it matches
+    the theme exactly.  actions=[(label,response,kind)] with kind
+    ''|'primary'|'danger'; labels may carry a _mnemonic.  Escape (and
+    closing) returns the default response.  Returns the response,
+    blocking like Gtk.Dialog.run().
+    """
+    dialog=Gtk.Window(title=title_text,name='sadiqueDialog',modal=True,
+                      decorated=False,resizable=False)
+    if parent is not None:
+        dialog.set_transient_for(parent)
+        dialog.set_position(Gtk.WindowPosition.CENTER_ON_PARENT)
+    else:
+        dialog.set_position(Gtk.WindowPosition.CENTER)
+    round_edges(dialog)
+    rect=Gdk.Display.get_default().get_monitor(0).get_geometry()
+    dialog.set_default_size(min(ref_px(760),rect.width-ref_px(80)),-1)
+    shell=Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+    dialog.add(shell)
+    header=Gtk.Box(name='dialogHeader',spacing=ref_px(16))
+    if warning:
+        header.add(_warning_mark(ref_px(52)))
+    else:
+        try:
+            logo=icon('logo',ref_px(48));logo.set_valign(Gtk.Align.CENTER)
+            header.add(logo)
+        except Exception:
+            header.add(_warning_mark(ref_px(52)))
+    heading=Gtk.Label(name='dialogTitle',label=title_text,xalign=0,
+                      valign=Gtk.Align.CENTER,wrap=True)
+    header.pack_start(heading,True,True,0)
+    shell.add(header)
+    text=Gtk.Label(name='dialogBody',label=body,xalign=0,wrap=True,
+                   margin_left=ref_px(24),margin_right=ref_px(24),
+                   margin_top=ref_px(22),margin_bottom=ref_px(6))
+    shell.add(text)
+    row=Gtk.Box(spacing=ref_px(14),border_width=ref_px(20),margin_top=0)
+    row.set_halign(Gtk.Align.END)
+    shell.add(row)
+    result={'response':default}
+    loop=GLib.MainLoop()
+    def answer(response):
+        result['response']=response
+        dialog.destroy()
+        if loop.is_running():loop.quit()
+    buttons={}
+    for label,response,kind in actions:
+        name={'primary':'dialogBtnPrimary','danger':'dialogBtnDanger'}.get(
+            kind,'dialogBtn')
+        button=Gtk.Button(name=name,label=label,use_underline=True)
+        # Equal square glass buttons, label centred (never long/wide).
+        button.set_size_request(ref_px(200),ref_px(62))
+        button.connect('clicked',lambda _b,r=response:answer(r))
+        row.add(button)
+        buttons[response]=button
+    def keys(_widget,event):
+        if event.keyval==Gdk.KEY_Escape:
+            answer(default);return True
+        return False
+    dialog.connect('destroy',lambda *_:loop.quit() if loop.is_running() else None)
+    dialog.connect('key-press-event',keys)
+    dialog.connect('delete-event',lambda *_:(answer(default),True)[1])
+    # Drag by the glass header, like the other undecorated windows.
+    def drag(_widget,event):
+        if event.button==1 and not isinstance(event.get_event_widget(),Gtk.Button):
+            dialog.begin_move_drag(event.button,int(event.x_root),
+                                   int(event.y_root),event.time)
+            return True
+        return False
+    header.add_events(Gdk.EventMask.BUTTON_PRESS_MASK)
+    header.connect('button-press-event',drag)
+    dialog.show_all()
+    if default in buttons:
+        buttons[default].grab_focus()
+    loop.run()
+    return result['response']

@@ -127,8 +127,13 @@ card.pack_end(hint,False,False,0)
 # Bottom-right controls: accessibility | EN | Wi-Fi | power, separated
 # by thin vertical rules exactly like the reference.
 controls=Gtk.Box(spacing=r(15),valign=Gtk.Align.CENTER)
-canvas.put(controls,0,0)
-controls.connect('size-allocate',lambda obj,alloc:canvas.move(obj,w-alloc.width-r(44),h-alloc.height-r(44)) if alloc.x!=w-alloc.width-r(44) or alloc.y!=h-alloc.height-r(44) else None)
+# Put the controls at their final bottom-right spot up front: moving a
+# Gtk.Fixed child from inside its own size-allocate handler is ignored
+# (the allocation in progress overwrites it), which left the icons
+# stuck in the top-left corner.  Width: 58+80+58+58 buttons, three 1px
+# separators and six 15px gaps = 347 reference px, height 52.
+controls.set_size_request(r(347),r(52))
+canvas.put(controls,w-r(347)-r(44),h-r(52)-r(44))
 def power_menu(btn):
     dialog=Gtk.MessageDialog(transient_for=win,modal=True,text='Power',secondary_text='Restart or shut down the computer?',buttons=Gtk.ButtonsType.CANCEL)
     dialog.add_button('Restart',1)
@@ -184,6 +189,11 @@ def wifi(btn):
 tool('wifi','Wi-Fi on/off',wifi)
 separator()
 tool('login-power','Restart or shut down',power_menu)
+# Final exact placement from the real preferred size (before show_all,
+# so the controls never appear in the top-left corner even for a frame).
+_min_w,_nat_w=controls.get_preferred_width()
+_min_h,_nat_h=controls.get_preferred_height()
+canvas.move(controls,w-max(_nat_w,r(347))-r(44),h-max(_nat_h,r(52))-r(44))
 
 css=Gtk.CssProvider()
 css.load_from_data(f"""

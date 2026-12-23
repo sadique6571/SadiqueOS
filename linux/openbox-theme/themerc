@@ -15,6 +15,10 @@ window.inactive.title.bg.border.color: #2d487b
 window.active.label.text.color: #ffffff
 window.inactive.label.text.color: #c3d6f9
 window.label.text.justify: left
+window.label.text.font: Lato:bold:size=11
+menu.items.font: Lato:size=11
+menu.title.font: Lato:bold:size=11
+osd.label.text.font: Lato:size=11
 window.active.handle.bg: solid
 window.active.handle.bg.color: #0b173d
 window.inactive.handle.bg: solid

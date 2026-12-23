@@ -3,6 +3,7 @@ import sys, json, subprocess, os, fcntl
 from pathlib import Path
 sys.path.insert(0,'/usr/local/bin')
 from disks import available, swaps, disks, valid_size
+import partitions
 
 def deploy():
     if os.getuid()!=0 or 'boot=casper' not in Path('/proc/cmdline').read_text().split():
@@ -10,11 +11,28 @@ def deploy():
     with open('/run/sadique-install.lock','w') as lock:
         fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
         req=json.load(sys.stdin)
-        if req=='partition':
-            paths=[d['path'] for d in disks()]
-            if not paths:raise SystemExit('No available disks')
-            env=dict(os.environ,GTK_THEME='Midnight',XDG_CONFIG_DIRS='/etc/xdg')
-            subprocess.run(['/usr/sbin/gparted',*paths],check=True,env=env)
+        if isinstance(req,dict) and 'partition_ops' in req:
+            # Own partition manager (no GParted): the GUI queued operations
+            # and the user confirmed the preview.  Re-enumerate here and
+            # refuse if the disk changed since the preview, if it is no
+            # longer an idle safe disk, or if any operation is invalid.
+            path=req.get('disk');ops=req.get('partition_ops')
+            if not isinstance(ops,list) or not ops or len(ops)>64:
+                raise SystemExit('Invalid partition queue')
+            disk=next((d for d in disks() if d['path']==path),None)
+            if disk is None:
+                raise SystemExit('Disk is not available or not idle: '+str(path))
+            if partitions.fingerprint(disk)!=req.get('fingerprint'):
+                raise SystemExit('Disk layout changed since the preview. Nothing was applied; reopen the partition manager.')
+            sim,errors=partitions.validate(disk,ops)
+            if errors:
+                raise SystemExit('Invalid partition operations: '+'; '.join(errors))
+            with open('/var/log/sadique-partitions.log','w') as log:
+                def note(line):
+                    log.write(str(line)+'\n');log.flush()
+                    print('PART '+str(line),flush=True)
+                result=partitions.execute(disk,ops,log=note)
+            print('PARTITIONS_OK '+json.dumps(result),flush=True)
             return
         plan,password,swap,fmt,mb=req
         if plan not in available() or len(password)<10 or any(c in password for c in '\r\n:\0'):

@@ -21,7 +21,7 @@ def eligible(d):
     return safe_disk(d) and not d.get('children') and not d.get('pttype') and d['size']>=16*GIB
 
 def disks():
-    fields='NAME,PATH,TYPE,RM,RO,SIZE,MODEL,SERIAL,TRAN,FSTYPE,MOUNTPOINTS,PTTYPE,PARTTYPE,UUID,PARTUUID,MAJ:MIN'
+    fields='NAME,PATH,TYPE,RM,RO,SIZE,MODEL,SERIAL,TRAN,FSTYPE,FSAVAIL,MOUNTPOINTS,PTTYPE,PARTTYPE,UUID,PARTUUID,MAJ:MIN,START,LABEL,PARTLABEL,LOG-SEC'
     data=subprocess.check_output(['lsblk','--tree','-Jbpo',fields])
     return [d for d in json.loads(data)['blockdevices'] if safe_disk(d)]
 

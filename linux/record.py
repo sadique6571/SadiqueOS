@@ -245,28 +245,28 @@ try:
         if not dual:
             full_tour()
         key('ctrl','alt','i')
-        wait_text('installer',['choose a drive','select a disk','review installation','back up your files','no changes','blank disk','manual partitioning','review','next'],70)
+        wait_text('installer',['choose a drive','mount point','filesystem','click a partition','back up your files','no changes','blank disk','manual partitioning','review','next'],70)
         mark('installer ready')
         record(2)
         key('down')
         record(1)
         if dual:
             result=ocr('chosen')
-            if 'no eligible' in result or ('dual boot' not in result and 'linux root' not in result and 'vda3' not in result):raise RuntimeError('No Windows plan: '+result[:450])
+            if 'no eligible' in result or ('dual boot' not in result and 'linux partition' not in result and 'vda3' not in result):raise RuntimeError('No Windows plan: '+result[:450])
             key('end')
             record(1)
             shot('swap-selected')
             key('alt','n')
         else:
-            type_text('20000')
-            key('ret')
+            # Size slider defaults to Use all space; nothing to type.
+            key('alt','n')
             record(.7)
         record(.8)
         shot('account')
         for _ in range(2):
             type_text('indigovm2026')
             key('ret')
-        type_text('INSTALL /dev/vda3' if dual else 'INSTALL /dev/vda')
+        # Review confirmation is a checkbox now, not typed device names.
         record(2)
         shot('review')
         # 'backed' starts ~86px right of the checkbox centre at 1920 wide,
@@ -282,6 +282,15 @@ try:
             key('alt','b');record(1)
         if not checkbox_ticked(point):
             raise RuntimeError('Backup checkbox did not tick at '+str(point)+' words='+str(words)[:440])
+        # Confirm checkbox (Alt+C mnemonic), same pixel-verify pattern.
+        hits=[w for w in words if 'confirm' in w[0] and .3<w[1]<.6 and .55<w[2]<.85]
+        point=(hits[0][1]-.045,hits[0][2]+hits[0][4]/2) if hits else (.389,.72)
+        if not checkbox_ticked(point):
+            click(*point);record(1)
+        if not checkbox_ticked(point):
+            key('alt','c');record(1)
+        if not checkbox_ticked(point):
+            raise RuntimeError('Confirm checkbox did not tick at '+str(point)+' words='+str(words)[:440])
         # Review button is bottom-right; region excludes heading/entry/status.
         if not click_text('review-ready',['installation'],region=(.6,.72,.9,.86)):
             key('alt','r')
