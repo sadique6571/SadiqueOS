@@ -1,5 +1,5 @@
 """Shared Midnight Indigo styling and live session preferences."""
-import json, math, cairo
+import atexit, json, math, re, shutil, subprocess, cairo
 from functools import lru_cache
 from pathlib import Path
 from gi.repository import Gtk, Gdk, GdkPixbuf, GLib
@@ -68,7 +68,7 @@ def token_px(name, width=None, height=None):
     return ref_px(TOKENS[name], width, height)
 colors = ['#00def8','#588bff','#7262ff','#aa7aff','#ff76cf','#ff687e','#ff8a3d','#ffd23d','#8fe33d','#2ee66b','#12d8c8']
 defaults = dict(accent=0, glass=62, size=16, motion=True, contrast=False,
-                pointer=24, wallpaper=0, dock=44, theme=0)
+                pointer=24, wallpaper=0, dock=44, theme=0, sticky=False)
 options = defaults.copy()
 provider = Gtk.CssProvider()
 stamp = None
@@ -193,6 +193,91 @@ def read():
     except (OSError, ValueError, AttributeError):
         return False
     return True
+
+def pointer_size(value=None):
+    if value is None:
+        value = options.get('pointer', defaults['pointer'])
+    return max(16, min(64, int(value)))
+
+def _replace_config_line(path, pattern, line, header=None):
+    try:
+        text = path.read_text()
+    except OSError:
+        text = ''
+    if re.search(pattern, text, flags=re.M):
+        text = re.sub(pattern, line, text, count=1, flags=re.M)
+    else:
+        if header and header not in text:
+            text = (text.rstrip() + '\n' if text.strip() else '') + header + '\n'
+        text = text.rstrip() + ('\n' if text.strip() else '') + line + '\n'
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(path.name + '.tmp')
+    tmp.write_text(text)
+    tmp.replace(path)
+
+def apply_pointer_external(value=None):
+    """Publish the pointer size outside this GTK process.
+
+    Gtk.Settings alone only affects the current app.  Xcursor.size covers
+    Xlib/Xcursor clients and newly-created cursors, xsettingsd broadcasts
+    Gtk/CursorThemeSize to running GTK apps, the user GTK settings file and
+    GNOME interface key cover newly-started apps, and xsetroot refreshes
+    the desktop/root pointer immediately.
+    """
+    size = pointer_size(value)
+    home = Path.home()
+    xresources = home/'.Xresources'
+    _replace_config_line(xresources, r'^Xcursor\.size:.*$',
+                         'Xcursor.size: %d' % size)
+    _replace_config_line(home/'.config/gtk-3.0/settings.ini',
+                         r'^gtk-cursor-theme-size=.*$',
+                         'gtk-cursor-theme-size=%d' % size,
+                         header='[Settings]')
+    _replace_config_line(home/'.xsettingsd',
+                         r'^Gtk/CursorThemeSize\s+.*$',
+                         'Gtk/CursorThemeSize %d' % size)
+    commands = []
+    if shutil.which('xrdb'):
+        commands.append(['xrdb', '-merge', str(xresources)])
+    if shutil.which('gsettings'):
+        commands.append(['gsettings', 'set', 'org.gnome.desktop.interface',
+                         'cursor-size', str(size)])
+    if shutil.which('xsetroot'):
+        commands.append(['xsetroot', '-cursor_name', 'left_ptr'])
+    if shutil.which('pkill'):
+        # Reload xsettingsd so running GTK apps receive the new size live.
+        commands.append(['pkill', '-HUP', '-x', 'xsettingsd'])
+    for command in commands:
+        try:
+            subprocess.run(command, stdout=subprocess.DEVNULL,
+                           stderr=subprocess.DEVNULL, timeout=2, check=False)
+        except (OSError, subprocess.TimeoutExpired):
+            pass
+    return size
+
+_pointer_timer = None
+_pointer_pending = None
+
+def _flush_pointer():
+    global _pointer_timer, _pointer_pending
+    _pointer_timer = None
+    if _pointer_pending is not None:
+        size = _pointer_pending
+        _pointer_pending = None
+        apply_pointer_external(size)
+    return False
+
+def _schedule_pointer(value):
+    # A drag emits many value-changed events.  The preview and this app's
+    # cursor update immediately in apply(); debounce only the external
+    # file/process publication, while atexit guarantees the final size.
+    global _pointer_timer, _pointer_pending
+    _pointer_pending = pointer_size(value)
+    if _pointer_timer is not None:
+        GLib.source_remove(_pointer_timer)
+    _pointer_timer = GLib.timeout_add(90, _flush_pointer)
+
+atexit.register(_flush_pointer)
 
 def daylight():
     import time
@@ -344,7 +429,24 @@ def apply():
                            .replace('SIZE',str(size)).replace('ACCENT',accent).encode())
     settings = Gtk.Settings.get_default()
     settings.set_property('gtk-enable-animations', options['motion'])
-    settings.set_property('gtk-cursor-theme-size', max(16,min(options['pointer'],64)))
+    settings.set_property('gtk-cursor-theme-size', pointer_size())
+    # Existing GdkWindows keep their already-created cursor when the GTK
+    # setting changes, so recreate the default cursor at the new size and
+    # put it on the root window and this process's realized toplevels.
+    try:
+        display = Gdk.Display.get_default()
+        cursor = Gdk.Cursor.new_from_name(display, 'default')
+        if cursor is None:
+            cursor = Gdk.Cursor.new_for_display(display, Gdk.CursorType.LEFT_PTR)
+        root = display.get_default_screen().get_root_window()
+        if root is not None:
+            root.set_cursor(cursor)
+        for window in Gtk.Window.list_toplevels():
+            gdk_window = window.get_window()
+            if gdk_window is not None:
+                gdk_window.set_cursor(cursor)
+    except (AttributeError, GLib.Error):
+        pass
 
 def change(key, value):
     options[key] = value
@@ -353,6 +455,8 @@ def change(key, value):
     tmp.write_text(json.dumps(options))
     tmp.replace(prefs)
     apply()
+    if key == 'pointer':
+        _schedule_pointer(value)
 
 def install():
     read()

@@ -82,6 +82,17 @@ button#selected.wallthumb {border:3px solid #19e8f2;box-shadow:0 0 16px rgba(0,2
 #result {font-weight:500;}
 switch {min-width:64px;min-height:34px;}
 switch slider {min-width:28px;min-height:28px;}
+.access-card {border-radius:16px;padding:6px 18px;}
+#accessHeader {margin-top:-8px;}
+.access-card separator {background:rgba(120,170,230,.38);min-width:1px;}
+#accessTitle {font-size:1.95em;font-weight:500;}
+#accessSub {font-size:1.0em;color:#d7e6ff;}
+#accessSampleLabel {font-size:.85em;color:#d7e6ff;}
+#accessSample {font-size:1.02em;}
+#pointerPreview {border:1px solid #46679f;border-radius:16px;background:linear-gradient(155deg,rgba(43,74,143,.55),rgba(13,25,65,.70));box-shadow:inset 0 2px 0 rgba(190,240,255,.30),inset 0 -12px 20px rgba(0,8,36,.38),0 6px 16px rgba(0,8,36,.32);}
+#accessScale trough,#accessScale highlight {min-height:10px;}
+#accessScale slider {min-width:24px;min-height:24px;margin:-7px;}
+#side button image {margin-right:24px;}
 ''')
 Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(),style,661)
 win.add(root)
@@ -239,40 +250,118 @@ def appearance():
     card('Dock',dockbtn)
 
 def accessibility():
-    page.add(label('Make SadiqueOS easier to see, hear and use.','muted'))
-    # Text size row with value above slider (demo layout)
-    trow=box(False);trow.set_name('card');trow.set_spacing(px(16))
-    trow.pack_start(label('Text size','appname'),True,True,0)
-    tcol=box();tcol.set_spacing(0)
-    tval=Gtk.Label(label=str(ui.options['size']),xalign=.5)
+    page.set_spacing(ref_px(13))
+    header=box(False);header.set_name('accessHeader');header.set_spacing(ref_px(18))
+    header.add(ui.icon('access-header',ref_px(54)))
+    heading=box();heading.set_spacing(2);heading.set_valign(Gtk.Align.CENTER)
+    heading.add(label('Accessibility','accessTitle'))
+    heading.add(label('Make SadiqueOS easier to see, hear, and use.','accessSub'))
+    header.add(heading);page.add(header)
+
+    def access_card(height):
+        row=box(False);row.set_name('card');row.get_style_context().add_class('access-card')
+        row.set_spacing(ref_px(24));row.set_size_request(-1,ref_px(height))
+        page.add(row);return row
+    def access_icon(row,name):
+        image=ui.icon(name,ref_px(40));image.set_valign(Gtk.Align.CENTER)
+        image.set_margin_start(ref_px(10));row.add(image);return image
+    def access_text(title,subtitle):
+        col=box();col.set_spacing(0);col.set_valign(Gtk.Align.CENTER)
+        col.add(label(title,'appname'));col.add(label(subtitle,'tag'))
+        return col
+    def access_switch(row,active,changed):
+        switch=Gtk.Switch(active=active,valign=Gtk.Align.CENTER)
+        switch.set_size_request(ref_px(62),ref_px(34));switch.set_margin_end(ref_px(14))
+        switch.connect('notify::active',lambda w,_:changed(w))
+        row.add(switch);return switch
+
+    # Text size, with the sample on the right of the same card (demo layout).
+    trow=access_card(131);access_icon(trow,'access-text')
+    tmain=access_text('Text size','Make text larger or smaller across SadiqueOS.')
+    sample=Gtk.Label(name='accessSample',xalign=0,wrap=True)
+    def sample_markup(value):
+        sample.set_markup('<span size="'+str(value*1100)+'">The quick brown fox\njumps over the lazy dog.</span>')
+    sample_markup(ui.options['size'])
     size=Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL,13,21,1)
-    size.set_value(ui.options['size']);size.set_draw_value(False);size.set_size_request(ref_px(520),-1)
-    sample=label('The quick brown fox jumps over the lazy dog.')
+    size.set_name('accessScale');size.set_value(ui.options['size']);size.set_draw_value(False)
+    size.set_size_request(ref_px(393),-1);size.set_valign(Gtk.Align.CENTER)
     def resize_size(widget):
-        value=int(widget.get_value());tval.set_text(str(value))
-        sample.set_markup('<span size="'+str(value*800)+'">The quick brown fox jumps over the lazy dog.</span>')
-        ui.change('size',value)
+        value=int(widget.get_value());sample_markup(value);ui.change('size',value)
     size.connect('value-changed',resize_size)
-    tcol.add(tval);tcol.add(size);trow.add(tcol);page.add(trow)
-    srow=box(False);srow.set_name('card')
-    srow.pack_start(label('Sample text','appname'),True,True,0)
-    sample.set_xalign(1);srow.add(sample);page.add(srow)
-    toggle('High contrast','contrast')
-    prow=box(False);prow.set_name('card');prow.set_spacing(px(16))
-    prow.pack_start(label('Larger pointer','appname'),True,True,0)
-    pcol=box();pcol.set_spacing(0)
-    pval=Gtk.Label(label=str(ui.options['pointer']),xalign=.5)
+    slider_row=box(False);slider_row.set_spacing(ref_px(6))
+    small_a=Gtk.Label(label='A');small_a.set_valign(Gtk.Align.CENTER)
+    large_a=Gtk.Label(label='A');large_a.set_markup('<span size="26000">A</span>');large_a.set_valign(Gtk.Align.CENTER)
+    slider_row.add(small_a);slider_row.add(size);slider_row.add(large_a)
+    tmain.add(slider_row);trow.pack_start(tmain,True,True,0)
+    trow.add(Gtk.Separator(orientation=Gtk.Orientation.VERTICAL))
+    sample_col=box();sample_col.set_spacing(ref_px(8));sample_col.set_valign(Gtk.Align.CENTER)
+    sample_col.set_size_request(ref_px(232),-1)
+    sample_col.add(label('Sample text','accessSampleLabel'));sample_col.add(sample)
+    trow.add(sample_col)
+
+    def switch_card(title,subtitle,icon,active,changed):
+        row=access_card(61);access_icon(row,icon)
+        row.pack_start(access_text(title,subtitle),True,True,0)
+        return access_switch(row,active,changed)
+
+    switch_card('High contrast','Increase the contrast between text, icons, and backgrounds.',
+                'access-contrast',ui.options['contrast'],
+                lambda w:ui.change('contrast',w.get_active()))
+
+    # Larger pointer, with a live preview box on the right (demo layout).
+    prow=access_card(125);access_icon(prow,'access-pointer')
+    pmain=access_text('Larger pointer','Make the mouse pointer bigger and easier to see.')
     pointer=Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL,16,64,1)
-    pointer.set_value(ui.options['pointer']);pointer.set_draw_value(False);pointer.set_size_request(ref_px(520),-1)
-    pointer.connect('value-changed',lambda w:(pval.set_text(str(int(w.get_value()))),ui.change('pointer',int(w.get_value()))))
-    pcol.add(pval);pcol.add(pointer);prow.add(pcol);page.add(prow)
-    toggle('Reduce motion','motion','Limit animations and transitions across SadiqueOS')
-    for title,command in [('On-screen keyboard','onboard'),('Screen reader','orca')]:
-        def tool(program=command):
-            if shutil.which(program):launch(program)
-            elif confirm('Review installation of '+program+'?'):
-                launch('xterm','-hold','-e','sh','-c','sudo apt-get update && sudo apt-get install "$1"','accessibility',program)
-        card(title,button('Open' if shutil.which(command) else 'Install',tool))
+    pointer.set_name('accessScale');pointer.set_value(ui.options['pointer']);pointer.set_draw_value(False)
+    pointer.set_size_request(ref_px(425),-1);pointer.set_valign(Gtk.Align.CENTER)
+    def preview_size(value):
+        # 16 -> 40, 24 -> 48, 64 -> 82 reference px: every slider step is
+        # visible, the initial preview matches the saved value, and the
+        # largest preview still fits the 95px-high preview box.
+        return ref_px(max(40,min(82,24+int(value))))
+    preview_icon=ui.icon('access-pointer',preview_size(ui.options['pointer']))
+    preview_icon.set_halign(Gtk.Align.CENTER);preview_icon.set_valign(Gtk.Align.CENTER)
+    def resize_pointer(widget):
+        value=int(widget.get_value());ui.change('pointer',value)
+        size=preview_size(value)
+        # Re-render the SVG at the new size instead of merely changing
+        # GtkImage pixel-size on the old pixbuf.
+        preview_icon.set_from_pixbuf(ui.pix('access-pointer',size))
+        preview_icon.set_pixel_size(size)
+    pointer.connect('value-changed',resize_pointer)
+    pslider=box(False);pslider.set_spacing(ref_px(6))
+    small_pointer=ui.icon('access-pointer',ref_px(20));small_pointer.set_valign(Gtk.Align.CENTER)
+    large_pointer=ui.icon('access-pointer',ref_px(34));large_pointer.set_valign(Gtk.Align.CENTER)
+    pslider.add(small_pointer);pslider.add(pointer);pslider.add(large_pointer)
+    pmain.add(pslider);prow.pack_start(pmain,True,True,0)
+    prow.add(Gtk.Separator(orientation=Gtk.Orientation.VERTICAL))
+    preview=Gtk.Box(name='pointerPreview');preview.set_size_request(ref_px(200),ref_px(95))
+    preview.set_margin_end(ref_px(11));preview.set_valign(Gtk.Align.CENTER)
+    preview.pack_start(preview_icon,True,True,0);prow.add(preview)
+
+    def sticky_changed(widget):
+        active=widget.get_active();ui.change('sticky',active)
+        if shutil.which('xkbset'):
+            launch('xkbset','sticky' if active else '-sticky')
+        elif shutil.which('gsettings'):
+            call('gsettings','set','org.gnome.desktop.a11y.keyboard','stickykeys-enable','true' if active else 'false')
+    switch_card('Sticky keys','Press keys one at a time for keyboard shortcuts.',
+                'access-keyboard',ui.options.get('sticky',False),sticky_changed)
+
+    def tool_card(title,subtitle,icon,command):
+        running=bool(shutil.which(command) and call('pgrep','-x',command))
+        def changed(widget):
+            if widget.get_active():
+                if shutil.which(command):launch(command)
+                elif confirm('Review installation of '+command+'?'):
+                    launch('xterm','-hold','-e','sh','-c','sudo apt-get update && sudo apt-get install "$1"','accessibility',command)
+                    widget.set_active(False)
+                else:widget.set_active(False)
+            elif shutil.which(command):
+                call('pkill','-x',command)
+        switch_card(title,subtitle,icon,running,changed)
+    tool_card('On-screen keyboard','Show a touch-friendly keyboard on your screen.','access-keyboard','onboard')
+    tool_card('Screen reader','Read aloud text and interface elements.','access-reader','orca')
 
 def banner_pc():
     cpu=next((l.split(':')[-1].strip() for l in Path('/proc/cpuinfo').read_text().splitlines() if l.startswith('model name')),'x86-64')
@@ -381,7 +470,7 @@ def updates():
         b=Gtk.Button(name='card');b.connect('clicked',lambda _,f=fn:f())
         line=box(False);line.set_spacing(px(16))
         line.add(ui.symbol(glyph,px(26)))
-        col=box();col.set_spacing(2);col.set_valign(Gtk.Align.CENTER)
+        col=box();col.set_spacing(0);col.set_valign(Gtk.Align.CENTER)
         col.add(label(title,'appname'));col.add(label(sub,'tag'))
         line.pack_start(col,True,True,0);line.add(label('›','heading'))
         b.add(line);page.add(b)
@@ -633,8 +722,10 @@ links={}
 def show(name):
     for child in page.get_children():child.destroy()
     for key,b in links.items():b.set_name('selected' if key==name else 'section')
-    title='Welcome, '+getpass.getuser().title()+'.' if name=='Home' else 'System Updates' if name=='Updates' else name
-    page.add(label(title,'brandline'))
+    page.set_spacing(px(9))
+    if name!='Accessibility':
+        title='Welcome, '+getpass.getuser().title()+'.' if name=='Home' else 'System Updates' if name=='Updates' else name
+        page.add(label(title,'brandline'))
     pages[name]()
     page.show_all()
 
@@ -645,9 +736,9 @@ def settings():
     nav.set_spacing(px(4))
     search=Gtk.SearchEntry(placeholder_text='Search settings')
     nav.add(search)
-    for key,icon in zip(pages,['go-home','computer','network-wireless','bluetooth','applications-graphics','view-grid','avatar-default','preferences-desktop-keyboard','preferences-desktop-accessibility','changes-prevent','view-refresh']):
+    for key,icon in zip(pages,['settings-home','settings-system','settings-network','settings-bluetooth','settings-appearance','settings-apps','settings-accounts','settings-language','settings-accessibility','settings-privacy','settings-updates']):
         links[key]=button(key,lambda k=key:show(k))
-        links[key].set_image(ui.symbol(icon,px(26)))
+        links[key].set_image(ui.icon(icon,ref_px(34)))
         links[key].set_size_request(-1,ref_px(47))
         links[key].set_always_show_image(True)
         links[key].set_alignment(0,.5)

@@ -92,6 +92,36 @@ else:
 if text!=original:
     path.write_text(text)
 PYEOF
+python3 - <<'PYEOF'
+import json,shutil,subprocess
+from pathlib import Path
+try:
+    sticky=json.loads((Path.home()/'.config/sadique/appearance.json').read_text()).get('sticky')
+except Exception:
+    sticky=False
+if sticky and shutil.which('xkbset'):
+    subprocess.Popen(['xkbset','sticky'])
+PYEOF
+python3 - <<'PYEOF'
+# Publish the saved pointer size before the WM/apps start: Xcursor.size,
+# GTK user settings, GNOME cursor-size and ~/.xsettingsd.  xsettingsd then
+# broadcasts later slider changes to running GTK apps.
+import json,sys
+from pathlib import Path
+sys.path.insert(0,'/usr/local/bin')
+try:
+    pointer=json.loads((Path.home()/'.config/sadique/appearance.json').read_text()).get('pointer',24)
+except Exception:
+    pointer=24
+try:
+    import midnight
+    midnight.apply_pointer_external(pointer)
+except Exception:
+    pass
+PYEOF
+if command -v xsettingsd >/dev/null 2>&1; then
+    xsettingsd &
+fi
 openbox &
 if grep -qw sadique.install=1 /proc/cmdline; then
     (sleep 2; sadique-installer) &
