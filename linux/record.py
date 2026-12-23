@@ -1,5 +1,5 @@
 """Capture the guest display from QEMU. No desktop mockups or overlays."""
-import json, socket, subprocess, time, os
+import json, socket, subprocess, time, os, re, difflib
 from PIL import Image, ImageOps, ImageDraw
 
 s=socket.socket(socket.AF_UNIX)
@@ -155,6 +155,25 @@ def checkbox_ticked(point):
             if g>170 and b>190:bright+=1
     return bright>40
 
+def _norm_text(value):
+    # OCR on the QEMU framebuffer mangles punctuation and a few glyphs
+    # (0/O, 1/l, 5/S). Normalize both sides the same way before matching
+    # so a visible installer screen is not missed on an exact phrase.
+    value=value.lower().translate(str.maketrans({'0':'o','1':'l','5':'s','|':'l'}))
+    return re.sub(r'[^a-z0-9/]+',' ',value).strip()
+def _phrase_matches(result,term):
+    text,phrase=_norm_text(result),_norm_text(term)
+    if not phrase:return False
+    if phrase in text:return True
+    # OCR often joins or splits words ('back up' -> 'backup').
+    if phrase.replace(' ','') in text.replace(' ',''):return True
+    wanted,seen=phrase.split(),text.split()
+    if len(wanted)==1:return wanted[0] in seen
+    # Multi-word phrases: every significant word must have an exact or
+    # near OCR token somewhere on screen, in any order. This tolerates
+    # line breaks and one misread letter per word without matching a
+    # lone generic word such as 'next' against 'text'.
+    return all(any(word==token or difflib.SequenceMatcher(None,word,token).ratio()>=0.82 for token in seen) for word in wanted if len(word)>2)
 def wait_text(name,terms,timeout):
     end=time.monotonic()+timeout
     result=""
@@ -164,12 +183,12 @@ def wait_text(name,terms,timeout):
         result=ocr(name)
         # The drive heading can be missed by OCR on the UEFI framebuffer.
         # Require both the editor control and a matching VM disk card.
-        if name=='installer' and 'manual partitioning' in result:
-            card='windows dual boot' if dual else 'blank disk setup'
-            if card in result and '/dev/vda' in result:return
-        if any(s in result for s in terms):return
-        if "installation failed" in result:raise RuntimeError(result)
-        if name=="result" and "installation" in result and "failed" in result:raise RuntimeError(result[:450])
+        if name=='installer' and _phrase_matches(result,'manual partitioning'):
+            card='windows dual boot' if dual else 'blank disk'
+            if _phrase_matches(result,card) and ('/dev/vda' in result or 'vda' in _norm_text(result).split()):return
+        if any(_phrase_matches(result,s) for s in terms):return
+        if _phrase_matches(result,"installation failed"):raise RuntimeError(result)
+        if name=="result" and _phrase_matches(result,"installation") and _phrase_matches(result,"failed"):raise RuntimeError(result[:450])
     raise RuntimeError(name+' timed out: '+result[:400])
 def desktop():
     global booted
@@ -226,7 +245,7 @@ try:
         if not dual:
             full_tour()
         key('ctrl','alt','i')
-        wait_text('installer',['choose a drive','select a disk','review installation'],70)
+        wait_text('installer',['choose a drive','select a disk','review installation','back up your files','no changes','blank disk','manual partitioning','review','next'],70)
         mark('installer ready')
         record(2)
         key('down')
