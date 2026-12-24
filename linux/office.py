@@ -526,11 +526,11 @@ if not sheet:
         if effect=='ink':b.get_child().set_markup('<span underline="single" underline_color="#c04dff">A</span> ⌄')
         if effect=='highlight':b.get_child().set_markup('<span underline="single" underline_color="#fbe333">✎</span> ⌄')
     button('Clear formatting',clear,groups['Review'])
-    for title,layout in [('English','us'),('Urdu','pk')]:
+    for title,layout in [('English','us'),('Urdu Phonetic','urd-phonetic'),('Urdu','pk')]:
         def keyboard(_,lang=layout):
             import subprocess
-            subprocess.Popen(['setxkbmap','-layout',lang])
-            text.set_direction(Gtk.TextDirection.RTL if lang=='pk' else Gtk.TextDirection.LTR)
+            subprocess.Popen(['setxkbmap','-layout','pk' if lang!='us' else 'us','-variant','urd-phonetic' if lang=='urd-phonetic' else '','-option','grp:alt_shift_toggle'])
+            text.set_direction(Gtk.TextDirection.RTL if lang!='us' else Gtk.TextDirection.LTR)
             text.grab_focus()
         button(title,keyboard,groups['Review'])
     def zoom(delta):
@@ -720,7 +720,7 @@ if not sheet:
         groups['Layout'].add(tool)
     for spacing in (0,5,10,15):
         button('Spacing '+str(spacing),lambda _,v=spacing:text.set_pixels_below_lines(v),groups['Layout'])
-    fonts=['Segoe UI','Lato','Liberation Serif','Liberation Sans','Liberation Mono','DejaVu Sans']
+    fonts=['Noto Nastaliq Urdu','Segoe UI','Lato','Liberation Serif','Liberation Sans','Liberation Mono','DejaVu Sans']
     sizes=[10,11,12,14,16,18,20,24,28,32,40]
     family_tags={family:buf.create_tag('font-'+family,family=family) for family in fonts}
     size_tags={pt:buf.create_tag('pt-'+str(pt),size_points=float(pt)) for pt in sizes}
@@ -810,7 +810,7 @@ if not sheet:
     text_stats()
     # ---- Word-like tools: undo, find/replace, insert, print, spellcheck ----
     import datetime
-    doc_state={'path':None,'margin':1.0,'landscape':False,'header':'','footer':'','page_number':False}
+    doc_state={'path':None,'margin':ui.margin_inches(),'landscape':False,'header':'','footer':'','page_number':False,'paper_mm':ui.paper_mm()}
     tables={}
     link_tags={}
     def link_tag(url):
@@ -936,7 +936,7 @@ if not sheet:
     def new_doc(*_):
         global dirty
         if dirty and dialog('Discard changes?',Gtk.ButtonsType.YES_NO)!=Gtk.ResponseType.YES:return
-        buf.set_text('');tables.clear();doc_state.update(path=None,header='',footer='',page_number=False)
+        buf.set_text('');tables.clear();doc_state.update(path=None,header='',footer='',page_number=False,margin=ui.margin_inches(),landscape=False,paper_mm=ui.paper_mm())
         filename.set_text('Untitled document   ·   DOCX');dirty=False;reset_history()
         status.set_text('New document');text.grab_focus()
     for child in tools.get_children():child.hide()
@@ -950,6 +950,8 @@ if not sheet:
     # Print and print preview through Gtk.PrintOperation.
     def print_doc(action):
         op=Gtk.PrintOperation()
+        op.set_default_page_setup(ui.print_page_setup(doc_state['landscape']))
+        op.set_print_settings(ui.print_settings())
         op.set_job_name(filename.get_text())
         layout_holder={}
         def begin(operation,context):
@@ -1365,9 +1367,12 @@ if not sheet:
         doc=Document()
         section=doc.sections[0]
         section.top_margin=section.bottom_margin=section.left_margin=section.right_margin=Inches(doc_state['margin'])
+        from docx.shared import Mm
+        pw,ph=doc_state.get('paper_mm') or ui.paper_mm()
+        section.page_width,section.page_height=Mm(pw),Mm(ph)
         if doc_state['landscape']:
             section.orientation=WD_ORIENT.LANDSCAPE
-            section.page_width,section.page_height=section.page_height,section.page_width
+            section.page_width,section.page_height=Mm(ph),Mm(pw)
         if doc_state.get('columns',1)>1:
             cols=OxmlElement('w:cols');cols.set(qn('w:num'),str(doc_state['columns']));cols.set(qn('w:space'),'360')
             section._sectPr.append(cols)
@@ -1455,6 +1460,9 @@ if not sheet:
             section=doc.sections[0]
             if section.left_margin:doc_state['margin']=round(section.left_margin.inches,2)
             doc_state['landscape']=section.page_width>section.page_height
+            if section.page_width and section.page_height:
+                w,h=section.page_width.mm,section.page_height.mm
+                doc_state['paper_mm']=(min(w,h),max(w,h))
             doc_state['header']=section.header.paragraphs[0].text if section.header.paragraphs else ''
             doc_state['footer']=section.footer.paragraphs[0].text if section.footer.paragraphs else ''
             doc_state['page_number']=bool(section.footer._element.xpath('.//w:fldSimple'))
@@ -1500,6 +1508,16 @@ else:
     from openpyxl.utils import get_column_letter
     book=Workbook()
     cells=book.active
+    def oficio_setup(ws):
+        # Nayi sheet: Oficio page, narrow margins. Khuli hui file ki apni
+        # setting nahi badalti.
+        ws.page_setup.paperSize=14  # Folio/Oficio class
+        ws.page_setup.paperWidth='216mm';ws.page_setup.paperHeight='340mm'
+        ws.page_setup.orientation='portrait'
+        ws.page_margins.left=ws.page_margins.right=0.5
+        ws.page_margins.top=ws.page_margins.bottom=0.5
+        ws.page_margins.header=ws.page_margins.footer=0.3
+    oficio_setup(cells)
     grid=Gtk.TreeView()
     scroll.add(grid)
     grid.set_grid_lines(Gtk.TreeViewGridLines.BOTH)
@@ -1555,7 +1573,7 @@ else:
         cell.font=f
         grid.queue_draw()
         changed()
-    for prop,options in [('name',['Segoe UI','Lato','Liberation Sans','Liberation Serif','DejaVu Sans']),('sz',['11','12','14','16','18','20','24'])]:
+    for prop,options in [('name',['Lato','Segoe UI','Liberation Sans','Liberation Serif','DejaVu Sans']),('sz',['11','12','14','16','18','20','24'])]:
         combo=Gtk.ComboBoxText()
         for item in options:combo.append_text(item)
         combo.set_active(0);combo.set_size_request(ref_px(142 if prop=='name' else 64),ref_px(36));combo.set_valign(Gtk.Align.CENTER)
@@ -1614,6 +1632,55 @@ else:
         alignment_buttons[side]=button('',lambda _,k=side:align_cell(_,k),home,'format-justify-'+side,icon_size=ref_px(20))
         alignment_buttons[side].set_size_request(ref_px(36),ref_px(38))
         alignment_buttons[side].set_tooltip_text(side)
+    # Merge and Center: the top-left cell keeps the value (the first value in
+    # the range moves there if it is empty), the rest are cleared, and the
+    # merged cell is centred both ways. Clicking again on a merged cell, or
+    # Unmerge cells in Data, splits it back. sel_range()/push_undo()/refresh()
+    # are defined further down; they are resolved when the button is clicked.
+    def merged_range(r,c):
+        for rng in cells.merged_cells.ranges:
+            if rng.min_row<=r<=rng.max_row and rng.min_col<=c<=rng.max_col:
+                return (rng.min_row,rng.min_col,rng.max_row,rng.max_col)
+        return None
+    def merge_center(*_):
+        r1,c1,r2,c2=sel_range()
+        existing={merged_range(r,c) for r in range(r1,r2+1) for c in range(c1,c2+1)}-{None}
+        if existing=={(r1,c1,r2,c2)} or ((r1,c1)==(r2,c2) and existing):
+            unmerge_cells();return
+        if (r1,c1)==(r2,c2):
+            status.set_text('Select two or more cells, then Merge and Center');return
+        if existing:
+            hit=sorted(existing)[0]
+            status.set_text('Selection overlaps merged cell '+range_ref(*hit)+' — unmerge it first');return
+        from copy import copy
+        filled=[(r,c) for r in range(r1,r2+1) for c in range(c1,c2+1) if cells.cell(r,c).value is not None]
+        keep=cells.cell(r1,c1).value
+        if keep is None and filled:keep=cells.cell(*filled[0]).value
+        push_undo()
+        for r,c in filled:cells.cell(r,c).value=None
+        cell=cells.cell(r1,c1);cell.value=keep
+        cells.merge_cells(start_row=r1,start_column=c1,end_row=r2,end_column=c2)
+        a=copy(cell.alignment);a.horizontal='center';a.vertical='center';cell.alignment=a
+        refresh();go_to(r1,c1);changed();grid.queue_draw()
+        note=' — other values cleared' if len(filled)>1 else ''
+        status.set_text('Merged '+range_ref(r1,c1,r2,c2)+note)
+    def unmerge_cells(*_):
+        rng=merged_range(*selected)
+        if rng is None:
+            r1,c1,r2,c2=sel_range()
+            hits={merged_range(r,c) for r in range(r1,r2+1) for c in range(c1,c2+1)}-{None}
+            if len(hits)==1:rng=hits.pop()
+        if rng is None:
+            status.set_text('Selected cell is not merged');return
+        push_undo()
+        cells.unmerge_cells(start_row=rng[0],start_column=rng[1],end_row=rng[2],end_column=rng[3])
+        refresh();go_to(rng[0],rng[1]);changed();grid.queue_draw()
+        status.set_text('Unmerged '+range_ref(*rng))
+    divider(home)
+    merge_button=button('Merge and Center',merge_center,home)
+    merge_button.set_size_request(ref_px(158),ref_px(38))
+    merge_button.set_name('merge')
+    merge_button.set_tooltip_text('Merge and Center — select a range first; click again on a merged cell to unmerge')
     divider(home)
     def border_cell(_):
         from openpyxl.styles import Side,Border
@@ -1639,6 +1706,8 @@ else:
         cell=cells.cell(*selected);a=copy(cell.alignment);a.wrap_text=not a.wrap_text;cell.alignment=a;grid.queue_draw();changed()
     # Wrap and vertical alignment live in Data now, not on the Home ribbon.
     button('Wrap',wrap_cell,groups['Data']).set_tooltip_text('Wrap text')
+    unmerge_button=button('Unmerge cells',unmerge_cells,groups['Data'])
+    unmerge_button.set_tooltip_text('Split the selected merged cell back into separate cells')
     for code in ['top','center','bottom']:
         vb=button(code.title(),lambda _,k=code:valign_cell(_,k),groups['Data']);vb.set_tooltip_text('Vertical '+code)
     def number(_,style):
@@ -1880,6 +1949,10 @@ else:
         view_tools.append(tool)
     selected=[1,1]
     anchor=[1,1]
+    # Range selection state: dragging with the mouse or Shift+click/arrows
+    # extends from anchor; a plain click or arrow key starts a new selection.
+    dragging=[False]
+    extend_selection=[False]
     spark_data={}
     undo_stack=[];redo_stack=[];suppress_undo=[False]
     def snapshot():
@@ -1891,7 +1964,7 @@ else:
         title=cells.title
         book=load_workbook(io.BytesIO(data))
         cells=book[title] if title in book.sheetnames else book.active
-        sync_tabs();refresh();graph_area.queue_draw();changed()
+        sync_tabs();refresh();display_cell(*selected);graph_area.queue_draw();changed()
     def push_undo():
         if suppress_undo[0]:return
         undo_stack.append(snapshot());del undo_stack[:-50];redo_stack.clear()
@@ -2229,6 +2302,13 @@ else:
             row=[str(r)]+[formatted(cells.cell(r,c)) for c in range(1,17)]
             if len(model)<r:model.append(row)
             else:model[r-1]=row
+        # A lone cursor must never sit on a merged secondary cell (after a
+        # load, undo or unmerge); a range selection keeps its endpoints and
+        # sel_range() expands it over the whole merged range instead.
+        rng=merged_range(*selected)
+        if rng and tuple(selected)!=(rng[0],rng[1]) and anchor==selected:
+            selected[:]=[rng[0],rng[1]];anchor[:]=list(selected)
+        grid.queue_draw()
     def validation_list(r,c):
         for dv in cells.data_validations.dataValidation:
             if dv.type=='list' and dv.formula1:
@@ -2241,6 +2321,9 @@ else:
         return None
     def edit(r,c,v):
         global table_header
+        # Editing any part of a merged cell edits its top-left cell.
+        rng=merged_range(r,c)
+        if rng:r,c=rng[0],rng[1]
         allowed=validation_list(r,c)
         if allowed and str(v).strip() and str(v).strip() not in allowed:
             dialog('Choose one of: '+', '.join(allowed));refresh();return
@@ -2257,10 +2340,11 @@ else:
         for row,col in formulas | {(r,c)}:
             model[row-1][col]=formatted(cells.cell(row,col))
         changed()
+        grid.queue_draw()
         graph_area.queue_draw()
         if [r,c]==selected:field.set_text(str(v))
     def title_overflow():
-        if table_header!=2 or cells['B1'].value is not None:return False
+        if table_header!=2 or cells['B1'].value is not None or merged_range(1,1):return False
         cell=cells['A1']
         font=cell.font
         return bool(font.bold and not font.italic and not font.underline and not font.strike and
@@ -2276,17 +2360,23 @@ else:
         col.set_alignment(.5)
         def paint(column,cell,rows,it,idx):
             n=rows.get_path(it).get_indices()[0]
-            header=n+1==table_header and bool(rows[it][idx]) and idx!=0
+            # Every cell of a merged range takes the top-left cell's style, so
+            # the range reads as one cell; mark_selection() draws its text
+            # once, centred across the whole range.
+            rng=merged_range(n+1,idx) if idx else None
+            src_row,src_col=(rng[0],rng[1]) if rng else (n+1,idx)
+            src_text=rows[src_row-1][src_col] if idx and src_row<=len(rows) else ''
+            header=bool(idx) and src_row==table_header and bool(src_text)
             focus=idx and selected==[n+1,idx]
-            banded=idx and rows[it][idx] and n+1>table_header and (n+1-table_header)%2==0
+            banded=idx and src_text and src_row>table_header and (src_row-table_header)%2==0
             cell.set_property('cell-background','#24217b' if header and focus else 'white' if focus else '#24217b' if header else '#a9e4f4' if not idx and n+1==selected[0] else '#eef1fc' if not idx else '#eaeaf9' if banded else 'white')
             cell.set_property('foreground','white' if header and not focus else '#172149')
-            font=cells.cell(n+1,idx).font if idx else None
+            font=cells.cell(src_row,src_col).font if idx else None
             if idx:
-                fill=cells.cell(n+1,idx).fill
+                fill=cells.cell(src_row,src_col).fill
                 if fill.patternType=='solid' and fill.fgColor.type=='rgb':
                     cell.set_property('cell-background','#'+fill.fgColor.rgb[-6:])
-                cf=cond_fill(n+1,idx)
+                cf=cond_fill(src_row,src_col)
                 if cf and not focus:cell.set_property('cell-background',cf)
                 if font.color and font.color.type=='rgb':
                     cell.set_property('foreground','#'+font.color.rgb[-6:])
@@ -2297,10 +2387,13 @@ else:
                 cell.set_property('text','' if not cell.get_property('editing') else rows[it][idx])
             if idx==2 and n==0 and title_overflow():
                 cell.set_property('cell-background','white')
-            alignment=cells.cell(n+1,idx).alignment.horizontal if idx else 'center'
+            if rng:
+                editing=cell.get_property('editing') and (n+1,idx)==(rng[0],rng[1])
+                cell.set_property('text',rows[it][idx] if editing else '')
+            alignment=cells.cell(src_row,src_col).alignment.horizontal if idx else 'center'
             if not alignment:
                 if header and idx>1:alignment='center'
-                elif idx and cells.cell(n+1,idx).data_type in ('n','f'):alignment='right'
+                elif idx and cells.cell(src_row,src_col).data_type in ('n','f'):alignment='right'
             hidden='hidden_rows' in globals() and n+1 in hidden_rows
             if hidden:cell.set_property('cell-background','white');cell.set_property('foreground','white')
             cell.set_property('ypad',0 if hidden else px(8 if table_header==2 and n==0 else 3 if rows[it][idx] else 1))
@@ -2349,9 +2442,66 @@ else:
                     cr.move_to(x+px(11),y+(area.height-layout.get_pixel_size()[1])/2)
                     PangoCairo.show_layout(cr,layout)
                     cr.restore()
+            # Merged ranges: one background over the internal grid lines, the
+            # top-left text centred (or aligned) across the whole range, and
+            # the top-left border drawn around the outside only.
+            for rng in list(cells.merged_cells.ranges):
+                if rng.max_row<visible[0].get_indices()[0]+1 or rng.min_row>visible[1].get_indices()[0]+1:continue
+                a=view.get_background_area(Gtk.TreePath.new_from_indices([rng.min_row-1]),view.get_columns()[rng.min_col])
+                b=view.get_background_area(Gtk.TreePath.new_from_indices([rng.max_row-1]),view.get_columns()[rng.max_col])
+                x,y=view.convert_bin_window_to_widget_coords(a.x,a.y)
+                x2,y2=view.convert_bin_window_to_widget_coords(b.x+b.width,b.y+b.height)
+                cell=cells.cell(rng.min_row,rng.min_col)
+                header=rng.min_row==table_header and cell.value is not None
+                bg=None
+                if cell.fill.patternType=='solid' and cell.fill.fgColor.type=='rgb':bg='#'+cell.fill.fgColor.rgb[-6:]
+                cf=cond_fill(rng.min_row,rng.min_col)
+                if cf:bg=cf
+                if header:bg='#24217b'
+                cr.set_source_rgb(*[int((bg or '#ffffff')[i:i+2],16)/255 for i in (1,3,5)])
+                cr.rectangle(x,y,x2-x,y2-y);cr.fill()
+                text=formatted(cell)
+                editing=view.get_columns()[rng.min_col].get_cells()[0].get_property('editing') and selected==[rng.min_row,rng.min_col]
+                if text and not editing:
+                    desc=Pango.FontDescription()
+                    desc.set_family(cell.font.name if cell.font.name and cell.font.name!='Calibri' else 'Lato')
+                    desc.set_weight(Pango.Weight.BOLD if header or cell.font.bold else Pango.Weight.NORMAL)
+                    desc.set_style(Pango.Style.ITALIC if cell.font.italic else Pango.Style.NORMAL)
+                    desc.set_absolute_size(float(cell.font.sz or 11)*px(100)/100*sheet_zoom.get_value()/100*Pango.SCALE)
+                    layout=view.create_pango_layout(text)
+                    layout.set_font_description(desc)
+                    max_w=max(1,int(x2-x-px(14)))
+                    align=cell.alignment.horizontal or 'center'
+                    if cell.alignment.wrap_text:
+                        layout.set_width(max_w*Pango.SCALE);layout.set_wrap(Pango.WrapMode.WORD_CHAR)
+                        layout.set_alignment({'left':Pango.Alignment.LEFT,'right':Pango.Alignment.RIGHT}.get(align,Pango.Alignment.CENTER))
+                        tw,th=layout.get_pixel_size();tx=x+px(7)
+                    else:
+                        tw,th=layout.get_pixel_size()
+                        if tw>max_w:
+                            layout.set_width(max_w*Pango.SCALE);layout.set_ellipsize(Pango.EllipsizeMode.END)
+                            tw,th=layout.get_pixel_size();tw=min(tw,max_w)
+                        tx=x+px(7) if align=='left' else x2-px(7)-tw if align=='right' else x+(x2-x-tw)/2
+                    valign=cell.alignment.vertical or 'center'
+                    ty=y+px(3) if valign=='top' else y2-px(3)-th if valign=='bottom' else y+(y2-y-th)/2
+                    if header:cr.set_source_rgb(1,1,1)
+                    elif cell.font.color and cell.font.color.type=='rgb':
+                        cr.set_source_rgb(*[int(cell.font.color.rgb[-6:][i:i+2],16)/255 for i in (0,2,4)])
+                    else:cr.set_source_rgb(.09,.13,.29)
+                    cr.move_to(tx,ty);PangoCairo.show_layout(cr,layout)
+                    if cell.font.underline or cell.font.strike:
+                        ly=ty+th-1 if cell.font.underline else ty+th/2
+                        cr.set_line_width(1);cr.move_to(tx,ly);cr.line_to(tx+tw,ly);cr.stroke()
+                border=cell.border
+                if any(side and side.style for side in (border.left,border.right,border.top,border.bottom)):
+                    cr.set_source_rgb(.25,.34,.52);cr.set_line_width(1.5)
+                    for side,xa,ya,xb,yb in [(border.left,x,y,x,y2),(border.top,x,y,x2,y),(border.right,x2,y,x2,y2),(border.bottom,x,y2,x2,y2)]:
+                        if side and side.style:cr.move_to(xa,ya);cr.line_to(xb,yb)
+                    cr.stroke()
             for rid in range(visible[0].get_indices()[0],visible[1].get_indices()[0]+1):
                 path=Gtk.TreePath.new_from_indices([rid])
                 for j,column in enumerate(view.get_columns()[1:],1):
+                    if merged_range(rid+1,j):continue
                     border=cells.cell(rid+1,j).border
                     if not any(side and side.style for side in (border.left,border.right,border.top,border.bottom)):continue
                     box=view.get_background_area(path,column)
@@ -2379,47 +2529,69 @@ else:
         for (sr,sc),vals in list(spark_data.items()):
             if len(vals)<2:continue
             box=view.get_background_area(Gtk.TreePath.new_from_indices([sr-1]),view.get_columns()[sc])
-            bx,by=view.convert_bin_window_to_widget_coords(box.x,box.y)
-            if by<0:continue
+            sx,sy=view.convert_bin_window_to_widget_coords(box.x,box.y)
+            if sy<0:continue
             lo,hi=min(vals),max(vals);span=(hi-lo) or 1
             cr.set_source_rgb(.0,.62,.78);cr.set_line_width(2)
             for i,v in enumerate(vals):
-                px_=bx+6+(box.width-12)*i/(len(vals)-1);py_=by+box.height-6-(box.height-12)*(v-lo)/span
+                px_=sx+6+(box.width-12)*i/(len(vals)-1);py_=sy+box.height-6-(box.height-12)*(v-lo)/span
                 cr.line_to(px_,py_) if i else cr.move_to(px_,py_)
             cr.stroke()
         row,col=selected
         rect=view.get_background_area(Gtk.TreePath.new_from_indices([row-1]),view.get_columns()[col])
         x,y=view.convert_bin_window_to_widget_coords(rect.x,rect.y)
+        width,height=rect.width,rect.height
+        rng=merged_range(row,col)
+        if rng and (row,col)==(rng[0],rng[1]):
+            # The cursor outline covers the whole merged range.
+            end=view.get_background_area(Gtk.TreePath.new_from_indices([rng[2]-1]),view.get_columns()[rng[3]])
+            ex,ey=view.convert_bin_window_to_widget_coords(end.x+end.width,end.y+end.height)
+            width,height=ex-x,ey-y
         if bin_win is not None:x=max(x,bx);y=max(y,by)
         if y<by or rect.width<=0:
             if bin_win is not None:cr.restore()
             return False
         cr.set_source_rgb(.0,.76,.91)
         cr.set_line_width(2.5)
-        cr.rectangle(x+1,y+1,rect.width-2,rect.height-2)
+        cr.rectangle(x+1,y+1,width-2,height-2)
         cr.stroke()
-        cr.rectangle(x+rect.width-5,y+rect.height-5,7,7)
+        cr.rectangle(x+width-5,y+height-5,7,7)
         cr.fill()
         if bin_win is not None:cr.restore()
         return False
     grid.connect_after('draw',mark_selection)
     def display_cell(row,column,keep_anchor=False):
-        selected[:]=[row,max(1,column)]
+        column=max(1,column)
+        rng=merged_range(row,column)
+        if rng and not keep_anchor and (row,column)!=(rng[0],rng[1]):
+            # A plain click or arrow key into a merged cell lands on its
+            # top-left cell; a range selection (keep_anchor) may end inside
+            # the range and sel_range() expands over it.
+            row,column=rng[0],rng[1]
+            path,focus_col=grid.get_cursor()
+            if path is None or focus_col is None or path.get_indices()[0]!=row-1 or grid.get_columns().index(focus_col)!=column:
+                grid.set_cursor(Gtk.TreePath.new_from_indices([row-1]),grid.get_columns()[column],False)
+        selected[:]=[row,column]
         if not keep_anchor:anchor[:]=list(selected)
+        extend_selection[0]=keep_anchor
         if column>4 and graph_area.get_visible():graph_area.hide()
         for index,column_widget in enumerate(grid.get_columns()):
             header_button=column_widget.get_button()
             if header_button is not None:
                 header_button.set_name('colsel' if index==selected[1] else 'colhead')
         grid.queue_draw()
-        cell=cells.cell(*selected)
+        cell=cells.cell(rng[0],rng[1]) if rng else cells.cell(*selected)
         indicate_alignment(cell)
+        if 'merge_button' in globals():
+            merge_button.set_name('aligned' if merged_range(*selected) else 'merge')
         address.set_text(cell.coordinate)
         field.set_text('' if cell.value is None else str(cell.value))
     def cursor(_):
         p,col=grid.get_cursor()
         if p is not None and col is not None:
-            display_cell(p.get_indices()[0]+1,grid.get_columns().index(col))
+            # While dragging or Shift-extending, cursor movement grows the
+            # range from anchor instead of starting a new selection.
+            display_cell(p.get_indices()[0]+1,grid.get_columns().index(col),dragging[0] or extend_selection[0])
     def go_to(row,column,keep_anchor=False):
         grid.set_cursor(Gtk.TreePath.new_from_indices([row-1]),grid.get_columns()[column],False)
         display_cell(row,column,keep_anchor)
@@ -2451,7 +2623,17 @@ else:
     grid.connect('cursor-changed',schedule_cursor)
     field.connect('activate',lambda _:edit(*selected,field.get_text()))
     def sel_range():
-        return (min(anchor[0],selected[0]),min(anchor[1],selected[1]),max(anchor[0],selected[0]),max(anchor[1],selected[1]))
+        r1,c1=min(anchor[0],selected[0]),min(anchor[1],selected[1])
+        r2,c2=max(anchor[0],selected[0]),max(anchor[1],selected[1])
+        # Touching any part of a merged cell selects the whole merged range.
+        grew=True
+        while grew:
+            grew=False
+            for rng in cells.merged_cells.ranges:
+                if rng.min_row<=r2 and rng.max_row>=r1 and rng.min_col<=c2 and rng.max_col>=c1:
+                    expanded=(min(r1,rng.min_row),min(c1,rng.min_col),max(r2,rng.max_row),max(c2,rng.max_col))
+                    if expanded!=(r1,c1,r2,c2):r1,c1,r2,c2=expanded;grew=True
+        return (r1,c1,r2,c2)
     def batch(fn):
         push_undo();suppress_undo[0]=True
         try:fn()
@@ -2641,20 +2823,51 @@ else:
         spark_data[target]=vals
         grid.queue_draw();changed();status.set_text(f'Sparkline in {get_column_letter(target[1])}{target[0]} ({len(vals)} points)')
     def page_setup(*_):
+        current_paper={14:'Oficio',9:'A4',8:'A3',1:'Letter',5:'Legal'}.get(cells.page_setup.paperSize,'Oficio')
         vals=ask('Page setup',[('Orientation (portrait/landscape)',cells.page_setup.orientation or 'portrait'),
-                               ('Paper (A4/A3/Letter)',str(cells.page_setup.paperSize or 'A4')),
+                               ('Paper (Oficio/A4/A3/Letter/Legal)',current_paper),
+                               ('Margins (Narrow/Normal/Wide)','Narrow' if (cells.page_margins.left or 0.5)<=0.5 else 'Normal'),
                                ('Fit to width (0=off)',str(cells.page_setup.fitToWidth or 0)),
                                ('Print titles row (blank=none)',str(cells.print_title_rows or ''))])
         if not vals:return
         push_undo()
         cells.print_area=range_ref(*sel_range())
         cells.page_setup.orientation='landscape' if vals[0].lower().startswith('land') else 'portrait'
-        cells.page_setup.paperSize={'A4':9,'A3':8,'LETTER':1}.get(vals[1].upper(),9)
-        try:fit=int(vals[2])
+        paper=vals[1].strip().upper()
+        cells.page_setup.paperSize={'OFICIO':14,'FOLIO':14,'A4':9,'A3':8,'LETTER':1,'LEGAL':5}.get(paper,14)
+        if paper in ('OFICIO','FOLIO'):
+            cells.page_setup.paperWidth='216mm';cells.page_setup.paperHeight='340mm'
+        else:
+            cells.page_setup.paperWidth=None;cells.page_setup.paperHeight=None
+        margin={'NARROW':0.5,'NORMAL':0.75,'WIDE':1.0}.get(vals[2].strip().upper(),0.5)
+        cells.page_margins.left=cells.page_margins.right=margin
+        cells.page_margins.top=cells.page_margins.bottom=margin
+        try:fit=int(vals[3])
         except ValueError:fit=0
         cells.page_setup.fitToWidth=fit;cells.sheet_properties.pageSetUpPr.fitToPage=bool(fit)
-        cells.print_title_rows=vals[3] or None
+        cells.print_title_rows=vals[4] or None
         changed();status.set_text('Print area '+cells.print_area+' · '+cells.page_setup.orientation)
+    def print_sheet(*_):
+        op=Gtk.PrintOperation()
+        landscape=(cells.page_setup.orientation=='landscape')
+        op.set_default_page_setup(ui.print_page_setup(landscape))
+        op.set_print_settings(ui.print_settings())
+        op.set_job_name(cells.title)
+        rows=[]
+        for row in cells.iter_rows(values_only=True):
+            vals=['' if v is None else str(v) for v in row]
+            if any(vals):rows.append(vals)
+        lines=['\t'.join(r).rstrip() for r in rows] or ['']
+        per_page=45
+        op.set_n_pages(max(1,math.ceil(len(lines)/per_page)))
+        def draw(_op,ctx,page_no):
+            cr=ctx.get_cairo_context();cr.set_source_rgb(0,0,0);cr.set_font_size(10)
+            y=14
+            for line in lines[page_no*per_page:(page_no+1)*per_page]:
+                cr.move_to(0,y);cr.show_text(line[:160]);y+=14
+        op.connect('draw-page',draw)
+        try:op.run(Gtk.PrintOperationAction.PRINT_DIALOG,win)
+        except GLib.Error as exc:dialog(str(exc))
     def named_range(*_):
         vals=ask('Named range',[('Name','Sales')])
         if not vals or not re.fullmatch(r'[A-Za-z_][A-Za-z0-9_]*',vals[0]):dialog('Name must start with a letter or underscore.');return
@@ -2690,7 +2903,7 @@ else:
     for label,fn,group in [('Conditional formatting',cond_format,groups['Data']),
             ('Data validation',data_validation,groups['Data']),('Pick value',pick_value,groups['Data']),
             ('Pivot table',pivot_table,groups['Insert']),('Sparkline',sparkline,groups['Insert']),
-            ('Page setup',page_setup,tools),('Named range',named_range,groups['Formulas']),
+            ('Page setup',page_setup,tools),('Print',print_sheet,tools),('Named range',named_range,groups['Formulas']),
             ('Text to columns',text_to_columns,groups['Data']),('Remove duplicates',remove_duplicates,groups['Data'])]:
         button(label,fn,group)
     for name in ['VLOOKUP','HLOOKUP','INDEX','MATCH']:
@@ -2714,6 +2927,25 @@ else:
             r,c=selected
             r+= {'Up':-1,'Down':1}.get(key,0);c+= {'Left':-1,'Right':1}.get(key,0)
             go_to(max(1,min(100,r)),max(1,min(16,c)),True);grid.queue_draw();return True
+        if not shift and key in ('Up','Down','Left','Right','Home','End','Page_Up','Page_Down','Tab','ISO_Left_Tab'):
+            extend_selection[0]=False
+            if key in ('Up','Down','Left','Right') and grid.get_focus_child() is None:
+                # Plain arrows start a fresh selection and step over merged
+                # ranges instead of landing on a secondary cell.
+                r,c=selected
+                r+= {'Up':-1,'Down':1}.get(key,0);c+= {'Left':-1,'Right':1}.get(key,0)
+                r,c=max(1,min(100,r)),max(1,min(16,c))
+                rng=merged_range(r,c)
+                if rng:
+                    if merged_range(*selected)==rng:
+                        if key=='Right':c=rng[3]+1
+                        elif key=='Left':c=rng[1]-1
+                        elif key=='Down':r=rng[2]+1
+                        else:r=rng[0]-1
+                        r,c=max(1,min(100,r)),max(1,min(16,c))
+                        rng=merged_range(r,c)
+                    if rng:r,c=rng[0],rng[1]
+                go_to(r,c);grid.queue_draw();return True
         return False
     win.connect('key-press-event',sheet_keys)
     def grid_press(_,event):
@@ -2721,9 +2953,41 @@ else:
         pos=grid.get_path_at_pos(int(event.x),int(event.y))
         if pos and pos[1]:
             col=grid.get_columns().index(pos[1])
-            if col and not (event.state & Gdk.ModifierType.SHIFT_MASK):anchor[:]=[pos[0].get_indices()[0]+1,col]
+            row=pos[0].get_indices()[0]+1
+            if col:
+                rng=merged_range(row,col)
+                if event.type==Gdk.EventType.DOUBLE_BUTTON_PRESS and rng and (row,col)!=(rng[0],rng[1]):
+                    # Double-clicking any part of a merged cell edits its
+                    # top-left cell.
+                    dragging[0]=False;extend_selection[0]=False
+                    grid.grab_focus()
+                    grid.set_cursor(Gtk.TreePath.new_from_indices([rng[0]-1]),grid.get_columns()[rng[1]],True)
+                    display_cell(rng[0],rng[1])
+                    return True
+                if event.state & Gdk.ModifierType.SHIFT_MASK:
+                    extend_selection[0]=True
+                else:
+                    anchor[:]=[row,col];extend_selection[0]=False
+                dragging[0]=True
         return False
     grid.connect('button-press-event',grid_press)
+    def grid_release(_,event):
+        if event.button==1:dragging[0]=False
+        return False
+    def grid_motion(_,event):
+        # Dragging grows the selection from anchor to the cell under the
+        # pointer; cursor() keeps the anchor while dragging is set.
+        if not dragging[0] or not (event.state & Gdk.ModifierType.BUTTON1_MASK):return False
+        pos=grid.get_path_at_pos(int(event.x),int(event.y))
+        if pos and pos[1]:
+            col=grid.get_columns().index(pos[1]);row=pos[0].get_indices()[0]+1
+            if col and [row,col]!=selected:
+                go_to(row,col,True);grid.queue_draw()
+                return True
+        return False
+    grid.add_events(Gdk.EventMask.BUTTON_RELEASE_MASK|Gdk.EventMask.POINTER_MOTION_MASK)
+    grid.connect('button-release-event',grid_release)
+    grid.connect('motion-notify-event',grid_motion)
     def export(path):
         book.active=book.sheetnames.index(cells.title)
         book.save(path)
@@ -2731,7 +2995,7 @@ else:
         global book,cells
         if str(path).lower().endswith('.csv'):
             import csv
-            book=Workbook();cells=book.active
+            book=Workbook();cells=book.active;oficio_setup(cells)
             with open(path,newline='') as f:
                 for r,row in enumerate(csv.reader(f),1):
                     for c,v in enumerate(row,1):

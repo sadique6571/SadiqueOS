@@ -26,9 +26,9 @@ blur_strength() {
     python3 - "$prefs" <<'EOF' 2>/dev/null
 import json,sys
 try:
-    value=int(json.load(open(sys.argv[1])).get('glass_blur',14))
+    value=int(json.load(open(sys.argv[1])).get('glass_blur',9))
 except Exception:
-    value=14
+    value=9
 print(max(0,min(20,value)))
 EOF
 }
@@ -39,8 +39,8 @@ make_config() {
     strength=$(blur_strength)
     case "$strength" in
         0|1|2|3) kern="3x3box" ;;
-        4|5|6|7) kern="5x5box" ;;
-        8|9|10|11|12|13|14) kern="7x7box" ;;
+        4|5|6|7|8|9|10) kern="5x5box" ;;
+        11|12|13|14) kern="7x7box" ;;
         15|16|17) kern="9x9box" ;;
         *) kern="11x11box" ;;
     esac

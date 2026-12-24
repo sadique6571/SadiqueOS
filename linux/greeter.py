@@ -169,7 +169,7 @@ tool('login-accessibility','Large password text',enlarge)
 separator()
 def keyboard(btn):
     layout='pk' if btn.get_label().startswith('EN') else 'us'
-    if subprocess.call(['setxkbmap',layout])==0:btn.set_label('UR ▾' if layout=='pk' else 'EN ▾')
+    if subprocess.call(['setxkbmap','-layout',layout,'-variant','urd-phonetic' if layout=='pk' else '','-option','grp:alt_shift_toggle'])==0:btn.set_label('UR ▾' if layout=='pk' else 'EN ▾')
     password.grab_focus()
 tool('EN','Switch between US and Pakistan keyboards',keyboard,width=80)
 separator()

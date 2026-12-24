@@ -246,6 +246,7 @@ def appearance():
         row.add(b);accents.append(b)
     slider('Glass tint','glass',30,95)
     slider('Glass blur','glass_blur',0,20)
+    toggle('Desktop weather','desktop_weather','Weather card under the desktop clock; Control Center weather stays')
     toggle('Window tiling','tiling','Super+T tiles open windows; Command Bar can tile too')
     toggle('Visual effects','effects','Blur, shadows, fade and rounded corners (picom)')
     toggle('Reduce motion','motion','Limit animations and transitions across SadiqueOS')
@@ -488,7 +489,7 @@ BACKEND_ICONS={'firefox':('firefox','org.mozilla.firefox','firefox-esr'),
 def backend_icon(pkg,fallback,size):
     """Real app icon from the backend: system icon theme first, then the
     AppStream icon cache (apt DEP-11 data), then the app's .desktop Icon=.
-    The bundled atlas artwork is only a fallback when nothing is found."""
+    The bundled SadiqueOS/Colloid SVG is only a fallback when nothing is found."""
     names=list(BACKEND_ICONS.get(pkg,(pkg,)))
     try:
         theme=Gtk.IconTheme.get_default()
@@ -715,12 +716,79 @@ def privacy():
     card('Review your running applications',button('Task Manager',lambda:launch('sadique-center','Tasks')))
 
 def keyboard():
-    for name,layout,variant in [('English (US)','us',''),('Urdu (Pakistan)','pk','')]:
-        card(name,button('Use keyboard',lambda l=layout,v=variant:call('setxkbmap','-layout',l,'-variant',v)))
+    current=ui.options.get('keyboard','us')
+    for name,value in [('English (US)','us'),('Urdu Phonetic','urd-phonetic'),('Urdu (Pakistan)','pk')]:
+        def use(v=value):
+            ui.change('keyboard',v)
+            layouts='pk,us' if v!='us' else 'us,pk'
+            variants='urd-phonetic,' if v=='urd-phonetic' else ',urd-phonetic' if v=='us' else ','
+            call('setxkbmap','-layout',layouts,'-variant',variants,'-option','grp:alt_shift_toggle')
+            show('Language')
+        card(name+('  •  current' if current==value else ''),button('Use keyboard',use))
+    card('Switch shortcut    Alt+Shift    •    EN / UR indicator dock mein hai')
+    card('Nastaleeq Urdu sample',label('اردو نستعلیق — یہ جملہ نستعلیق فونٹ میں ہے۔'))
     card('Time zone    Asia/Karachi')
 
+def cups_defaults():
+    # Oficio (216x340mm) + narrow margins har printer par default.
+    # Driver custom media na mane to Legal (qareebi lamba size) fallback.
+    paper=str(ui.options.get('paper','oficio')).lower()
+    media={'oficio':'Custom.216x340mm','a4':'A4','legal':'Legal','letter':'Letter'}.get(paper,'Custom.216x340mm')
+    pts=str(round(ui.margin_inches()*72))
+    names=[]
+    for line in call('lpstat','-p').splitlines():
+        parts=line.split()
+        if len(parts)>1 and parts[0]=='printer':names.append(parts[1])
+    for name in names:
+        out=call('lpoptions','-p',name,'-o','media='+media,'-o','page-left='+pts,
+                 '-o','page-right='+pts,'-o','page-top='+pts,'-o','page-bottom='+pts)
+        if not out and media.startswith('Custom'):
+            call('lpoptions','-p',name,'-o','media=Legal','-o','page-left='+pts,
+                 '-o','page-right='+pts,'-o','page-top='+pts,'-o','page-bottom='+pts)
+    return names
+
+def printers():
+    status=call('lpstat','-p','-d') or 'CUPS service abhi jawab nahi de raha.'
+    card('Printers',label(status))
+    paper=str(ui.options.get('paper','oficio')).lower()
+    margins=str(ui.options.get('margins','narrow')).lower()
+    def cycle_paper():
+        order=['oficio','a4','legal','letter']
+        ui.change('paper',order[(order.index(paper)+1)%len(order)] if paper in order else 'oficio')
+        cups_defaults();show('Printers')
+    def cycle_margins():
+        order=['narrow','normal','wide']
+        ui.change('margins',order[(order.index(margins)+1)%len(order)] if margins in order else 'narrow')
+        cups_defaults();show('Printers')
+    card('Default paper    '+paper.capitalize()+(' (216 × 340 mm)' if paper=='oficio' else ''),
+         button('Change',cycle_paper))
+    card('Margins    '+margins.capitalize()+' ('+str(ui.margin_inches())+' inch)',
+         button('Change',cycle_margins))
+    card('Print as PDF',label('Virtual printer: Print-as-PDF  •  PDF ~/PDF folder mein save hoti hai.'))
+    def add_pdf():
+        call('lpadmin','-p','Print-as-PDF','-E','-v','cups-pdf:/','-m','drv:///sample.drv/generic.ppd','-D','Print as PDF')
+        cups_defaults();show('Printers')
+    card('Add / repair Print as PDF',button('Add',add_pdf))
+    discovered=call('lpinfo','-v')
+    card('USB / network discovery',label(discovered[:900] if discovered else 'Koi device nahi mila. Printer on karke Refresh karein.'))
+    name_entry=Gtk.Entry(placeholder_text='Printer name');uri_entry=Gtk.Entry(placeholder_text='Device URI (usb://... ya ipp://...)')
+    card('Add printer',name_entry);card('Device URI',uri_entry)
+    def add_printer():
+        if name_entry.get_text().strip() and uri_entry.get_text().strip():
+            call('lpadmin','-p',name_entry.get_text().strip(),'-E','-v',uri_entry.get_text().strip(),'-m','everywhere')
+            cups_defaults();show('Printers')
+    card('Save printer',button('Add printer',add_printer))
+    queue=call('lpq','-a')
+    card('Print queue',label(queue or 'Queue khaali hai.'))
+    def test_page():
+        Path.home().joinpath('PDF').mkdir(exist_ok=True)
+        call('lp','-d','Print-as-PDF','/usr/share/cups/data/testprint')
+    card('Test page (Print as PDF)',button('Print test page',test_page))
+    card('Default / remove',label('Default: lpadmin -d <name>  •  Remove: lpadmin -x <name> (terminal)'))
+    card('Refresh',button('Refresh',lambda:show('Printers')))
+
 pages={'Home':home,'System':system,'Network':network,'Bluetooth':bluetooth,'Appearance':appearance,
-       'Apps':store,'Accounts':accounts,'Language':keyboard,'Accessibility':accessibility,'Privacy':privacy,'Updates':updates}
+       'Apps':store,'Accounts':accounts,'Language':keyboard,'Printers':printers,'Accessibility':accessibility,'Privacy':privacy,'Updates':updates}
 links={}
 def show(name):
     for child in page.get_children():child.destroy()
@@ -739,7 +807,7 @@ def settings():
     nav.set_spacing(px(4))
     search=Gtk.SearchEntry(placeholder_text='Search settings')
     nav.add(search)
-    for key,icon in zip(pages,['settings-home','settings-system','settings-network','settings-bluetooth','settings-appearance','settings-apps','settings-accounts','settings-language','settings-accessibility','settings-privacy','settings-updates']):
+    for key,icon in zip(pages,['settings-home','settings-system','settings-network','settings-bluetooth','settings-appearance','settings-apps','settings-accounts','settings-language','settings-system','settings-accessibility','settings-privacy','settings-updates']):
         links[key]=button(key,lambda k=key:show(k))
         links[key].set_image(ui.icon(icon,ref_px(34)))
         links[key].set_size_request(-1,ref_px(47))
@@ -1090,12 +1158,14 @@ def power():
     page.add(cancel)
 
 if mode in pages:
+    win.set_title('Settings')
     head.set_title('Settings')
     ui.title(head,'Settings')
     settings()
 else:
     scroll(root,page)
-    head.set_title({'Tasks':'Task Manager','Power':'Power','Store':'App Store'}[mode])
+    win.set_title({'Tasks':'Task Manager','Power':'Power','Store':'App Store'}[mode])
+    head.set_title(win.get_title())
     if mode=='Store':
         brand=Gtk.Label(xalign=0)
         brand.set_markup('<span size="x-large">SadiqueOS</span>\n<small>App Store</small>')

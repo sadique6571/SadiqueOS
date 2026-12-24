@@ -33,6 +33,13 @@ TOKENS = {
     'surface_tint': '#10275e',
     'text_primary': '#ffffff',
     'text_muted': '#c3d6f9',
+    # One glass intensity for every major surface.  The slider may move
+    # this single level a little, but dock/panels/windows/dialogs/cards
+    # must never drift back to separate alpha/blur/glow values.
+    'glass_alpha': 0.88,
+    'glass_blur': 9,
+    'glass_border_alpha': 0.55,
+    'glass_glow_alpha': 0.16,
 }
 
 def _screen_size(width=None, height=None):
@@ -66,36 +73,155 @@ def ref_px(value, width=None, height=None):
 
 def token_px(name, width=None, height=None):
     return ref_px(TOKENS[name], width, height)
+
+def glass_alpha():
+    """The single readable glass alpha used by every major surface.
+
+    The Appearance slider moves the whole desktop together inside a
+    narrow readable band; it no longer makes one panel clear and
+    another nearly opaque.  Default 70 -> 0.88.
+    """
+    value=max(30,min(95,options.get('glass',defaults['glass'])))
+    return round(0.84+(value-30)*0.08/65,3)
+
+def glass_gradient(light=False):
+    alpha=glass_alpha()
+    if options.get('contrast'):
+        return 'linear-gradient(128deg,#060816,#000000,#060816)'
+    if light:
+        return ('linear-gradient(128deg,rgba(233,243,255,%.3f),'
+                'rgba(215,227,255,%.3f),rgba(202,218,250,%.3f))'
+                % (alpha,alpha,alpha))
+    return ('linear-gradient(128deg,rgba(24,58,118,%.3f),'
+            'rgba(7,14,48,%.3f),rgba(24,34,92,%.3f))'
+            % (alpha,alpha,alpha))
+
+def glass_css():
+    """Final shared-glass layer, loaded above app-local CSS.
+
+    App files still own layout and accent states; this layer only
+    normalizes surface intensity so the dock, launcher, Control
+    Center, popups, app windows/headers, Settings/Store/Tasks, Files,
+    Writer/Sheets, Installer, Browser, Terminal and dialogs read as
+    one material instead of several transparency levels.
+    """
+    alpha=glass_alpha()
+    border=TOKENS['glass_border_alpha']
+    glow=TOKENS['glass_glow_alpha']
+    light=daylight()
+    surface=glass_gradient(light)
+    text='#142651' if light else 'white'
+    css=f'''
+    window, #panel, #launcher, #dock, #commandbar, #switcher,
+    #shotPreview, #weather, headerbar,
+    #side, #card, #bar, #drive, #transport, #office, #browserWindow,
+    #filesWindow, #suite, #suite headerbar, #suite #ribbon,
+    #suite #formula, #suite #tabs, #suite #foot, #terminalWindow,
+    #installerWindow, #greeterCard, #loginCard, dialog, messagedialog,
+    filechooser, popover, menu, tooltip, combobox window,
+    #sadiqueDialog, #dialogHeader {{
+      background-image:{surface};
+      border-color:rgba(69,200,242,{border});
+      box-shadow:inset 0 1px 0 rgba(190,240,255,.28),
+        inset 0 -10px 18px rgba(0,8,36,.28),
+        0 10px 28px rgba(0,8,36,.38),0 0 12px rgba(0,174,255,{glow});
+    }}
+    #panel button, #launcher #filter, #launcher #app:hover,
+    #launcher entry, #commandbar entry, #switcher #card, button, entry,
+    #dialogBtn {{
+      background-image:{surface};
+      border-color:rgba(92,140,205,{border});
+      box-shadow:inset 0 1px 0 rgba(190,240,255,.24),
+        inset 0 -8px 14px rgba(0,8,36,.26),
+        0 5px 14px rgba(0,8,36,.32),0 0 9px rgba(0,174,255,{glow});
+    }}
+    #side button, #dock button, #app, #subtle, headerbar button.titlebutton {{
+      box-shadow:none;
+    }}
+    #selected, #side button#selected, #save, button:checked,
+    switch:checked, button.suggested-action, button.default,
+    #dialogBtnPrimary {{
+      background-image:linear-gradient(130deg,rgba(0,119,200,{alpha}),rgba(0,169,221,{alpha}),rgba(18,198,238,{alpha}));
+      border-color:rgba(127,244,255,.72);color:white;
+    }}
+    #dialogBtnDanger, button.destructive-action {{
+      background-image:linear-gradient(130deg,rgba(165,31,77,{alpha}),rgba(232,62,107,{alpha}));
+    }}
+    #sadiqueGhost {{background:transparent;background-image:none;border:0;box-shadow:none;}}
+    /* Reference resting state: dock/launcher icons are plain on the
+       shared glass. No individual tile/border until hover/selected. */
+    #dock button, #dock button:focus, #dock button:active,
+    #launcher #app, #dock #dockCell, #dock #trayCell {{
+      background:transparent;background-image:none;
+      border-color:transparent;box-shadow:none;padding:0;
+    }}
+    #dock button:hover {{
+      background-image:radial-gradient(circle at 50% 50%,rgba(0,220,255,.20),rgba(0,120,220,.08) 62%,transparent 78%);
+      border-color:rgba(127,244,255,.42);
+      box-shadow:0 0 14px rgba(0,205,255,.25);padding:0;
+    }}
+    #showDesktopHotspot {{background:transparent;background-image:none;border:0;box-shadow:none;}}
+    #showDesktopHotspot:hover {{background:rgba(0,220,255,.35);}}
+    #panel #plainPower {{background:transparent;background-image:none;border-color:transparent;box-shadow:none;padding:0;}}
+    #panel #plainPower:hover {{background:rgba(0,190,255,.16);border-color:rgba(127,244,255,.45);}}
+    '''
+    if light:
+        css += f'''
+        #panel, #launcher, #commandbar, #switcher, #shotPreview {{
+          color:{text};
+        }}
+        #panel #heading, #panel #hero, #launcher #heading {{color:{text};}}
+        '''
+    return css
 colors = ['#00def8','#588bff','#7262ff','#aa7aff','#ff76cf','#ff687e','#ff8a3d','#ffd23d','#8fe33d','#2ee66b','#12d8c8']
-defaults = dict(accent=0, glass=62, glass_blur=14, size=16, motion=True, contrast=False,
+defaults = dict(accent=0, glass=70, glass_blur=9, size=16, motion=True, contrast=False,
                 pointer=24, wallpaper=0, dock=44, theme=0, sticky=False, effects=True,
-                tiling=True)
+                tiling=True, keyboard='us', paper='oficio', margins='narrow',
+                desktop_weather=True)
 options = defaults.copy()
+
+# Printer default: Oficio page, narrow margins (user hidayat 2026-12-24).
+PAPER_MM = {'oficio': (216.0, 340.0), 'a4': (210.0, 297.0),
+            'legal': (215.9, 355.6), 'letter': (215.9, 279.4)}
+MARGIN_IN = {'narrow': 0.5, 'normal': 1.0, 'wide': 1.5}
+
+def paper_mm():
+    return PAPER_MM.get(str(options.get('paper', 'oficio')).lower(), PAPER_MM['oficio'])
+
+def margin_inches():
+    return MARGIN_IN.get(str(options.get('margins', 'narrow')).lower(), 0.5)
+
+def print_page_setup(landscape=False):
+    """Gtk.PageSetup: default paper (Oficio) + narrow margins."""
+    w, h = paper_mm()
+    if landscape:
+        w, h = h, w
+    name = str(options.get('paper', 'oficio')).capitalize()
+    setup = Gtk.PageSetup()
+    setup.set_paper_size(Gtk.PaperSize.new_custom(name, name, w, h, Gtk.Unit.MM))
+    setup.set_orientation(Gtk.PageOrientation.LANDSCAPE if landscape
+                          else Gtk.PageOrientation.PORTRAIT)
+    m = margin_inches() * 25.4
+    setup.set_top_margin(m, Gtk.Unit.MM)
+    setup.set_bottom_margin(m, Gtk.Unit.MM)
+    setup.set_left_margin(m, Gtk.Unit.MM)
+    setup.set_right_margin(m, Gtk.Unit.MM)
+    return setup
+
+def print_settings():
+    settings = Gtk.PrintSettings()
+    settings.set_paper_size(print_page_setup().get_paper_size())
+    return settings
 provider = Gtk.CssProvider()
+glass_provider = Gtk.CssProvider()
 stamp = None
 
-# Individually clipped icons from the S menu and Store reference artwork.
-indigo=('folder','browser','photos','store','dock_control','dock_writer','dock_sheets',
-        'video','mail','calculator','firefox','vlc','gimp','libreoffice')
-@lru_cache(maxsize=1)
-def atlas():
-    return GdkPixbuf.Pixbuf.new_from_file(str(assets/'indigo-icons.png'))
-
+# Icon provenance: Colloid (GPLv3) ya SadiqueOS ke apne vector SVG.
+# Default icons OpenHarmony nahi hain; unknown atlas istemal nahi hota.
 @lru_cache(maxsize=100)
 def pix(name,size):
-    svg=assets/(name+'.svg')
-    if svg.is_file():
-        return GdkPixbuf.Pixbuf.new_from_file_at_scale(str(svg),size,size,True)
-    if name in indigo:
-        i=indigo.index(name)
-        if i<10:
-            tile=atlas().new_subpixbuf(i*72,0,72,72)
-            width=size
-        else:
-            tile=atlas().new_subpixbuf((i-10)*144,72,144,112)
-            width=round(size*144/112)
-        return tile.scale_simple(width,size,GdkPixbuf.InterpType.HYPER)
-    return GdkPixbuf.Pixbuf.new_from_file_at_scale(str(assets/(name+'.svg')),size,size,True)
+    return GdkPixbuf.Pixbuf.new_from_file_at_scale(
+        str(assets/(name+'.svg')),size,size,True)
 
 def trim_center_pixbuf(source,size):
     """Trim transparent padding, fit artwork inside size x size, and paste
@@ -167,8 +293,22 @@ def round_edges(win,radius=None):
         window=w.get_window()
         if window is None:return
         width,height=window.get_width(),window.get_height()
-        if min(width,height)<radius*2 or (width,height)==last:return
-        last=width,height
+        maximized=bool(getattr(w,'is_maximized',lambda:False)())
+        try:
+            state=window.get_state()
+            fullscreen=bool(state & Gdk.WindowState.FULLSCREEN)
+        except Exception:
+            fullscreen=False
+        key=(width,height,maximized,fullscreen)
+        if min(width,height)<8 or key==last:return
+        last=key
+        if maximized or fullscreen or min(width,height)<radius*2:
+            # A stale rounded X shape on a maximized window leaves black
+            # wedges and can clip the first repaint.  Maximized means a
+            # plain rectangle; restore reapplies the rounded shape.
+            window.shape_combine_region(
+                cairo.Region(cairo.RectangleInt(0,0,width,height)),0,0)
+            return
         shape=cairo.Region(cairo.RectangleInt(0,radius,width,height-2*radius))
         for y in range(radius):
             inset=round(radius-math.sqrt(radius**2-(radius-1-y)**2))
@@ -177,6 +317,8 @@ def round_edges(win,radius=None):
         window.shape_combine_region(shape,0,0)
     win.connect('size-allocate',allocated)
     win.connect('map',allocated)
+    win.connect('window-state-event',lambda *_:(allocated(win),False)[1])
+    win.connect('configure-event',lambda *_:(allocated(win),False)[1])
 
 
 def read():
@@ -188,7 +330,7 @@ def read():
         data = json.loads(prefs.read_text())
         for k, default in defaults.items():
             v = data.get(k)
-            if type(v) is type(default) and 0 <= v <= 100:
+            if type(v) is type(default) and (isinstance(v,bool) or not isinstance(v,(int,float)) or 0 <= v <= 100):
                 options[k] = v
         stamp = current
     except (OSError, ValueError, AttributeError):
@@ -440,10 +582,9 @@ def apply():
         # the window was invisible and the glass looked clear/sharp.
         # Alpha ~0.80 keeps text readable even with effects off, while
         # blurred wallpaper still glows through on GLX.
-        alpha=max(.42,min(.95,options.get('glass',62)/100+.18))
-        css += ('\nwindow { background-image:linear-gradient(128deg,rgba(24,58,118,%.2f),rgba(7,14,48,%.2f),rgba(24,34,92,%.2f)); }'
-                '\n#panel, #launcher, #commandbar { background-image:linear-gradient(125deg,rgba(5,47,98,%.2f),rgba(8,13,46,%.2f),rgba(42,23,104,%.2f)); }'
-                % (alpha,alpha+.04,alpha,alpha-.04,alpha+.06,alpha-.04))
+        alpha=glass_alpha()
+        css += ('\nwindow, #panel, #launcher, #commandbar, #dock { background-image:'
+                +glass_gradient(False)+'; }')
     if not options['contrast']:
         css += """
         headerbar {background:linear-gradient(118deg,rgba(30,68,132,.72),rgba(9,20,62,.68),rgba(30,44,108,.68));border:0;border-bottom:1px solid rgba(69,200,242,.10);border-radius:__RADIUS_WINDOW__px __RADIUS_WINDOW__px 0 0;}
@@ -469,6 +610,7 @@ def apply():
         css=css.replace(token,str(value))
     provider.load_from_data(css.replace('TINT',tint).replace('SURFACE',surface)
                            .replace('SIZE',str(size)).replace('ACCENT',accent).encode())
+    glass_provider.load_from_data(glass_css().encode())
     settings = Gtk.Settings.get_default()
     settings.set_property('gtk-enable-animations', options['motion'])
     settings.set_property('gtk-cursor-theme-size', pointer_size())
@@ -522,6 +664,9 @@ def install():
     read()
     apply()
     Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(),provider,650)
+    # Above app-local layout CSS (<=720): only surface intensity is
+    # normalized here, so every app keeps its layout/accent states.
+    Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(),glass_provider,730)
 
 def window_controls(header,win,glyph=22):
     """Demo-sized custom minimize/maximize/close buttons with large SVG glyphs."""
@@ -614,13 +759,47 @@ def _win_rect(win):
     x,y=win.get_position();w,h=win.get_size()
     return (x,y,w,h)
 
+def pixbuf_is_usable(pixbuf):
+    """Reject black/transparent/not-yet-painted snapshots.
+
+    A newly mapped Launcher, Control Center or Writer can return a
+    perfectly sized pixbuf whose backing store is still black.  Using
+    it as the transition ghost was the live+installed black rectangle:
+    the real window hid and only that black snapshot remained.  Dark
+    Midnight surfaces are navy/cyan/text, not near-black everywhere,
+    so a sampled near-black/transparent/flat frame is not usable.
+    """
+    if pixbuf is None:return False
+    try:
+        width,height=pixbuf.get_width(),pixbuf.get_height()
+        if width<40 or height<40:return False
+        channels=pixbuf.get_n_channels();stride=pixbuf.get_rowstride()
+        data=pixbuf.get_pixels()
+        samples=black=transparent=0;colors=set()
+        for gy in range(16):
+            y=min(height-1,round((gy+.5)*height/16))
+            for gx in range(24):
+                x=min(width-1,round((gx+.5)*width/24))
+                i=y*stride+x*channels
+                r,g,b=data[i],data[i+1],data[i+2]
+                a=data[i+3] if channels>3 else 255
+                samples+=1
+                if a<24:transparent+=1
+                if r<9 and g<9 and b<9:black+=1
+                colors.add((r>>4,g>>4,b>>4,a>>5))
+        return (black/samples<.92 and transparent/samples<.70
+                and len(colors)>=8)
+    except (TypeError,ValueError,GLib.Error,AttributeError,IndexError):
+        return False
+
 def _snapshot(win):
     try:
         gdk=win.get_window()
         if gdk is None:return None
         w,h=gdk.get_width(),gdk.get_height()
         if w<40 or h<40:return None
-        return Gdk.pixbuf_get_from_window(gdk,0,0,w,h)
+        pixbuf=Gdk.pixbuf_get_from_window(gdk,0,0,w,h)
+        return pixbuf if pixbuf_is_usable(pixbuf) else None
     except (TypeError,ValueError,GLib.Error,AttributeError):
         return None
 
@@ -681,14 +860,14 @@ def _lamp_strips(frm,to,e,mode):
     return out
 
 def ghost_transition(pixbuf,frm,to,duration_ms=420,op_from=1.0,op_to=1.0,
-                     ease='out',done=None,mode='lamp-up'):
+                     ease='out',done=None,mode='lamp-up',ready=None):
     """Animate a window snapshot frm->to, UKUI/KWin style.
 
     One fixed union-sized popup, redrawn on the frame clock: the old
     move()/resize() per frame went through the WM and jerked.  Rows are
     warped (magic-lamp funnel) instead of a plain rectangular stretch.
     """
-    if pixbuf is None or not _motion_on():
+    if pixbuf is None or not pixbuf_is_usable(pixbuf) or not _motion_on():
         if done:done()
         return False
     ux=min(frm[0],to[0])-24;uy=min(frm[1],to[1])-32
@@ -712,7 +891,12 @@ def ghost_transition(pixbuf,frm,to,duration_ms=420,op_from=1.0,op_to=1.0,
     if composited:
         popup.set_visual(visual)
     else:
-        op_from=op_to=1.0  # no compositor: alpha would be a black box
+        # No compositor/RGBA: a shaped alpha ghost can still expose a
+        # black backing store.  Instant geometry is better than a
+        # black rectangle; the caller has not hidden the real window.
+        popup.destroy()
+        if done:done()
+        return False
     # Cache the snapshot as one cairo surface, downscaled once: motion
     # hides the softness, and per-strip paints stop re-uploading /
     # re-scaling a full-resolution pixbuf 40x per frame (the old stall).
@@ -725,7 +909,7 @@ def ghost_transition(pixbuf,frm,to,duration_ms=420,op_from=1.0,op_to=1.0,
     pattern=cairo.SurfacePattern(surface)
     pattern.set_filter(cairo.FILTER_BILINEAR)
     pattern.set_extend(cairo.EXTEND_PAD)
-    state={'e':0.0,'opacity':op_from}
+    state={'e':0.0,'opacity':op_from,'painted':False,'ready':False}
     pw,ph=pixbuf.get_width(),pixbuf.get_height()
     def apply_shape(e):
         # Clip the union-sized popup to the warped strips themselves.
@@ -741,6 +925,7 @@ def ghost_transition(pixbuf,frm,to,duration_ms=420,op_from=1.0,op_to=1.0,
         if gdk is not None:
             gdk.shape_combine_region(region,0,0)
     def draw(_widget,cr):
+        state['painted']=True
         cr.save();cr.set_operator(cairo.OPERATOR_SOURCE)
         cr.set_source_rgba(0,0,0,0);cr.paint();cr.restore()
         e=state['e'];op=max(0.0,min(1.0,state['opacity']))
@@ -761,10 +946,40 @@ def ghost_transition(pixbuf,frm,to,duration_ms=420,op_from=1.0,op_to=1.0,
     popup.connect('draw',draw)
     popup.move(ux,uy);popup.resize(uw,uh);popup.set_size_request(uw,uh)
     popup.realize();apply_shape(0.0)
-    popup.show_all()
-    started={'v':None};finished={'v':False}
+    # Stay invisible until the first ghost frame has actually painted.
+    # Callers hide the real window from ready(), never before this, so
+    # there is no frame where neither window nor ghost is on screen.
+    popup.set_opacity(0)
+    popup.show_all();popup.queue_draw()
+    started={'v':None};finished={'v':False};waited={'v':0}
+    def finish():
+        if finished['v']:return False
+        finished['v']=True
+        # Show/apply the real final state underneath the last ghost
+        # frame, then hold that frame briefly while GTK/Openbox paints
+        # the resized window.  Destroying the ghost first exposed the
+        # black backing store on Writer maximize/restore.
+        if done:done()
+        if op_to>0.05:
+            GLib.timeout_add(120,lambda:(popup.destroy(),False)[1])
+        else:
+            popup.destroy()
+        return False
     def step(_widget,_clock):
         if finished['v']:return False
+        if not state['ready']:
+            waited['v']+=1
+            if state['painted']:
+                state['ready']=True
+                popup.set_opacity(1);popup.queue_draw()
+                if ready:ready()
+            elif waited['v']>18:
+                # Ghost never painted: abandon it without ever hiding
+                # the real window, then apply the final state directly.
+                return finish()
+            else:
+                popup.queue_draw()
+                return True
         # Drive progress from the frame clock (vsync-aligned), not wall
         # time sampled whenever the callback happens to run.
         now=_clock.get_frame_time() if _clock is not None else None
@@ -776,9 +991,7 @@ def ghost_transition(pixbuf,frm,to,duration_ms=420,op_from=1.0,op_to=1.0,
         apply_shape(state['e'])
         popup.queue_draw()
         if p<1:return True
-        finished['v']=True;popup.destroy()
-        if done:done()
-        return False
+        return finish()
     try:
         popup.add_tick_callback(step)
     except (AttributeError,TypeError):
@@ -799,9 +1012,9 @@ def transition_closing(win):
 
 def _show_again(win,rect=None):
     if rect:win.move(rect[0],rect[1]);win.resize(rect[2],rect[3])
-    win.set_opacity(1);win.show();win.present()
+    win.set_opacity(1);win.show();win.queue_draw();win.present()
 
-def _open_transition(win):
+def _open_transition(win,attempt=0):
     state=_tstate(win)
     if state['busy'] or not win.get_visible():return False
     if not _motion_on():
@@ -811,14 +1024,15 @@ def _open_transition(win):
     pixbuf=_snapshot(win)
     origin=state['origin'] or origin_rect()
     if pixbuf is None:
-        win.set_opacity(0)
-        steps={'t':0}
-        def fade():
-            steps['t']+=16;p=min(1,steps['t']/300)
-            win.set_opacity(_ease(p,'out'));return p<1
-        GLib.timeout_add(16,fade);return False
+        # Content has not painted yet (the black Launcher/Control/
+        # Writer snapshot).  Keep the real window visible and retry;
+        # never fade it out or replace it with an invalid ghost.
+        if attempt<12:
+            GLib.timeout_add(50,lambda:_open_transition(win,attempt+1))
+        else:
+            win.set_opacity(1);win.queue_draw()
+        return False
     state['busy']=True
-    win.hide()
     def done():
         state['busy']=False;_show_again(win,final)
     if state.get('popup'):
@@ -827,9 +1041,9 @@ def _open_transition(win):
         w,h=round(final[2]*.97),round(final[3]*.97)
         drop=-ref_px(72) if state.get('popup_direction')=='down' else ref_px(72)
         frm=(final[0]+(final[2]-w)//2,final[1]+(final[3]-h)//2+drop,w,h)
-        ghost_transition(pixbuf,frm,final,280,0.0,1.0,'out',done,mode='plain')
+        ghost_transition(pixbuf,frm,final,280,0.0,1.0,'out',done,mode='plain',ready=win.hide)
     else:
-        ghost_transition(pixbuf,origin,final,400,0.15,1.0,'linear',done,mode='lamp-up')
+        ghost_transition(pixbuf,origin,final,400,0.15,1.0,'linear',done,mode='lamp-up',ready=win.hide)
     return False
 
 def install_transitions(win,origin=None,open_anim=True):
@@ -844,7 +1058,7 @@ def install_transitions(win,origin=None,open_anim=True):
         # restore (grow back out of the dock icon).
         if open_anim and (not state['opened'] or state['iconified']):
             state['opened']=True;state['iconified']=False
-            GLib.timeout_add(30,lambda:_open_transition(win))
+            GLib.timeout_add(90,lambda:_open_transition(win))
         return False
     def on_state(_win,event):
         mask=Gdk.WindowState.ICONIFIED
@@ -883,7 +1097,7 @@ def animate_minimize(win):
     pixbuf=_snapshot(win)
     if pixbuf is None:
         win.iconify();return
-    state['busy']=True;win.hide()
+    state['busy']=True
     def done():
         state['busy']=False;state['iconified']=True
         win.iconify()
@@ -897,7 +1111,7 @@ def animate_minimize(win):
             return False
         GLib.timeout_add(60,check)
     ghost_transition(pixbuf,rect,state['origin'] or origin_rect(),
-                     450,1.0,0.9,'linear',done,mode='lamp-down')
+                     450,1.0,0.9,'linear',done,mode='lamp-down',ready=win.hide)
 
 def animate_close(win):
     state=_tstate(win)
@@ -917,9 +1131,9 @@ def animate_close(win):
         win.destroy();return True
     w,h=round(rect[2]*.92),round(rect[3]*.92)
     target=(rect[0]+(rect[2]-w)//2,rect[1]+(rect[3]-h)//2+ref_px(18),w,h)
-    state['busy']=True;win.hide()
+    state['busy']=True
     ghost_transition(pixbuf,rect,target,230,1.0,0.0,'in',
-                     lambda:win.destroy(),mode='plain')
+                     lambda:win.destroy(),mode='plain',ready=win.hide)
     return True
 
 def animate_toggle_maximize(win):
@@ -944,8 +1158,8 @@ def animate_toggle_maximize(win):
         target=(work.x,work.y,work.width,work.height)
         def done():
             state['busy']=False;win.maximize();_show_again(win)
-    state['busy']=True;win.hide()
-    ghost_transition(pixbuf,rect,target,340,1.0,1.0,'inout',done,mode='plain')
+    state['busy']=True
+    ghost_transition(pixbuf,rect,target,340,1.0,1.0,'inout',done,mode='plain',ready=win.hide)
 
 def popup_transition(win,origin=None,direction='up'):
     """Popup slide+fade: direction='up' rises from the dock (Launcher,
@@ -967,9 +1181,9 @@ def popup_close(win):
     w,h=round(rect[2]*.97),round(rect[3]*.97)
     drop=-ref_px(72) if state.get('popup_direction')=='down' else ref_px(72)
     target=(rect[0]+(rect[2]-w)//2,rect[1]+(rect[3]-h)//2+drop,w,h)
-    state['busy']=True;win.hide()
+    state['busy']=True
     ghost_transition(pixbuf,rect,target,220,1.0,0.0,'in',
-                     lambda:win.destroy(),mode='plain')
+                     lambda:win.destroy(),mode='plain',ready=win.hide)
 
 def drive_image(width,name='drive'):
     # drive.svg is an 80x80 glyph whose SSD occupies y=14..63; crop the

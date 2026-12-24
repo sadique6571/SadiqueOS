@@ -76,7 +76,7 @@ style.load_from_data(f"""
 #date {{font-size:{px(23)}px;}}
 #dock {{border-color:#26a2db;border-radius:{px(22)}px;}}
 #dock separator {{background:#527399;min-width:1px;}}
-#dock button {{padding:0;border-radius:{ref_px(16)}px;background:transparent;border:1px solid transparent;box-shadow:none;}} #dock #tile {{border-radius:{ref_px(16)}px;}} #dock separator {{min-width:1px;}} #dock button image, #dock button label {{margin:0;padding:0;}} #runDot {{color:#19f6ff;font-size:10px;text-shadow:0 0 6px #19f6ff;}} #dock button:hover {{background:radial-gradient(circle at 50% 78%,rgba(255,190,60,.55),rgba(0,220,255,.28) 55%,transparent 78%);border-color:#ffd27a;box-shadow:0 6px 22px rgba(255,170,0,.55),0 0 18px rgba(0,220,255,.45),inset 0 1px 8px rgba(255,255,255,.5);}}
+#dock button {{padding:0;border-radius:{ref_px(16)}px;background:transparent;border:1px solid transparent;box-shadow:none;}} #dock separator {{min-width:1px;}} #dock button image, #dock button label {{margin:0;padding:0;}} #runDot {{color:#19f6ff;font-size:10px;text-shadow:0 0 6px #19f6ff;}} #dock button:hover {{background:radial-gradient(circle at 50% 78%,rgba(255,190,60,.55),rgba(0,220,255,.28) 55%,transparent 78%);border-color:#ffd27a;box-shadow:0 6px 22px rgba(255,170,0,.55),0 0 18px rgba(0,220,255,.45),inset 0 1px 8px rgba(255,255,255,.5);}}
 #launcher, #panel {{background:linear-gradient(135deg,#112755,#071131,#141747);}}
 #app {{padding:{ref_px(4)}px;background:transparent;border:1px solid transparent;box-shadow:none;}}
 #launcher #app:hover {{background:rgba(37,92,154,.32);border-color:#298fd4;}}
@@ -87,22 +87,24 @@ style.load_from_data(f"""
 #launcher #app label {{font-size:{ref_px(17)}px;}}
 #launcher separator {{background:#354b76;}}
 #launcher #selected {{background:linear-gradient(130deg,#005baf,#00acc7,#077bbb);}}
-#panel #weather {{background:linear-gradient(160deg,#123a7d,#154479 45%,#0a2357);color:white;border:1px solid rgba(140,220,255,.55);border-radius:{ref_px(24)}px;padding:{ref_px(10)}px;box-shadow:inset 0 2px 0 rgba(220,250,255,.55),inset 0 14px 24px rgba(120,200,255,.16),inset 0 -14px 24px rgba(0,5,35,.55),inset 2px 0 0 rgba(180,235,255,.20),inset -2px 0 0 rgba(0,5,35,.35),0 8px 20px rgba(0,0,0,.45),0 0 16px rgba(0,190,255,.20);}}
-#panel #weather label {{color:white;}}
+#panel #weather, #desktop #weather {{background:linear-gradient(160deg,#123a7d,#154479 45%,#0a2357);color:white;border:1px solid rgba(140,220,255,.55);border-radius:{ref_px(24)}px;padding:{ref_px(10)}px;box-shadow:inset 0 2px 0 rgba(220,250,255,.55),inset 0 14px 24px rgba(120,200,255,.16),inset 0 -14px 24px rgba(0,5,35,.55),inset 2px 0 0 rgba(180,235,255,.20),inset -2px 0 0 rgba(0,5,35,.35),0 8px 20px rgba(0,0,0,.45),0 0 16px rgba(0,190,255,.20);}}
+#panel #weather label, #desktop #weather label {{color:white;}}
+#weatherDetail {{font-size:{ref_px(16)}px;color:#dceaff;}}
+#weatherHour {{font-size:{ref_px(16)}px;font-weight:600;}}
+#weatherHourBox {{background:rgba(10,40,100,.45);border:1px solid rgba(140,220,255,.35);border-radius:{ref_px(12)}px;padding:{ref_px(6)}px;}}
 #panel.light {{background:linear-gradient(135deg,#cae5ff,#ddecff,#becff7);color:#081935;border-color:white;}}
 #panel.light #heading {{color:#091737;}}
 #panel.light button, #panel.light #bar {{background:linear-gradient(135deg,#e4f4ff,#b6d4ff);color:#12244d;border-color:#effbff;}}
 #panel.light button:checked, #panel.light button#selected {{background:linear-gradient(135deg,#0098ff,#224aff);color:white;}}
-#panel.light #weather {{background:linear-gradient(145deg,#0e5aa4,#113774,#072954);box-shadow:inset 0 0 16px #199bfc;}}
+#panel.light #weather, #desktop.light #weather {{background:linear-gradient(145deg,#0e5aa4,#113774,#072954);box-shadow:inset 0 0 16px #199bfc;}}
 #panel.light scale trough {{background:#91a9cd;}}
 #panel.light scale highlight {{background:linear-gradient(90deg,#054bff,#0499ff);}}
 #panel.light scale slider {{background:white;box-shadow:0 1px 5px #6788c4;}}
 #panel.light button:disabled {{color:#435377;}}
 #panel button image, #panel button label {{margin:0;padding:0;}}
 #panel #powerBtn {{padding:0;margin:0;min-width:{ref_px(52)}px;min-height:{ref_px(52)}px;border-radius:{ref_px(16)}px;background:linear-gradient(160deg,rgba(96,150,225,.95),rgba(43,74,143,.92) 48%,rgba(13,25,70,.96));border:1px solid rgba(170,230,255,.75);box-shadow:inset 0 2px 0 rgba(235,252,255,.75),inset 0 10px 16px rgba(150,220,255,.28),inset 0 -10px 16px rgba(0,5,35,.60),inset 2px 0 0 rgba(200,240,255,.28),inset -2px 0 0 rgba(0,5,35,.40),0 6px 16px rgba(0,0,0,.50),0 0 16px rgba(0,205,255,.35);}} #panel #powerBtn:hover {{background:linear-gradient(160deg,rgba(120,175,245,.98),rgba(37,92,154,.95) 50%,rgba(16,35,90,.96));border-color:#7fe9ff;box-shadow:inset 0 2px 0 rgba(255,255,255,.85),inset 0 10px 18px rgba(160,230,255,.38),inset 0 -10px 16px rgba(0,5,35,.55),0 8px 20px rgba(0,0,0,.50),0 0 22px rgba(0,220,255,.55);}} #panel #powerBtn:active {{box-shadow:inset 0 3px 10px rgba(0,5,35,.65),inset 0 -2px 0 rgba(200,240,255,.35),0 2px 8px rgba(0,0,0,.45);}}
-#panel #powerBtn image {{margin:0;padding:0;}}
+#panel #plainPower {{background:transparent;background-image:none;border:1px solid transparent;box-shadow:none;padding:0;}} #panel #plainPower:hover {{background:rgba(0,190,255,.16);border-color:rgba(127,244,255,.45);}} #panel #plainPower image {{margin:0;padding:0;}}
 #panel.light #bar label {{color:#112451;}}
-#dock #tile {{background:linear-gradient(145deg,rgba(43,74,143,.45),rgba(16,29,77,.35),rgba(42,29,99,.4));border:1px solid rgba(90,140,205,.55);box-shadow:inset 0 1px 7px rgba(120,220,255,.35);}}
 /* Visible keyboard focus ring everywhere (dock, launcher, panel, popups). */
 button:focus, entry:focus, scale:focus, #launcher #app:focus, #dock button:focus, #panel button:focus {{outline:2px solid #19f6ff;outline-offset:2px;border-color:#19f6ff;box-shadow:0 0 0 3px rgba(25,246,255,.35),0 0 14px rgba(25,246,255,.45);}}
 #launcher entry:focus {{outline:none;border-color:#19c8e8;box-shadow:inset 0 1px 8px rgba(25,200,232,.25);}}
@@ -146,13 +148,26 @@ button:focus, entry:focus, scale:focus, #launcher #app:focus, #dock button:focus
 #panel #hero {{font-weight:normal;font-size:{ref_px(54)}px;}}
 #panel button:checked, #panel #selected {{background:linear-gradient(165deg,#35c4ff,#0098ff 42%,#0a5cff 78%,#224aff);border:1px solid rgba(200,250,255,.9);color:white;box-shadow:inset 0 2px 0 rgba(240,254,255,.85),inset 0 14px 24px rgba(170,240,255,.38),inset 0 -14px 24px rgba(0,20,120,.55),inset 2px 0 0 rgba(220,250,255,.35),inset -2px 0 0 rgba(0,20,120,.40),0 8px 22px rgba(0,0,0,.48),0 0 24px rgba(0,170,255,.65);}}
 #launcher {{background:radial-gradient(circle at 0 0,rgba(220,255,255,0.12),rgba(0,235,255,0.06) 10%,transparent 30%),radial-gradient(circle at 100% 0,rgba(220,255,255,0.12),rgba(0,235,255,0.06) 10%,transparent 30%),radial-gradient(circle at 0 100%,rgba(220,255,255,0.11),rgba(0,235,255,0.05) 10%,transparent 30%),radial-gradient(circle at 100% 100%,rgba(220,255,255,0.11),rgba(0,235,255,0.05) 10%,transparent 30%),linear-gradient(125deg,rgba(5,47,98,0.66),rgba(8,13,46,0.76),rgba(42,23,104,0.66));background-size:cover;border:2px solid rgba(170,248,255,0.3);border-radius:{px(22)}px;box-shadow:inset 0 2px 0 rgba(240,255,255,0.28),inset 0 -2px 0 rgba(200,250,255,0.22),inset 2px 0 0 rgba(220,255,255,0.22),inset -2px 0 0 rgba(220,255,255,0.22),inset 6px 6px 6px rgba(0,235,255,0.12),inset -6px 6px 6px rgba(0,235,255,0.12),inset 6px -6px 6px rgba(0,235,255,0.11),inset -6px -6px 6px rgba(0,235,255,0.11),0 0 12px rgba(0,225,255,0.15),0 0 4px rgba(190,250,255,0.19);}}
-#launcherBody, #panelBody {{background:linear-gradient(125deg,rgba(7,38,92,.90),rgba(8,13,46,.92),rgba(42,23,104,.90));border:2px solid rgba(150,235,255,.45);border-radius:{px(22)}px;box-shadow:inset 0 2px 0 rgba(240,255,255,.30),inset 0 -2px 0 rgba(200,250,255,.18),0 0 14px rgba(0,225,255,.20);}}
-#panel.light #panelBody {{background:linear-gradient(135deg,rgba(202,229,255,.94),rgba(221,236,255,.94),rgba(190,207,247,.94));border-color:rgba(255,255,255,.8);}}
+#launcherBody, #panelBody {{background:transparent;background-image:none;border:0;box-shadow:none;}}
+
 #launcher entry {{background:linear-gradient(165deg,rgba(86,138,215,.55),rgba(28,52,118,.65) 46%,rgba(12,24,68,.80));box-shadow:inset 0 2px 0 rgba(230,250,255,.55),inset 0 12px 20px rgba(140,210,255,.16),inset 0 -12px 20px rgba(0,5,35,.55),inset 2px 0 0 rgba(190,238,255,.20),inset -2px 0 0 rgba(0,5,35,.36),0 7px 18px rgba(0,0,0,.45),0 0 14px rgba(0,190,255,.18);color:white;border-color:#385784;padding:{ref_px(12)}px {ref_px(16)}px {ref_px(12)}px {ref_px(54)}px;border-radius:{ref_px(16)}px;font-size:{ref_px(18)}px;min-height:{ref_px(30)}px;}} #launcher entry placeholder {{color:#d7e6ff;opacity:1;}} #launcher #searchHint {{color:#c9dcf7;font-size:{ref_px(18)}px;}}
 #launcher #filter, #launcher #selected {{padding:{ref_px(10)}px;border-radius:{ref_px(16)}px;font-size:{ref_px(18)}px;}} #launcher #filter {{background:linear-gradient(165deg,rgba(86,138,215,.62),rgba(28,52,118,.72) 46%,rgba(12,24,68,.84));border:1px solid rgba(155,222,255,.58);box-shadow:inset 0 2px 0 rgba(230,250,255,.58),inset 0 12px 20px rgba(140,210,255,.18),inset 0 -12px 20px rgba(0,5,35,.56),inset 2px 0 0 rgba(190,238,255,.20),inset -2px 0 0 rgba(0,5,35,.36),0 7px 18px rgba(0,0,0,.46),0 0 14px rgba(0,190,255,.18);}} #launcher #selected {{background:linear-gradient(165deg,#35e0ff,#00b7f2 45%,#0098ff);border:1px solid rgba(200,250,255,.9);color:white;box-shadow:inset 0 2px 0 rgba(240,254,255,.85),inset 0 14px 24px rgba(170,240,255,.38),inset 0 -14px 24px rgba(0,20,120,.45),0 8px 22px rgba(0,0,0,.48),0 0 24px rgba(0,200,255,.65);}} #launcher #app {{border-radius:{ref_px(16)}px;}} #launcher #app:hover {{background:linear-gradient(165deg,rgba(86,138,215,.45),rgba(28,52,118,.55) 46%,rgba(12,24,68,.65));border:1px solid rgba(155,222,255,.55);box-shadow:inset 0 2px 0 rgba(230,250,255,.55),inset 0 -12px 20px rgba(0,5,35,.50),0 7px 18px rgba(0,0,0,.45),0 0 16px rgba(0,200,255,.35);}} #launcher #app image, #launcher #app label {{margin:0;padding:0;}}
 #launcher #user {{padding:{ref_px(12)}px;border-radius:50%;background:linear-gradient(165deg,rgba(86,138,215,.72),rgba(28,52,118,.80) 46%,rgba(12,24,68,.90));border:1px solid rgba(155,222,255,.62);box-shadow:inset 0 2px 0 rgba(230,250,255,.62),inset 0 -10px 16px rgba(0,5,35,.58),0 6px 16px rgba(0,0,0,.48),0 0 14px rgba(0,190,255,.25);}} #launcher #footerBtn {{padding:0;min-width:{ref_px(52)}px;min-height:{ref_px(52)}px;border-radius:{ref_px(14)}px;background:linear-gradient(165deg,rgba(86,138,215,.72),rgba(30,56,125,.78) 46%,rgba(13,26,72,.88));border:1px solid rgba(155,222,255,.62);box-shadow:inset 0 2px 0 rgba(230,250,255,.62),inset 0 12px 20px rgba(140,210,255,.20),inset 0 -12px 20px rgba(0,5,35,.58),inset 2px 0 0 rgba(190,238,255,.22),inset -2px 0 0 rgba(0,5,35,.38),0 7px 18px rgba(0,0,0,.48),0 0 14px rgba(0,190,255,.20);}} #launcher #footerBtn image {{margin:0;padding:0;}} #launcher #subtle {{border-radius:{ref_px(12)}px;}} #launcher #subtle:hover {{background:linear-gradient(165deg,rgba(86,138,215,.50),rgba(28,52,118,.60) 46%,rgba(12,24,68,.72));border:1px solid rgba(155,222,255,.50);box-shadow:inset 0 2px 0 rgba(230,250,255,.50),inset 0 -10px 16px rgba(0,5,35,.50),0 6px 16px rgba(0,0,0,.42),0 0 14px rgba(0,200,255,.28);}}
 """.encode())
 Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(),style,690)
+preview_style=Gtk.CssProvider()
+preview_style.load_from_data(f'''
+#dockPreview {{border-radius:{ref_px(20)}px;padding:{ref_px(10)}px;}}
+#dockPreview #previewTitle {{font-size:{ref_px(17)}px;font-weight:700;color:white;}}
+#dockPreview #previewText {{font-size:{ref_px(15)}px;color:#e8f1ff;}}
+#dockPreview #previewThumb {{border-radius:{ref_px(14)}px;border:1px solid rgba(127,244,255,.55);padding:0;}}
+#dockPreview #playerDisc {{min-width:{ref_px(40)}px;min-height:{ref_px(40)}px;border-radius:50%;padding:0;background:radial-gradient(circle at 35% 30%,#ffffff,#dff6ff 58%,#9fd4f2);border:1px solid white;color:#08204a;box-shadow:0 0 16px rgba(0,205,255,.45),inset 0 1px 8px rgba(255,255,255,.8);}}
+#dockPreview #playerStep {{min-width:{ref_px(32)}px;min-height:{ref_px(32)}px;border-radius:{ref_px(10)}px;padding:0;}}
+#dock button.running {{box-shadow:inset 0 -3px 0 rgba(25,246,255,.55),0 0 12px rgba(0,205,255,.28);}}
+#dock button.focused {{background:radial-gradient(circle at 50% 82%,rgba(25,246,255,.38),transparent 72%);box-shadow:inset 0 -3px 0 #19f6ff,0 0 18px rgba(0,220,255,.50);}}
+#dock button.dockRing {{box-shadow:0 0 0 2px rgba(127,244,255,.9),0 0 22px rgba(0,220,255,.75),inset 0 0 14px rgba(0,220,255,.45);}}
+'''.encode())
+Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(),preview_style,740)
 def wallpaper():
     mode=ui.options['wallpaper']
     light=ui.daylight()
@@ -185,7 +200,7 @@ def place_panel(win,width,height,x,y):
     win.set_gravity(Gdk.Gravity.STATIC)
     win.set_default_size(width,height)
     win.move(x,y)
-    win.connect('size-allocate',lambda obj,a:obj.move(x,y) if (obj.get_position()!=(x,y)) else None)
+    win.connect('size-allocate',lambda obj,a:obj.move(min(x,rect.x+rect.width-a.width-ref_px(8)),min(y,rect.y+rect.height-a.height-ref_px(8))) if (obj.get_position()!=(min(x,rect.x+rect.width-a.width-ref_px(8)),min(y,rect.y+rect.height-a.height-ref_px(8)))) else None)
 _dock_x11=[None]
 def dock_strut(*_):
     # Gdk.property_change does not exist in this PyGObject build, so the
@@ -343,6 +358,271 @@ def dismiss_when_unfocused(w):
             GLib.timeout_add(280,other_window)
         return False
     GLib.timeout_add(360,armed)
+forecast=None
+def weather_card(compact=False):
+    """Detailed NASA weather card for the desktop and Control Center.
+
+    Day artwork is the spotless NASA SDO/HMI Quick-Look Continuum
+    frame (2020-01-16 16:15 UTC), cropped and yellow-graded at
+    assets/nasa/sun.jpg; night keeps the real moon-phase artwork.
+    No vector/brown-coin substitute is ever drawn.
+    """
+    card=Gtk.Box(name='weather',orientation=Gtk.Orientation.VERTICAL,
+                 spacing=ref_px(6))
+    card.set_size_request(-1,ref_px(224))
+    state={'key':None,'frame':0}
+    def build():
+        current=forecast and forecast.get('current')
+        air=forecast and forecast.get('air') or {}
+        daytime=bool(current.get('is_day',1)) if current else 6<=datetime.datetime.now(zone).hour<18
+        key=(id(forecast),daytime,compact)
+        if state['key']==key:
+            return True
+        state['key']=key
+        for child in card.get_children():
+            card.remove(child)
+        code=current['weather_code'] if current else -1
+        aqi=air.get('us_aqi') or air.get('european_aqi')
+        pm25=air.get('pm2_5')
+        visibility=current.get('visibility') if current else None
+        cloud_cover=current.get('cloud_cover',0) if current else 0
+        smog=bool((aqi is not None and aqi>=150) or (pm25 is not None and pm25>=55))
+        fog=bool(code in (45,48) or (visibility is not None and visibility<1000))
+        if not current:summary='Offline'
+        elif smog:summary='Smog'
+        elif fog:summary='Fog'
+        elif code==0:summary='Clear'
+        elif code<=3:summary='Cloudy'
+        elif code<=67:summary='Rain'
+        elif code<=77:summary='Snow'
+        elif code<95:summary='Showers'
+        else:summary='Storm'
+        temp=str(round(current['temperature_2m']))+'°C' if current else '—°C'
+        detail_parts=[]
+        if current:
+            if current.get('wind_speed_10m') is not None:
+                detail_parts.append(f"Wind {round(current['wind_speed_10m'])} km/h")
+            if current.get('relative_humidity_2m') is not None:
+                detail_parts.append(f"Humidity {round(current['relative_humidity_2m'])}%")
+        if aqi is not None:
+            detail_parts.append(f'AQI {round(aqi)}')
+        weather_detail='  ·  '.join(detail_parts)
+        if daytime:
+            artwork='sun.jpg'  # NASA HMI continuum sun, priority asset
+        else:
+            known_new=datetime.datetime(2000,1,6,18,14,tzinfo=datetime.timezone.utc)
+            age=(datetime.datetime.now(datetime.timezone.utc)-known_new).total_seconds()/86400
+            phase=(age%29.53058867)/29.53058867
+            artwork=f"moon{(4+round(phase*8))%8}.jpg"
+        source=GdkPixbuf.Pixbuf.new_from_file_at_scale(
+            str(base/'nasa'/artwork),ref_px(220),ref_px(220),True)
+        # HMI asset pehle hi disc-only crop hai; halka sa centre crop
+        # kaalay kinare hata deta hai, asal NASA texture wahi rehti hai.
+        crop=round(min(source.get_width(),source.get_height())*(.985 if daytime else .92))
+        source=source.new_subpixbuf((source.get_width()-crop)//2,
+                                    (source.get_height()-crop)//2,crop,crop)
+        weathericon=Gtk.DrawingArea()
+        weathericon.set_size_request(ref_px(92 if compact else 110),
+                                    ref_px(80 if compact else 96))
+        weathericon.get_accessible().set_name(
+            'NASA sun' if daytime else 'Moon phase')
+        def paint_sky(widget,cr):
+            import cairo,math
+            width,height=widget.get_allocated_width(),widget.get_allocated_height()
+            x,y=width/2,height/2
+            radius=min(width,height)*.46
+            t=state['frame']/8.0
+            if not daytime:
+                for i in range(26):
+                    sx=(i*47)%max(1,int(width));sy=(i*29)%max(1,int(height))
+                    tw=.35+.65*abs(math.sin(t*1.3+i))
+                    cr.set_source_rgba(1,1,1,.55*tw)
+                    cr.arc(sx,sy,1.15,0,2*math.pi);cr.fill()
+            if daytime:
+                glow_radius=min(radius*1.16,min(width,height)/2-2)
+                glow=cairo.RadialGradient(x,y,radius*.55,x,y,glow_radius)
+                glow.add_color_stop_rgba(0,1,.86,.18,.30)
+                glow.add_color_stop_rgba(.72,1,.78,.08,.13)
+                glow.add_color_stop_rgba(1,1,.72,0,0)
+                cr.set_source(glow);cr.arc(x,y,glow_radius,0,2*math.pi);cr.fill()
+            # Clip the square NASA image to the disc; texture original hai.
+            cr.save();cr.arc(x,y,radius,0,2*math.pi);cr.clip()
+            scale=(radius*2)/min(source.get_width(),source.get_height())
+            cr.translate(x,y);cr.scale(scale,scale)
+            Gdk.cairo_set_source_pixbuf(cr,source,-source.get_width()/2,-source.get_height()/2)
+            cr.paint()
+            if daytime:
+                shine=cairo.RadialGradient(x-radius*.34,y-radius*.38,0,
+                                           x-radius*.34,y-radius*.38,radius*1.05)
+                shine.add_color_stop_rgba(0,1,1,.82,.34)
+                shine.add_color_stop_rgba(.48,1,.94,.42,.13)
+                shine.add_color_stop_rgba(1,1,.88,.20,0)
+                cr.set_source(shine);cr.arc(x,y,radius,0,2*math.pi);cr.fill()
+            cr.restore()
+            if daytime:
+                cr.set_source_rgba(1,.90,.34,.72)
+                cr.set_line_width(max(1.2,radius*.018))
+                cr.arc(x,y,radius-.7,0,2*math.pi);cr.stroke()
+            def cloud(cx,cy,scale,alpha,tone=(.93,.97,1)):
+                for dx,dy,r in [(-.62,.10,.42),(-.25,-.12,.58),(.18,-.16,.66),(.58,.08,.46),(0,.16,.72)]:
+                    grad=cairo.RadialGradient(cx+dx*radius*scale,cy+dy*radius*scale,0,cx+dx*radius*scale,cy+dy*radius*scale,r*radius*scale)
+                    grad.add_color_stop_rgba(0,*tone,alpha)
+                    grad.add_color_stop_rgba(1,*tone,0)
+                    cr.save();cr.arc(cx+dx*radius*scale,cy+dy*radius*scale,r*radius*scale,0,2*math.pi);cr.clip()
+                    cr.set_source(grad);cr.paint();cr.restore()
+            cloudy=code in (1,2,3) or cloud_cover>=35 or code>=51
+            if cloudy and not fog and not smog:
+                drift=((t*9)%(width+radius*2))-radius
+                cloud(drift,y+radius*.48,1.05,.34 if daytime else .55)
+                cloud(width-drift*.72,y+radius*.68,.78,.24 if daytime else .38)
+            if fog or smog:
+                tone=(.96,.90,.76) if smog and daytime else (.72,.64,.52) if smog else (.88,.93,1)
+                for row in range(5):
+                    yy=y-radius*.25+row*radius*.34
+                    offset=math.sin(t*.8+row*1.7)*radius*.28
+                    for cx in (x-radius*.85+offset,x+offset,x+radius*.85-offset):
+                        cloud(cx,yy,1.15,(.03 if daytime else .30) if smog else (.18 if daytime else .42),tone)
+                if smog:
+                    for i in range(42):
+                        px_=(i*37+t*(12+i%5)*3)%max(1,int(width))
+                        py_=(i*23+math.sin(t+i)*5)%max(1,int(height))
+                        cr.set_source_rgba(.98,.88,.58,.10 if daytime else .38)
+                        cr.arc(px_,py_,1.5,0,2*math.pi);cr.fill()
+            if 51<=code<=67 or 80<=code<=82 or code>=95:
+                cr.set_line_cap(cairo.LINE_CAP_ROUND)
+                for i in range(34):
+                    rx=(i*31)%max(1,int(width));ry=((i*43)+t*95)%max(1,int(height))
+                    cr.set_source_rgba(.62,.86,1,.78);cr.set_line_width(2)
+                    cr.move_to(rx,ry);cr.line_to(rx-5,ry+13);cr.stroke()
+            if 71<=code<=77 or code in (85,86):
+                for i in range(38):
+                    sx=(i*29+math.sin(t*1.4+i)*8)%max(1,int(width));sy=((i*37)+t*34)%max(1,int(height))
+                    cr.set_source_rgba(1,1,1,.92);cr.arc(sx,sy,2.2,0,2*math.pi);cr.fill()
+            if code>=95 and int(t*2)%4==0:
+                cr.set_source_rgba(1,.88,.25,.96);cr.set_line_width(4);cr.set_line_join(cairo.LINE_JOIN_ROUND)
+                cr.move_to(x+radius*.55,y+radius*.05);cr.line_to(x+radius*.28,y+radius*.55)
+                cr.line_to(x+radius*.52,y+radius*.55);cr.line_to(x+radius*.18,y+radius*1.08);cr.stroke()
+            return False
+        weathericon.connect('draw',paint_sky)
+        top=Gtk.Box(spacing=ref_px(10))
+        top.add(weathericon)
+        report=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=px(1),
+                       valign=Gtk.Align.CENTER)
+        daily=(forecast or {}).get('daily') or {}
+        hourly=(forecast or {}).get('hourly') or {}
+        today=(current or {}).get('time','')[:10]
+        di=daily.get('time',[]).index(today) if today in daily.get('time',[]) else 0
+        def daily_value(key):
+            values=daily.get(key) or []
+            return values[di] if di<len(values) else None
+        feels=(current or {}).get('apparent_temperature')
+        hi,lo=daily_value('temperature_2m_max'),daily_value('temperature_2m_min')
+        sub=summary
+        if feels is not None:sub+=f'  ·  Feels {round(feels)}°'
+        if hi is not None and lo is not None:
+            sub+=f'  ·  H {round(hi)}°  L {round(lo)}°'
+        for line,style in [('Okara  ·  '+temp,'heading'),(sub,'muted')]:
+            label=Gtk.Label(label=line,name=style,xalign=0,wrap=False,ellipsize=3)
+            label.set_max_width_chars(46)
+            report.add(label)
+        top.pack_start(report,True,True,0)
+        card.add(top)
+        # Detail grid: only fields the API actually returned, no fakes.
+        details=[]
+        times=hourly.get('time') or []
+        probs=hourly.get('precipitation_probability') or []
+        now=(current or {}).get('time','')
+        start=next((k for k,t in enumerate(times) if t>now),None)
+        next_hours=[]
+        if start is not None:
+            temps=hourly.get('temperature_2m') or []
+            for k in range(start,min(start+4,len(times))):
+                if k<len(temps) and temps[k] is not None:
+                    next_hours.append((times[k],temps[k]))
+            chances=[probs[k] for k in range(start,min(start+4,len(probs)))
+                     if probs[k] is not None]
+            if chances:details.append(f'Rain chance {round(max(chances))}%')
+        if current and current.get('wind_speed_10m') is not None:
+            wind=f"Wind {round(current['wind_speed_10m'])} km/h"
+            direction=current.get('wind_direction_10m')
+            if direction is not None:
+                wind+=' '+['N','NE','E','SE','S','SW','W','NW'][round(direction/45)%8]
+            details.append(wind)
+        if current and current.get('relative_humidity_2m') is not None:
+            details.append(f"Humidity {round(current['relative_humidity_2m'])}%")
+        grid=Gtk.Grid(column_spacing=ref_px(18),row_spacing=ref_px(2),
+                      column_homogeneous=True)
+        cells=list(details)
+        if aqi is not None:
+            if aqi<=50:word,color='acha','#37e08b'
+            elif aqi<=100:word,color='mamooli','#ffd23d'
+            elif aqi<=150:word,color='kharab','#ff9f43'
+            else:word,color='bohat kharab','#ff5a5a'
+            cells.append(f'AQI {round(aqi)} · <span foreground="{color}"><b>{word}</b></span>')
+        for n,text in enumerate(cells[:4]):
+            label=Gtk.Label(name='weatherDetail',xalign=0)
+            label.set_markup(text)
+            grid.attach(label,n%2,n//2,1,1)
+        if cells:card.add(grid)
+        if next_hours:
+            row=Gtk.Box(spacing=ref_px(8),homogeneous=True)
+            for when,value in next_hours:
+                hour=int(when[11:13])
+                stamp=f"{hour%12 or 12} {'AM' if hour<12 else 'PM'}"
+                chip=Gtk.Label(name='weatherHour',xalign=.5)
+                chip.set_markup(f'{stamp}\n<b>{round(value)}°C</b>')
+                box=Gtk.Box(name='weatherHourBox',halign=Gtk.Align.FILL)
+                chip.set_halign(Gtk.Align.CENTER)
+                box.pack_start(chip,True,True,0)
+                row.add(box)
+            card.add(row)
+        sunrise,sunset=daily_value('sunrise'),daily_value('sunset')
+        if sunrise and sunset:
+            def clock12(stamp):
+                hour,minute=int(stamp[11:13]),stamp[14:16]
+                return f"{hour%12 or 12}:{minute} {'AM' if hour<12 else 'PM'}"
+            card.add(Gtk.Label(
+                label=f'Sunrise {clock12(sunrise)}  ·  Sunset {clock12(sunset)}',
+                name='weatherDetail',xalign=0))
+        card.show_all()
+        state['icon']=weathericon
+        state['animated']=bool(not daytime or code>=1 or cloud_cover>=35
+                                or fog or smog)
+        start_animation()
+        return True
+    def start_animation():
+        # Clear day is static; Reduce Motion never animates.  The desktop
+        # card hides while an app is open: skip redraws but keep the
+        # timer so animation resumes on return.  Destroyed popup cards
+        # (Control Center) stop for good.
+        if state.get('animating') or not state.get('animated'):
+            return
+        if not ui.options['motion']:
+            return
+        state['animating']=True
+        def animate():
+            if card.get_toplevel() is card or not ui.options['motion']:
+                state['animating']=False;return False
+            icon=state.get('icon')
+            if icon is not None and icon.get_mapped() and card.get_visible():
+                state['frame']+=1;icon.queue_draw()
+            return True
+        GLib.timeout_add(125,animate)
+    build()
+    def refresh():
+        if card.get_toplevel() is card:
+            return False  # destroyed popup card
+        if card.get_mapped() and card.get_visible():
+            build()
+            start_animation()
+        return True
+    GLib.timeout_add_seconds(1,refresh)
+    return card
+
+desktop_weather=weather_card(compact=True)
+desktop_weather.set_size_request(ref_px(445),ref_px(224))
+fixed.put(desktop_weather,px(37),px(205))
+desktop_weather.show_all()
 launcher=None
 def menu(origin=None):
     global launcher
@@ -361,7 +641,7 @@ def menu(origin=None):
     dismiss_when_unfocused(w)
     w.connect('key-press-event',lambda _,e:ui.popup_close(w) if e.keyval==Gdk.KEY_Escape else False)
     ui.popup_transition(w,origin=origin)
-    body=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=ref_px(18),border_width=ref_px(26),name='launcherBody')
+    body=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=ref_px(10),border_width=ref_px(22),name='launcherBody')
     w.add(body)
     head=Gtk.Box(spacing=px(15))
     body.add(head)
@@ -378,7 +658,7 @@ def menu(origin=None):
     search_wrap.add_overlay(hint);search_wrap.set_overlay_pass_through(hint,True)
     search.connect('changed',lambda e:hint.set_visible(not e.get_text()))
     head.pack_start(search_wrap,True,True,0)
-    body.set_size_request(ref_px(689),ref_px(697))
+    body.set_size_request(ref_px(689),ref_px(605))
     shortcuts=[apps[i] for i in (1,2,3,4,7,5)]+[
         ('dock_sheets','Sheets',lambda:launch('sadique-office','sheets')),
         apps[6],('mail','Mail',lambda:optional_app('thunderbird')),
@@ -402,8 +682,8 @@ def menu(origin=None):
     grid=Gtk.Grid(column_spacing=ref_px(10),row_spacing=ref_px(10),column_homogeneous=True)
     scroll=Gtk.ScrolledWindow()
     scroll.set_policy(Gtk.PolicyType.NEVER,Gtk.PolicyType.AUTOMATIC)
-    scroll.set_min_content_height(ref_px(254))
-    scroll.set_max_content_height(ref_px(254))
+    scroll.set_min_content_height(ref_px(202))
+    scroll.set_max_content_height(ref_px(202))
     scroll.set_propagate_natural_height(True)
     scroll.add(grid)
     body.add(scroll)
@@ -420,9 +700,9 @@ def menu(origin=None):
                 visible.append(('page',item.get_display_name()[:12],lambda v=item:launch('sadique-files',v.get_uri_display())))
         if not query and pinned.get_name()=='selected':visible=visible[:10]
         for i,(n,title,fn) in enumerate(visible):
-            button=Gtk.Button(name='app')
-            col=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=ref_px(8),halign=Gtk.Align.CENTER,valign=Gtk.Align.CENTER)
-            img=ui.icon(n,ref_px(72));img.set_halign(Gtk.Align.CENTER);col.add(img)
+            button=Gtk.Button(name='app');button.set_can_focus(False)
+            col=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=ref_px(5),halign=Gtk.Align.CENTER,valign=Gtk.Align.CENTER)
+            img=ui.icon(n,ref_px(58));img.set_halign(Gtk.Align.CENTER);col.add(img)
             lab=Gtk.Label(label=title,xalign=.5,halign=Gtk.Align.CENTER);col.add(lab)
             button.add(col)
             button.connect('clicked',lambda b,f=fn,t=title:(record_recent(t),run(f,b)))
@@ -469,9 +749,10 @@ def menu(origin=None):
     power.add(ui.symbol('system-shutdown',ref_px(24)))
     power.connect('clicked',lambda _:run(lambda:launch('sadique-center','Power')))
     bottom.add(power)
-    # Demo 02-S-menu: panel 689x697 ref, horizontally centred, bottom
-    # edge 44 ref above the dock top (top lands at 74 ref on 1672x941).
-    pw,ph=ref_px(689),ref_px(697)
+    # Demo 02-S-menu panel, weather strip removed (weather lives on the
+    # desktop under the clock now): 689x605 ref, horizontally centred,
+    # bottom edge 44 ref above the dock top.
+    pw,ph=ref_px(689),ref_px(605)
     place_panel(w,pw,ph,rect.x+(rect.width-pw)//2,max(rect.y+ref_px(16),dock_top()-ref_px(44)-ph))
     w.show_all()
     w.present()
@@ -498,75 +779,396 @@ if live_session:
     apps.insert(1,('drive','Install SadiqueOS',lambda:launch('sadique-installer')))
 preview=None
 hover_source=None
+preview_refresh=None
+preview_close_source=None
+preview_button=None
+preview_title=None
+thumbnail_cache={}
+
+# Har dock icon ka kaam, Roman Urdu mein.  Program band ho to sirf ye
+# popup aata hai; band program ka koi fake thumbnail nahi banta.
+DOCK_INFO={
+    'SadiqueOS':'Yeh SadiqueOS ka Launcher hai. Yahan se saari apps dhoondh kar kholi ja sakti hain, mausam bhi yahin dikhta hai.',
+    'Install SadiqueOS':'Yeh SadiqueOS ko is computer ki disk par install karne ke liye hai. Install se pehle apna zaroori data mehfooz kar lein.',
+    'Files':'Yeh Files hai. Is se apni files aur folders kholay, dhoondhay aur sambhalay ja sakte hain.',
+    'Browser':'Yeh Browser hai. Is se internet par websites kholi ja sakti hain.',
+    'Photos':'Yeh Photos hai. Is mein apni tasveerein aur PDF files dekhi ja sakti hain.',
+    'Store':'Yeh App Store hai. Yahan se nayi apps install aur mojooda apps update ki ja sakti hain.',
+    'Writer':'Yeh Writer hai. Is mein documents likhay aur edit kiye ja sakte hain.',
+    'Player':'Yeh Player hai. Is mein music aur video chalaye ja sakte hain.',
+    'Settings':'Yeh Settings hai. Yahan se system ki tamam settings badli ja sakti hain.',
+}
+
+def _preview_sources_clear():
+    global hover_source,preview_refresh,preview_close_source
+    for name in ('hover_source','preview_refresh','preview_close_source'):
+        source=globals()[name]
+        if source:
+            GLib.source_remove(source)
+            globals()[name]=None
+
 def hide_preview(*_):
-    global hover_source,preview
-    if hover_source:
-        GLib.source_remove(hover_source)
-        hover_source=None
+    global preview,preview_button,preview_title
+    _preview_sources_clear()
     if preview:
         preview.destroy()
         preview=None
+    preview_button=None
+    preview_title=None
     return False
 
-def file_preview(button):
-    global preview,hover_source
-    hover_source=None
-    card=Gtk.Window(type=Gtk.WindowType.POPUP,name='panel',decorated=False,resizable=False)
-    card.set_accept_focus(False)
-    ui.round_edges(card,px(16))
-    box=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=px(6),border_width=px(8))
-    card.add(box)
-    header=Gtk.Box(spacing=px(9))
-    header.add(ui.icon('folder',px(24)))
-    header.pack_start(Gtk.Label(label='Files',xalign=0),True,True,0)
-    for glyph in ('−','□','×'):header.add(Gtk.Label(label=glyph,name='tag'))
-    box.add(header)
-    box.add(Gtk.Separator())
-    # Use the focused file manager only. Never save a picture of an open window.
-    capture=None
+def _schedule_preview_close():
+    global preview_close_source
+    if preview_close_source:
+        GLib.source_remove(preview_close_source)
+    def close():
+        global preview_close_source
+        preview_close_source=None
+        hide_preview()
+        return False
+    preview_close_source=GLib.timeout_add(260,close)
+    return False
+
+def _cancel_preview_close():
+    global preview_close_source
+    if preview_close_source:
+        GLib.source_remove(preview_close_source)
+        preview_close_source=None
+    return False
+
+def _dock_window_match(title,info):
+    """Score a foreign window for a dock app; 0 means not this app."""
+    name=(info.get('title') or '').casefold()
+    cls=(info.get('class') or '').casefold()
+    if title=='Install SadiqueOS':
+        return 100 if 'installer' in name or 'installer' in cls else 0
+    if title=='Files':
+        return 100 if name in ('sadique files','files') or 'sadique-files' in cls else 0
+    if title=='Browser':
+        return 100 if name.endswith('sadique browser') or 'sadique-browser' in cls else 0
+    if title=='Photos':
+        return 100 if 'viewer' in name or 'sadique-viewer' in cls else 0
+    if title=='Store':
+        return 100 if name=='app store' else 0
+    if title=='Settings':
+        return 100 if name=='settings' else 0
+    if title=='Writer':
+        return 100 if name=='sadique writer' or 'sadique-office' in cls else 0
+    if title=='Player':
+        return 100 if name in ('sadique player','music') or 'sadique-player' in cls else 0
+    return 0
+
+def _matching_dock_windows(title):
+    if title=='SadiqueOS':
+        return []
     try:
-        front=Gdk.Screen.get_default().get_active_window()
-        if front:
-            if prop_text(front,'_NET_WM_NAME') in ('Sadique Files','Files'):
-                img=Gdk.pixbuf_get_from_window(front,0,0,front.get_width(),front.get_height())
-                if img:capture=img.scale_simple(px(247),px(131),GdkPixbuf.InterpType.BILINEAR)
-    except (TypeError,ValueError,GLib.Error,AttributeError):pass
-    if capture:box.add(Gtk.Image.new_from_pixbuf(capture))
-    else:
-        grid=Gtk.Grid(column_spacing=px(8),row_spacing=px(6),column_homogeneous=True)
-        i=0
-        for folder,art in [('Documents','documents'),('Downloads','downloads'),('Pictures','images'),('Music','audio'),('Videos','movies'),('Games','games')]:
-            if not (Path.home()/folder).is_dir():continue
-            tile=Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
-            tile.add(ui.icon(art,px(36)))
-            tile.add(Gtk.Label(label=folder,name='tag'))
-            grid.attach(tile,i%3,i//3,1,1)
-            i+=1
-        box.add(grid)
-    tip=Gtk.Label(label='Files',name='badge',halign=Gtk.Align.CENTER)
-    tip.set_size_request(ref_px(150),ref_px(48))
-    box.add(tip)
-    box.add(Gtk.Label(label='▼',name='tag',halign=Gtk.Align.CENTER))
-    def locate(w,a):
+        windows=list_windows()
+    except Exception:
+        return []
+    scored=[(_dock_window_match(title,info),info) for info in windows]
+    scored=[item for item in scored if item[0]]
+    # list_windows is most-recent first; keep that order inside a score.
+    scored.sort(key=lambda item:-item[0])
+    return [info for _,info in scored]
+
+def _capture_window_pixbuf(info):
+    """Capture one real window; reject black/transparent backing stores."""
+    if not info or info.get('minimized'):
+        return None
+    current_desktop=_current_desktop()
+    if (info.get('desktop',-1) not in (-1,current_desktop)
+            and current_desktop is not None):
+        return None
+    try:
+        foreign=GdkX11.X11Window.foreign_new_for_display(
+            Gdk.Display.get_default(),info['xid'])
+        if foreign is None:
+            return None
+        pixbuf=Gdk.pixbuf_get_from_window(
+            foreign,0,0,foreign.get_width(),foreign.get_height())
+    except (TypeError,ValueError,GLib.Error,AttributeError):
+        return None
+    if not ui.pixbuf_is_usable(pixbuf):
+        return None
+    thumbnail_cache[info['xid']]=(pixbuf,info.get('title') or '')
+    return pixbuf
+
+def _scaled_thumbnail(pixbuf):
+    width=ref_px(288)
+    height=max(1,round(width*pixbuf.get_height()/max(1,pixbuf.get_width())))
+    height=min(height,ref_px(190))
+    width=max(1,round(height*pixbuf.get_width()/max(1,pixbuf.get_height())))
+    return pixbuf.scale_simple(width,height,GdkPixbuf.InterpType.BILINEAR)
+
+def player_command(command):
+    """Control the real Player queue through its per-user Unix socket."""
+    import socket as _socket
+    path=Path(os.environ.get('XDG_RUNTIME_DIR') or '/tmp')/f"sadique-player-{os.getuid()}.sock"
+    try:
+        with _socket.socket(_socket.AF_UNIX,_socket.SOCK_STREAM) as conn:
+            conn.settimeout(.35)
+            conn.connect(str(path))
+            conn.sendall((json.dumps({'command':command})+'\n').encode())
+            conn.setblocking(False)
+            raw=b''
+            deadline=time.monotonic()+.5
+            context=GLib.MainContext.default()
+            while not raw.endswith(b'\n') and len(raw)<8192 and time.monotonic()<deadline:
+                # Player alag process hai, lekin main context pump karne se
+                # hover refresh/transition bhi nahi rukta.
+                while context.pending():
+                    context.iteration(False)
+                try:
+                    chunk=conn.recv(4096)
+                except BlockingIOError:
+                    time.sleep(.01);continue
+                if not chunk:
+                    break
+                raw+=chunk
+        result=json.loads(raw.decode() or '{}')
+        return result if isinstance(result,dict) else None
+    except (OSError,ValueError):
+        return None
+
+def dock_preview(button,title):
+    """Open program: live thumbnail.  Band program: Roman Urdu popup."""
+    global preview,hover_source,preview_refresh,preview_button,preview_title
+    hover_source=None
+    hide_preview()
+    preview_button=button
+    preview_title=title
+    card=Gtk.Window(type=Gtk.WindowType.POPUP,name='dockPreview',
+                    decorated=False,resizable=False)
+    card.set_accept_focus(False)
+    card.set_keep_above(True)
+    ui.round_edges(card,ref_px(20))
+    card.add_events(Gdk.EventMask.ENTER_NOTIFY_MASK|Gdk.EventMask.LEAVE_NOTIFY_MASK)
+    card.connect('enter-notify-event',lambda *_:_cancel_preview_close())
+    card.connect('leave-notify-event',lambda *_:_schedule_preview_close())
+    box=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=ref_px(8),
+                border_width=ref_px(12),name='dockPreviewBody')
+    card.add(box)
+    header=Gtk.Box(spacing=ref_px(9))
+    icon_name=next((name for name,label,_ in apps if label==title),'logo')
+    header.add(ui.icon(icon_name,ref_px(26)))
+    title_label=Gtk.Label(label=title,xalign=0,name='previewTitle')
+    header.pack_start(title_label,True,True,0)
+    status_label=Gtk.Label(label='',name='tag')
+    header.add(status_label)
+    box.add(header)
+    thumb_button=Gtk.Button(name='previewThumb')
+    thumb_image=Gtk.Image()
+    thumb_button.add(thumb_image)
+    box.add(thumb_button)
+    info_label=Gtk.Label(label='',name='previewText',wrap=True,xalign=0)
+    info_label.set_max_width_chars(34)
+    box.add(info_label)
+    transport=Gtk.Box(spacing=ref_px(8),halign=Gtk.Align.CENTER)
+    previous=Gtk.Button(name='playerStep',tooltip_text='Previous')
+    previous.get_accessible().set_name('Previous')
+    previous.add(ui.symbol('media-skip-backward',ref_px(18)))
+    disc=Gtk.Button(name='playerDisc',tooltip_text='Play')
+    disc.get_accessible().set_name('Play')
+    disc_image=ui.symbol('media-playback-start',ref_px(20))
+    disc.add(disc_image)
+    following=Gtk.Button(name='playerStep',tooltip_text='Next')
+    following.get_accessible().set_name('Next')
+    following.add(ui.symbol('media-skip-forward',ref_px(18)))
+    transport.add(previous);transport.add(disc);transport.add(following)
+    box.add(transport)
+    arrow=Gtk.Label(label='▼',name='tag',halign=Gtk.Align.CENTER)
+    box.add(arrow)
+    state={'info':None,'mode':None}
+    def set_player_state(result):
+        playing=bool(result and result.get('playing'))
+        disc_image.set_from_icon_name(
+            ('media-playback-pause' if playing else 'media-playback-start')+'-symbolic',
+            Gtk.IconSize.BUTTON)
+        disc_image.set_pixel_size(ref_px(20))
+        disc.set_tooltip_text('Pause' if playing else 'Play')
+        disc.get_accessible().set_name('Pause' if playing else 'Play')
+        enabled=bool(result and result.get('ok'))
+        for control in (previous,disc,following):
+            control.set_sensitive(enabled)
+        if result and result.get('title'):
+            title_label.set_text(str(result['title'])[:48])
+    def run_player(command):
+        result=player_command(command)
+        set_player_state(result)
+        refresh()
+        return True
+    previous.connect('clicked',lambda *_:run_player('previous'))
+    disc.connect('clicked',lambda *_:run_player('toggle'))
+    following.connect('clicked',lambda *_:run_player('next'))
+    def activate(*_):
+        info=state.get('info')
+        hide_preview()
+        if title=='SadiqueOS':
+            if launcher:launcher.present()
+            else:menu(button)
+        elif info:
+            activate_window(info)
+        return True
+    thumb_button.connect('clicked',activate)
+    def refresh():
+        if preview is not card:
+            return False
+        pixbuf=None
+        info=None
+        mode='closed'
+        if title=='SadiqueOS' and launcher is not None and launcher.get_visible():
+            gdk_window=launcher.get_window()
+            if gdk_window is not None:
+                try:
+                    pixbuf=Gdk.pixbuf_get_from_window(
+                        gdk_window,0,0,gdk_window.get_width(),gdk_window.get_height())
+                except (TypeError,ValueError,GLib.Error):
+                    pixbuf=None
+                if not ui.pixbuf_is_usable(pixbuf):
+                    pixbuf=None
+            if pixbuf is not None:
+                mode='open'
+                title_label.set_text('SadiqueOS Launcher')
+        else:
+            matches=_matching_dock_windows(title)
+            if matches:
+                info=matches[0]
+                pixbuf=_capture_window_pixbuf(info)
+                if pixbuf is not None:
+                    mode='open'
+                elif info['xid'] in thumbnail_cache:
+                    pixbuf=thumbnail_cache[info['xid']][0]
+                    mode='cached'
+                else:
+                    mode='open-unavailable'
+                if len(matches)>1:
+                    status_label.set_text(f"{len(matches)} windows")
+                else:
+                    status_label.set_text('')
+                if info.get('title'):
+                    title_label.set_text(str(info['title'])[:48])
+        if title=='Player' and mode=='open':
+            frame=player_command('frame')
+            if frame and frame.get('frame'):
+                try:
+                    candidate=GdkPixbuf.Pixbuf.new_from_file(frame['frame'])
+                    if ui.pixbuf_is_usable(candidate):pixbuf=candidate
+                except Exception:pass
+        state['info']=info
+        state['mode']=mode
+        if pixbuf is not None:
+            thumb_image.set_from_pixbuf(_scaled_thumbnail(pixbuf))
+            thumb_button.show()
+            if mode=='cached':
+                if info and info.get('minimized'):
+                    info_label.set_text('Yeh program minimized hai; aakhri live tasveer dikha rahe hain. Click karne se program saamne aa jaye ga.')
+                else:
+                    info_label.set_text('Yeh program doosray workspace mein open hai; aakhri live tasveer dikha rahe hain. Click karne se program saamne aa jaye ga.')
+                info_label.show()
+            else:
+                info_label.hide()
+        else:
+            thumb_button.hide()
+            if mode=='open-unavailable':
+                info_label.set_text('Yeh program open hai, lekin is waqt is ki live tasveer nahi mil rahi. Click karne se program saamne aa jaye ga.')
+            else:
+                title_label.set_text(title)
+                info_label.set_text(DOCK_INFO.get(title,'Yeh program abhi band hai. Click karne se khul jaye ga.'))
+            info_label.show()
+        if title=='Player' and mode in ('open','cached','open-unavailable'):
+            transport.show()
+            set_player_state(player_command('state'))
+        else:
+            transport.hide()
+        card.resize(1,1)
+        return True
+    def locate(window,allocation):
         x,y=dock.get_position()
         btn=button.get_allocation()
-        w.move(x+btn.x+(btn.width-a.width)//2,y-a.height-px(13))
+        left=x+btn.x+(btn.width-allocation.width)//2
+        left=max(rect.x+ref_px(8),min(left,rect.x+rect.width-allocation.width-ref_px(8)))
+        window.move(left,max(rect.y+ref_px(8),y-allocation.height-ref_px(13)))
     card.connect('size-allocate',locate)
     preview=card
     card.show_all()
+    refresh()
+    preview_refresh=GLib.timeout_add(100 if title=='Player' else 250,refresh)
     return False
 
-def schedule_preview(button,event):
+# Compatibility name for older tests; behaviour is the new dock preview.
+def file_preview(button):
+    return dock_preview(button,'Files')
+
+def schedule_preview(button,title,event=None):
     global hover_source
+    if preview is not None and preview_button is button and preview_title==title:
+        _cancel_preview_close()
+        return False
     hide_preview()
-    hover_source=GLib.timeout_add(430,file_preview,button)
+    hover_source=GLib.timeout_add(350,lambda:dock_preview(button,title))
     return False
+
+def preview_leave(button,event=None):
+    if preview_button is button:
+        _schedule_preview_close()
+    elif hover_source:
+        _preview_sources_clear()
+    return False
+
 
 dock_icons=[]
 dock_dots={}
 dock_buttons={}
+dock_anim=[]
+def dock_set_size(entry,size):
+    entry['size']=size
+    entry['icon'].set_from_pixbuf(ui.centered_pix(entry['name'],ref_px(size)))
+def dock_animate_sizes(targets,duration=140):
+    if not ui.options.get('motion',True):
+        for entry,size in zip(dock_anim,targets):dock_set_size(entry,size)
+        return
+    starts=[entry['size'] for entry in dock_anim]
+    for entry in dock_anim:
+        if entry.get('src'):GLib.source_remove(entry['src']);entry['src']=None
+    steps=max(1,round(duration/16));step=[0]
+    def tick():
+        step[0]+=1;t=step[0]/steps;t=1-(1-t)**3
+        for entry,start,target in zip(dock_anim,starts,targets):
+            dock_set_size(entry,round(start+(target-start)*t))
+        if step[0]>=steps:
+            for entry in dock_anim:entry['src']=None
+            return False
+        return True
+    src=GLib.timeout_add(16,tick)
+    for entry in dock_anim:entry['src']=src
+def dock_magnify(index):
+    # Hover wave: hovered icon +8, neighbours +4, fixed cells so the
+    # dock width and every icon centre stay exactly where they were.
+    targets=[]
+    for i,entry in enumerate(dock_anim):
+        base=entry['base']
+        if index is None:targets.append(base)
+        elif i==index:targets.append(base+8)
+        elif abs(i-index)==1:targets.append(base+4)
+        else:targets.append(base)
+    dock_animate_sizes(targets)
+def dock_press(index,button):
+    # Click: dip, bounce back, glow ring.  Reduce Motion: no movement.
+    if not ui.options.get('motion',True):
+        return
+    base=dock_anim[index]['base']
+    dock_animate_sizes([base-6 if i==index else e['size']
+                        for i,e in enumerate(dock_anim)],70)
+    def bounce():
+        dock_animate_sizes([base+5 if i==index else e['size']
+                            for i,e in enumerate(dock_anim)],110)
+        GLib.timeout_add(120,lambda:(dock_magnify(index),False)[1])
+        return False
+    GLib.timeout_add(80,bounce)
+    button.get_style_context().add_class('dockRing')
+    GLib.timeout_add(360,lambda:(button.get_style_context().remove_class('dockRing'),False)[1])
 for name,title,action in apps:
-    button=Gtk.Button(tooltip_text=title,name='tile' if name=='logo' else 'appicon')
+    button=Gtk.Button(tooltip_text=title,name='dockBtn')
     pix=ui.centered_pix(name,ref_px(54 if name=='logo' else 58))
     button.set_size_request(ref_px(76),ref_px(76));button.set_halign(Gtk.Align.CENTER);button.set_valign(Gtk.Align.CENTER)
     icon=Gtk.Image.new_from_pixbuf(pix)
@@ -574,33 +1176,26 @@ for name,title,action in apps:
     icon.set_size_request(ref_px(58),ref_px(58));icon.set_margin_start(0);icon.set_margin_end(0);icon.set_margin_top(0);icon.set_margin_bottom(0)
     icon.set_halign(Gtk.Align.CENTER);icon.set_valign(Gtk.Align.CENTER)
     dock_icons.append((name,icon))
-    anim={'src':None,'size':54 if name=='logo' else 58}
-    def resize(btn,event,n=name,image=icon,anim=anim):
-        hover=event.type==Gdk.EventType.ENTER_NOTIFY
+    entry={'name':name,'icon':icon,'base':54 if name=='logo' else 58,
+           'size':54 if name=='logo' else 58,'src':None}
+    dock_anim.append(entry)
+    index=len(dock_anim)-1
+    def hover(btn,event,i=index):
         if event.detail==Gdk.NotifyType.INFERIOR:return False
-        target=(62 if hover else 54) if n=='logo' else (66 if hover else 58)
-        if anim['src']:GLib.source_remove(anim['src']);anim['src']=None
-        if not ui.options['motion']:
-            anim['size']=target;image.set_from_pixbuf(ui.centered_pix(n,ref_px(target)));return False
-        start=anim['size'];steps=9;step=[0]
-        def tick():
-            step[0]+=1;t=step[0]/steps;t=1-(1-t)**3
-            anim['size']=round(start+(target-start)*t)
-            image.set_from_pixbuf(ui.centered_pix(n,ref_px(anim['size'])))
-            if step[0]>=steps:anim['src']=None;return False
-            return True
-        anim['src']=GLib.timeout_add(16,tick)
+        dock_magnify(i if event.type==Gdk.EventType.ENTER_NOTIFY else None)
         return False
-    button.connect('enter-notify-event',resize)
-    button.connect('leave-notify-event',resize)
+    button.connect('enter-notify-event',hover)
+    button.connect('leave-notify-event',hover)
+    button.connect('button-press-event',
+                   lambda b,e,i=index:(dock_press(i,b),False)[1])
     if title=='Files':
         files_button=button
-        button.set_has_tooltip(False)
-        button.connect('enter-notify-event',schedule_preview)
-        button.connect('leave-notify-event',hide_preview)
+    button.set_has_tooltip(False)
+    button.connect('enter-notify-event',lambda b,e,t=title:schedule_preview(b,t,e))
+    button.connect('leave-notify-event',lambda b,e,t=title:preview_leave(b,e))
     # Overlay: icon stays exactly centered; running dot floats at bottom
     # edge instead of pushing the icon above center.
-    cell=Gtk.Overlay(halign=Gtk.Align.CENTER,valign=Gtk.Align.CENTER)
+    cell=Gtk.Overlay(name='dockCell',halign=Gtk.Align.CENTER,valign=Gtk.Align.CENTER)
     cell.set_size_request(ref_px(76),ref_px(76))
     cell.add(icon)
     dot=Gtk.Label(label='●',name='runDot')
@@ -611,6 +1206,7 @@ for name,title,action in apps:
     button.add(cell)
     button.connect('clicked',lambda b,f=action,t=title:(hide_preview(),dock_click(t,f,b)))
     row.pack_start(button,False,False,0)
+_was_running=set()
 def refresh_dots():
     cmds=[]
     for proc in Path('/proc').glob('[0-9]*/cmdline'):
@@ -619,7 +1215,29 @@ def refresh_dots():
     joined='\n'.join(cmds)
     checks={'Files':'sadique-files','Browser':'sadique-browser','Store':'sadique-center Store','Photos':'sadique-viewer','Writer':'sadique-office writer','Player':'sadique-player','Settings':'sadique-center Home','Install SadiqueOS':'sadique-installer'}
     for title,needle in checks.items():
-        if title in dock_dots:dock_dots[title].set_opacity(1 if needle in joined else 0)
+        if title not in dock_dots:continue
+        running=needle in joined
+        focused=False
+        if running:
+            try:
+                focused=any(info.get('active') and not info.get('minimized')
+                            for info in _matching_dock_windows(title))
+            except Exception:
+                focused=False
+        dock_dots[title].set_opacity(1 if focused else .55 if running else 0)
+        button=dock_buttons.get(title)
+        if button is not None:
+            ctx=button.get_style_context()
+            (ctx.add_class if running else ctx.remove_class)('running')
+            (ctx.add_class if focused else ctx.remove_class)('focused')
+        if title in _was_running and not running and ui.options.get('motion',True):
+            titles=[t for _,t,_ in apps]
+            if title in titles:
+                i=titles.index(title);base=dock_anim[i]['base']
+                dock_animate_sizes([base+6 if k==i else e['size']
+                                    for k,e in enumerate(dock_anim)],130)
+                GLib.timeout_add(150,lambda:(dock_magnify(None),False)[1])
+        (_was_running.add if running else _was_running.discard)(title)
     return True
 refresh_dots();GLib.timeout_add(2000,refresh_dots)
 # --- X11 window helpers (EWMH via libX11; Gdk.property_get/change are
@@ -752,7 +1370,7 @@ def foreign_window(xid):
         return None
 def own_xids():
     xids=set()
-    for name in ('desk','dock','launcher','controls','preview','popup','switcher_win','shot_win','commandbar_win'):
+    for name in ('desk','dock','show_desktop_hotspot','launcher','controls','preview','popup','switcher_win','shot_win','commandbar_win'):
         win=globals().get(name)
         gdk_win=win.get_window() if win else None
         if gdk_win is not None and hasattr(gdk_win,'get_xid'):
@@ -820,24 +1438,19 @@ def window_icon(xid,size):
             except (TypeError,ValueError,GLib.Error):
                 pass
     return None
-def window_thumbnail(info,width,height):
-    if info.get('minimized'):return None
+def _current_desktop():
     current=prop_ints(root_window(),'_NET_CURRENT_DESKTOP')
-    if current and info.get('desktop',0) not in (current[0],0xFFFFFFFF):
-        return None  # other workspace: capture would be blank/garbage
-    win=foreign_window(info['xid'])
-    if win is None:return None
-    try:
-        win_width,win_height=win.get_width(),win.get_height()
-        if win_width<40 or win_height<40:return None
-        pix=Gdk.pixbuf_get_from_window(win,0,0,win_width,win_height)
-        if not pix:return None
-        scale=min(width/win_width,height/win_height,1.0)
-        return pix.scale_simple(max(1,round(win_width*scale)),
-                                max(1,round(win_height*scale)),
-                                GdkPixbuf.InterpType.BILINEAR)
-    except (TypeError,ValueError,GLib.Error,AttributeError):
-        return None
+    return current[0] if current else None
+def window_thumbnail(info,width,height):
+    pix=_capture_window_pixbuf(info)
+    if pix is None:
+        cached=thumbnail_cache.get(info.get('xid'))
+        pix=cached[0] if cached else None
+    if pix is None:return None
+    scale=min(width/pix.get_width(),height/pix.get_height(),1.0)
+    return pix.scale_simple(max(1,round(pix.get_width()*scale)),
+                            max(1,round(pix.get_height()*scale)),
+                            GdkPixbuf.InterpType.BILINEAR)
 def server_time():
     # GdkX11.x11_get_server_time hangs in this build (verified under
     # Xvfb+Openbox: it never returns, freezing the shell). Timestamp 0
@@ -866,23 +1479,21 @@ def minimize_window(info,origin=None):
             pix=Gdk.pixbuf_get_from_window(win,0,0,w,h)
         except Exception:
             pix=None
-        if pix and ui.ghost_transition(pix,(x,y,w,h),origin or ui.origin_rect(),
-                                        450,1.0,0.9,'linear',None,mode='lamp-down'):
-            win.hide()
+        if ui.pixbuf_is_usable(pix):
+            thumbnail_cache[xid]=(pix,info.get('title','') if isinstance(info,dict) else '')
             def finish():
                 win.iconify()
                 def check():
-                    # Hidden-window iconify can be a no-op; force it so the
-                    # dock can restore the app afterwards.
                     try:
                         if win.is_visible():
                             win.show();win.iconify()
                     except Exception:pass
                     return False
                 GLib.timeout_add(80,check)
-                return False
-            GLib.timeout_add(500,finish)
-            return True
+            if ui.ghost_transition(pix,(x,y,w,h),origin or ui.origin_rect(),
+                                    450,1.0,0.9,'linear',finish,
+                                    mode='lamp-down',ready=win.hide):
+                return True
         win.iconify();return True
     if shutil.which('wmctrl'):
         return subprocess.run(['wmctrl','-i','-r',hex(xid),'-b','add,hidden']).returncode==0
@@ -1214,17 +1825,20 @@ def dock_click(title,action,button=None):
     if title=='SadiqueOS':
         menu(origin);return
     record_recent(title)
-    needles=dock_patterns.get(title,())
-    best=None;best_score=0
-    for info in list_windows():
-        hay_title=info['title'].casefold()
-        hay_class=info['class'].casefold()
-        score=0
-        for needle in needles:
-            if needle in hay_title:score=max(score,2)
-            elif needle in hay_class:score=max(score,1)
-        if score>best_score:
-            best,best_score=info,score
+    matches=_matching_dock_windows(title)
+    best=matches[0] if matches else None
+    if best is None:
+        needles=dock_patterns.get(title,())
+        best_score=0
+        for info in list_windows():
+            hay_title=info['title'].casefold()
+            hay_class=info['class'].casefold()
+            score=0
+            for needle in needles:
+                if needle in hay_title:score=max(score,2)
+                elif needle in hay_class:score=max(score,1)
+            if score>best_score:
+                best,best_score=info,score
     if best is None:
         action()
     elif best['active'] and not best['minimized']:
@@ -1449,7 +2063,7 @@ def control(button=None):
     w.add(b)
     hdr=Gtk.Box(spacing=ref_px(12),margin_start=ref_px(6))
     hdr.pack_start(Gtk.Label(label='Control Center',name='heading',xalign=0),True,True,0)
-    power=Gtk.Button(tooltip_text='Power',name='powerBtn',halign=Gtk.Align.CENTER,valign=Gtk.Align.CENTER)
+    power=Gtk.Button(tooltip_text='Power',name='plainPower',halign=Gtk.Align.CENTER,valign=Gtk.Align.CENTER)
     power.set_size_request(ref_px(52),ref_px(52))
     power.set_margin_start(0);power.set_margin_end(0);power.set_margin_top(0);power.set_margin_bottom(0)
     try:
@@ -1478,8 +2092,8 @@ def control(button=None):
     # bottom edge 24 ref above the dock top (top lands at 134 ref).
     pw,ph=ref_px(503),ref_px(657)
     place_panel(w,pw,ph,rect.x+rect.width-pw-ref_px(12),max(rect.y+ref_px(16),dock_top()-ref_px(24)-ph))
-    b.set_border_width(ref_px(22))
-    b.set_spacing(ref_px(16))
+    b.set_border_width(ref_px(20))
+    b.set_spacing(ref_px(14))
     def pair():
         line=Gtk.Box(spacing=ref_px(14),homogeneous=True)
         b.add(line)
@@ -1493,130 +2107,10 @@ def control(button=None):
         content.add(img);content.add(lab);btn.add(content)
         btn.set_halign(Gtk.Align.FILL);btn.set_valign(Gtk.Align.FILL)
         return btn
-    current=forecast and forecast.get('current')
-    air=forecast and forecast.get('air') or {}
-    code=current['weather_code'] if current else -1
-    aqi=air.get('us_aqi') or air.get('european_aqi')
-    pm25=air.get('pm2_5')
-    visibility=current.get('visibility') if current else None
-    cloud_cover=current.get('cloud_cover',0) if current else 0
-    smog=bool((aqi is not None and aqi>=150) or (pm25 is not None and pm25>=55))
-    fog=bool(code in (45,48) or (visibility is not None and visibility<1000))
-    if not current:summary='Offline'
-    elif smog:summary='Smog'
-    elif fog:summary='Fog'
-    elif code==0:summary='Clear'
-    elif code<=3:summary='Cloudy'
-    elif code<=67:summary='Rain'
-    elif code<=77:summary='Snow'
-    elif code<95:summary='Showers'
-    else:summary='Storm'
-    temp=str(round(current['temperature_2m']))+'°C' if current else '—°C'
-    # Wind / humidity / AQI detail line (all already fetched by weather()).
-    detail_parts=[]
-    if current:
-        if current.get('wind_speed_10m') is not None:
-            detail_parts.append(f"Wind {round(current['wind_speed_10m'])} km/h")
-        if current.get('relative_humidity_2m') is not None:
-            detail_parts.append(f"Humidity {round(current['relative_humidity_2m'])}%")
-    if aqi is not None:
-        detail_parts.append(f'AQI {round(aqi)}')
-    weather_detail='  ·  '.join(detail_parts)
-    weatherbar=Gtk.Box(name='weather',spacing=ref_px(12))
-    daytime=bool(current.get('is_day',1)) if current else 6<=datetime.datetime.now(zone).hour<18
-    # Original NASA artwork: yellow SDO sun by day, real moon phase by night.
-    if daytime:
-        artwork='sun.jpg'
-    else:
-        known_new=datetime.datetime(2000,1,6,18,14,tzinfo=datetime.timezone.utc)
-        age=(datetime.datetime.now(datetime.timezone.utc)-known_new).total_seconds()/86400
-        phase=(age%29.53058867)/29.53058867
-        artwork=f"moon{(4+round(phase*8))%8}.jpg"
-    source=GdkPixbuf.Pixbuf.new_from_file_at_scale(str(base/'nasa'/artwork),ref_px(150),ref_px(150),True)
-    weathericon=Gtk.DrawingArea()
-    weathericon.set_size_request(ref_px(196),ref_px(160))
-    frame=[0]
-    def paint_sky(widget,cr):
-        import cairo,math
-        width,height=widget.get_allocated_width(),widget.get_allocated_height()
-        x,y=width/2,height/2
-        radius=min(width,height)*.34
-        t=frame[0]/8.0
-        # No ring around the sun/moon: no glow disc, no corona rays and no
-        # outline stroke -- just the NASA disc itself on the weather card.
-        if not daytime:
-            for i in range(26):
-                sx=(i*47)%max(1,int(width));sy=(i*29)%max(1,int(height))
-                tw=.35+.65*abs(math.sin(t*1.3+i))
-                cr.set_source_rgba(1,1,1,.55*tw)
-                cr.arc(sx,sy,1.15,0,2*math.pi);cr.fill()
-        # Clip the square NASA image to the disc; never replace its texture.
-        cr.save();cr.arc(x,y,radius,0,2*math.pi);cr.clip()
-        scale=(radius*2)/min(source.get_width(),source.get_height())
-        cr.translate(x,y);cr.scale(scale,scale)
-        Gdk.cairo_set_source_pixbuf(cr,source,-source.get_width()/2,-source.get_height()/2)
-        cr.paint();cr.restore()
-        def cloud(cx,cy,scale,alpha,tone=(.93,.97,1)):
-            for dx,dy,r in [(-.62,.10,.42),(-.25,-.12,.58),(.18,-.16,.66),(.58,.08,.46),(0,.16,.72)]:
-                grad=cairo.RadialGradient(cx+dx*radius*scale,cy+dy*radius*scale,0,cx+dx*radius*scale,cy+dy*radius*scale,r*radius*scale)
-                grad.add_color_stop_rgba(0,*tone,alpha)
-                grad.add_color_stop_rgba(1,*tone,0)
-                cr.set_source(grad);cr.paint()
-        cloudy=code in (1,2,3) or cloud_cover>=35 or code>=51
-        if cloudy and not fog and not smog:
-            drift=((t*9)%(width+radius*2))-radius
-            cloud(drift,y+radius*.48,1.05,.82)
-            cloud(width-drift*.72,y+radius*.68,.78,.58)
-        if fog or smog:
-            tone=(.72,.64,.52) if smog else (.88,.93,1)
-            for row in range(5):
-                yy=y-radius*.25+row*radius*.34
-                offset=math.sin(t*.8+row*1.7)*radius*.28
-                for cx in (x-radius*.85+offset,x+offset,x+radius*.85-offset):
-                    cloud(cx,yy,1.15,.62 if smog else .72,tone)
-            if smog:
-                for i in range(42):
-                    px_=(i*37+t*(12+i%5)*3)%max(1,int(width))
-                    py_=(i*23+math.sin(t+i)*5)%max(1,int(height))
-                    cr.set_source_rgba(.86,.72,.48,.38)
-                    cr.arc(px_,py_,1.5,0,2*math.pi);cr.fill()
-        if 51<=code<=67 or 80<=code<=82 or code>=95:
-            cr.set_line_cap(cairo.LINE_CAP_ROUND)
-            for i in range(34):
-                rx=(i*31)%max(1,int(width));ry=((i*43)+t*95)%max(1,int(height))
-                cr.set_source_rgba(.62,.86,1,.78);cr.set_line_width(2)
-                cr.move_to(rx,ry);cr.line_to(rx-5,ry+13);cr.stroke()
-        if 71<=code<=77 or code in (85,86):
-            for i in range(38):
-                sx=(i*29+math.sin(t*1.4+i)*8)%max(1,int(width));sy=((i*37)+t*34)%max(1,int(height))
-                cr.set_source_rgba(1,1,1,.92);cr.arc(sx,sy,2.2,0,2*math.pi);cr.fill()
-        if code>=95 and int(t*2)%4==0:
-            cr.set_source_rgba(1,.88,.25,.96);cr.set_line_width(4);cr.set_line_join(cairo.LINE_JOIN_ROUND)
-            cr.move_to(x+radius*.55,y+radius*.05);cr.line_to(x+radius*.28,y+radius*.55)
-            cr.line_to(x+radius*.52,y+radius*.55);cr.line_to(x+radius*.18,y+radius*1.08);cr.stroke()
-    weathericon.connect('draw',paint_sky)
-    # Animate only when something actually moves (clouds/fog/rain/snow/
-    # storm/night stars). A clear day is static: no timer, no redraws.
-    # The old 50ms timer redrew the whole card 20x/sec even after the
-    # sun ring was removed, and get_visible() stays True for a child of
-    # a hidden window, so it never idled. 8fps is plenty for weather.
-    animated=bool(not daytime or code>=1 or cloud_cover>=35 or fog or smog)
-    if ui.options['motion'] and animated:
-        def animate():
-            top=weathericon.get_toplevel()
-            if not weathericon.get_mapped() or not top.get_visible():return False
-            frame[0]+=1;weathericon.queue_draw();return True
-        GLib.timeout_add(125,animate)
-    weatherbar.add(weathericon)
-    weatherbar.pack_start(Gtk.Box(),True,True,0)
-    report=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=px(2),valign=Gtk.Align.CENTER)
-    report_lines=[('Okara','normal'),(temp,'hero'),(summary,'muted')]
-    if weather_detail:report_lines.append((weather_detail,'muted'))
-    for line,style in report_lines:
-        report.add(Gtk.Label(label=line,name=style,xalign=0))
-    report.set_margin_end(ref_px(22))
-    weatherbar.add(report)
-    b.add(weatherbar)
+    if forecast is None:
+        try:weather()
+        except Exception:pass
+    b.add(weather_card(compact=False))
     radios=pair()
     def background_job(fn,complete):
         def work():
@@ -1783,26 +2277,55 @@ def wifi_popup(button):
     devices=run_text('bluetoothctl','devices','Connected')
     box.add(Gtk.Label(label=devices or 'No Bluetooth device connected',xalign=0,wrap=True))
     w.show_all();w.present()
+tray_buttons={}
+tray_row=Gtk.Box(spacing=ref_px(6),valign=Gtk.Align.CENTER)
+row.pack_start(tray_row,False,False,0)
 for asset,tip,action in [('wifi','Wi-Fi & Bluetooth',wifi_popup),('volume','Volume',volume_popup),('switches','Control Center',lambda b:control(b))]:
-    button=Gtk.Button(tooltip_text=tip)
-    button.set_size_request(ref_px(46),ref_px(46));button.set_halign(Gtk.Align.CENTER);button.set_valign(Gtk.Align.CENTER)
-    glyph=Gtk.Image.new_from_pixbuf(ui.centered_pix(asset,ref_px(32)))
+    button=Gtk.Button(tooltip_text=tip,name='dockBtn')
+    button.set_size_request(ref_px(52),ref_px(52));button.set_halign(Gtk.Align.CENTER);button.set_valign(Gtk.Align.CENTER)
+    tile=Gtk.Box(name='trayCell',halign=Gtk.Align.CENTER,valign=Gtk.Align.CENTER)
+    tile.set_size_request(ref_px(52),ref_px(52))
+    glyph=Gtk.Image.new_from_pixbuf(ui.centered_pix(asset,ref_px(34)))
+    glyph.set_size_request(ref_px(34),ref_px(34))
     glyph.set_halign(Gtk.Align.CENTER);glyph.set_valign(Gtk.Align.CENTER);glyph.set_margin_start(0);glyph.set_margin_end(0);glyph.set_margin_top(0);glyph.set_margin_bottom(0)
-    button.add(glyph)
+    tile.pack_start(glyph,True,False,0);button.add(tile)
     button.connect('clicked',lambda _,a=action,b=button:a(b))
+    button.get_accessible().set_name(tip)
+    tray_buttons[tip]=button
+    tray_buttons[asset]=button
     # Live hover tooltip: battery (sysfs) + network (nmcli, ip fallback),
     # refreshed on every hover so it is never stale.
     def hover_tip(widget,x,y,keyboard,tooltip,a=asset,label=tip):
         tooltip.set_text(label+'\n'+control_tooltip(a))
         return True
     button.connect('query-tooltip',hover_tip)
-    button.set_margin_start(ref_px(-3));button.set_margin_end(ref_px(-3))
-    row.pack_start(button,False,False,0)
-forecast=None
+    def tray_hover(btn,event,g=glyph,a=asset):
+        if event.detail==Gdk.NotifyType.INFERIOR:return False
+        if ui.options.get('motion',True):
+            size=38 if event.type==Gdk.EventType.ENTER_NOTIFY else 34
+            g.set_from_pixbuf(ui.centered_pix(a,ref_px(size)))
+        return False
+    button.connect('enter-notify-event',tray_hover)
+    button.connect('leave-notify-event',tray_hover)
+    button.set_margin_start(0);button.set_margin_end(0)
+    cell=Gtk.Box(halign=Gtk.Align.CENTER,valign=Gtk.Align.CENTER)
+    cell.set_size_request(ref_px(52),ref_px(52));cell.add(button)
+    tray_row.pack_start(cell,False,False,0)
+kb_indicator=Gtk.Button(name='dockBtn',tooltip_text='Keyboard: English / Urdu Phonetic (Alt+Shift)')
+kb_label=Gtk.Label(label='UR' if ui.options.get('keyboard')=='urd-phonetic' else 'EN')
+kb_indicator.add(kb_label);kb_indicator.set_size_request(ref_px(52),ref_px(52))
+kb_indicator.set_halign(Gtk.Align.CENTER);kb_indicator.set_valign(Gtk.Align.CENTER)
+def toggle_keyboard(*_):
+    urdu=kb_label.get_text()=='EN'
+    kb_label.set_text('UR' if urdu else 'EN')
+    ui.change('keyboard','urd-phonetic' if urdu else 'us')
+    launch('setxkbmap','-layout','pk,us' if urdu else 'us,pk','-variant','urd-phonetic,' if urdu else ',urd-phonetic','-option','grp:alt_shift_toggle')
+kb_indicator.connect('clicked',toggle_keyboard)
+tray_row.pack_start(kb_indicator,False,False,0)
 def weather():
     def fetch():
         global forecast
-        url='https://api.open-meteo.com/v1/forecast?latitude=30.81&longitude=73.45&current=temperature_2m,weather_code,is_day,cloud_cover,visibility,precipitation,snowfall,relative_humidity_2m,wind_speed_10m&timezone=Asia%2FKarachi&forecast_days=2'
+        url='https://api.open-meteo.com/v1/forecast?latitude=30.81&longitude=73.45&current=temperature_2m,apparent_temperature,weather_code,is_day,cloud_cover,visibility,precipitation,snowfall,relative_humidity_2m,wind_speed_10m,wind_direction_10m&hourly=temperature_2m,precipitation_probability&daily=temperature_2m_max,temperature_2m_min,sunrise,sunset&timezone=Asia%2FKarachi&forecast_days=2'
         try:
             with urllib.request.urlopen(url,timeout=10) as response:
                 data=json.load(response)
@@ -1825,10 +2348,12 @@ def retry():
     return False
 glass=Gtk.CssProvider()
 Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(),glass,710)
+entry_dock_offset=[0]
 def position(*_):
     width,height=dock.get_size()
     dock.move(rect.x+(rect.width-width)//2,
-              rect.y+rect.height-height-ref_px(dock_bottom_margin))
+              rect.y+rect.height-height-ref_px(dock_bottom_margin)
+              +entry_dock_offset[0])
     dock_strut()
 ui.round_edges(dock,px(22))
 dock.connect('size-allocate',position)
@@ -1842,22 +2367,81 @@ def refresh_theme(force=False):
         else:dock.get_style_context().remove_class('light')
         for name,img in dock_icons:
             img.set_from_pixbuf(ui.centered_pix(name,ref_px(54 if name=='logo' else 58)))
-        # Glass tint slider drives dock + panel + launcher + command bar
-        # alpha live (blur strength itself is picom, via sadique-effects).
-        alpha=max(.42,min(.95,ui.options['glass']/100+.18))
-        if ui.daylight():
-            glass.load_from_data(('#dock {background:linear-gradient(125deg,#d3eaff,#b3d3fc,#b9c9fb);border-color:white;}'
-              '#panel, #launcher, #commandbar {background:linear-gradient(135deg,rgba(202,229,255,%.2f),rgba(221,236,255,%.2f),rgba(190,207,247,%.2f));}'
-              % (alpha,alpha+.05,alpha)).encode())
-            return True
-        glass.load_from_data(('#dock {background:linear-gradient(115deg,rgba(0,94,205,.55),rgba(8,15,48,'+str(max(alpha,.62))+'),rgba(16,22,57,.78));}'
-          '#panel, #launcher, #commandbar {background:linear-gradient(125deg,rgba(5,47,98,%.2f),rgba(8,13,46,%.2f),rgba(42,23,104,%.2f));}'
-          % (alpha-.04,alpha+.06,alpha-.04)).encode())
+        # One shared glass level everywhere: dock, launcher, Control
+        # Center, popups and command bar use midnight.glass_alpha()
+        # and the same gradient.  No surface gets its own alpha.
+        alpha=ui.glass_alpha()
+        glass.load_from_data(('#dock, #panel, #launcher, #commandbar, '
+          '#dockPreview {background:'+ui.glass_gradient(ui.daylight())+';}').encode())
     return True
 refresh_theme(True)
 dock.show_all()
 position()
+def entry_animation():
+    """Login entry, Nava-inspired but SadiqueOS's own: wallpaper
+    fade/drift, name+clock+date slide down, weather card rises, dock
+    slides up with icons staggering in, tray last.  ~1.1s ease-out.
+    Reduce Motion or effects off: everything is already in place, so
+    nothing moves.  Runs once when the shell starts (login); app
+    launches never replay it."""
+    if not ui.options.get('motion',True) or not ui.options.get('effects',True):
+        return
+    import time as _time
+    homes=[(brand,px(27),px(25)),(clock,px(34),px(87)),
+           (today,px(38),px(163)),(desktop_weather,px(37),px(205))]
+    # Wallpaper: slightly oversized, drifting to rest = gentle zoom-out.
+    zoom=None
+    current=wallpaper_image.get_pixbuf()
+    if current is not None:
+        zoom=current.scale_simple(round(rect.width*1.04),
+                                  round(rect.height*1.04),2)
+        wallpaper_image.set_from_pixbuf(zoom)
+    wallpaper_image.set_opacity(0)
+    for widget,_,_ in homes:widget.set_opacity(0)
+    icons=list(dock_buttons.values())
+    tray=[c for c in tray_row.get_children()]
+    for widget in icons+tray:widget.set_opacity(0)
+    dock.set_opacity(0)
+    entry_dock_offset[0]=ref_px(90);position()
+    started=_time.monotonic()
+    def ease(t):return 1-(1-max(0.0,min(1.0,t)))**3
+    def phase(elapsed,delay,duration):
+        return ease((elapsed-delay)/duration)
+    def tick():
+        elapsed=(_time.monotonic()-started)*1000
+        w=phase(elapsed,0,700)
+        wallpaper_image.set_opacity(w)
+        if zoom is not None:
+            fixed.move(wallpaper_image,
+                       round(-(zoom.get_width()-rect.width)*w),
+                       round(-(zoom.get_height()-rect.height)*w))
+        for (widget,x,y),delay,dy in [(homes[0],100,-24),(homes[1],180,-24),
+                                      (homes[2],260,-18),(homes[3],350,36)]:
+            t=phase(elapsed,delay,620)
+            widget.set_opacity(t)
+            fixed.move(widget,x,y+round(px(dy)*(1-t)))
+        d=phase(elapsed,250,700)
+        dock.set_opacity(d)
+        entry_dock_offset[0]=round(ref_px(90)*(1-d));position()
+        for i,widget in enumerate(icons):
+            widget.set_opacity(phase(elapsed,450+i*45,400))
+        for i,widget in enumerate(tray):
+            widget.set_opacity(phase(elapsed,450+len(icons)*45+i*45,400))
+        if elapsed<1250:
+            return True
+        # Exact final state, no leftover offset/opacity.
+        if current is not None:
+            wallpaper_image.set_from_pixbuf(current)
+        fixed.move(wallpaper_image,0,0);wallpaper_image.set_opacity(1)
+        for widget,x,y in homes:
+            fixed.move(widget,x,y);widget.set_opacity(1)
+        entry_dock_offset[0]=0;position();dock.set_opacity(1)
+        for widget in icons+tray:widget.set_opacity(1)
+        return False
+    GLib.timeout_add(16,tick)
+entry_animation()
 def sync_desktop():
+    ui.read()  # Desktop weather toggle applies at once, not in 2s
     active=Gdk.Screen.get_default().get_active_window()
     own=(desk,dock,launcher,controls,preview,switcher_win,shot_win,globals().get('commandbar_win'))
     if active:
@@ -1866,6 +2450,8 @@ def sync_desktop():
         working=any(w.get_visible() and w not in own and w.get_window_type()==Gtk.WindowType.TOPLEVEL for w in Gtk.Window.list_toplevels())
     brand.set_visible(not working)
     for item in (clock,today):item.set_visible(not working and not active_modes[1])
+    desktop_weather.set_visible(not working and not active_modes[1]
+                                and ui.options.get('desktop_weather',True))
     return True
 GLib.timeout_add(240,sync_desktop)
 GLib.timeout_add(250,dock_autohide)
@@ -1902,4 +2488,122 @@ if hasattr(signal,'SIGRTMIN'):
     GLib.unix_signal_add(GLib.PRIORITY_DEFAULT,signal.SIGRTMIN+6,open_commandbar)
     GLib.unix_signal_add(GLib.PRIORITY_DEFAULT,signal.SIGRTMIN+7,
                          lambda:(tile_windows(),True)[1])
+# --- Show Desktop corner: hover peek, click minimize-all/restore ---------
+show_desktop_peeking=False
+show_desktop_timer=0
+show_desktop_saved=[]
+show_desktop_active=0
+def _showing_desktop(enabled):
+    root=root_window();xid=root.get_xid() if root is not None and hasattr(root,'get_xid') else 0
+    return send_client_message(xid,'_NET_SHOWING_DESKTOP',[1 if enabled else 0,0,0,0,0])
+def _set_window_opacity(xid,value):
+    conn=x11()
+    if not conn:return False
+    lib,display=conn
+    data=(ctypes.c_ulong*1)(max(0,min(0xFFFFFFFF,int(value))))
+    lib.XChangeProperty(display,xid,atom_id('_NET_WM_WINDOW_OPACITY'),
+                        atom_id('CARDINAL'),32,0,data,1)
+    lib.XFlush(display);return True
+def show_desktop_peek_start():
+    global show_desktop_peeking,show_desktop_timer
+    show_desktop_timer=0
+    if show_desktop_peeking:return False
+    # EWMH showing-desktop hides windows without iconifying them, so
+    # focus, stacking, maximized state and workspace are preserved.
+    # Opacity is a compositor fallback/aero outline; exact old values
+    # are restored on leave. No ghost snapshot, hence no black rectangle.
+    show_desktop_peeking=True
+    for info in list_windows():
+        if not info['minimized']:
+            old=prop_ints(info['xid'],'_NET_WM_WINDOW_OPACITY')
+            info['_peek_opacity']=old[0] if old else None
+            _set_window_opacity(info['xid'],int(0xFFFFFFFF*.08))
+            show_desktop_saved.append(info)
+    _showing_desktop(True)
+    dock.show_all();dock.present()
+    if show_desktop_hotspot.get_window():show_desktop_hotspot.get_window().raise_()
+    return False
+def show_desktop_peek_end():
+    global show_desktop_peeking,show_desktop_timer,show_desktop_saved
+    if show_desktop_timer:
+        GLib.source_remove(show_desktop_timer);show_desktop_timer=0
+    if not show_desktop_peeking:return False
+    show_desktop_peeking=False
+    _showing_desktop(False)
+    for info in show_desktop_saved:
+        old=info.get('_peek_opacity')
+        if old is None:
+            conn=x11()
+            if conn:
+                lib,display=conn
+                lib.XDeleteProperty(display,info['xid'],atom_id('_NET_WM_WINDOW_OPACITY'));lib.XFlush(display)
+        else:_set_window_opacity(info['xid'],old)
+    show_desktop_saved=[]
+    return False
+def show_desktop_click(*_):
+    global show_desktop_saved,show_desktop_active
+    was_peeking=show_desktop_peeking
+    show_desktop_peek_end()
+    for name in ('launcher','controls','commandbar_win'):
+        win=globals().get(name)
+        if win is not None:
+            try:win.destroy()
+            except Exception:pass
+            globals()[name]=None
+    close_popup();hide_preview()
+    current=_current_desktop()
+    visible=[w for w in list_windows() if not w['minimized']
+             and w['desktop'] in (current,0xFFFFFFFF)]
+    if not visible and show_desktop_saved:
+        # Second click restores exactly the windows minimized by the
+        # first click, bottom-to-top, then refocuses the old active one.
+        restore=list(reversed(show_desktop_saved));active=show_desktop_active
+        show_desktop_saved=[];show_desktop_active=0
+        for info in restore:activate_window(info)
+        if active:activate_window(active)
+        return True
+    show_desktop_saved=visible;show_desktop_active=active_xid()
+    for info in visible:
+        win=foreign_window(info['xid'])
+        if win is not None and hasattr(win,'iconify'):win.iconify()
+        else:minimize_window(info)
+    dock.show_all();dock.present();desk.present()
+    if show_desktop_hotspot.get_window():show_desktop_hotspot.get_window().raise_()
+    return True
+show_desktop_hotspot=Gtk.Window(type=Gtk.WindowType.POPUP,decorated=False,
+                                resizable=False,name='showDesktopHotspot',
+                                tooltip_text='Show desktop')
+show_desktop_hotspot.set_accept_focus(False)
+show_desktop_hotspot.set_keep_above(True)
+show_desktop_hotspot.set_skip_taskbar_hint(True)
+show_desktop_hotspot.set_skip_pager_hint(True)
+show_desktop_hotspot.stick()
+hotspot_size=max(10,ref_px(14))
+show_desktop_hotspot.set_default_size(hotspot_size,hotspot_size)
+show_desktop_hotspot.set_size_request(hotspot_size,hotspot_size)
+show_desktop_hotspot.add_events(Gdk.EventMask.ENTER_NOTIFY_MASK|
+                                Gdk.EventMask.LEAVE_NOTIFY_MASK|
+                                Gdk.EventMask.BUTTON_PRESS_MASK)
+def _hotspot_enter(*_):
+    global show_desktop_timer
+    if not show_desktop_peeking and not show_desktop_timer:
+        delay=0 if not ui.options.get('motion',True) else 350
+        show_desktop_timer=GLib.timeout_add(delay,show_desktop_peek_start)
+    return False
+show_desktop_hotspot.connect('enter-notify-event',_hotspot_enter)
+show_desktop_hotspot.connect('leave-notify-event',lambda *_:show_desktop_peek_end())
+show_desktop_hotspot.connect('button-press-event',show_desktop_click)
+show_desktop_hotspot.move(rect.x+rect.width-hotspot_size,
+                          rect.y+rect.height-hotspot_size)
+show_desktop_hotspot.show_all()
+if show_desktop_hotspot.get_window():
+    show_desktop_hotspot.get_window().set_override_redirect(True)
+    show_desktop_hotspot.get_window().raise_()
+def _hotspot_raise():
+    win=show_desktop_hotspot.get_window()
+    if win:win.raise_()
+    return True
+GLib.timeout_add_seconds(1,_hotspot_raise)
+
 Gtk.main()
+

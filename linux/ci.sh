@@ -17,9 +17,12 @@ install -m755 linux/effects.sh "$root/usr/local/bin/sadique-effects"
 install -Dm644 linux/picom.conf "$root/usr/local/share/sadique/picom.conf"
 install -m755 linux/shell.py "$root/usr/local/bin/sadique-shell"
 cp -r design/linux/assets/nasa "$root/usr/local/share/sadique/"
+# NASA HMI sun is stored base64 (text) in the repo; decode over the old frame.
+base64 -d design/linux/assets/nasa/sun.jpg.b64 > "$root/usr/local/share/sadique/nasa/sun.jpg"
+rm -f "$root/usr/local/share/sadique/nasa/sun.jpg.b64"
 cp linux/*.svg "$root/usr/local/share/sadique/"
 cp design/linux/assets/*.svg "$root/usr/local/share/sadique/"
-cp design/linux/assets/COLLOID-*.txt "$root/usr/local/share/sadique/"
+cp design/linux/assets/COLLOID-*.txt design/linux/assets/PAPIRUS-*.txt "$root/usr/local/share/sadique/"
 convert -background none design/linux/assets/logo.svg -resize 32x32 "$root/usr/local/share/sadique/note-icon.png"
 share="$root/usr/local/share/sadique"
 install -m644 linux/{midnight,disks,partitions}.py "$root/usr/local/bin/"
@@ -37,7 +40,6 @@ install -Dm644 linux/greeter.css "$share/greeter.css"
 cp linux/{theme-setup.sh,splash.script} "$share/"
 cmp design/linux/assets/logo.svg "$share/logo.svg"
 cp linux/start.html "$share/"
-cp linux/indigo-icons.png "$share/"
 cp linux/crystal.jpg linux/creative.jpg "$share/"
 cp linux/hunza.jpg "$root/tmp/hunza.jpg"
 ffmpeg -loglevel error -y -loop 1 -framerate 12 -i linux/hunza.jpg -vf 'scale=960:540:force_original_aspect_ratio=increase,crop=960:540' -t 20 -c:v libx264 -pix_fmt yuv420p -threads 2 "$root/tmp/sample.mp4" 
@@ -77,7 +79,7 @@ apt-get -o Acquire::Retries=3 update
 # One install transaction instead of five: one dependency resolution and
 # one download queue for the whole package set.
 # NOTE: ONLYOFFICE DesktopEditors heavy hai (sainkadon MB), image mein nahi dala; AbiWord halka engine hai.
-apt-get install -y --no-install-recommends python3-gi gir1.2-gtk-3.0 fonts-dejavu-core adwaita-icon-theme hicolor-icon-theme appstream openbox picom mesa-utils xserver-xorg-core xserver-xorg-input-libinput xinit xauth dbus-x11 feh xvfb librsvg2-common xterm xinput lightdm lightdm-gtk-greeter libgl1-mesa-dri systemd-sysv dbus-user-session linux-image-generic casper initramfs-tools sudo console-setup keyboard-configuration systemd-resolved ca-certificates tzdata x11-xserver-utils xsettingsd fonts-lato alsa-utils rfkill libglib2.0-bin python3-gi-cairo python3-pil fonts-liberation python3-docx python3-openpyxl mupdf gir1.2-webkit2-4.1 mpv abiword hunspell-en-us zstd grub2-common grub-pc-bin grub-efi-amd64-bin os-prober dosfstools gdisk parted squashfs-tools e2fsprogs util-linux plymouth plymouth-themes network-manager iproute2 procps x11-xkb-utils xkbset bluez accountsservice ntfs-3g efibootmgr exfatprogs btrfs-progs xfsprogs fatresize gir1.2-lightdm-1 gir1.2-poppler-0.18 ffmpeg
+apt-get install -y --no-install-recommends python3-gi gir1.2-gtk-3.0 fonts-dejavu-core adwaita-icon-theme hicolor-icon-theme appstream openbox picom mesa-utils xserver-xorg-core xserver-xorg-input-libinput xinit xauth dbus-x11 feh xvfb librsvg2-common xterm xinput lightdm lightdm-gtk-greeter libgl1-mesa-dri systemd-sysv dbus-user-session linux-image-generic casper initramfs-tools sudo console-setup keyboard-configuration systemd-resolved ca-certificates tzdata x11-xserver-utils xsettingsd fonts-lato alsa-utils rfkill libglib2.0-bin python3-gi-cairo python3-pil fonts-liberation python3-docx python3-openpyxl mupdf gir1.2-webkit2-4.1 mpv abiword hunspell-en-us zstd grub2-common grub-pc-bin grub-efi-amd64-bin os-prober dosfstools gdisk parted squashfs-tools e2fsprogs util-linux plymouth plymouth-themes network-manager iproute2 procps x11-xkb-utils xkbset bluez accountsservice ntfs-3g efibootmgr exfatprogs btrfs-progs xfsprogs fatresize gir1.2-lightdm-1 gir1.2-poppler-0.18 ffmpeg cups cups-client cups-filters cups-browsed avahi-daemon printer-driver-cups-pdf printer-driver-gutenprint printer-driver-hpcups printer-driver-escpr printer-driver-brlaser printer-driver-foo2zjs printer-driver-splix fonts-noto-core
 echo "ci: packages installed"
 python3 - <<'VERIFY'
 import gi
@@ -90,6 +92,21 @@ VERIFY
 printf '[Desktop Entry]\nName=SadiqueOS\nExec=/usr/local/bin/sadique-greeter\nType=Application\n' > /usr/share/xgreeters/sadique-greeter.desktop
 if apt-cache show arandr >/dev/null 2>&1; then apt-get install -y --no-install-recommends arandr; fi
 bash /usr/local/share/sadique/theme-setup.sh
+mkdir -p /etc/fonts/conf.d /etc/cups /var/spool/cups-pdf/ANONYMOUS
+cat > /etc/fonts/conf.d/65-sadique-urdu.conf <<'FONTCONF'
+<?xml version="1.0"?>
+<!DOCTYPE fontconfig SYSTEM "fonts.dtd">
+<fontconfig>
+  <match target="pattern"><test name="lang" compare="contains"><string>ur</string></test>
+    <edit name="family" mode="prepend" binding="strong"><string>Noto Nastaliq Urdu</string></edit></match>
+  <alias><family>sans-serif</family><prefer><family>Lato</family><family>Noto Nastaliq Urdu</family></prefer></alias>
+</fontconfig>
+FONTCONF
+# Print as PDF: cups-pdf backend, files land in ~/PDF (see cups-pdf.conf)
+if [ -f /etc/cups/cups-pdf.conf ]; then
+  sed -i 's|^#\?Out .*|Out ${HOME}/PDF|; s|^#\?AnonDirName .*|AnonDirName /var/spool/cups-pdf/ANONYMOUS|' /etc/cups/cups-pdf.conf
+fi
+systemctl enable cups cups-browsed avahi-daemon 2>/dev/null || true
 mkdir -p /var/crash /etc/xdg/autostart /etc/systemd/network
 chmod 1777 /var/crash
 # Skip only live hooks for optional services absent in this image.

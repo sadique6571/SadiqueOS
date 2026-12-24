@@ -83,25 +83,123 @@ if mode=='center':
 data=load(app)
 if mode=='shell':
     ui=data['ui']
-    assert (ui.atlas().get_width(),ui.atlas().get_height())==(720,184)
+    assert not (ui.assets/'indigo-icons.png').exists()
     assert ui.reference_scale(1672,941)==1
     assert ui.ref_px(503,1672,941)==503
     assert ui.ui_scale(2560,1440)>ui.ui_scale(1920,1080)
     assert ui.pix('mail',96).get_width()==96
-    for name in ui.indigo:
+    for name in ('folder','browser','photos','store','dock_control','dock_writer','dock_sheets','video','mail','calculator','firefox','vlc','gimp','libreoffice'):
         icon=ui.pix(name,48)
         assert icon.get_height()==48 and icon.get_has_alpha()
-    data['file_preview'](data['files_button'])
-    snapshot(data['file_preview'].__globals__['preview'],'hover')
+    # Dock geometry: app aur tray glass tiles square, icon exact centre.
+    def assert_square_centred(button,label):
+        alloc=button.get_allocation()
+        assert abs(alloc.width-alloc.height)<=1,(label,alloc.width,alloc.height)
+        tile=button.get_child(); talloc=tile.get_allocation()
+        assert abs(talloc.width-talloc.height)<=1,(label,'tile',talloc.width,talloc.height)
+        icon=tile.get_child() if isinstance(tile,Gtk.Overlay) else tile.get_children()[0]
+        ialloc=icon.get_allocation();ix,iy=icon.translate_coordinates(button,0,0)
+        tx,ty=tile.translate_coordinates(button,0,0)
+        assert abs((ix+ialloc.width/2)-(tx+talloc.width/2))<=1,(label,'icon x centre',ix,ialloc.width,tx,talloc.width)
+        assert abs((iy+ialloc.height/2)-(ty+talloc.height/2))<=1,(label,'icon y centre',iy,ialloc.height,ty,talloc.height)
+    for title,button in data['dock_buttons'].items():assert_square_centred(button,title)
+    for asset in ('wifi','volume','switches'):assert_square_centred(data['tray_buttons'][asset],asset)
+    # One glass level + black-snapshot guard.
+    assert abs(ui.glass_alpha()-.88)<.02,ui.glass_alpha()
+    assert ui.TOKENS['glass_alpha']==.88 and ui.TOKENS['glass_blur']==9
+    from gi.repository import GdkPixbuf
+    black=GdkPixbuf.Pixbuf.new(GdkPixbuf.Colorspace.RGB,False,8,320,200)
+    black.fill(0x000000ff)
+    assert not ui.pixbuf_is_usable(black)
+    ready=[]
+    assert not ui.ghost_transition(black,(0,0,320,200),(0,0,40,40),100,1,.5,'linear',lambda:ready.append('done'),ready=lambda:ready.append('ready'))
+    assert ready==['done'],ready  # ready/hide kabhi nahi, sirf instant final state
+    def walk(widget):
+        yield widget
+        if isinstance(widget,Gtk.Container):
+            for child in widget.get_children():
+                yield from walk(child)
+    def preview_labels():
+        preview=data['dock_preview'].__globals__['preview']
+        return [w.get_text() for w in walk(preview) if isinstance(w,Gtk.Label)]
+    def preview_thumb_visible():
+        preview=data['dock_preview'].__globals__['preview']
+        return any(w.get_name()=='previewThumb' and w.get_visible() for w in walk(preview))
+    # Band Files: thumbnail bilkul nahi, Roman Urdu popup.
+    data['dock_preview'](data['dock_buttons']['Files'],'Files')
+    assert not preview_thumb_visible()
+    assert any('files aur folders' in text for text in preview_labels()),preview_labels()
+    snapshot(data['dock_preview'].__globals__['preview'],'hover-closed')
     data['hide_preview']()
+    # Open Files: asal window ka live thumbnail.  Test window isi process
+    # mein hai, is liye list_windows ko usi xid ki taraf ishara karwaya;
+    # capture phir bhi real Gdk window se hota hai.
+    fake=Gtk.Window(title='Sadique Files')
+    fake.set_default_size(640,400)
+    fake.add(Gtk.Label(label='Live Files Content'))
+    fake.show_all()
+    settle_selection()
+    xid=fake.get_window().get_xid()
+    scope=data['dock_preview'].__globals__
+    real_list=scope['list_windows']
+    scope['list_windows']=lambda:[{'xid':xid,'title':'Sadique Files','class':'sadique-files','desktop':0,'minimized':False,'active':True}]
+    try:
+        data['dock_preview'](data['dock_buttons']['Files'],'Files')
+        assert preview_thumb_visible(),preview_labels()
+        snapshot(data['dock_preview'].__globals__['preview'],'hover-open')
+        data['hide_preview']()
+        # Player thumbnail controls asal command channel ko call karein.
+        commands=[]
+        real_player_command=scope['player_command']
+        def fake_player_command(command):
+            commands.append(command)
+            return {'ok':True,'playing':command=='toggle','title':'Test Track','index':0,'count':2,'has_track':True}
+        scope['player_command']=fake_player_command
+        scope['list_windows']=lambda:[{'xid':xid,'title':'Sadique Player','class':'sadique-player','desktop':0,'minimized':False,'active':True}]
+        try:
+            data['dock_preview'](data['dock_buttons']['Player'],'Player')
+            preview=data['dock_preview'].__globals__['preview']
+            buttons={w.get_accessible().get_name():w for w in walk(preview) if isinstance(w,Gtk.Button)}
+            assert {'Previous','Play','Next'}<=set(buttons),buttons.keys()
+            buttons['Next'].clicked();buttons['Previous'].clicked();buttons['Play'].clicked()
+            assert [c for c in commands if c not in ('state','frame')]==['next','previous','toggle'],commands
+            snapshot(preview,'hover-player')
+        finally:
+            scope['player_command']=real_player_command
+            data['hide_preview']()
+    finally:
+        scope['list_windows']=real_list
+        fake.destroy()
+    # Dock tray popups: andar ka content assert karo, phir band karo.
+    for asset,expected in [('wifi',{'Wi-Fi & Bluetooth','Connected','Available Wi-Fi','Bluetooth'}),
+                           ('volume',{'Volume','Mute / Unmute'})]:
+        data['tray_buttons'][asset].clicked()
+        settle_selection()
+        popup=data['close_popup'].__globals__['popup']
+        assert popup is not None and popup.get_visible(),asset
+        labels={w.get_text() for w in walk(popup) if isinstance(w,Gtk.Label)}
+        button_labels={w.get_label() for w in walk(popup) if isinstance(w,Gtk.Button) and w.get_label()}
+        assert expected<=labels|button_labels,(asset,labels,button_labels)
+        if asset=='volume':
+            assert any(isinstance(w,Gtk.Scale) for w in walk(popup))
+        snapshot(popup,'popup-'+asset)
+        data['close_popup']()
+        settle_selection()
     for doc in ('Expenses.xlsx','Hunza Valley.docx'):
         path=Path('/tmp/test')/doc
         assert path.is_file()
         Gtk.RecentManager.get_default().add_item(path.as_uri())
     snapshot(data['dock'],'dock')
+    scope=data['menu'].__globals__
+    scope['forecast']={'current':{'time':'2026-12-24T12:45','temperature_2m':19.3,'apparent_temperature':19.4,'weather_code':0,'is_day':1,'cloud_cover':2,'visibility':7100,'relative_humidity_2m':61,'wind_speed_10m':2.9,'wind_direction_10m':191},'hourly':{'time':[f'2026-12-24T{h:02d}:00' for h in range(24)],'temperature_2m':[20]*24,'precipitation_probability':[0]*24},'daily':{'time':['2026-12-24'],'temperature_2m_max':[19.7],'temperature_2m_min':[8.9],'sunrise':['2026-12-24T07:01'],'sunset':['2026-12-24T17:10']},'air':{'us_aqi':80,'pm2_5':20}}
+    # Weather lives on the desktop under the clock, not in the Launcher.
+    desk_labels={w.get_text() for w in walk(scope['desktop_weather']) if isinstance(w,Gtk.Label)}
+    assert any('Feels like' in t for t in desk_labels),desk_labels
+    assert any('Sunrise' in t for t in desk_labels),desk_labels
     data['menu']()
-    data['win']=data['menu'].__globals__['launcher']
+    data['win']=scope['launcher']
     assert data['win'].get_visible()
+    assert not any(w.get_name()=='weather' for w in walk(data['win']))
     snapshot(data['win'],'shell')
     data['win'].destroy()
     dark=data['control'](None)
@@ -228,6 +326,32 @@ if mode=='sheets':
     data['address'].emit('activate')
     assert data['address'].get_text()=='C3'
     data['address'].emit('activate')
+    # Merge and Center: range select, merge, center, XLSX preserve,
+    # secondary edit redirect, unmerge, phir final screenshot ke liye merge.
+    assert data['merge_button'].get_label()=='Merge and Center'
+    assert data['unmerge_button'].get_label()=='Unmerge cells'
+    scope=data['edit'].__globals__
+    data['anchor'][:]=[1,1];data['selected'][:]=[1,4]
+    assert data['sel_range']()==(1,1,1,4),data['sel_range']()
+    data['merge_button'].clicked();settle_selection()
+    assert data['merged_range'](1,3)==(1,1,1,4),data['merged_range'](1,3)
+    top=scope['cells']['A1']
+    assert top.alignment.horizontal=='center' and top.alignment.vertical=='center'
+    data['export']('/tmp/test/merged.xlsx')
+    saved=load_workbook('/tmp/test/merged.xlsx')
+    assert 'A1:D1' in {str(r) for r in saved.active.merged_cells.ranges}
+    assert saved.active['A1'].alignment.horizontal=='center'
+    data['read']('/tmp/test/merged.xlsx')
+    assert data['merged_range'](1,2)==(1,1,1,4)
+    data['edit'](1,3,'Expenses (PKR)')  # secondary cell -> top-left
+    assert scope['cells']['A1'].value=='Expenses (PKR)'
+    data['anchor'][:]=[1,1];data['selected'][:]=[1,1]
+    data['unmerge_button'].clicked();settle_selection()
+    assert data['merged_range'](1,1) is None
+    data['anchor'][:]=[1,1];data['selected'][:]=[1,4]
+    data['merge_button'].clicked();settle_selection()
+    assert data['merged_range'](1,4)==(1,1,1,4)
+    data['go_to'](3,3);settle_selection()
     data['status'].set_text('')
 if mode=='files':
     assert data['tiles'].get_visible()
@@ -445,6 +569,29 @@ if mode=='player':
         data['repeat'].set_active(True)
         data['skip'](1)
         assert data['skip'].__globals__['index']==0
+        # Dock thumbnail wala control socket asal queue ko chalaye.
+        import socket,json
+        def player_socket(command):
+            import threading,time
+            path=data['control_path'];result={}
+            def client():
+                with socket.socket(socket.AF_UNIX,socket.SOCK_STREAM) as conn:
+                    conn.settimeout(3);conn.connect(str(path))
+                    conn.sendall((json.dumps({'command':command})+'\n').encode())
+                    result['value']=json.loads(conn.recv(4096).decode())
+            thread=threading.Thread(target=client);thread.start()
+            context=GLib.MainContext.default();deadline=time.monotonic()+4
+            while thread.is_alive() and time.monotonic()<deadline:
+                while context.pending():context.iteration(False)
+                time.sleep(.01)
+            thread.join(1)
+            return result['value']
+        state=player_socket('state')
+        assert state['ok'] and state['count']==2 and state['index']==0,state
+        assert player_socket('next')['index']==1
+        assert player_socket('previous')['index']==0
+        toggled=player_socket('toggle')
+        assert toggled['ok'],toggled
     finally:
         data['stop']()
         subprocess.Popen=real

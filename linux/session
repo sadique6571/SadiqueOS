@@ -6,7 +6,7 @@ if [ -n "$out" ]; then
     xrandr --output "$out" --auto
 fi
 mkdir -p "$HOME"/Documents "$HOME"/Downloads "$HOME"/Music "$HOME"/Pictures "$HOME"/Videos
-mkdir -p "$HOME"/Games "$HOME"/.local/share/Trash/files
+mkdir -p "$HOME"/PDF "$HOME"/Games "$HOME"/.local/share/Trash/files
 if [ ! -f "$HOME/.config/openbox/rc.xml" ]; then
     mkdir -p "$HOME/.config/openbox"
     sed '/<keyboard>/a\
@@ -133,4 +133,33 @@ fi
 if grep -qw sadique.install=1 /proc/cmdline; then
     (sleep 2; sadique-installer) &
 fi
+python3 - <<'PYEOF'
+import json,subprocess,shutil
+from pathlib import Path
+try: kb=json.loads((Path.home()/'.config/sadique/appearance.json').read_text()).get('keyboard','us')
+except Exception: kb='us'
+# English + Urdu Phonetic, Alt+Shift switch; saved choice first group.
+layouts='pk,us' if kb=='urd-phonetic' else 'us,pk'
+variants='urd-phonetic,' if kb=='urd-phonetic' else ',urd-phonetic'
+if shutil.which('setxkbmap'):
+    subprocess.Popen(['setxkbmap','-layout',layouts,'-variant',variants,'-option','grp:alt_shift_toggle'])
+# Print as PDF virtual printer pehle se bana mile.
+if shutil.which('lpadmin') and shutil.which('lpstat'):
+    try:
+        printers=subprocess.run(['lpstat','-p'],capture_output=True,text=True,timeout=4).stdout
+        if 'Print-as-PDF' not in printers:
+            subprocess.run(['lpadmin','-p','Print-as-PDF','-E','-v','cups-pdf:/','-m','drv:///sample.drv/generic.ppd','-D','Print as PDF','-L','~/PDF'],timeout=10)
+        # Default paper Oficio (216x340mm), narrow margins (36pt).
+        # Driver custom media na mane to Legal fallback.
+        for name in [l.split()[1] for l in printers.splitlines() if l.startswith('printer ')]+['Print-as-PDF']:
+            r=subprocess.run(['lpoptions','-p',name,'-o','media=Custom.216x340mm',
+                              '-o','page-left=36','-o','page-right=36',
+                              '-o','page-top=36','-o','page-bottom=36'],
+                             capture_output=True,text=True,timeout=6)
+            if r.returncode!=0:
+                subprocess.run(['lpoptions','-p',name,'-o','media=Legal',
+                                '-o','page-left=36','-o','page-right=36',
+                                '-o','page-top=36','-o','page-bottom=36'],timeout=6)
+    except Exception: pass
+PYEOF
 exec /usr/local/bin/sadique-shell

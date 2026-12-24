@@ -17,7 +17,7 @@ folder() {
 <path stroke="white" stroke-width="2.45" fill="none" stroke-linecap="round" stroke-linejoin="round" d="$4"/></svg>
 SVG
 }
-# Dock/Files folder icons: Colloid assets in design/linux/assets/folder.svg and files-*.svg
+# Dock/Files folder icons: Papirus assets in design/linux/assets/folder.svg and files-*.svg (not generated here)
 folder documents '#ffd453' '#f47d0c' 'M23 33h18M23 39h18M23 45h13'
 folder downloads '#10dcff' '#0769fa' 'M32 29v15m-7-6 7 6 7-6M23 49h18'
 folder images '#ff83ef' '#9b25f4' 'M20 45l9-12 6 7 4-5 6 10ZM38 31h1'

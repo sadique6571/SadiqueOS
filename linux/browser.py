@@ -124,7 +124,19 @@ address_box.set_size_request(-1,ref_px(54))
 navbar=Gtk.Box(spacing=px(9),valign=Gtk.Align.CENTER)
 for widget in (back,forward,reload_btn,home_btn):navbar.add(widget)
 navbar.pack_start(address_box,True,True,0)
-navbar.add(star)
+print_btn=square_button('document-print','Print (Ctrl+P)')
+def print_page(*_):
+    tab=current[0]
+    if tab and tab['view'] is not None and WebKit2 is not None:
+        op=WebKit2.PrintOperation.new(tab['view'])
+        try:
+            op.set_page_setup(ui.print_page_setup())
+            op.set_print_settings(ui.print_settings())
+        except Exception:
+            pass
+        op.run_dialog(win)
+print_btn.connect('clicked',print_page)
+navbar.add(print_btn);navbar.add(star)
 bookmark_bar=Gtk.Box(spacing=px(8),valign=Gtk.Align.CENTER)
 
 SHORTCUTS=[('Google','https://www.google.com/','G','#4285f4'),
@@ -326,6 +338,7 @@ def keys(_win,event):
     key=Gdk.keyval_name(event.keyval)
     if ctrl and key=='t':new_tab();return True
     if ctrl and key=='w':close_tab(current[0]);return True
+    if ctrl and key=='p':print_page();return True
     if ctrl and key=='l':address.grab_focus();address.select_region(0,-1);return True
     if (ctrl and key=='r') or key=='F5':
         if current[0]['view']:current[0]['view'].reload()

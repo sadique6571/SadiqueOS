@@ -22,7 +22,7 @@ scroll=Gtk.ScrolledWindow()
 frame.pack_start(scroll,True,True,0)
 canvas=Gtk.DrawingArea()
 scroll.add(canvas)
-bar=Gtk.Box(name='bar',spacing=px(9))
+bar=Gtk.Box(name='viewerBar',spacing=px(9))
 frame.add(bar)
 position=Gtk.Label(xalign=.5)
 files=[]
@@ -47,6 +47,15 @@ def layout(*_):
 def render(widget,cr):
     cr.set_source_rgb(.018,.027,.083)
     cr.paint()
+    if not page and not photo:
+        cr.translate(widget.get_allocated_width()/2,widget.get_allocated_height()/2)
+        cr.set_source_rgba(1,1,1,.92);cr.select_font_face('Lato',0,1);cr.set_font_size(30)
+        text='Open a picture or PDF document';ext=cr.text_extents(text)
+        cr.move_to(-ext.width/2,-8);cr.show_text(text)
+        cr.set_source_rgba(.72,.84,1,.9);cr.select_font_face('Lato',0,0);cr.set_font_size(18)
+        text='Open button se file choose karein';ext=cr.text_extents(text)
+        cr.move_to(-ext.width/2,28);cr.show_text(text)
+        return
     cr.translate(widget.get_allocated_width()/2,widget.get_allocated_height()/2)
     cr.rotate(rotation*math.pi/2)
     cr.scale(scale,scale)
@@ -116,23 +125,36 @@ def safe(fn):
     try:fn()
     except (GLib.Error,OSError,ValueError) as e:report(e)
 def action(title,fn,art=None):
-    btn=Gtk.Button(tooltip_text=title)
-    if art:btn.add(ui.symbol(art))
-    else:btn.set_label(title)
+    btn=Gtk.Button(tooltip_text=title,name='viewerBtn')
+    btn.set_size_request(ref_px(46),ref_px(46))
+    btn.set_halign(Gtk.Align.CENTER);btn.set_valign(Gtk.Align.CENTER)
+    glyph=ui.symbol(art or 'document-open',ref_px(24))
+    glyph.set_halign(Gtk.Align.CENTER);glyph.set_valign(Gtk.Align.CENTER)
+    btn.add(glyph)
     btn.connect('clicked',lambda *_:safe(fn))
     return btn
 header.pack_start(ui.icon('photos',35))
-header.pack_start(action('Open',choose))
+header.pack_start(action('Open',choose,'document-open'))
 prev=action('Previous',lambda:show(index-1),'go-previous')
 nxt=action('Next',lambda:show(index+1),'go-next')
 bar.add(prev)
 bar.add(nxt)
 bar.pack_start(position,True,True,0)
 bar.add(action('Zoom out',lambda:zoom(.8),'zoom-out'))
-bar.add(action('Fit',lambda:zoom(0)))
+bar.add(action('Fit',lambda:zoom(0),'zoom-fit-best'))
 bar.add(action('Zoom in',lambda:zoom(1.25),'zoom-in'))
 bar.add(action('Rotate',turn,'object-rotate-right'))
 bar.add(action('Full screen',lambda:win.fullscreen(),'view-fullscreen'))
+def print_current():
+    op=Gtk.PrintOperation();op.set_default_page_setup(ui.print_page_setup());op.set_print_settings(ui.print_settings());op.set_n_pages(book.get_n_pages() if book else 1)
+    def draw(_op,ctx,page_no):
+        cr=ctx.get_cairo_context();pw,ph=ctx.get_width(),ctx.get_height()
+        if book:
+            pg=book.get_page(page_no);gw,gh=pg.get_size();sc=min(pw/gw,ph/gh);cr.scale(sc,sc);pg.render(cr)
+        elif photo:
+            sc=min(pw/photo.get_width(),ph/photo.get_height());cr.scale(sc,sc);Gdk.cairo_set_source_pixbuf(cr,photo,0,0);cr.paint()
+    op.connect('draw-page',draw);op.run(Gtk.PrintOperationAction.PRINT_DIALOG,win)
+bar.add(action('Print',print_current,'document-print'))
 def shortcut(_,e):
     keys={Gdk.KEY_Left:lambda:show(index-1),Gdk.KEY_Right:lambda:show(index+1),Gdk.KEY_Escape:win.unfullscreen,Gdk.KEY_plus:lambda:zoom(1.25),Gdk.KEY_minus:lambda:zoom(.8),Gdk.KEY_r:turn}
     if e.keyval in keys:

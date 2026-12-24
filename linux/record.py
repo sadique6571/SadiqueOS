@@ -264,6 +264,77 @@ def desktop():
             record(2)
             return
     raise RuntimeError('No desktop detected')
+def _frame_diff(a,b,box=None):
+    """Mean absolute difference and changed-pixel fraction (0..255)."""
+    if box:
+        w,h=a.size
+        crop=(int(w*box[0]),int(h*box[1]),int(w*box[2]),int(h*box[3]))
+        a,b=a.crop(crop),b.crop(crop)
+    a=a.convert('L').resize((240,135))
+    b=b.convert('L').resize((240,135))
+    values=[abs(x-y) for x,y in zip(a.getdata(),b.getdata())]
+    return sum(values)/len(values),sum(v>28 for v in values)/len(values)
+dock_reference=[None]
+def _dock_diff(frame):
+    if dock_reference[0] is None:
+        return 999,1.0
+    return _frame_diff(dock_reference[0],frame,(.32,.865,.68,.99))
+def _ocr_crop(name,box=(.48,.38,1,1)):
+    frame=shot(name);w,h=frame.size
+    crop=frame.crop((int(w*box[0]),int(h*box[1]),int(w*box[2]),int(h*box[3])))
+    crop=crop.resize((crop.width*2,crop.height*2))
+    crop.save(name+'-ocr.png')
+    return subprocess.check_output(['tesseract',name+'-ocr.png','stdout','--psm','11'],text=True,stderr=subprocess.DEVNULL,env=dict(os.environ,OMP_THREAD_LIMIT='1')).lower()
+def _assert_terms(label,result,terms,minimum=2):
+    hits=[term for term in terms if _phrase_matches(result,term)]
+    print(label,'OCR hits',hits,flush=True)
+    if len(hits)<minimum:
+        raise RuntimeError(label+' popup content missing; hits='+str(hits)+' OCR='+result[:500])
+    return hits
+def tray_popup_tour():
+    """Click the real dock Wi-Fi and Volume buttons and prove popup content."""
+    mark('dock tray popups')
+    live=mode=='live'
+    points={'wifi':(.687,.917) if live else (.664,.917),
+            'volume':(.719,.917) if live else (.696,.917)}
+    checks={
+        'wifi':(['wi-fi','connected','available wi-fi','bluetooth','no networks found','not connected'],2),
+        'volume':(['volume','mute','unmute'],2),
+    }
+    for name in ('wifi','volume'):
+        terms,minimum=checks[name]
+        result=''
+        for attempt,dx in enumerate((0,-.018,.018)):
+            click(points[name][0]+dx,points[name][1])
+            record(1.1)
+            result=_ocr_crop('tour-'+name+'-popup')
+            hits=[term for term in terms if _phrase_matches(result,term)]
+            if len(hits)>=minimum:
+                break
+            # Wrong tray button or a toggled-closed popup: close whatever
+            # opened before trying the next measured offset, never stack.
+            key('esc');record(.7)
+        else:
+            raise RuntimeError(name+' tray popup did not open with expected content: '+result[:500])
+        _assert_terms(name,result,terms,minimum)
+        key('esc');record(.9)
+        closed=_ocr_crop('tour-'+name+'-popup-closed')
+        remaining=[term for term in terms if _phrase_matches(closed,term)]
+        # The desktop clock/dock cannot contain these popup-only phrases.
+        if name=='wifi' and any(term in remaining for term in ('available wi-fi','no networks found')):
+            raise RuntimeError('Wi-Fi popup did not close: '+closed[:400])
+        if name=='volume' and 'mute' in remaining:
+            raise RuntimeError('Volume popup did not close: '+closed[:400])
+        print(name,'popup opened, content verified, closed',flush=True)
+def dock_closed_hover_tour():
+    """Band Files icon par thumbnail nahi, Roman Urdu popup aana chahiye."""
+    mark('dock closed hover popup')
+    x=.323 if mode=='live' else .294
+    move(x,.917);record(1.0)
+    result=_ocr_crop('tour-dock-closed-popup',(.05,.55,.62,.94))
+    _assert_terms('dock closed hover',result,['files','folders','files aur folders'],1)
+    move(.5,.45);record(.8)
+
 def cursor_sweep():
     # Hover every dock icon at its measured centre (1920x1080 frame:
     # icons at y=990/1080=.917, x centres below), pausing on each so
@@ -283,23 +354,80 @@ def cursor_sweep():
     record(.8)
 def tour_app(shortcut,name,escape=False):
     mark('tour '+name)
+    move(.5,.42);record(.3)
     key('ctrl','alt',shortcut)
     record(2.4)
-    shot('tour-'+name)
+    normal=shot('tour-'+name)
     if escape:
         key('esc')
     else:
-        key('alt','f10')  # maximize: dock must stay below the app
-        record(1.6)
-        shot('tour-'+name+'-maximized')
+        # Maximize stacking proof, not just a bigger window:
+        # 1) frame must really change, 2) bottom dock crop must stop
+        # matching the desktop dock reference (dock below/hidden),
+        # 3) bottom-edge hover must reveal it, 4) moving away hides it.
+        move(.5,.35);record(.4)
+        key('alt','f10')
+        record(2.2)
+        maximized=shot('tour-'+name+'-maximized')
+        mean,changed=_frame_diff(normal,maximized)
+        dock_mean,dock_changed=_dock_diff(maximized)
+        print(name,'maximize diff',round(mean,2),round(changed,3),
+              'dock diff',round(dock_mean,2),round(dock_changed,3),flush=True)
+        if mean<3 or changed<.05:
+            raise RuntimeError(name+' maximized frame did not change: '+str((mean,changed)))
+        if dock_mean<16 or dock_changed<.14:
+            raise RuntimeError(name+' dock still on top of maximized app: '+str((dock_mean,dock_changed)))
+        move(.5,.995);record(1.2)
+        revealed=shot('tour-'+name+'-dock-reveal')
+        reveal_mean,reveal_changed=_dock_diff(revealed)
+        print(name,'dock reveal diff',round(reveal_mean,2),round(reveal_changed,3),flush=True)
+        if reveal_mean>22 or reveal_changed>.42:
+            raise RuntimeError(name+' dock did not reveal over maximized app: '+str((reveal_mean,reveal_changed)))
+        move(.5,.35);record(1.4)
+        hidden=shot('tour-'+name+'-dock-hidden-again')
+        hidden_mean,hidden_changed=_dock_diff(hidden)
+        if hidden_mean<16 or hidden_changed<.14:
+            raise RuntimeError(name+' dock did not hide again: '+str((hidden_mean,hidden_changed)))
         key('alt','f10')  # restore
-        record(.8)
+        record(.9)
         close()
     record(.9)
+def show_desktop_tour():
+    """Bottom-right corner: hover peek, leave restore, click minimize/restore."""
+    mark('show desktop corner')
+    key('ctrl','alt','f');record(2.2)
+    key('ctrl','alt','w');record(2.4)
+    before=shot('tour-show-desktop-before')
+    move(.998,.998);record(1.4)
+    peek=shot('tour-show-desktop-peek')
+    mean,changed=_frame_diff(before,peek,(.08,.08,.92,.82))
+    print('show desktop peek diff',round(mean,2),round(changed,3),flush=True)
+    if mean<8 or changed<.08:
+        raise RuntimeError('show desktop peek did not reveal desktop')
+    move(.5,.4);record(1.2)
+    restored=shot('tour-show-desktop-peek-restored')
+    mean,changed=_frame_diff(before,restored,(.08,.08,.92,.82))
+    print('show desktop peek restore diff',round(mean,2),round(changed,3),flush=True)
+    if mean>24 or changed>.45:
+        raise RuntimeError('show desktop peek did not restore windows')
+    click(.998,.998);record(1.2)
+    minimized=shot('tour-show-desktop-minimized')
+    dock_mean,dock_changed=_dock_diff(minimized)
+    print('show desktop minimized dock diff',round(dock_mean,2),round(dock_changed,3),flush=True)
+    if dock_mean>24 or dock_changed>.45:
+        raise RuntimeError('dock not visible after show desktop click')
+    click(.998,.998);record(1.4)
+    shot('tour-show-desktop-restored')
+    close();record(.9);close();record(.9)
+
 def full_tour():
+    dock_reference[0]=shot('tour-desktop-dock-reference')
     cursor_sweep()
+    dock_closed_hover_tour()
     tour_app('m','launcher',escape=True)
     tour_app('c','control-center',escape=True)
+    tray_popup_tour()
+    show_desktop_tour()
     for shortcut,name in [('f','files'),('w','writer'),('x','sheets'),('v','player'),('s','settings'),('a','store'),('t','tasks')]:
         tour_app(shortcut,name)
     tour_app('p','power',escape=True)

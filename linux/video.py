@@ -1,6 +1,6 @@
 #!/usr/bin/python3
 """One mpv backend, one queue and transport for both music and video."""
-import gi, sys, subprocess, tempfile, socket, json, threading, queue as fifo
+import gi, os, sys, subprocess, tempfile, socket, json, threading, queue as fifo
 from pathlib import Path
 gi.require_version('Gtk','3.0')
 gi.require_version('GdkX11','3.0')
@@ -189,6 +189,7 @@ tracks=[]
 index=0
 full=False
 commands=fifo.Queue(maxsize=64)
+playing=False
 def send(*args):
     if player is None:return
     try:commands.put_nowait((player,args))
@@ -514,10 +515,12 @@ def add(name,action=None,icon=None):
     if action:btn.connect('clicked',lambda _:action())
     return btn
 
-def transport(playing):
-    pause.set_image(ui.symbol('media-playback-pause' if playing else 'media-playback-start',32 if full else 38))
+def transport(is_playing):
+    global playing
+    playing=bool(is_playing)
+    pause.set_image(ui.symbol('media-playback-pause' if is_playing else 'media-playback-start',32 if full else 38))
     pause.set_always_show_image(True)
-    label='Pause' if playing else 'Play'
+    label='Pause' if is_playing else 'Play'
     pause.set_tooltip_text(label)
     pause.get_accessible().set_name(label)
 def toggle():
@@ -637,6 +640,8 @@ def keyboard(_,event):
     if key==Gdk.KEY_Escape and full:fullscreen()
     elif key in (Gdk.KEY_f,Gdk.KEY_F11):fullscreen()
     elif key==Gdk.KEY_space:toggle()
+    elif key in (Gdk.KEY_n,Gdk.KEY_N):skip(1)
+    elif key in (Gdk.KEY_p,Gdk.KEY_P):skip(-1)
     elif key==Gdk.KEY_Left:send('seek',-10)
     elif key==Gdk.KEY_Right:send('seek',10)
     else:return False
@@ -647,7 +652,85 @@ win.connect('motion-notify-event',reveal)
 win.connect('key-press-event',keyboard)
 seek.connect('change-value',lambda _,kind,n:bool(send('seek',n,'absolute')))
 queue.connect('row-activated',lambda _,r:play(r.get_index()))
-win.connect('destroy',lambda *_:(stop(),Gtk.main_quit()))
+# Dock thumbnail transport: the shell must control this actual queue,
+# not a guessed mpv playlist.  A tiny per-user Unix socket exposes
+# state/toggle/previous/next; commands run on the GTK thread.
+control_path=Path(os.environ.get('XDG_RUNTIME_DIR') or '/tmp')/f"sadique-player-{os.getuid()}.sock"
+control_server=None
+def player_state():
+    return {'ok':True,'playing':bool(playing and player),'title':title.get_text(),
+            'index':index,'count':len(tracks),'has_track':bool(tracks)}
+
+def control_command(command):
+    if command=='frame':
+        # mpv embedded surface X snapshot mein black aa sakti hai; mpv
+        # khud current video frame de, shell usay 10fps preview mein lagaye.
+        frame_path=str(Path(tempfile.gettempdir())/f'sadique-player-frame-{os.getuid()}.jpg')
+        if player:
+            try:Path(frame_path).unlink()
+            except OSError:pass
+            send('screenshot-to-file',frame_path,'video')
+            import time
+            deadline=time.monotonic()+.45
+            while time.monotonic()<deadline and not Path(frame_path).is_file():
+                time.sleep(.015)
+            if Path(frame_path).is_file():
+                result=player_state();result['frame']=frame_path;return result
+        return {'ok':False,'error':'no frame'}
+    if command=='toggle':toggle()
+    elif command=='next':skip(1)
+    elif command=='previous':skip(-1)
+    elif command=='state':pass
+    else:return {'ok':False,'error':'unknown command'}
+    return player_state()
+
+def serve_control():
+    global control_server
+    try:
+        control_path.unlink()
+    except OSError:
+        pass
+    try:
+        control_server=socket.socket(socket.AF_UNIX,socket.SOCK_STREAM)
+        control_server.bind(str(control_path))
+        control_server.listen(4)
+        control_server.settimeout(1)
+    except OSError:
+        control_server=None
+        return
+    while control_server is not None:
+        try:
+            conn,_=control_server.accept()
+        except socket.timeout:
+            continue
+        except OSError:
+            break
+        with conn:
+            try:
+                conn.settimeout(1)
+                raw=conn.recv(4096)
+                request=json.loads(raw.decode() or '{}')
+                done=threading.Event();result={}
+                def run():
+                    result.update(control_command(str(request.get('command','state'))))
+                    done.set()
+                    return False
+                GLib.idle_add(run)
+                done.wait(2)
+                conn.sendall((json.dumps(result or {'ok':False})+'\n').encode())
+            except (OSError,ValueError):
+                pass
+
+def close_control():
+    global control_server
+    server,control_server=control_server,None
+    if server is not None:
+        try:server.close()
+        except OSError:pass
+    try:control_path.unlink()
+    except OSError:pass
+threading.Thread(target=serve_control,daemon=True).start()
+win.connect('destroy',lambda *_:(close_control(),stop(),Gtk.main_quit()))
 win.show_all()
 pause.grab_focus()
 GLib.timeout_add(550,poll)

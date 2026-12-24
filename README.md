@@ -24,4 +24,4 @@ GitHub Actions builds the ISO and exercises two virtual machines. The preview ar
 
 The [desktop guide](MIDNIGHT.md) describes shortcuts, disk constraints and test coverage. The [design workspace](design/linux/) contains historical mockups. The desktop wallpaper is in [linux/midnight.jpg](linux/midnight.jpg) and the ribbon mark in [logo.svg](design/linux/assets/logo.svg). The desktop, Creative tools artwork and Hunza document test picture were generated from the project's design references.
 
-Solar and lunar images are derived from NASA/SDO AIA imagery and [NASA SVS 2026 Moon phases](https://svs.gsfc.nasa.gov/5587/) by Ernie Wright. NASA does not endorse this project.
+The sun image is a cropped, brightened/yellow-graded derivative of the NASA SDO/HMI Quick-Look Continuum frame from 2020-01-16 16:15 UTC (https://sdo.gsfc.nasa.gov/assets/img/browse/2020/01/16/20200116_161500_4096_HMIIC.jpg); the frame timestamp was cropped out and the original solar texture was retained. Lunar images are derived from [NASA SVS 2026 Moon phases](https://svs.gsfc.nasa.gov/5587/) by Ernie Wright. NASA does not endorse this project.

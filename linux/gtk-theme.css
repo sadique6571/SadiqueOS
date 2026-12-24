@@ -195,7 +195,7 @@ scrollbar slider {
 scrollbar slider:hover { background-color: rgba(32,216,242,.86); }
 
 treeview.view, list, list row, iconview {
-  background-color: rgba(9,20,54,.94);
+  background-color: rgba(9,20,54,.88);
   color: #ecf2ff;
 }
 treeview.view:selected, list row:selected, iconview:selected {
@@ -227,7 +227,7 @@ notebook > header tab:checked {
 }
 
 messagedialog .dialog-action-area, dialog .dialog-action-area {
-  background-color: rgba(6,13,43,.72);
+  background-color: rgba(6,13,43,.88);
   border-top: 1px solid #2d487b;
   padding: 16px 20px;
 }
@@ -236,7 +236,7 @@ messagedialog .dialog-action-area, dialog .dialog-action-area {
    installer's own confirm dialog, instead of the stock Adwaita bar. */
 dialog headerbar, messagedialog headerbar,
 dialog .titlebar, messagedialog .titlebar {
-  background-image: linear-gradient(118deg, rgba(30,68,132,.92), rgba(9,20,62,.94), rgba(30,44,108,.9));
+  background-image: linear-gradient(118deg, rgba(30,68,132,.88), rgba(9,20,62,.88), rgba(30,44,108,.88));
   border-bottom: 1px solid rgba(69,200,242,.35);
   border-radius: 24px 24px 0 0;
   box-shadow: inset 0 1px 0 rgba(190,240,255,.4), inset 0 -10px 18px rgba(0,10,40,.35);
@@ -257,7 +257,7 @@ dialog .dialog-action-area button, messagedialog .dialog-action-area button {
   min-height: 48px;
   padding: 0 18px;
   border-radius: 16px;
-  background-image: linear-gradient(145deg, rgba(38,66,124,.92), rgba(14,28,72,.95));
+  background-image: linear-gradient(145deg, rgba(38,66,124,.88), rgba(14,28,72,.88));
   border: 1px solid rgba(92,140,205,.6);
   box-shadow: inset 0 1px 0 rgba(190,240,255,.35), inset 0 -10px 16px rgba(0,10,40,.4),
     0 5px 14px rgba(0,8,36,.4), 0 0 9px rgba(0,180,255,.1);
@@ -281,7 +281,7 @@ messagedialog .dialog-action-area button.destructive-action {
 }
 
 filechooser placessidebar, filechooser stack, filechooser paned {
-  background-color: rgba(9,20,54,.94);
+  background-color: rgba(9,20,54,.88);
   color: @sadique_text;
 }
 filechooser placessidebar row:selected {
