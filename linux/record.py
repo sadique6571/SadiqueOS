@@ -166,7 +166,12 @@ def tick_checkbox(label,words,term,offset,fallback,mnemonic,region,min_y=0):
     # for a mnemonic that somehow does not land.
     hits=sorted((w for w in words if term in w[0] and region[0]<w[1]<region[2] and region[1]<w[2]<region[3] and w[2]>min_y),key=lambda w:(w[2],w[1]))
     point=(hits[0][1]-offset,hits[0][2]+hits[0][4]/2) if hits else fallback
-    for action in ('mnemonic','click','mnemonic'):
+    # Build 84 review frame: both boxes sit at x=728/1920=.379. The OCR
+    # anchor for 'backed' landed .033 left of the box, outside the pixel
+    # window, and Alt+B did not toggle, so a far-off anchor must fall
+    # back to the measured centre instead of clicking empty label text.
+    if abs(point[0]-fallback[0])>.025 or abs(point[1]-fallback[1])>.025:point=fallback
+    for action in ('click','mnemonic','click'):
         if checkbox_ticked(point):return point
         if action=='mnemonic':key('alt',mnemonic)
         else:click(*point)
@@ -194,6 +199,17 @@ def _phrase_matches(result,term):
     # line breaks and one misread letter per word without matching a
     # lone generic word such as 'next' against 'text'.
     return all(any(word==token or difflib.SequenceMatcher(None,word,token).ratio()>=0.82 for token in seen) for word in wanted if len(word)>2)
+def dual_plan_visible(frame):
+    # Pixel proof from the build 84 dual frame, independent of OCR:
+    # the preselected Linux row is a wide cyan band and the 'Add Windows
+    # Boot Manager' box is ticked cyan. OCR alone failed that build
+    # with both plainly on screen. Blank-disk/review frames score ~0.
+    w,h=frame.size
+    band=sum(1 for y in range(int(h*.405),int(h*.44)) for x in range(int(w*.39),int(w*.88))
+             if (lambda p:p[0]<90 and p[1]>100 and p[2]>140)(frame.getpixel((x,y))))
+    tick=sum(1 for y in range(int(h*.577),int(h*.599)) for x in range(int(w*.463),int(w*.487))
+             if (lambda p:p[1]>170 and p[2]>190)(frame.getpixel((x,y))))
+    return band>8000 and tick>140
 def wait_text(name,terms,timeout):
     end=time.monotonic()+timeout
     result=""
@@ -226,14 +242,20 @@ def desktop():
             return
     raise RuntimeError('No desktop detected')
 def cursor_sweep():
-    # Slow dock sweep so hover magnification/glow jitter is visible on video.
+    # Hover every dock icon at its measured centre (1920x1080 frame:
+    # icons at y=990/1080=.917, x centres below), pausing on each so
+    # magnification/glow is unmistakable on video. The old sweep ran at
+    # y=.965 along the dock's bottom edge, below the icons.
     mark('dock hover sweep')
-    for i in range(41):
-        move(.28+.44*i/40,.965)
-        record(.09)
-    for i in range(40,-1,-1):
-        move(.28+.44*i/40,.965)
-        record(.09)
+    centres=[.219,.271,.323,.375,.427,.479,.531,.583,.635]
+    x=.5
+    for pause,order in ((.55,centres),(.3,list(reversed(centres)))):
+        for target in order:
+            for i in range(1,7):
+                move(x+(target-x)*i/6,.917)
+                record(.06)
+            x=target
+            record(pause)
     move(.5,.45)
     record(.8)
 def tour_app(shortcut,name,escape=False):
@@ -289,21 +311,20 @@ try:
             # that would move the table selection off the Linux row.
             result=''
             for attempt in range(8):
+                if dual_plan_visible(shot('chosen')):break
                 result=ocr('chosen')
                 if _phrase_matches(result,'no eligible'):break
                 if any(_phrase_matches(result,s) for s in ('dual boot','linux partition','add windows boot manager','windows boot manager','linux root')):break
                 if 'vda3' in _norm_text(result).replace(' ',''):break
-                # Installer preselects the dual plan; if focus/selection
-                # drifted, click the Linux row, then fall back to Down
-                # (window handler selects plan 0 when nothing is active).
-                if attempt==2:click_text('chosen-linux',['linux'],region=(.15,.2,.75,.65))
-                elif attempt==4:key('down')
+                # Installer preselects the dual plan; if selection drifted,
+                # click the Linux row at its measured centre. Never Down:
+                # that can move selection onto the swap/free rows.
+                if attempt==2:click(.46,.421)
                 record(1.5)
             else:
                 raise RuntimeError('No Windows plan: '+result[:450])
-            if _phrase_matches(result,'no eligible'):raise RuntimeError('No Windows plan: '+result[:450])
-            key('end')
-            record(1)
+            if _phrase_matches(result,'no eligible') and not dual_plan_visible(shot('chosen')):
+                raise RuntimeError('No Windows plan: '+result[:450])
             shot('swap-selected')
             key('alt','n')
         else:
@@ -318,14 +339,13 @@ try:
         # Review confirmation is a checkbox now, not typed device names.
         record(2)
         shot('review')
-        # Measured on the review screenshot: 'backed' starts ~0.083 of
-        # screen width right of its checkbox centre ('I have backed...'
-        # precedes it) and 'Confirm' ~0.018 right of its box. The old
-        # .038 backup offset put the pixel check on empty label text, so
-        # a mnemonic-ticked box still failed verification (build 82).
+        # Measured on the build 84 review frame (1920x1080): both boxes
+        # centre x=728 (.379), backup y=641 (.594), confirm y=689 (.638).
+        # 'backed' starts ~.050 right of its box centre, 'Confirm' ~.012.
+        # The old .083 offset and (.285,.63) fallback both missed the box.
         words=ocr_words('review')
-        backup_point=tick_checkbox('Backup',words,'backed',.083,(.285,.63),'b',(.2,.5,.7,.75))
-        tick_checkbox('Confirm',words,'confirm',.018,(.285,.68),'c',(.2,.5,.7,.85),min_y=backup_point[1])
+        backup_point=tick_checkbox('Backup',words,'backed',.050,(.379,.594),'b',(.2,.5,.7,.75))
+        tick_checkbox('Confirm',words,'confirm',.012,(.379,.638),'c',(.2,.5,.7,.85),min_y=backup_point[1])
         # Review button is bottom-right; region excludes heading/entry/status.
         if not click_text('review-ready',['installation'],region=(.6,.72,.9,.86)):
             key('alt','r')
