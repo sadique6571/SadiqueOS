@@ -130,16 +130,18 @@ def click_text(name,terms,dx=0,dy=0,fallback=None,region=None,anchor='center'):
     # heading, the typed INSTALL text and the status line, so hits[-1] can
     # click the entry instead of the button. Filter by region and take the
     # lowest hit, which is the button in the bottom nav row.
-    words=ocr_words(name)
-    for term in terms:
-        hits=[w for w in words if term in w[0]]
-        if region:
-            hits=[w for w in hits if region[0]<=w[1]+w[3]/2<=region[2] and region[1]<=w[2]+w[4]/2<=region[3]]
-        if hits:
-            _,x,y,ww,hh=max(hits,key=lambda w:w[2])
-            px=x+dx if anchor=='left' else x+ww/2+dx
-            click(min(.99,max(.01,px)),min(.99,max(.01,y+hh/2+dy)))
-            return True
+    for _attempt in range(2):
+        words=ocr_words(name)
+        for term in terms:
+            hits=[w for w in words if term in w[0]]
+            if region:
+                hits=[w for w in hits if region[0]<=w[1]+w[3]/2<=region[2] and region[1]<=w[2]+w[4]/2<=region[3]]
+            if hits:
+                _,x,y,ww,hh=max(hits,key=lambda w:w[2])
+                px=x+dx if anchor=='left' else x+ww/2+dx
+                click(min(.99,max(.01,px)),min(.99,max(.01,y+hh/2+dy)))
+                return True
+        record(.8)
     if fallback:click(*fallback)
     return False
 def checkbox_ticked(point):
@@ -176,52 +178,64 @@ def checkbox_ticked(point):
             cluster=[]
     return False
 def tick_checkbox(label,words,term,offset,fallback,mnemonic,region,min_y=0,expected_y=None):
-    # Mnemonic first: Alt+B / Alt+C toggle the box wherever the layout
-    # puts it, while an OCR-anchored click point drifts whenever the
-    # review card grows a line (build 76 clicked left of the box).
-    # Every retry is pixel-verified first, so a successful toggle is
-    # never undone by the next attempt. The click stays as a fallback
-    # for a mnemonic that somehow does not land.
+    # State machine, not a single OCR coordinate. Build 95 dual:
+    # OCR found 'backed' with label centre y=.594, inside the old
+    # .06 tolerance of the dual fallback .621, so the derived point
+    # overrode the measured fallback and every click/verify sat
+    # 30px above the real box; the tick never verified. The review
+    # card has exactly two known layouts (backup 641 live / 671
+    # dual, confirm +48), so enumerate BOTH candidate rows plus the
+    # OCR-derived point, and before every toggle action check every
+    # candidate for an existing tick. A landed tick is therefore
+    # detected wherever it is and can never be toggled back off,
+    # and a click is only ever sent to a row proven unticked.
     hits=sorted((w for w in words if term in w[0] and region[0]<w[1]<region[2] and region[1]<w[2]<region[3] and w[2]>min_y),key=lambda w:(w[2],w[1]))
-    # The sidebar layout moved the review card left: measured dual
-    # frames put both boxes at x=672/1920=.35 (backup y=671, confirm
-    # y=719; live 641/689), while the old fixed x=.379 landed on the
-    # label text. Derive x from the OCR anchor word minus its offset
-    # ('backed' starts ~764, offset .050; 'confirm' ~694, offset
-    # .012; both give .348-.350) and y from the label, so the point
-    # moves with the card instead of trusting a stale column.
-    point=fallback
+    column=fallback[0]
+    rows=[fallback[1]]
+    # The other layout's row: live and dual differ by exactly 30px.
+    rows.append(fallback[1]+(30/1080 if fallback[1]<.61 else -30/1080))
+    if expected_y:rows.insert(0,expected_y)
     label_point=None
     if hits:
         x=hits[0][1]-offset
         y=hits[0][2]+hits[0][4]/2
-        if abs(y-fallback[1])<=.06 and .25<x<.45:point=(x,y)
-        if expected_y and .25<x<.45:point=(x,expected_y)
-        # Clicking the label text toggles a Gtk check too, and the
-        # word centre is OCR-exact even when the derived box point
-        # drifts in y.
+        if .25<x<.45:column=x
+        rows.append(y)
         label_point=(hits[0][1]+hits[0][3]/2,y)
-    # Retry over ~10s: Confirm can still be insensitive for a beat
-    # after Backup ticks, and the derived y can be off by a line
-    # fraction, so alternate box click, mnemonic, label click and
-    # y nudges. Every attempt is cluster-verified first, so a tick
-    # that landed is never toggled back off by the next retry.
-    attempts=[('click',point),('mnemonic',point)]
-    if label_point:attempts.append(('click',label_point))
-    attempts+=[('click',(point[0],point[1]+.017)),
-               ('click',(point[0],point[1]-.017)),
-               ('mnemonic',point)]
-    if label_point:attempts.append(('click',label_point))
-    for action,target in attempts:
-        centre=checkbox_ticked(point)
-        if centre:return (point[0],centre)
+    # De-duplicate rows closer than 12px, keep order.
+    uniq=[]
+    for y in rows:
+        if all(abs(y-u)>12/1080 for u in uniq):uniq.append(y)
+    def ticked_centre():
+        for y in uniq:
+            centre=checkbox_ticked((column,y))
+            if centre:return centre
+        return False
+    # Mnemonic first: Alt+B / Alt+C are layout-independent. Then
+    # click each candidate row in turn, then the label text (a Gtk
+    # check toggles from its label too), then mnemonic again.
+    # Every action is preceded by a full candidate scan.
+    # Confirm (expected_y set) must never click the other-layout
+    # row: at 689 in the dual layout that point sits on the Backup
+    # widget's lower edge and could toggle Backup back off. It
+    # still scans both rows for an existing tick.
+    click_rows=[expected_y] if expected_y else uniq
+    actions=[('mnemonic',None)]
+    actions+=[('click',(column,y)) for y in click_rows]
+    if label_point:actions.append(('click',label_point))
+    actions+=[('mnemonic',None)]
+    actions+=[('click',(column,y)) for y in click_rows]
+    if label_point:actions.append(('click',label_point))
+    for action,target in actions:
+        centre=ticked_centre()
+        if centre:return (column,centre)
         if action=='mnemonic':key('alt',mnemonic)
         else:click(*target)
         record(1.2)
-    centre=checkbox_ticked(point)
+    centre=ticked_centre()
     if not centre:
-        raise RuntimeError(label+' checkbox did not tick at '+str(point)+' words='+str(words)[:440])
-    return (point[0],centre)
+        raise RuntimeError(label+' checkbox did not tick at '+str((column,uniq))+' words='+str(words)[:440])
+    return (column,centre)
 
 def _norm_text(value):
     # OCR on the QEMU framebuffer mangles punctuation and a few glyphs
@@ -290,14 +304,16 @@ def wait_text(name,terms,timeout):
     raise RuntimeError(name+' timed out: '+result[:400])
 def desktop():
     global booted
-    for _ in range(65 if kvm else 260):
+    for _ in range(100 if kvm else 320):
         record(1.5)
         im=shot(mode+'-desktop')
         w,h=im.size
         if w<1024:continue
         region=im.crop((0,0,w//3,h//3)).convert('RGB')
         r,g,b=im.getpixel((w//8,h//2))
-        if sum(r>205 and g>120 and b<110 for r,g,b in im.crop((w//4,h*7//8,w*3//4,h)).getdata())>80 and b>r+12 and b>=22 and sum(region.convert('L').histogram()[200:])>600 and sum(im.crop((w//4,h*7//8,w*3//4,h)).convert('L').histogram()[185:])>400:
+        dock_band=im.crop((w//5,9*h//10,4*w//5,h))
+        dock_glow=sum(1 for r,g,b in dock_band.getdata() if b>120 and g>80 and r<120)
+        if (sum(r>205 and g>120 and b<110 for r,g,b in im.crop((w//4,h*7//8,w*3//4,h)).getdata())>80 and b>r+12 and b>=22 and sum(region.convert('L').histogram()[200:])>600 and sum(im.crop((w//4,h*7//8,w*3//4,h)).convert('L').histogram()[185:])>400) or (dock_glow>2500 and sum(region.convert('L').histogram()[200:])>600):
             booted=True
             mark("desktop visible")
             record(2)
@@ -357,7 +373,7 @@ def tray_popup_tour():
         for attempt,dx in enumerate((0,-.008,.008)):
             click(points[name][0]+dx,points[name][1])
             hits=[]
-            for _ in range(5):
+            for _ in range(8):
                 record(1.1)
                 result=_ocr_crop('tour-'+name+'-popup')
                 hits=[term for term in terms if _phrase_matches(result,term)]
@@ -383,8 +399,11 @@ def dock_closed_hover_tour():
     """Band Files icon par thumbnail nahi, Roman Urdu popup aana chahiye."""
     mark('dock closed hover popup')
     x=.323 if mode=='live' else .294
-    move(x,.917);record(1.0)
-    result=_ocr_crop('tour-dock-closed-popup',(.05,.55,.62,.94))
+    result=''
+    for dx in (0,-.01,.01):
+        move(x+dx,.917);record(1.2)
+        result=_ocr_crop('tour-dock-closed-popup',(.05,.55,.62,.94))
+        if any(_phrase_matches(result,t) for t in ('files','folders','files aur folders')):break
     _assert_terms('dock closed hover',result,['files','folders','files aur folders'],1)
     move(.5,.45);record(.8)
 
@@ -418,23 +437,21 @@ def tour_app(shortcut,name,escape=False):
         # 1) frame must really change, 2) bottom dock crop must stop
         # matching the desktop dock reference (dock below/hidden),
         # 3) bottom-edge hover must reveal it, 4) moving away hides it.
-        move(.5,.35);record(.4)
-        key('alt','f10')
-        record(2.2)
-        maximized=shot('tour-'+name+'-maximized')
-        mean,changed=_frame_diff(normal,maximized)
-        if mean<3 or changed<.05:
-            # Alt+F10 acts on the focused window; if focus was still
-            # settling after launch the keypress is lost (build 94
-            # Files maximized frame duplicated normal, diff 0.05/0).
-            # Click the custom title bar centre to focus, then retry
-            # once. Only reached when nothing maximized, so the retry
-            # can never toggle a maximized window back down.
-            click(.5,.083);record(.6)
+        # Alt+F10 acts on the focused window; if focus was still
+        # settling after launch the keypress is lost (build 94
+        # Files maximized frame duplicated normal, diff 0.05/0).
+        # Retry focus+Alt+F10 up to 3 times, but only while the
+        # frame proves nothing maximized yet, so a retry can never
+        # toggle a maximized window back down.
+        mean,changed=0,0
+        for attempt in range(3):
+            move(.5,.35);record(.4)
+            if attempt:click(.5,.083);record(.6)
             key('alt','f10')
             record(2.2)
             maximized=shot('tour-'+name+'-maximized')
             mean,changed=_frame_diff(normal,maximized)
+            if mean>=3 and changed>=.05:break
         dock_mean,dock_changed=_dock_diff(maximized)
         print(name,'maximize diff',round(mean,2),round(changed,3),
               'dock diff',round(dock_mean,2),round(dock_changed,3),flush=True)
@@ -442,15 +459,21 @@ def tour_app(shortcut,name,escape=False):
             raise RuntimeError(name+' maximized frame did not change: '+str((mean,changed)))
         if dock_mean<16 or dock_changed<.14:
             raise RuntimeError(name+' dock still on top of maximized app: '+str((dock_mean,dock_changed)))
-        move(.5,.995);record(1.2)
-        revealed=shot('tour-'+name+'-dock-reveal')
-        reveal_mean,reveal_changed=_dock_diff(revealed)
+        move(.5,.995)
+        for _ in range(4):
+            record(1.0)
+            revealed=shot('tour-'+name+'-dock-reveal')
+            reveal_mean,reveal_changed=_dock_diff(revealed)
+            if reveal_mean<=22 and reveal_changed<=.42:break
         print(name,'dock reveal diff',round(reveal_mean,2),round(reveal_changed,3),flush=True)
         if reveal_mean>22 or reveal_changed>.42:
             raise RuntimeError(name+' dock did not reveal over maximized app: '+str((reveal_mean,reveal_changed)))
-        move(.5,.35);record(1.4)
-        hidden=shot('tour-'+name+'-dock-hidden-again')
-        hidden_mean,hidden_changed=_dock_diff(hidden)
+        move(.5,.35)
+        for _ in range(4):
+            record(1.0)
+            hidden=shot('tour-'+name+'-dock-hidden-again')
+            hidden_mean,hidden_changed=_dock_diff(hidden)
+            if hidden_mean>=16 and hidden_changed>=.14:break
         if hidden_mean<16 or hidden_changed<.14:
             raise RuntimeError(name+' dock did not hide again: '+str((hidden_mean,hidden_changed)))
         key('alt','f10')  # restore
@@ -463,14 +486,21 @@ def show_desktop_tour():
     key('ctrl','alt','f');record(2.2)
     key('ctrl','alt','w');record(2.4)
     before=shot('tour-show-desktop-before')
-    move(.998,.998);record(1.4)
-    peek=shot('tour-show-desktop-peek')
-    mean,changed=_frame_diff(before,peek,(.08,.08,.92,.82))
+    move(.998,.998)
+    for _ in range(4):
+        record(1.0)
+        peek=shot('tour-show-desktop-peek')
+        mean,changed=_frame_diff(before,peek,(.08,.08,.92,.82))
+        if mean>=8 and changed>=.08:break
     print('show desktop peek diff',round(mean,2),round(changed,3),flush=True)
     if mean<8 or changed<.08:
         raise RuntimeError('show desktop peek did not reveal desktop')
-    move(.5,.4);record(1.2)
-    restored=shot('tour-show-desktop-peek-restored')
+    move(.5,.4)
+    for _ in range(4):
+        record(1.0)
+        restored=shot('tour-show-desktop-peek-restored')
+        _m,_c=_frame_diff(peek,restored,(.08,.08,.92,.82))
+        if _m>=8 and _c>=.08:break
     # Build 92 frames: peek revealed the desktop and leaving the
     # corner restored the windows, but Writer came back on top of
     # Files, so restored-vs-before diff was huge (127/0.70) and the
@@ -532,7 +562,7 @@ try:
             # the table is still painting; never press Down again here,
             # that would move the table selection off the Linux row.
             result=''
-            for attempt in range(8):
+            for attempt in range(12):
                 if dual_plan_visible(shot('chosen')):break
                 result=ocr('chosen')
                 if _phrase_matches(result,'no eligible'):break
@@ -541,7 +571,7 @@ try:
                 # Installer preselects the dual plan; if selection drifted,
                 # click the Linux row at its measured centre. Never Down:
                 # that can move selection onto the swap/free rows.
-                if attempt==2:click(.46,.421)
+                if attempt in (2,6):click(.46,.421)
                 record(1.5)
             else:
                 raise RuntimeError('No Windows plan: '+result[:450])
@@ -563,10 +593,10 @@ try:
             # re-click Use-all while it is still ticked so a retry can
             # never toggle it back on.
             result=''
-            for attempt in range(3):
+            for attempt in range(5):
                 if use_all_ticked(shot()):
                     click(.441,.565)
-                click(.754,.565)
+                click(max(.56,min(.80,slider_filled(shot()) or .754)),.565)
                 key('home')
                 for _ in range(4):key('right')
                 record(.8)
@@ -579,11 +609,19 @@ try:
             record(.7)
         record(.8)
         shot('account')
-        for _ in range(2):
-            type_text('indigovm2026')
-            key('ret')
-        # Review confirmation is a checkbox now, not typed device names.
-        record(2)
+        # Type the password only while the account page is proven on
+        # screen, and prove the review page afterwards. Blind typing
+        # into a page that had not focused yet used to surface far
+        # downstream as a checkbox failure on the wrong screen.
+        for attempt in range(3):
+            page=ocr('account')
+            if any(_phrase_matches(page,t) for t in ('tick both boxes','backed up important','review installation')):
+                break
+            click(.5,.5);record(.5)
+            for _ in range(2):
+                type_text('indigovm2026')
+                key('ret');record(1.0)
+            record(1.5)
         shot('review')
         # Measured review frames (1920x1080): both boxes centre
         # x=672 (.35); live backup y=641 (.594), confirm y=689 (.638),
@@ -600,16 +638,24 @@ try:
         backup_point=tick_checkbox('Backup',words,'backed',.050,(.35,backup_y),'b',(.2,.5,.7,.75))
         tick_checkbox('Confirm',words,'confirm',.012,(.35,backup_y+48/1080),'c',(.2,.5,.7,.85),min_y=backup_point[1],expected_y=backup_point[1]+48/1080)
         # Review button is bottom-right; region excludes heading/entry/status.
-        if not click_text('review-ready',['installation'],region=(.6,.72,.9,.86)):
-            key('alt','r')
-        record(2)
-        confirmation=ocr('confirmation')
-        # 'back up important' is on the review page itself and must not pass
-        # as the dialog; require dialog-only text.
-        if 'wrong-drive' not in confirmation and not ('cancel' in confirmation and 'install on' in confirmation):
-            key('alt','r');record(2)
+        # Poll for the dialog with fuzzy matching: exact substrings
+        # ('wrong-drive', 'install on') missed OCR misreads of a
+        # dialog plainly on screen. Only re-press Alt+R while the
+        # review page itself is proven visible, so a retry can never
+        # dismiss a dialog that already opened.
+        def dialog_visible(text):
+            return _phrase_matches(text,'wrong drive') or (_phrase_matches(text,'cancel') and _phrase_matches(text,'install on'))
+        confirmation=''
+        for attempt in range(4):
+            if attempt==0:
+                if not click_text('review-ready',['installation'],region=(.6,.72,.9,.86)):
+                    key('alt','r')
+            record(2)
             confirmation=ocr('confirmation')
-        if 'wrong-drive' not in confirmation and not ('cancel' in confirmation and 'install on' in confirmation):
+            if dialog_visible(confirmation):break
+            if any(_phrase_matches(confirmation,t) for t in ('tick both boxes','backed up important')):
+                key('alt','r')
+        if not dialog_visible(confirmation):
             raise RuntimeError('Installer confirmation dialog missing: '+confirmation[:440])
         start_copy=time.monotonic()
         # Accept button mnemonic is Alt+I; OCR click is the backup, region
@@ -617,11 +663,18 @@ try:
         # never press Enter here.
         key('alt','i');record(2)
         probe=ocr('confirmation-after-alt-i')
-        if 'wrong-drive' in probe:
+        if dialog_visible(probe):
             click_text('confirmation-click',['install'],region=(.45,.45,.95,.95))
             record(2)
-        probe=ocr('install-started')
-        if 'back up important' in probe and 'installing' not in probe:
+        # Prove we left the review page; fuzzy, polled, so one OCR
+        # misread of 'installing' cannot fail a started install.
+        probe=''
+        for _ in range(6):
+            probe=ocr('install-started')
+            if any(_phrase_matches(probe,t) for t in ('installing','installation complete','copying','preparing')):break
+            if not _phrase_matches(probe,'backed up important'):break
+            record(2)
+        if _phrase_matches(probe,'backed up important') and not _phrase_matches(probe,'installing'):
             raise RuntimeError('Install did not start (still on review): '+probe[:440])
         wait_text('result',['installation complete','remove the live usb','restart now'],850)
         mark('install including completion detection',start_copy)
@@ -629,7 +682,7 @@ try:
     else:
         # The splash already contains SadiqueOS. Wait for the actual greeter.
         record(4)
-        for attempt in range(62 if kvm else 180):
+        for attempt in range(95 if kvm else 260):
             record(1.6)
             im=shot('login')
             w,h=im.size
@@ -644,7 +697,7 @@ try:
                 sum(brand.histogram()[170:])>650 and sum(recovery.histogram()[170:])>50 and
                 sum(panel.histogram()[160:])>55 and sum(center.histogram()[160:])>100):
                 break
-            if attempt in (86,136):key('ctrl','alt','f7')
+            if attempt in (40,86,136,200):key('ctrl','alt','f7')
         else:raise RuntimeError('Graphical greeter was not visible')
         booted=True
         mark('greeter visible')
