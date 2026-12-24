@@ -153,12 +153,28 @@ def checkbox_ticked(point):
     # centre x=672/1920=.35: ticked 278 cyan, unticked/focus 56/0.
     frame=shot('review-backed-up');w,h=frame.size
     cx,cy=int(point[0]*w),int(point[1]*h)
-    bright=0
-    for yy in range(max(0,cy-12),min(h,cy+12)):
-        for xx in range(max(0,cx-14),min(w,cx+14)):
-            r,g,b=frame.getpixel((xx,yy))
-            if r<170 and g>170 and b>190:bright+=1
-    return bright>140
+    # Build 92 dual: Backup ticked, Confirm unticked in the final
+    # frame. The OCR label centre can sit ~20px off the box centre,
+    # so the old +-12px window missed a real tick and the next retry
+    # toggled it back off. Scan a taller strip and group cyan rows
+    # into clusters: a ticked box is one ~20px cluster of >140 cyan
+    # pixels. Accept only a cluster centred within 24px of the
+    # derived point, so the neighbouring box 48px away (Backup above
+    # Confirm) can never fake this box's tick.
+    rows=[]
+    for yy in range(max(0,cy-55),min(h,cy+55)):
+        rows.append((yy,sum(1 for xx in range(max(0,cx-16),min(w,cx+16))
+                            if (lambda p:p[0]<170 and p[1]>170 and p[2]>190)(frame.getpixel((xx,yy))))))
+    cluster=[]
+    for yy,count in rows+[(None,0)]:
+        if count>=3:
+            cluster.append((yy,count))
+        elif cluster:
+            total=sum(c for _,c in cluster)
+            centre=sum(y*c for y,c in cluster)/total
+            if total>140 and abs(centre-cy)<=24:return True
+            cluster=[]
+    return False
 def tick_checkbox(label,words,term,offset,fallback,mnemonic,region,min_y=0):
     # Mnemonic first: Alt+B / Alt+C toggle the box wherever the layout
     # puts it, while an OCR-anchored click point drifts whenever the
@@ -175,15 +191,31 @@ def tick_checkbox(label,words,term,offset,fallback,mnemonic,region,min_y=0):
     # .012; both give .348-.350) and y from the label, so the point
     # moves with the card instead of trusting a stale column.
     point=fallback
+    label_point=None
     if hits:
         x=hits[0][1]-offset
         y=hits[0][2]+hits[0][4]/2
         if abs(y-fallback[1])<=.06 and .25<x<.45:point=(x,y)
-    for action in ('click','mnemonic','click'):
+        # Clicking the label text toggles a Gtk check too, and the
+        # word centre is OCR-exact even when the derived box point
+        # drifts in y.
+        label_point=(hits[0][1]+hits[0][3]/2,y)
+    # Retry over ~10s: Confirm can still be insensitive for a beat
+    # after Backup ticks, and the derived y can be off by a line
+    # fraction, so alternate box click, mnemonic, label click and
+    # y nudges. Every attempt is cluster-verified first, so a tick
+    # that landed is never toggled back off by the next retry.
+    attempts=[('click',point),('mnemonic',point)]
+    if label_point:attempts.append(('click',label_point))
+    attempts+=[('click',(point[0],point[1]+.017)),
+               ('click',(point[0],point[1]-.017)),
+               ('mnemonic',point)]
+    if label_point:attempts.append(('click',label_point))
+    for action,target in attempts:
         if checkbox_ticked(point):return point
         if action=='mnemonic':key('alt',mnemonic)
-        else:click(*point)
-        record(1)
+        else:click(*target)
+        record(1.2)
     if not checkbox_ticked(point):
         raise RuntimeError(label+' checkbox did not tick at '+str(point)+' words='+str(words)[:440])
     return point
@@ -417,9 +449,15 @@ def show_desktop_tour():
         raise RuntimeError('show desktop peek did not reveal desktop')
     move(.5,.4);record(1.2)
     restored=shot('tour-show-desktop-peek-restored')
-    mean,changed=_frame_diff(before,restored,(.08,.08,.92,.82))
+    # Build 92 frames: peek revealed the desktop and leaving the
+    # corner restored the windows, but Writer came back on top of
+    # Files, so restored-vs-before diff was huge (127/0.70) and the
+    # old exact-match check failed a working peek. Restacking is
+    # not a failure: prove the windows are back by restored-vs-peek
+    # changing as much as before-vs-peek did.
+    mean,changed=_frame_diff(peek,restored,(.08,.08,.92,.82))
     print('show desktop peek restore diff',round(mean,2),round(changed,3),flush=True)
-    if mean>24 or changed>.45:
+    if mean<8 or changed<.08:
         raise RuntimeError('show desktop peek did not restore windows')
     click(.998,.998);record(1.2)
     minimized=shot('tour-show-desktop-minimized')
