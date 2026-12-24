@@ -12,9 +12,9 @@ concurrency:
 permissions:
   contents: read
 jobs:
-  filesystem:
+  build-iso:
     runs-on: ubuntu-24.04
-    timeout-minutes: 65
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
         with:
@@ -86,14 +86,6 @@ jobs:
           path: work/*-test.png
           retention-days: 3
           compression-level: 0
-      - name: Manual MB installation and UEFI dual boot in separate VMs
-        run: |
-          bash linux/dual.sh &
-          dual=$!
-          status=0
-          bash linux/smoke.sh || status=1
-          wait "$dual" || status=1
-          exit "$status"
       - uses: actions/upload-artifact@v4
         with:
           name: SadiqueOS-live-installer-amd64
@@ -105,9 +97,42 @@ jobs:
           compression-level: 0
           if-no-files-found: error
           retention-days: 7
-
-
-
+  vm-test:
+    needs: build-iso
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Restore host apt package cache
+        uses: actions/cache/restore@v4
+        with:
+          path: .cache/apt-archives
+          key: sadiqueos-apt-host-ubuntu-24.04-${{ hashFiles('.github/workflows/desktop.yml') }}
+          restore-keys: |
+            sadiqueos-apt-host-ubuntu-24.04-
+      - name: Get VM test tools
+        timeout-minutes: 8
+        run: |
+          echo 'Acquire::Retries "3"; Acquire::http::Timeout "25"; Acquire::https::Timeout "25"; Acquire::ForceIPv4 "true";' | sudo tee /etc/apt/apt.conf.d/90-sadique-ci
+          mkdir -p .cache/apt-archives/partial work
+          chmod -R a+rwX .cache/apt-archives
+          sudo timeout 150 apt-get update -qq || sudo timeout 150 apt-get update -qq
+          sudo apt-get -o Dir::Cache::Archives="$GITHUB_WORKSPACE/.cache/apt-archives" install -y --no-install-recommends qemu-system-x86 seabios ffmpeg fdisk e2fsprogs python3-pil qemu-utils tesseract-ocr tesseract-ocr-eng grub-common grub-efi-amd64-bin gdisk ovmf ntfs-3g dosfstools mtools
+      - name: Download ISO from build-iso job
+        uses: actions/download-artifact@v4
+        with:
+          name: SadiqueOS-live-installer-amd64
+          path: work
+      - name: Manual MB installation and UEFI dual boot in separate VMs
+        run: |
+          bash linux/dual.sh &
+          dual=$!
+          status=0
+          bash linux/smoke.sh || status=1
+          wait "$dual" || status=1
+          exit "$status"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
