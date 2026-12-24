@@ -423,6 +423,18 @@ def tour_app(shortcut,name,escape=False):
         record(2.2)
         maximized=shot('tour-'+name+'-maximized')
         mean,changed=_frame_diff(normal,maximized)
+        if mean<3 or changed<.05:
+            # Alt+F10 acts on the focused window; if focus was still
+            # settling after launch the keypress is lost (build 94
+            # Files maximized frame duplicated normal, diff 0.05/0).
+            # Click the custom title bar centre to focus, then retry
+            # once. Only reached when nothing maximized, so the retry
+            # can never toggle a maximized window back down.
+            click(.5,.083);record(.6)
+            key('alt','f10')
+            record(2.2)
+            maximized=shot('tour-'+name+'-maximized')
+            mean,changed=_frame_diff(normal,maximized)
         dock_mean,dock_changed=_dock_diff(maximized)
         print(name,'maximize diff',round(mean,2),round(changed,3),
               'dock diff',round(dock_mean,2),round(dock_changed,3),flush=True)
@@ -576,10 +588,17 @@ try:
         # Measured review frames (1920x1080): both boxes centre
         # x=672 (.35); live backup y=641 (.594), confirm y=689 (.638),
         # dual card one line taller so 671/719. tick_checkbox derives
-        # the point from the OCR label so both layouts click the box.
+        # the point from the OCR label so both layouts click the box,
+        # but the fallback must be layout-correct too: build 94 dual
+        # OCR missed 'backed', the live fallback point (cy=641) sat
+        # 30px above the ticked dual box (centre 671.5), the cluster
+        # verify only accepts within 24px, so a landed tick read as
+        # unticked and retries toggled it. Pass the measured dual
+        # fallback in dual mode.
         words=ocr_words('review')
-        backup_point=tick_checkbox('Backup',words,'backed',.050,(.35,.594),'b',(.2,.5,.7,.75))
-        tick_checkbox('Confirm',words,'confirm',.012,(.35,.638),'c',(.2,.5,.7,.85),min_y=backup_point[1],expected_y=backup_point[1]+48/1080)
+        backup_y=671/1080 if dual else .594
+        backup_point=tick_checkbox('Backup',words,'backed',.050,(.35,backup_y),'b',(.2,.5,.7,.75))
+        tick_checkbox('Confirm',words,'confirm',.012,(.35,backup_y+48/1080),'c',(.2,.5,.7,.85),min_y=backup_point[1],expected_y=backup_point[1]+48/1080)
         # Review button is bottom-right; region excludes heading/entry/status.
         if not click_text('review-ready',['installation'],region=(.6,.72,.9,.86)):
             key('alt','r')

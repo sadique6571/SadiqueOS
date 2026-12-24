@@ -53,9 +53,17 @@ optional=[
     ('C-A-f','sadique-files'),
     ('C-A-s','sadique-center Home'),
 ]
+# Window actions, not commands. Stock Openbox rc.xml does not bind
+# Alt+F10, so the tour's maximize keypress did nothing and the
+# maximized frame duplicated the normal one (build 94 Files).
+action_binds=[
+    ('A-F10','ToggleMaximize'),
+]
 def keybind(key,command):
     return ('    <keybind key="%s"><action name="Execute"><command>%s</command>'
             '</action></keybind>'%(key,command))
+def action_keybind(key,action):
+    return ('    <keybind key="%s"><action name="%s"/></keybind>'%(key,action))
 path.parent.mkdir(parents=True,exist_ok=True)
 text=path.read_text() if path.exists() else ''
 original=text
@@ -63,7 +71,8 @@ if '<openbox_config' not in text:
     # Missing/empty/corrupt rc.xml (e.g. /etc/xdg/openbox/rc.xml was absent
     # when the sed above ran): start from a minimal valid config instead of
     # leaving an empty file that Openbox would silently ignore forever.
-    binds='\n'.join(keybind(k,c) for k,c in forced+optional)
+    binds='\n'.join([keybind(k,c) for k,c in forced+optional]
+                    +[action_keybind(k,a) for k,a in action_binds])
     text=('<?xml version="1.0" encoding="UTF-8"?>\n'
           '<openbox_config xmlns="http://openbox.org/3.4/rc">\n'
           '  <theme><name>Midnight</name></theme>\n'
@@ -79,8 +88,15 @@ else:
             # binding is left untouched, keeping repeat logins churn-free.
             text=re.sub(r'[ \t]*<keybind key="%s">.*?</keybind>\n?'%re.escape(key),
                         '',text,flags=re.S)
+    for key,action in action_binds:
+        existing=re.search(r'<keybind key="%s">.*?</keybind>'%re.escape(key),
+                           text,flags=re.S)
+        if existing and action not in existing.group(0):
+            text=re.sub(r'[ \t]*<keybind key="%s">.*?</keybind>\n?'%re.escape(key),
+                        '',text,flags=re.S)
     missing=[keybind(k,c) for k,c in forced if 'key="%s"'%k not in text]
     missing+=[keybind(k,c) for k,c in optional if 'key="%s"'%k not in text]
+    missing+=[action_keybind(k,a) for k,a in action_binds if 'key="%s"'%k not in text]
     if missing:
         block='\n'.join(missing)+'\n'
         if '</keyboard>' in text:
