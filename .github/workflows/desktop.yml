@@ -33,7 +33,7 @@ jobs:
           key: sadiqueos-apt-host-ubuntu-24.04-${{ hashFiles('.github/workflows/desktop.yml') }}
           restore-keys: |
             sadiqueos-apt-host-ubuntu-24.04-
-- name: Restore chroot apt cache
+      - name: Restore chroot apt cache
         id: chroot-apt-cache
         uses: actions/cache/restore@v4
         with:
