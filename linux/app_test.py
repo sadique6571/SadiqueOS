@@ -256,11 +256,15 @@ if mode=='installer':
     # Two blank disks + EFI/Windows/Linux/swap/free-space rows; dual variants share rows.
     assert len(rows)==7,rows
     assert rows[2][4]=='/boot/efi' and rows[3][0].endswith('Windows') and rows[3][4]=='Do not use' and rows[4][7]==2
-    assert not data['forward'].get_sensitive()
+    # Refresh preselects the first eligible plan (build 83): Next is ready,
+    # but Review stays gated by password + both checkboxes.
+    assert data['active']()['disk']['path']=='/dev/vda'
+    assert data['forward'].get_sensitive() and data['options'].get_visible()
     for direction,index in [('back',-1),('back',-2),('forward',-1),('forward',0)]:
         data[direction].clicked()
         assert scope['page_index']==index and not data['start'].get_sensitive()
-    assert not data['forward'].get_sensitive()
+    assert data['active']()['disk']['path']=='/dev/vda'
+    assert data['forward'].get_sensitive()
     # Click the first table row, exactly as a user would.
     data['part_view'].get_selection().select_path(Gtk.TreePath.new_from_string('0'))
     assert data['active']()['disk']['path']=='/dev/vda'
@@ -302,17 +306,26 @@ if mode=='installer':
     assert data['active']()['disk']['path']=='/dev/vdb'
     assert not data['check'].get_active() and not data['start'].get_sensitive()
     data['refresh']()
+    # Refresh preselects again, so Next/options return with the first plan.
+    assert data['active']()['disk']['path']=='/dev/vda'
+    assert data['forward'].get_sensitive() and data['options'].get_visible()
+    assert 'slider' in data['status'].get_text()
+    # Explicitly deselecting still blocks Next deterministically.
+    scope['mount_edited'](None,'0','Do not use')
+    assert data['active']() is None
     assert not data['forward'].get_sensitive() and not data['options'].get_visible()
     assert 'Click a partition' in data['status'].get_text()
     data['forward'].clicked()
     assert scope['page_index']==0 and 'Click a partition' in data['status'].get_text()
     data['pick'](0)
+    assert data['forward'].get_sensitive()
     data['forward'].clicked()
     assert scope['page_index']==1 and not data['tools'].get_visible()
     data['back'].clicked()
     assert scope['page_index']==0 and 'slider' in data['status'].get_text()
     data['refresh']()
-    assert 'Click a partition' in data['status'].get_text()
+    assert data['active']()['disk']['path']=='/dev/vda'
+    assert data['forward'].get_sensitive() and 'slider' in data['status'].get_text()
     assert data['edit'].get_parent().get_parent()==data['nav']
     assert data['tools'].get_visible()
     # Full partition manager: bar graph, table, filesystem dropdown data and
