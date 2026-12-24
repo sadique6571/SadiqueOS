@@ -343,7 +343,7 @@ def stage(n):
                 '\nSwap    '+swap.get_active_text()+'\nAccount    sadique   ·   Asia/Karachi')
             confirm_label.set_label('_Confirm: install on '+model+' ('+target(p)+'). '
                             'Target will be '+('formatted and erased.' if fmt.get_active() else 'changed.'))
-            check.grab_focus()
+            backup_check.grab_focus()
 def advance(*_):
     if busy or not forward.get_sensitive():return
     if page_index<0:stage(page_index+1)
@@ -469,6 +469,7 @@ def sync_table():
                 and devices[row[7]]['root']==p['root']:
             row[4]='/';row[5]=fmt.get_active()
             part_view.get_selection().select_iter(row.iter)
+            part_view.set_cursor(part_model.get_path(row.iter))
         elif row[7]>=0:
             row[4]='Do not use'
     syncing=False
@@ -534,9 +535,13 @@ def refresh():
             cards.append(i)
             select.append_text(f"{title}    {target(p)}    {part['size']/2**30:.1f} GiB   {d.get('model') or ''}   EFI {p['efi']}")
         for row in part_rows():part_model.append(row)
-        choose()
+        # Preselect the first eligible plan (dual-boot variant first when
+        # Windows exists) so keyboard users and the CI tour never depend
+        # on a Down keypress landing in the right widget.
+        if devices:select.set_active(0)
+        else:choose()
         if not live:status.set_text('Boot the live USB to install.')
-        elif devices:status.set_text('Click a partition in the list to select it.')
+        elif devices:status.set_text('Selected plan is highlighted. Click another partition to change it.')
         else:
             layout=subprocess.run(['lsblk','-nlo','NAME,FSTYPE,MOUNTPOINTS'],capture_output=True,text=True).stdout
             summary='   '.join(' '.join(l.split()) for l in layout.splitlines() if l.startswith(('sd','nvme','vd')))

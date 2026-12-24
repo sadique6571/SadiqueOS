@@ -153,7 +153,7 @@ def checkbox_ticked(point):
     cx,cy=int(point[0]*w),int(point[1]*h)
     bright=0
     for yy in range(max(0,cy-12),min(h,cy+12)):
-        for xx in range(max(0,cx-16),min(w,cx+16)):
+        for xx in range(max(0,cx-24),min(w,cx+24)):
             r,g,b=frame.getpixel((xx,yy))
             if g>170 and b>190:bright+=1
     return bright>140
@@ -264,12 +264,20 @@ try:
         desktop()
         if not dual:
             full_tour()
-        key('ctrl','alt','i')
-        wait_text('installer',['choose a drive','mount point','filesystem','click a partition','back up your files','no changes','blank disk','manual partitioning','review','next'],70)
+        # Ctrl+Alt+I can be swallowed while the shell is still settling
+        # (build 82 dual: desktop OCR only, installer never opened).
+        # Retry the shortcut until the actual disk page is on screen;
+        # generic words like 'next'/'review' also match the desktop.
+        for attempt in range(3):
+            key('ctrl','alt','i')
+            try:
+                wait_text('installer',['choose a drive','mount point','filesystem','click a partition'],35)
+                break
+            except RuntimeError:
+                if attempt==2:raise
+                record(2)
         mark('installer ready')
         record(2)
-        key('down')
-        record(1)
         if dual:
             # The dual plan is proven by any of these on screen, matched
             # fuzzily: raw substrings missed OCR misreads of the table
@@ -280,11 +288,16 @@ try:
             # the table is still painting; never press Down again here,
             # that would move the table selection off the Linux row.
             result=''
-            for attempt in range(6):
+            for attempt in range(8):
                 result=ocr('chosen')
                 if _phrase_matches(result,'no eligible'):break
                 if any(_phrase_matches(result,s) for s in ('dual boot','linux partition','add windows boot manager','windows boot manager','linux root')):break
                 if 'vda3' in _norm_text(result).replace(' ',''):break
+                # Installer preselects the dual plan; if focus/selection
+                # drifted, click the Linux row, then fall back to Down
+                # (window handler selects plan 0 when nothing is active).
+                if attempt==2:click_text('chosen-linux',['linux'],region=(.15,.2,.75,.65))
+                elif attempt==4:key('down')
                 record(1.5)
             else:
                 raise RuntimeError('No Windows plan: '+result[:450])
@@ -305,15 +318,14 @@ try:
         # Review confirmation is a checkbox now, not typed device names.
         record(2)
         shot('review')
-        # Measured on the 1920-wide review screen: the checkbox centre is
-        # ~72px left of 'backed' (the label starts 'I have backed...') and
-        # ~17px left of 'Confirm', which starts its label. The old .045
-        # offset for both clicked left of the backup box and far left of
-        # the confirm box, and the pixel check then looked at empty
-        # background even after the mnemonic had ticked it.
+        # Measured on the review screenshot: 'backed' starts ~0.083 of
+        # screen width right of its checkbox centre ('I have backed...'
+        # precedes it) and 'Confirm' ~0.018 right of its box. The old
+        # .038 backup offset put the pixel check on empty label text, so
+        # a mnemonic-ticked box still failed verification (build 82).
         words=ocr_words('review')
-        backup_point=tick_checkbox('Backup',words,'backed',.038,(.333,.63),'b',(.3,.5,.6,.75))
-        tick_checkbox('Confirm',words,'confirm',.009,(.333,.68),'c',(.3,.5,.6,.85),min_y=backup_point[1])
+        backup_point=tick_checkbox('Backup',words,'backed',.083,(.285,.63),'b',(.2,.5,.7,.75))
+        tick_checkbox('Confirm',words,'confirm',.018,(.285,.68),'c',(.2,.5,.7,.85),min_y=backup_point[1])
         # Review button is bottom-right; region excludes heading/entry/status.
         if not click_text('review-ready',['installation'],region=(.6,.72,.9,.86)):
             key('alt','r')
