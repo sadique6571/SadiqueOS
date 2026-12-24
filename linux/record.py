@@ -145,17 +145,19 @@ def click_text(name,terms,dx=0,dy=0,fallback=None,region=None,anchor='center'):
 def checkbox_ticked(point):
     # The unchecked box is dark navy; a ticked Gtk check fills cyan with a
     # white tick, so bright pixels inside the box prove the state. This
-    # stops blind retries from toggling a ticked box back off. The window
-    # is wider than the box and the threshold higher than a focus ring
-    # alone can reach, so a few pixels of anchor error cannot fake or
-    # hide a tick.
+    # stops blind retries from toggling a ticked box back off. Count
+    # cyan only (r<170): white label text also passes a plain bright
+    # test, and at the old x=.379 point the wide window caught the
+    # 'Confirm:' text, faking a tick (196 bright) so Confirm was
+    # never clicked. Measured on the dual frames at the real box
+    # centre x=672/1920=.35: ticked 278 cyan, unticked/focus 56/0.
     frame=shot('review-backed-up');w,h=frame.size
     cx,cy=int(point[0]*w),int(point[1]*h)
     bright=0
     for yy in range(max(0,cy-12),min(h,cy+12)):
-        for xx in range(max(0,cx-24),min(w,cx+24)):
+        for xx in range(max(0,cx-14),min(w,cx+14)):
             r,g,b=frame.getpixel((xx,yy))
-            if g>170 and b>190:bright+=1
+            if r<170 and g>170 and b>190:bright+=1
     return bright>140
 def tick_checkbox(label,words,term,offset,fallback,mnemonic,region,min_y=0):
     # Mnemonic first: Alt+B / Alt+C toggle the box wherever the layout
@@ -165,16 +167,18 @@ def tick_checkbox(label,words,term,offset,fallback,mnemonic,region,min_y=0):
     # never undone by the next attempt. The click stays as a fallback
     # for a mnemonic that somehow does not land.
     hits=sorted((w for w in words if term in w[0] and region[0]<w[1]<region[2] and region[1]<w[2]<region[3] and w[2]>min_y),key=lambda w:(w[2],w[1]))
-    # Build 85 frames: the box column is fixed at x=728/1920=.379, but
-    # the dual review card has one more line than the blank-disk card,
-    # so its boxes sit 30px lower (backup y=671, confirm y=719, against
-    # 641/689 live). Trust the OCR label's y (it moves with the card)
-    # and the measured x; rejecting the anchor for being >.025 from
-    # the live fallback clicked the empty gap above the dual boxes.
+    # The sidebar layout moved the review card left: measured dual
+    # frames put both boxes at x=672/1920=.35 (backup y=671, confirm
+    # y=719; live 641/689), while the old fixed x=.379 landed on the
+    # label text. Derive x from the OCR anchor word minus its offset
+    # ('backed' starts ~764, offset .050; 'confirm' ~694, offset
+    # .012; both give .348-.350) and y from the label, so the point
+    # moves with the card instead of trusting a stale column.
     point=fallback
     if hits:
+        x=hits[0][1]-offset
         y=hits[0][2]+hits[0][4]/2
-        if abs(y-fallback[1])<=.06:point=(fallback[0],y)
+        if abs(y-fallback[1])<=.06 and .25<x<.45:point=(x,y)
     for action in ('click','mnemonic','click'):
         if checkbox_ticked(point):return point
         if action=='mnemonic':key('alt',mnemonic)
@@ -295,8 +299,13 @@ def tray_popup_tour():
     """Click the real dock Wi-Fi and Volume buttons and prove popup content."""
     mark('dock tray popups')
     live=mode=='live'
-    points={'wifi':(.687,.917) if live else (.664,.917),
-            'volume':(.719,.917) if live else (.696,.917)}
+    # Measured live frame: the EN indicator widened the dock, tray
+    # centres are wifi x=1365/1920=.711, volume 1433=.746. The old
+    # .687 point sat on the divider and the -.018 retry clicked the
+    # Settings gear, opening Settings over the popup. Installed has
+    # no Install icon, so the tray sits ~.023 left of live.
+    points={'wifi':(.711,.917) if live else (.688,.917),
+            'volume':(.746,.917) if live else (.720,.917)}
     checks={
         'wifi':(['wi-fi','connected','available wi-fi','bluetooth','no networks found','not connected'],2),
         'volume':(['volume','mute','unmute'],2),
@@ -304,7 +313,9 @@ def tray_popup_tour():
     for name in ('wifi','volume'):
         terms,minimum=checks[name]
         result=''
-        for attempt,dx in enumerate((0,-.018,.018)):
+        # Retry offsets stay inside the tray button (~64px wide);
+        # a wider step reaches the neighbouring app icon.
+        for attempt,dx in enumerate((0,-.008,.008)):
             click(points[name][0]+dx,points[name][1])
             record(1.1)
             result=_ocr_crop('tour-'+name+'-popup')
@@ -515,12 +526,12 @@ try:
         record(2)
         shot('review')
         # Measured review frames (1920x1080): both boxes centre
-        # x=728 (.379); live backup y=641 (.594), confirm y=689 (.638),
-        # dual card one line taller so 671/719. tick_checkbox takes y
-        # from the OCR label so both layouts click the real box.
+        # x=672 (.35); live backup y=641 (.594), confirm y=689 (.638),
+        # dual card one line taller so 671/719. tick_checkbox derives
+        # the point from the OCR label so both layouts click the box.
         words=ocr_words('review')
-        backup_point=tick_checkbox('Backup',words,'backed',.050,(.379,.594),'b',(.2,.5,.7,.75))
-        tick_checkbox('Confirm',words,'confirm',.012,(.379,.638),'c',(.2,.5,.7,.85),min_y=backup_point[1])
+        backup_point=tick_checkbox('Backup',words,'backed',.050,(.35,.594),'b',(.2,.5,.7,.75))
+        tick_checkbox('Confirm',words,'confirm',.012,(.35,.638),'c',(.2,.5,.7,.85),min_y=backup_point[1])
         # Review button is bottom-right; region excludes heading/entry/status.
         if not click_text('review-ready',['installation'],region=(.6,.72,.9,.86)):
             key('alt','r')
