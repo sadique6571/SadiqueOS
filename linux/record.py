@@ -145,15 +145,35 @@ def click_text(name,terms,dx=0,dy=0,fallback=None,region=None,anchor='center'):
 def checkbox_ticked(point):
     # The unchecked box is dark navy; a ticked Gtk check fills cyan with a
     # white tick, so bright pixels inside the box prove the state. This
-    # stops blind retries from toggling a ticked box back off.
+    # stops blind retries from toggling a ticked box back off. The window
+    # is wider than the box and the threshold higher than a focus ring
+    # alone can reach, so a few pixels of anchor error cannot fake or
+    # hide a tick.
     frame=shot('review-backed-up');w,h=frame.size
     cx,cy=int(point[0]*w),int(point[1]*h)
     bright=0
-    for yy in range(cy-9,cy+9):
-        for xx in range(cx-9,cx+9):
+    for yy in range(max(0,cy-12),min(h,cy+12)):
+        for xx in range(max(0,cx-16),min(w,cx+16)):
             r,g,b=frame.getpixel((xx,yy))
             if g>170 and b>190:bright+=1
-    return bright>40
+    return bright>140
+def tick_checkbox(label,words,term,offset,fallback,mnemonic,region,min_y=0):
+    # Mnemonic first: Alt+B / Alt+C toggle the box wherever the layout
+    # puts it, while an OCR-anchored click point drifts whenever the
+    # review card grows a line (build 76 clicked left of the box).
+    # Every retry is pixel-verified first, so a successful toggle is
+    # never undone by the next attempt. The click stays as a fallback
+    # for a mnemonic that somehow does not land.
+    hits=sorted((w for w in words if term in w[0] and region[0]<w[1]<region[2] and region[1]<w[2]<region[3] and w[2]>min_y),key=lambda w:(w[2],w[1]))
+    point=(hits[0][1]-offset,hits[0][2]+hits[0][4]/2) if hits else fallback
+    for action in ('mnemonic','click','mnemonic'):
+        if checkbox_ticked(point):return point
+        if action=='mnemonic':key('alt',mnemonic)
+        else:click(*point)
+        record(1)
+    if not checkbox_ticked(point):
+        raise RuntimeError(label+' checkbox did not tick at '+str(point)+' words='+str(words)[:440])
+    return point
 
 def _norm_text(value):
     # OCR on the QEMU framebuffer mangles punctuation and a few glyphs
@@ -245,43 +265,39 @@ try:
         if not dual:
             full_tour()
         key('ctrl','alt','i')
-        wait_text('installer',['choose a drive','select a disk','review installation','back up your files','no changes','blank disk','manual partitioning','review','next'],70)
+        wait_text('installer',['choose a drive','mount point','filesystem','click a partition','back up your files','no changes','blank disk','manual partitioning','review','next'],70)
         mark('installer ready')
         record(2)
         key('down')
         record(1)
         if dual:
             result=ocr('chosen')
-            if 'no eligible' in result or ('dual boot' not in result and 'linux root' not in result and 'vda3' not in result):raise RuntimeError('No Windows plan: '+result[:450])
+            if 'no eligible' in result or ('dual boot' not in result and 'linux partition' not in result and 'vda3' not in result):raise RuntimeError('No Windows plan: '+result[:450])
             key('end')
             record(1)
             shot('swap-selected')
             key('alt','n')
         else:
-            type_text('20000')
-            key('ret')
+            # Size slider defaults to Use all space; nothing to type.
+            key('alt','n')
             record(.7)
         record(.8)
         shot('account')
         for _ in range(2):
             type_text('indigovm2026')
             key('ret')
-        type_text('INSTALL /dev/vda3' if dual else 'INSTALL /dev/vda')
+        # Review confirmation is a checkbox now, not typed device names.
         record(2)
         shot('review')
-        # 'backed' starts ~86px right of the checkbox centre at 1920 wide,
-        # so anchor on the word's left edge, not its centre. Verify the tick
-        # by pixels before any retry: Alt+B after a successful click would
-        # toggle the box back off (the old fallback did exactly that).
+        # Measured on the 1920-wide review screen: the checkbox centre is
+        # ~72px left of 'backed' (the label starts 'I have backed...') and
+        # ~17px left of 'Confirm', which starts its label. The old .045
+        # offset for both clicked left of the backup box and far left of
+        # the confirm box, and the pixel check then looked at empty
+        # background even after the mnemonic had ticked it.
         words=ocr_words('review')
-        hits=[w for w in words if 'backed' in w[0] and .3<w[1]<.6 and .55<w[2]<.7]
-        point=(hits[0][1]-.045,hits[0][2]+hits[0][4]/2) if hits else (.389,.615)
-        if not checkbox_ticked(point):
-            click(*point);record(1)
-        if not checkbox_ticked(point):
-            key('alt','b');record(1)
-        if not checkbox_ticked(point):
-            raise RuntimeError('Backup checkbox did not tick at '+str(point)+' words='+str(words)[:440])
+        backup_point=tick_checkbox('Backup',words,'backed',.038,(.333,.63),'b',(.3,.5,.6,.75))
+        tick_checkbox('Confirm',words,'confirm',.009,(.333,.68),'c',(.3,.5,.6,.85),min_y=backup_point[1])
         # Review button is bottom-right; region excludes heading/entry/status.
         if not click_text('review-ready',['installation'],region=(.6,.72,.9,.86)):
             key('alt','r')

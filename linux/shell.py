@@ -25,8 +25,8 @@ desk.move(rect.x,rect.y)
 desk.set_default_size(rect.width,rect.height)
 fixed=Gtk.Fixed()
 desk.add(fixed)
-background=Gtk.Image()
-fixed.put(background,0,0)
+wallpaper_image=Gtk.Image()
+fixed.put(wallpaper_image,0,0)
 brand=Gtk.Box(spacing=px(6))
 brand.add(ui.icon('logo',px(48)))
 brand.add(Gtk.Label(label='SadiqueOS',name='brand'))
@@ -35,6 +35,26 @@ clock=Gtk.Label(name='time')
 today=Gtk.Label(name='date')
 fixed.put(clock,px(34),px(87))
 fixed.put(today,px(38),px(163))
+# Live session only: Ubuntu-style Install icon on the desktop (and dock
+# below).  Installed systems never show it.  SADIQUE_LIVE=1 is the
+# preview/test override.
+live_session=(os.environ.get('SADIQUE_LIVE')=='1'
+              or Path('/cdrom/casper/filesystem.squashfs').is_file()
+              or 'boot=casper' in Path('/proc/cmdline').read_text(errors='ignore'))
+install_icon=None
+if live_session:
+    install_icon=Gtk.Button(name='installIcon',tooltip_text='Install SadiqueOS')
+    install_icon.get_accessible().set_name('Install SadiqueOS')
+    cell=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=ref_px(8),
+                 halign=Gtk.Align.CENTER,valign=Gtk.Align.CENTER)
+    glyph=ui.icon('drive',ref_px(58));glyph.set_halign(Gtk.Align.CENTER)
+    cell.add(glyph)
+    caption=Gtk.Label(label='Install\nSadiqueOS',justify=Gtk.Justification.CENTER,
+                      halign=Gtk.Align.CENTER)
+    cell.add(caption)
+    install_icon.add(cell)
+    install_icon.set_size_request(ref_px(118),ref_px(118))
+    fixed.put(install_icon,rect.width-ref_px(154),ref_px(36))
 def tick():
     now=datetime.datetime.now(zone)
     clock.set_text(now.strftime('%I:%M %p'))
@@ -49,6 +69,9 @@ style.load_from_data(f"""
 #dock.light #tile {{background:linear-gradient(145deg,#effaff,#bdd8ff);border-color:white;}}
 #dock.light separator {{background:#aac8ed;}}
 #brand {{font-size:{px(30)}px;font-weight:600;}}
+#installIcon {{padding:{ref_px(10)}px;border-radius:{ref_px(20)}px;color:white;background:linear-gradient(165deg,rgba(86,138,215,.55),rgba(28,52,118,.62) 46%,rgba(12,24,68,.78));border:1px solid rgba(155,222,255,.62);box-shadow:inset 0 2px 0 rgba(230,250,255,.62),inset 0 -12px 20px rgba(0,5,35,.58),0 8px 22px rgba(0,0,0,.48),0 0 18px rgba(0,200,255,.30);}}
+#installIcon:hover {{border-color:rgba(190,242,255,.95);box-shadow:inset 0 2px 0 rgba(245,253,255,.8),inset 0 -12px 20px rgba(0,5,35,.5),0 10px 26px rgba(0,0,0,.5),0 0 28px rgba(0,220,255,.55);}}
+#installIcon label {{font-size:{ref_px(16)}px;font-weight:600;color:white;}}
 #time {{font-family:Lato;font-weight:300;font-size:{px(67)}px;}}
 #date {{font-size:{px(23)}px;}}
 #dock {{border-color:#26a2db;border-radius:{px(22)}px;}}
@@ -83,7 +106,13 @@ style.load_from_data(f"""
 /* Visible keyboard focus ring everywhere (dock, launcher, panel, popups). */
 button:focus, entry:focus, scale:focus, #launcher #app:focus, #dock button:focus, #panel button:focus {{outline:2px solid #19f6ff;outline-offset:2px;border-color:#19f6ff;box-shadow:0 0 0 3px rgba(25,246,255,.35),0 0 14px rgba(25,246,255,.45);}}
 #launcher entry:focus {{outline:none;border-color:#19c8e8;box-shadow:inset 0 1px 8px rgba(25,200,232,.25);}}
-#switcher {{background:linear-gradient(125deg,rgba(5,47,98,.62),rgba(8,13,46,.82),rgba(42,23,104,.62)),url("{(base/'panel.jpg').as_uri()}");background-size:cover;border:1px solid #3e82bb;border-radius:{px(22)}px;color:white;}}
+#commandbar {{background:linear-gradient(125deg,rgba(5,47,98,.70),rgba(8,13,46,.82),rgba(42,23,104,.70));border:2px solid rgba(170,248,255,0.3);border-radius:{px(22)}px;color:white;box-shadow:inset 0 2px 0 rgba(240,255,255,0.28),0 18px 48px rgba(0,0,0,.48),0 0 16px rgba(0,225,255,0.18);}}
+#commandbar entry {{background:linear-gradient(165deg,rgba(86,138,215,.55),rgba(28,52,118,.65) 46%,rgba(12,24,68,.80));color:white;border:1px solid #385784;border-radius:{ref_px(16)}px;padding:{ref_px(12)}px {ref_px(16)}px;font-size:{ref_px(20)}px;min-height:{ref_px(34)}px;}}
+#commandbar #cmdRow {{background:transparent;border:1px solid transparent;box-shadow:none;border-radius:{ref_px(14)}px;padding:{ref_px(6)}px;}}
+#commandbar #cmdRow:hover, #commandbar #cmdRow.selected {{background:linear-gradient(165deg,rgba(53,196,255,.55),rgba(0,120,220,.45));border-color:#19f6ff;box-shadow:0 0 14px rgba(0,205,255,.35),inset 0 1px 0 rgba(230,250,255,.55);}}
+#commandbar #cmdTile {{background:linear-gradient(145deg,rgba(43,74,143,.55),rgba(16,29,77,.45),rgba(42,29,99,.5));border:1px solid rgba(90,140,205,.55);border-radius:{ref_px(12)}px;}}
+#commandbar label {{color:white;}} #commandbar #cmdSub {{color:#b9d2f7;font-size:{px(12)}px;}}
+#switcher {{background:linear-gradient(125deg,rgba(5,47,98,.70),rgba(8,13,46,.82),rgba(42,23,104,.70));border:1px solid #3e82bb;border-radius:{px(22)}px;color:white;}}
 #switcher label {{color:white;}}
 #switcher #card {{background:rgba(16,39,94,.45);border:1px solid rgba(90,140,205,.45);border-radius:{px(16)}px;padding:{px(10)}px;}}
 #switcher.motion #card {{transition:all 140ms ease-in-out;}}
@@ -93,14 +122,14 @@ button:focus, entry:focus, scale:focus, #launcher #app:focus, #dock button:focus
 #launcher #hint {{font-size:{px(11)}px;color:#8fb3e8;}}
 #launcher #recentApp {{padding:{px(4)}px {px(10)}px;border-radius:{px(12)}px;background:rgba(37,92,154,.30);border:1px solid rgba(90,140,205,.5);}}
 #launcher #recentApp:hover {{background:rgba(39,103,188,.5);border-color:#19f6ff;}}
-#shotPreview {{background:linear-gradient(125deg,rgba(5,47,98,.66),rgba(8,13,46,.86),rgba(42,23,104,.66)),url("{(base/'panel.jpg').as_uri()}");background-size:cover;border:1px solid #3e82bb;border-radius:{px(18)}px;color:white;}}
+#shotPreview {{background:linear-gradient(125deg,rgba(5,47,98,.72),rgba(8,13,46,.86),rgba(42,23,104,.72));border:1px solid #3e82bb;border-radius:{px(18)}px;color:white;}}
 #shotPreview label {{color:white;}}
-#launcher, #panel {{background:linear-gradient(125deg,rgba(5,47,98,.54),rgba(8,13,46,.74),rgba(42,23,104,.55)),url("{(base/'panel.jpg').as_uri()}");background-size:cover;}}
+#launcher, #panel {{background:linear-gradient(125deg,rgba(5,47,98,.66),rgba(8,13,46,.76),rgba(42,23,104,.66));}}
 /* Demo top border glow: bright cyan line along the TOP edge and
    following both rounded top corners (border-radius matches the
    round_edges shape radius, inset corner shadows carry the glow
    around the arc); bottom corners stay faint. */
-#panel {{background:radial-gradient(circle at 0 0,rgba(220,255,255,0.12),rgba(0,235,255,0.06) 10%,transparent 30%),radial-gradient(circle at 100% 0,rgba(220,255,255,0.12),rgba(0,235,255,0.06) 10%,transparent 30%),radial-gradient(circle at 0 100%,rgba(220,255,255,0.11),rgba(0,235,255,0.05) 10%,transparent 30%),radial-gradient(circle at 100% 100%,rgba(220,255,255,0.11),rgba(0,235,255,0.05) 10%,transparent 30%),linear-gradient(125deg,rgba(5,47,98,0.3),rgba(8,13,46,0.41),rgba(42,23,104,0.3)),url("{(base/'panel.jpg').as_uri()}");background-size:cover;border:2px solid rgba(170,248,255,0.3);border-radius:{px(22)}px;box-shadow:inset 0 2px 0 rgba(240,255,255,0.28),inset 0 -2px 0 rgba(200,250,255,0.22),inset 2px 0 0 rgba(220,255,255,0.22),inset -2px 0 0 rgba(220,255,255,0.22),inset 6px 6px 6px rgba(0,235,255,0.12),inset -6px 6px 6px rgba(0,235,255,0.12),inset 6px -6px 6px rgba(0,235,255,0.11),inset -6px -6px 6px rgba(0,235,255,0.11),0 0 12px rgba(0,225,255,0.15),0 0 4px rgba(190,250,255,0.19);}}
+#panel {{background:radial-gradient(circle at 0 0,rgba(220,255,255,0.12),rgba(0,235,255,0.06) 10%,transparent 30%),radial-gradient(circle at 100% 0,rgba(220,255,255,0.12),rgba(0,235,255,0.06) 10%,transparent 30%),radial-gradient(circle at 0 100%,rgba(220,255,255,0.11),rgba(0,235,255,0.05) 10%,transparent 30%),radial-gradient(circle at 100% 100%,rgba(220,255,255,0.11),rgba(0,235,255,0.05) 10%,transparent 30%),linear-gradient(125deg,rgba(5,47,98,0.66),rgba(8,13,46,0.76),rgba(42,23,104,0.66));background-size:cover;border:2px solid rgba(170,248,255,0.3);border-radius:{px(22)}px;box-shadow:inset 0 2px 0 rgba(240,255,255,0.28),inset 0 -2px 0 rgba(200,250,255,0.22),inset 2px 0 0 rgba(220,255,255,0.22),inset -2px 0 0 rgba(220,255,255,0.22),inset 6px 6px 6px rgba(0,235,255,0.12),inset -6px 6px 6px rgba(0,235,255,0.12),inset 6px -6px 6px rgba(0,235,255,0.11),inset -6px -6px 6px rgba(0,235,255,0.11),0 0 12px rgba(0,225,255,0.15),0 0 4px rgba(190,250,255,0.19);}}
 #panel.light {{background:radial-gradient(circle at 0 0,rgba(255,255,255,0.25),rgba(120,235,255,0.1) 10%,transparent 30%),radial-gradient(circle at 100% 0,rgba(255,255,255,0.25),rgba(120,235,255,0.1) 10%,transparent 30%),radial-gradient(circle at 0 100%,rgba(255,255,255,0.22),rgba(120,235,255,0.09) 10%,transparent 30%),radial-gradient(circle at 100% 100%,rgba(255,255,255,0.22),rgba(120,235,255,0.09) 10%,transparent 30%),linear-gradient(135deg,#cae5ff,#ddecff,#becff7);border:2px solid rgba(140,235,255,0.3);border-radius:{px(22)}px;box-shadow:inset 0 2px 0 rgba(255,255,255,0.33),inset 0 -3px 0 rgba(255,255,255,0.22),inset 3px 0 0 rgba(255,255,255,0.22),inset -3px 0 0 rgba(255,255,255,0.22),inset 6px 6px 6px rgba(100,225,255,0.1),inset -6px 6px 6px rgba(100,225,255,0.1),inset 6px -6px 6px rgba(100,225,255,0.09),inset -6px -6px 6px rgba(100,225,255,0.09),0 0 12px rgba(0,210,255,0.14),0 0 4px rgba(190,250,255,0.19);}}
 /* Embossed glass: bright top rim + inner top light, deep bottom shade,
    side rims and a soft drop shadow so every tile/bar reads raised. */
@@ -116,7 +145,9 @@ button:focus, entry:focus, scale:focus, #launcher #app:focus, #dock button:focus
 #panel #heading {{font-size:{ref_px(31)}px;}}
 #panel #hero {{font-weight:normal;font-size:{ref_px(54)}px;}}
 #panel button:checked, #panel #selected {{background:linear-gradient(165deg,#35c4ff,#0098ff 42%,#0a5cff 78%,#224aff);border:1px solid rgba(200,250,255,.9);color:white;box-shadow:inset 0 2px 0 rgba(240,254,255,.85),inset 0 14px 24px rgba(170,240,255,.38),inset 0 -14px 24px rgba(0,20,120,.55),inset 2px 0 0 rgba(220,250,255,.35),inset -2px 0 0 rgba(0,20,120,.40),0 8px 22px rgba(0,0,0,.48),0 0 24px rgba(0,170,255,.65);}}
-#launcher {{background:radial-gradient(circle at 0 0,rgba(220,255,255,0.12),rgba(0,235,255,0.06) 10%,transparent 30%),radial-gradient(circle at 100% 0,rgba(220,255,255,0.12),rgba(0,235,255,0.06) 10%,transparent 30%),radial-gradient(circle at 0 100%,rgba(220,255,255,0.11),rgba(0,235,255,0.05) 10%,transparent 30%),radial-gradient(circle at 100% 100%,rgba(220,255,255,0.11),rgba(0,235,255,0.05) 10%,transparent 30%),linear-gradient(125deg,rgba(5,47,98,0.3),rgba(8,13,46,0.41),rgba(42,23,104,0.3)),url("{(base/'panel.jpg').as_uri()}");background-size:cover;border:2px solid rgba(170,248,255,0.3);border-radius:{px(22)}px;box-shadow:inset 0 2px 0 rgba(240,255,255,0.28),inset 0 -2px 0 rgba(200,250,255,0.22),inset 2px 0 0 rgba(220,255,255,0.22),inset -2px 0 0 rgba(220,255,255,0.22),inset 6px 6px 6px rgba(0,235,255,0.12),inset -6px 6px 6px rgba(0,235,255,0.12),inset 6px -6px 6px rgba(0,235,255,0.11),inset -6px -6px 6px rgba(0,235,255,0.11),0 0 12px rgba(0,225,255,0.15),0 0 4px rgba(190,250,255,0.19);}}
+#launcher {{background:radial-gradient(circle at 0 0,rgba(220,255,255,0.12),rgba(0,235,255,0.06) 10%,transparent 30%),radial-gradient(circle at 100% 0,rgba(220,255,255,0.12),rgba(0,235,255,0.06) 10%,transparent 30%),radial-gradient(circle at 0 100%,rgba(220,255,255,0.11),rgba(0,235,255,0.05) 10%,transparent 30%),radial-gradient(circle at 100% 100%,rgba(220,255,255,0.11),rgba(0,235,255,0.05) 10%,transparent 30%),linear-gradient(125deg,rgba(5,47,98,0.66),rgba(8,13,46,0.76),rgba(42,23,104,0.66));background-size:cover;border:2px solid rgba(170,248,255,0.3);border-radius:{px(22)}px;box-shadow:inset 0 2px 0 rgba(240,255,255,0.28),inset 0 -2px 0 rgba(200,250,255,0.22),inset 2px 0 0 rgba(220,255,255,0.22),inset -2px 0 0 rgba(220,255,255,0.22),inset 6px 6px 6px rgba(0,235,255,0.12),inset -6px 6px 6px rgba(0,235,255,0.12),inset 6px -6px 6px rgba(0,235,255,0.11),inset -6px -6px 6px rgba(0,235,255,0.11),0 0 12px rgba(0,225,255,0.15),0 0 4px rgba(190,250,255,0.19);}}
+#launcherBody, #panelBody {{background:linear-gradient(125deg,rgba(7,38,92,.90),rgba(8,13,46,.92),rgba(42,23,104,.90));border:2px solid rgba(150,235,255,.45);border-radius:{px(22)}px;box-shadow:inset 0 2px 0 rgba(240,255,255,.30),inset 0 -2px 0 rgba(200,250,255,.18),0 0 14px rgba(0,225,255,.20);}}
+#panel.light #panelBody {{background:linear-gradient(135deg,rgba(202,229,255,.94),rgba(221,236,255,.94),rgba(190,207,247,.94));border-color:rgba(255,255,255,.8);}}
 #launcher entry {{background:linear-gradient(165deg,rgba(86,138,215,.55),rgba(28,52,118,.65) 46%,rgba(12,24,68,.80));box-shadow:inset 0 2px 0 rgba(230,250,255,.55),inset 0 12px 20px rgba(140,210,255,.16),inset 0 -12px 20px rgba(0,5,35,.55),inset 2px 0 0 rgba(190,238,255,.20),inset -2px 0 0 rgba(0,5,35,.36),0 7px 18px rgba(0,0,0,.45),0 0 14px rgba(0,190,255,.18);color:white;border-color:#385784;padding:{ref_px(12)}px {ref_px(16)}px {ref_px(12)}px {ref_px(54)}px;border-radius:{ref_px(16)}px;font-size:{ref_px(18)}px;min-height:{ref_px(30)}px;}} #launcher entry placeholder {{color:#d7e6ff;opacity:1;}} #launcher #searchHint {{color:#c9dcf7;font-size:{ref_px(18)}px;}}
 #launcher #filter, #launcher #selected {{padding:{ref_px(10)}px;border-radius:{ref_px(16)}px;font-size:{ref_px(18)}px;}} #launcher #filter {{background:linear-gradient(165deg,rgba(86,138,215,.62),rgba(28,52,118,.72) 46%,rgba(12,24,68,.84));border:1px solid rgba(155,222,255,.58);box-shadow:inset 0 2px 0 rgba(230,250,255,.58),inset 0 12px 20px rgba(140,210,255,.18),inset 0 -12px 20px rgba(0,5,35,.56),inset 2px 0 0 rgba(190,238,255,.20),inset -2px 0 0 rgba(0,5,35,.36),0 7px 18px rgba(0,0,0,.46),0 0 14px rgba(0,190,255,.18);}} #launcher #selected {{background:linear-gradient(165deg,#35e0ff,#00b7f2 45%,#0098ff);border:1px solid rgba(200,250,255,.9);color:white;box-shadow:inset 0 2px 0 rgba(240,254,255,.85),inset 0 14px 24px rgba(170,240,255,.38),inset 0 -14px 24px rgba(0,20,120,.45),0 8px 22px rgba(0,0,0,.48),0 0 24px rgba(0,200,255,.65);}} #launcher #app {{border-radius:{ref_px(16)}px;}} #launcher #app:hover {{background:linear-gradient(165deg,rgba(86,138,215,.45),rgba(28,52,118,.55) 46%,rgba(12,24,68,.65));border:1px solid rgba(155,222,255,.55);box-shadow:inset 0 2px 0 rgba(230,250,255,.55),inset 0 -12px 20px rgba(0,5,35,.50),0 7px 18px rgba(0,0,0,.45),0 0 16px rgba(0,200,255,.35);}} #launcher #app image, #launcher #app label {{margin:0;padding:0;}}
 #launcher #user {{padding:{ref_px(12)}px;border-radius:50%;background:linear-gradient(165deg,rgba(86,138,215,.72),rgba(28,52,118,.80) 46%,rgba(12,24,68,.90));border:1px solid rgba(155,222,255,.62);box-shadow:inset 0 2px 0 rgba(230,250,255,.62),inset 0 -10px 16px rgba(0,5,35,.58),0 6px 16px rgba(0,0,0,.48),0 0 14px rgba(0,190,255,.25);}} #launcher #footerBtn {{padding:0;min-width:{ref_px(52)}px;min-height:{ref_px(52)}px;border-radius:{ref_px(14)}px;background:linear-gradient(165deg,rgba(86,138,215,.72),rgba(30,56,125,.78) 46%,rgba(13,26,72,.88));border:1px solid rgba(155,222,255,.62);box-shadow:inset 0 2px 0 rgba(230,250,255,.62),inset 0 12px 20px rgba(140,210,255,.20),inset 0 -12px 20px rgba(0,5,35,.58),inset 2px 0 0 rgba(190,238,255,.22),inset -2px 0 0 rgba(0,5,35,.38),0 7px 18px rgba(0,0,0,.48),0 0 14px rgba(0,190,255,.20);}} #launcher #footerBtn image {{margin:0;padding:0;}} #launcher #subtle {{border-radius:{ref_px(12)}px;}} #launcher #subtle:hover {{background:linear-gradient(165deg,rgba(86,138,215,.50),rgba(28,52,118,.60) 46%,rgba(12,24,68,.72));border:1px solid rgba(155,222,255,.50);box-shadow:inset 0 2px 0 rgba(230,250,255,.50),inset 0 -10px 16px rgba(0,5,35,.50),0 6px 16px rgba(0,0,0,.42),0 0 14px rgba(0,200,255,.28);}}
@@ -129,7 +160,7 @@ def wallpaper():
     else:desk.get_style_context().remove_class('light')
     filename='crystal.jpg' if light else 'violet.jpg' if mode==2 else 'wall.jpg'
     photo=GdkPixbuf.Pixbuf.new_from_file_at_scale(str(base/filename),rect.width,rect.height,False)
-    background.set_from_pixbuf(photo.flip(True) if mode==1 and not light else photo)
+    wallpaper_image.set_from_pixbuf(photo.flip(True) if mode==1 and not light else photo)
 wallpaper()
 desk.show_all()
 dock=Gtk.Window(name="dock",decorated=False,resizable=False)
@@ -142,6 +173,19 @@ dock.set_skip_pager_hint(True)
 dock.stick()
 dock_overlay=False  # True while auto-hidden/revealed over a fullscreen/maximized app
 dock_bottom_margin=31  # ref px under the dock; position() must use the same value
+
+def dock_top():
+    height=dock.get_size()[1] if dock.get_visible() else 0
+    if height<10:height=ref_px(94)
+    return rect.y+rect.height-ref_px(dock_bottom_margin)-height
+def place_panel(win,width,height,x,y):
+    # Demo-measured panel geometry (1672x941 refs): set size+position
+    # before show with static gravity.  Moving only inside size-allocate
+    # let the WM place the panel offset from its demo spot.
+    win.set_gravity(Gdk.Gravity.STATIC)
+    win.set_default_size(width,height)
+    win.move(x,y)
+    win.connect('size-allocate',lambda obj,a:obj.move(x,y) if (obj.get_position()!=(x,y)) else None)
 _dock_x11=[None]
 def dock_strut(*_):
     # Gdk.property_change does not exist in this PyGObject build, so the
@@ -207,6 +251,8 @@ def launch(*args,origin=None):
     rect=origin or _launch_origin[0]
     if rect:env['SADIQUE_ORIGIN']=','.join(str(int(v)) for v in rect)
     subprocess.Popen(args,env=env)
+if install_icon is not None:
+    install_icon.connect('clicked',lambda b:launch('sadique-installer',origin=widget_rect(b)))
 def optional_app(executable):
     path=shutil.which(executable)
     if not path and Path('/snap/bin',executable).is_file():path='/snap/bin/'+executable
@@ -315,7 +361,7 @@ def menu(origin=None):
     dismiss_when_unfocused(w)
     w.connect('key-press-event',lambda _,e:ui.popup_close(w) if e.keyval==Gdk.KEY_Escape else False)
     ui.popup_transition(w,origin=origin)
-    body=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=ref_px(18),border_width=ref_px(26))
+    body=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=ref_px(18),border_width=ref_px(26),name='launcherBody')
     w.add(body)
     head=Gtk.Box(spacing=px(15))
     body.add(head)
@@ -332,15 +378,17 @@ def menu(origin=None):
     search_wrap.add_overlay(hint);search_wrap.set_overlay_pass_through(hint,True)
     search.connect('changed',lambda e:hint.set_visible(not e.get_text()))
     head.pack_start(search_wrap,True,True,0)
-    body.set_size_request(ref_px(682),-1)
+    body.set_size_request(ref_px(689),ref_px(697))
     shortcuts=[apps[i] for i in (1,2,3,4,7,5)]+[
         ('dock_sheets','Sheets',lambda:launch('sadique-office','sheets')),
         apps[6],('mail','Mail',lambda:optional_app('thunderbird')),
         ('calculator','Calculator',lambda:optional_app('galculator')),
         ('dock_pdf','PDF',lambda:pick('PDF')),
         ('drive','Tasks',lambda:launch('sadique-center','Tasks')),
-        ('drive','Install',lambda:launch('sadique-installer')),
+        ('drive','Install SadiqueOS',lambda:launch('sadique-installer')),
         ('page','Notepad',lambda:launch('sadique-notepad')),('switches','Controls',lambda:control(None)),('drive','Terminal',lambda:launch('sadique-terminal')),('folder','Documents',lambda:launch('sadique-files',str(Path.home()/'Documents')))]
+    if not live_session:
+        shortcuts=[a for a in shortcuts if a[1]!='Install SadiqueOS']
     filters=Gtk.Box(spacing=ref_px(20),homogeneous=True)
     body.add(filters)
     pinned=Gtk.Button(label='Pinned',name='selected')
@@ -370,7 +418,6 @@ def menu(origin=None):
         for item in entries:
             if query and query in item.get_display_name().casefold():
                 visible.append(('page',item.get_display_name()[:12],lambda v=item:launch('sadique-files',v.get_uri_display())))
-        visible.sort(key=lambda a:a[1]=='Install' and not Path('/cdrom/casper').exists())
         if not query and pinned.get_name()=='selected':visible=visible[:10]
         for i,(n,title,fn) in enumerate(visible):
             button=Gtk.Button(name='app')
@@ -422,7 +469,10 @@ def menu(origin=None):
     power.add(ui.symbol('system-shutdown',ref_px(24)))
     power.connect('clicked',lambda _:run(lambda:launch('sadique-center','Power')))
     bottom.add(power)
-    w.connect('size-allocate',lambda win,a:win.move((rect.width-a.width)//2,max(ref_px(16),rect.height-ref_px(172)-a.height)))
+    # Demo 02-S-menu: panel 689x697 ref, horizontally centred, bottom
+    # edge 44 ref above the dock top (top lands at 74 ref on 1672x941).
+    pw,ph=ref_px(689),ref_px(697)
+    place_panel(w,pw,ph,rect.x+(rect.width-pw)//2,max(rect.y+ref_px(16),dock_top()-ref_px(44)-ph))
     w.show_all()
     w.present()
     search.grab_focus()
@@ -444,6 +494,8 @@ apps=[
     ('browser','Browser',lambda:launch('sadique-browser')),
     ('video','Player',lambda:launch('sadique-player')),('dock_control','Settings',settings)]
 apps=[apps[i] for i in (0,1,5,4,3,2,6,7)]
+if live_session:
+    apps.insert(1,('drive','Install SadiqueOS',lambda:launch('sadique-installer')))
 preview=None
 hover_source=None
 def hide_preview(*_):
@@ -565,7 +617,7 @@ def refresh_dots():
         try:cmds.append(proc.read_bytes().replace(b'\0',b' ').decode(errors='ignore'))
         except OSError:pass
     joined='\n'.join(cmds)
-    checks={'Files':'sadique-files','Browser':'sadique-browser','Store':'sadique-center Store','Photos':'sadique-viewer','Writer':'sadique-office writer','Player':'sadique-player','Settings':'sadique-center Home'}
+    checks={'Files':'sadique-files','Browser':'sadique-browser','Store':'sadique-center Store','Photos':'sadique-viewer','Writer':'sadique-office writer','Player':'sadique-player','Settings':'sadique-center Home','Install SadiqueOS':'sadique-installer'}
     for title,needle in checks.items():
         if title in dock_dots:dock_dots[title].set_opacity(1 if needle in joined else 0)
     return True
@@ -700,7 +752,7 @@ def foreign_window(xid):
         return None
 def own_xids():
     xids=set()
-    for name in ('desk','dock','launcher','controls','preview','popup','switcher_win','shot_win'):
+    for name in ('desk','dock','launcher','controls','preview','popup','switcher_win','shot_win','commandbar_win'):
         win=globals().get(name)
         gdk_win=win.get_window() if win else None
         if gdk_win is not None and hasattr(gdk_win,'get_xid'):
@@ -847,6 +899,152 @@ def switch_desktop(index):
     if shutil.which('xdotool'):
         return subprocess.run(['xdotool','set_desktop',str(index)]).returncode==0
     return False
+
+# --- Window tiling (Super+T) -------------------------------------------------
+def tile_rects(count,area,gap):
+    """Pure layout: 1 full, 2 columns, 3 main+stack, 4 grid, more = grid."""
+    x,y,w,h=area
+    if count<=0:return []
+    if count==1:return [(x,y,w,h)]
+    if count==2:
+        cw=(w-gap)//2
+        return [(x,y,cw,h),(x+cw+gap,y,w-cw-gap,h)]
+    if count==3:
+        mw=round(w*.56);sw=w-mw-gap;sh=(h-gap)//2
+        return [(x,y,mw,h),(x+mw+gap,y,sw,sh),(x+mw+gap,y+sh+gap,sw,h-sh-gap)]
+    import math
+    cols=math.ceil(math.sqrt(count));rows=math.ceil(count/cols)
+    cw=(w-gap*(cols-1))//cols;ch=(h-gap*(rows-1))//rows
+    out=[]
+    for i in range(count):
+        col,row=i%cols,i//cols
+        width=w-(cw+gap)*(cols-1) if col==cols-1 else cw
+        height=h-(ch+gap)*(rows-1) if row==rows-1 else ch
+        out.append((x+col*(cw+gap),y+row*(ch+gap),width,height))
+    return out
+def move_resize_window(xid,target):
+    # Unmaximize first, then EWMH move/resize (gravity NW, x/y/w/h, pager src).
+    send_client_message(xid,'_NET_WM_STATE',
+        [0,atom_id('_NET_WM_STATE_MAXIMIZED_VERT'),
+         atom_id('_NET_WM_STATE_MAXIMIZED_HORZ'),2,0])
+    flags=1|(15<<8)|(2<<12)
+    return send_client_message(xid,'_NET_MOVERESIZE_WINDOW',
+                               [flags,target[0],target[1],target[2],target[3]])
+def tile_windows():
+    if not ui.options.get('tiling',True):return False
+    current=prop_ints(root_window(),'_NET_CURRENT_DESKTOP')
+    desktop=current[0] if current else 0
+    windows=[w for w in list_windows()
+             if not w['minimized'] and w['desktop'] in (desktop,0xFFFFFFFF)]
+    if not windows:return False
+    gap=ref_px(18)
+    area=(rect.x+gap,rect.y+gap,rect.width-2*gap,
+          rect.height-gap-ref_px(150))  # keep the dock strip clear
+    for info,target in zip(windows,tile_rects(len(windows),area,gap)):
+        move_resize_window(info['xid'],target)
+    if windows:activate_window(windows[0])
+    return True
+
+# --- Command Bar (Super+Space) ----------------------------------------------
+commandbar_win=None
+def command_items():
+    items=[]
+    for info in list_windows():
+        items.append(('window','Switch to '+info['title'],'Open window',
+                      lambda i=info:activate_window(i)))
+    for name,title,action in apps:
+        if title=='SadiqueOS':continue
+        items.append((name,title,'App',action))
+    items += [
+        ('dock_sheets','Sheets','App',lambda:launch('sadique-office','sheets')),
+        ('drive','Terminal','App',lambda:launch('sadique-terminal')),
+        ('page','Notepad','App',lambda:launch('sadique-notepad')),
+        ('switches','Control Center','System',lambda:control(None)),
+        ('drive','Tile windows','Super+T',tile_windows),
+        ('dock_control','Appearance','Settings',lambda:launch('sadique-center','Appearance')),
+        ('drive','Power','System',lambda:launch('sadique-center','Power')),
+    ]
+    if live_session:
+        items.append(('drive','Install SadiqueOS','Live',lambda:launch('sadique-installer')))
+    return items
+def open_commandbar():
+    global commandbar_win
+    if commandbar_win is not None:
+        ui.popup_close(commandbar_win);return True
+    w=Gtk.Window(name='commandbar',decorated=False,resizable=False)
+    commandbar_win=w
+    ui.round_edges(w,px(22))
+    w.set_keep_above(True);w.set_skip_taskbar_hint(True)
+    ui.popup_transition(w,direction='down')  # drops from the top edge
+    dismiss_when_unfocused(w)
+    body=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=ref_px(12),
+                 border_width=ref_px(20))
+    body.set_size_request(ref_px(760),-1)
+    w.add(body)
+    entry=Gtk.Entry(placeholder_text='Type an app, window or action…')
+    body.add(entry)
+    results=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=ref_px(6))
+    body.add(results)
+    body.add(Gtk.Label(label='↑↓ select · Enter open · Esc close · Super+T tile',
+                       name='cmdSub',halign=Gtk.Align.CENTER))
+    state={'rows':[],'index':0,'items':[]}
+    def close():
+        global commandbar_win
+        commandbar_win=None
+    w.connect('destroy',lambda *_:close())
+    def run(item):
+        ui.popup_close(w);item[3]()
+    def highlight():
+        for i,row in enumerate(state['rows']):
+            context=row.get_style_context()
+            if i==state['index']:context.add_class('selected')
+            else:context.remove_class('selected')
+    def fill(*_):
+        for child in results.get_children():results.remove(child)
+        query=entry.get_text().casefold().strip()
+        visible=[it for it in command_items()
+                 if not query or query in it[1].casefold() or query in it[2].casefold()][:7]
+        state['items']=visible;state['rows']=[];state['index']=0
+        for item in visible:
+            row=Gtk.Button(name='cmdRow')
+            line=Gtk.Box(spacing=ref_px(14),halign=Gtk.Align.START,
+                         valign=Gtk.Align.CENTER)
+            tile=Gtk.Box(name='cmdTile',halign=Gtk.Align.CENTER,valign=Gtk.Align.CENTER)
+            tile.set_size_request(ref_px(52),ref_px(52))
+            try:
+                glyph=ui.icon(item[0],ref_px(36))
+            except Exception:
+                glyph=ui.symbol('application-x-executable',ref_px(30))
+            glyph.set_halign(Gtk.Align.CENTER);glyph.set_valign(Gtk.Align.CENTER)
+            tile.add(glyph);line.add(tile)
+            text=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=ref_px(2),
+                         valign=Gtk.Align.CENTER)
+            text.add(Gtk.Label(label=item[1][:52],xalign=0))
+            text.add(Gtk.Label(label=item[2],name='cmdSub',xalign=0))
+            line.add(text);row.add(line)
+            row.connect('clicked',lambda _b,it=item:run(it))
+            results.add(row);state['rows'].append(row)
+        if not visible:
+            results.add(Gtk.Label(label='No matching app, window or action',
+                                  name='cmdSub',halign=Gtk.Align.CENTER))
+        results.show_all();highlight()
+    def keys(_w,event):
+        if event.keyval==Gdk.KEY_Escape:
+            ui.popup_close(w);return True
+        if event.keyval in (Gdk.KEY_Down,Gdk.KEY_Up) and state['rows']:
+            step=1 if event.keyval==Gdk.KEY_Down else -1
+            state['index']=(state['index']+step)%len(state['rows'])
+            highlight();return True
+        if event.keyval in (Gdk.KEY_Return,Gdk.KEY_KP_Enter) and state['items']:
+            run(state['items'][state['index']]);return True
+        return False
+    entry.connect('changed',fill)
+    w.connect('key-press-event',keys)
+    w.connect('size-allocate',
+              lambda win,a:win.move(rect.x+(rect.width-a.width)//2,rect.y+ref_px(28)))
+    fill();w.show_all();w.present();entry.grab_focus()
+    return True
+
 # --- Alt+Tab app switcher / Super+Tab workspace switcher --------------------
 switcher_win=None
 switcher_state=None
@@ -1247,7 +1445,7 @@ def control(button=None):
     w.connect('key-press-event',lambda _,e:ui.popup_close(w) if e.keyval==Gdk.KEY_Escape else False)
     ui.popup_transition(w,origin=widget_rect(button) if button is not None else None)
     dismiss_when_unfocused(w)
-    b=Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+    b=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,name='panelBody')
     w.add(b)
     hdr=Gtk.Box(spacing=ref_px(12),margin_start=ref_px(6))
     hdr.pack_start(Gtk.Label(label='Control Center',name='heading',xalign=0),True,True,0)
@@ -1276,8 +1474,10 @@ def control(button=None):
     w.set_name('panel')
     if ui.daylight():w.get_style_context().add_class('light')
     w.set_position(Gtk.WindowPosition.NONE)
-    w.set_default_size(ref_px(498),ref_px(655))
-    w.connect('size-allocate',lambda obj,a:obj.move(rect.width-a.width-ref_px(16),ref_px(132)))
+    # Demo 08-Control-Center: panel 503x657 ref, right margin 12 ref,
+    # bottom edge 24 ref above the dock top (top lands at 134 ref).
+    pw,ph=ref_px(503),ref_px(657)
+    place_panel(w,pw,ph,rect.x+rect.width-pw-ref_px(12),max(rect.y+ref_px(16),dock_top()-ref_px(24)-ph))
     b.set_border_width(ref_px(22))
     b.set_spacing(ref_px(16))
     def pair():
@@ -1624,7 +1824,7 @@ def retry():
         weather()
     return False
 glass=Gtk.CssProvider()
-dock.get_style_context().add_provider(glass,700)
+Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(),glass,710)
 def position(*_):
     width,height=dock.get_size()
     dock.move(rect.x+(rect.width-width)//2,
@@ -1642,18 +1842,24 @@ def refresh_theme(force=False):
         else:dock.get_style_context().remove_class('light')
         for name,img in dock_icons:
             img.set_from_pixbuf(ui.centered_pix(name,ref_px(54 if name=='logo' else 58)))
-        alpha=ui.options['glass']/100
+        # Glass tint slider drives dock + panel + launcher + command bar
+        # alpha live (blur strength itself is picom, via sadique-effects).
+        alpha=max(.42,min(.95,ui.options['glass']/100+.18))
         if ui.daylight():
-            glass.load_from_data(b'#dock {background:linear-gradient(125deg,#d3eaff,#b3d3fc,#b9c9fb);border-color:white;}')
+            glass.load_from_data(('#dock {background:linear-gradient(125deg,#d3eaff,#b3d3fc,#b9c9fb);border-color:white;}'
+              '#panel, #launcher, #commandbar {background:linear-gradient(135deg,rgba(202,229,255,%.2f),rgba(221,236,255,%.2f),rgba(190,207,247,%.2f));}'
+              % (alpha,alpha+.05,alpha)).encode())
             return True
-        glass.load_from_data(('#dock {background:linear-gradient(115deg,rgba(0,94,205,.44),rgba(8,15,48,'+str(alpha)+'),#101639),url("'+(base/'panel.jpg').as_uri()+'");background-size:cover;}').encode())
+        glass.load_from_data(('#dock {background:linear-gradient(115deg,rgba(0,94,205,.55),rgba(8,15,48,'+str(max(alpha,.62))+'),rgba(16,22,57,.78));}'
+          '#panel, #launcher, #commandbar {background:linear-gradient(125deg,rgba(5,47,98,%.2f),rgba(8,13,46,%.2f),rgba(42,23,104,%.2f));}'
+          % (alpha-.04,alpha+.06,alpha-.04)).encode())
     return True
 refresh_theme(True)
 dock.show_all()
 position()
 def sync_desktop():
     active=Gdk.Screen.get_default().get_active_window()
-    own=(desk,dock,launcher,controls,preview,switcher_win,shot_win)
+    own=(desk,dock,launcher,controls,preview,switcher_win,shot_win,globals().get('commandbar_win'))
     if active:
         working=all(not w or active!=w.get_window() for w in own)
     else:
@@ -1682,6 +1888,7 @@ GLib.unix_signal_add(GLib.PRIORITY_DEFAULT,signal.SIGUSR2,open_controls)
 #   RTMIN+1 Alt+Tab app switcher      RTMIN+4 Alt+Shift+Tab (reverse)
 #   RTMIN+2 Super+Tab workspaces      RTMIN+5 Super+Shift+Tab (reverse)
 #   RTMIN+3 Print screenshot
+#   RTMIN+6 Super+Space command bar   RTMIN+7 Super+T tile windows
 if hasattr(signal,'SIGRTMIN'):
     GLib.unix_signal_add(GLib.PRIORITY_DEFAULT,signal.SIGRTMIN+1,
                          lambda:open_switcher('app',1))
@@ -1692,4 +1899,7 @@ if hasattr(signal,'SIGRTMIN'):
                          lambda:open_switcher('app',-1))
     GLib.unix_signal_add(GLib.PRIORITY_DEFAULT,signal.SIGRTMIN+5,
                          lambda:open_switcher('workspace',-1))
+    GLib.unix_signal_add(GLib.PRIORITY_DEFAULT,signal.SIGRTMIN+6,open_commandbar)
+    GLib.unix_signal_add(GLib.PRIORITY_DEFAULT,signal.SIGRTMIN+7,
+                         lambda:(tile_windows(),True)[1])
 Gtk.main()

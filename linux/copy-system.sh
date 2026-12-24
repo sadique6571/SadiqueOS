@@ -145,8 +145,18 @@ elif [[ -d /sys/firmware/efi ]]; then
     chroot "$target" grub-install --target=x86_64-efi --efi-directory=/boot/efi --bootloader-id=SadiqueOS 
     test -s "$target/boot/efi/EFI/SadiqueOS/grubx64.efi"
 fi
+# Dual boot: let os-prober find Windows first (Ubuntu way).  Only when it
+# cannot see the Windows install do we write the manual chainloader entry,
+# and then os-prober stays disabled so later update-grub runs cannot add a
+# duplicate Windows entry beside the manual one.
+os_prober=false
 if [[ $dual == 1 ]]; then
-    cat >> "$target/etc/grub.d/40_custom" <<EOF
+    if chroot "$target" os-prober 2>/dev/null | grep -qi 'windows'; then
+        os_prober=true
+        echo 'os-prober found Windows; GRUB entry comes from 30_os-prober'
+    else
+        echo 'os-prober did not find Windows; writing manual chainloader entry'
+        cat >> "$target/etc/grub.d/40_custom" <<EOF
 menuentry 'Windows Boot Manager' --hotkey=w {
     insmod part_gpt
     insmod fat
@@ -155,6 +165,7 @@ menuentry 'Windows Boot Manager' --hotkey=w {
     chainloader /EFI/Microsoft/Boot/bootmgfw.efi
 }
 EOF
+    fi
 fi
 # Demo 18 entry, shown only on UEFI; Ubuntu's 30_uefi-firmware would
 # duplicate it (or miss it when installed from BIOS), so replace it.
@@ -172,12 +183,12 @@ mkdir -p "$target/etc/default/grub.d"
 theme="$target/boot/grub/themes/midnight"
 mkdir -p "$theme"
 cp -r "$target/usr/local/share/sadique/grub/." "$theme/"
-cat > "$target/etc/default/grub.d/sadique.cfg" <<'GRUB'
+cat > "$target/etc/default/grub.d/sadique.cfg" <<GRUB
 GRUB_DISTRIBUTOR=SadiqueOS
 GRUB_TIMEOUT_STYLE=menu
 GRUB_TIMEOUT=5
 GRUB_CMDLINE_LINUX_DEFAULT="quiet splash loglevel=3 systemd.show_status=false systemd.gpt_auto=no"
-GRUB_DISABLE_OS_PROBER=true
+GRUB_DISABLE_OS_PROBER=$([[ $os_prober == true ]] && echo false || echo true)
 GRUB_GFXMODE=1920x1080,1280x720,1024x768,auto
 GRUB_GFXPAYLOAD_LINUX=keep
 GRUB_THEME=/boot/grub/themes/midnight/theme.txt
@@ -188,6 +199,7 @@ sed -i 's/[$]{GRUB_DISTRIBUTOR} GNU\/Linux/${GRUB_DISTRIBUTOR}/g' "$target/etc/g
 chroot "$target" update-grub
 if [[ $dual == 1 ]]; then
     grep -q bootmgfw.efi "$target/boot/grub/grub.cfg"
+    test "$(grep -c "menuentry 'Windows" "$target/boot/grub/grub.cfg")" -eq 1
     test "$(sha256sum "$target/boot/efi/EFI/Microsoft/Boot/bootmgfw.efi" | cut -d' ' -f1)" = "$windows_before"
 fi
 grep -q "$uuid" "$target/boot/grub/grub.cfg"

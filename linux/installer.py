@@ -41,6 +41,17 @@ entry placeholder {color:#a9c2e8;opacity:1;}
 separator {background:rgba(120,170,230,.38);min-width:1px;min-height:1px;}
 #drive #heading, #driveSelected #heading {font-weight:500;}
 #save:disabled, #navBack:disabled {background:linear-gradient(145deg,rgba(52,66,104,.55),rgba(30,40,72,.60));border-color:rgba(92,110,155,.45);color:#8d9cb8;box-shadow:inset 0 1px 0 rgba(190,220,255,.16),inset 0 -8px 14px rgba(0,10,40,.35);}
+/* Ubuntu-style partition table: glass rows, cyan selection, no typing. */
+#detailsCard {padding:14px 18px;border-radius:15px;background:linear-gradient(115deg,rgba(34,59,113,.77),rgba(12,23,57,.78));border:1px solid #40588a;}
+#partTable {background:rgba(10,20,52,.55);color:#eef5ff;border-radius:15px;}
+#partTable:selected {background:linear-gradient(100deg,rgba(0,140,200,.85),rgba(0,190,230,.70));color:white;}
+#partTable header button {background:linear-gradient(145deg,rgba(38,66,124,.92),rgba(14,28,72,.94));color:#cfe6ff;border:0;border-bottom:1px solid rgba(92,140,205,.55);padding:8px 10px;font-weight:600;}
+#partScroll {border:1px solid rgba(92,140,205,.55);border-radius:15px;background:rgba(10,20,52,.45);box-shadow:inset 0 1px 0 rgba(190,240,255,.25),0 6px 16px rgba(0,8,36,.35);}
+checkbutton {color:#eef5ff;}
+scale trough {background:rgba(20,40,92,.85);border:1px solid rgba(92,140,205,.55);border-radius:8px;min-height:10px;}
+scale highlight {background:linear-gradient(90deg,rgba(0,169,221,.95),rgba(18,220,245,.95));border-radius:8px;}
+scale slider {background:linear-gradient(145deg,rgba(220,252,255,.95),rgba(0,190,230,.95));border:1px solid rgba(127,244,255,.9);border-radius:50%;min-width:22px;min-height:22px;box-shadow:0 0 10px rgba(0,205,255,.45);}
+expander title {color:#c7d6f2;}
 ''').replace(b'__WARN_W__',str(ref_px(742)).encode()))
 Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(),style,677)
 frame=Gtk.Box(spacing=px(12),border_width=px(12))
@@ -130,29 +141,78 @@ for n in range(4):
     stack.add_named(sc,str(n))
 disk,account,review,copy=pages
 # The live image starts at Disk with its region and keyboard already set.
-for index,rows in [(-2,['SadiqueOS   ·   64-bit','Connect the computer to power and back up your files.','Review the target and type its name before installation.']),
+for index,rows in [(-2,['SadiqueOS   ·   64-bit','Connect the computer to power and back up your files.','Click a drive or partition to select it — no typing needed.']),
                    (-1,['English (United States)','US keyboard','Pakistan    ·    Asia/Karachi','Change the keyboard in Settings after sign-in.'])]:
     intro=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=px(12))
     for value in rows:intro.add(Gtk.Label(label=value,name='card',xalign=0,wrap=True))
     stack.add_named(intro,str(index))
 # A single selection model drives both keyboard and pointer navigation.
+# `select` stays as the hidden plan index; the visible control is the
+# Ubuntu-style partition table below, driven entirely by clicks.
 select=Gtk.ComboBoxText()
-drives=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=px(13))
-disk.add(drives)
+disk.add(Gtk.Label(label='Click a partition to install on it. Mount point and Format are in the list — nothing to type.',
+                   xalign=0,wrap=True,name='muted'))
+# Columns: device, size, filesystem, free, mount, format, format-allowed,
+# plan index (-1 = not installable), note shown when the row is clicked.
+part_model=Gtk.ListStore(str,str,str,str,str,bool,bool,int,str)
+part_view=Gtk.TreeView(model=part_model,name='partTable')
+part_view.set_headers_visible(True)
+part_view.set_enable_search(False)
+for title,col,width in [('Device',0,ref_px(190)),('Size',1,ref_px(105)),
+                        ('Filesystem',2,ref_px(130)),('Free',3,ref_px(105))]:
+    renderer=Gtk.CellRendererText(ypad=ref_px(6),xpad=ref_px(10))
+    column=Gtk.TreeViewColumn(title,renderer,text=col)
+    column.set_min_width(width)
+    part_view.append_column(column)
+mount_choices=Gtk.ListStore(str)
+for choice in ('/','/boot/efi','swap','Do not use'):mount_choices.append([choice])
+mount_renderer=Gtk.CellRendererCombo(model=mount_choices,text_column=0,editable=False,
+                                     has_entry=False,ypad=ref_px(4),xpad=ref_px(10))
+mount_column=Gtk.TreeViewColumn('Mount point',mount_renderer,text=4)
+mount_column.set_min_width(ref_px(150))
+part_view.append_column(mount_column)
+format_renderer=Gtk.CellRendererToggle(ypad=ref_px(6))
+format_column=Gtk.TreeViewColumn('Format',format_renderer,active=5,activatable=6)
+format_column.set_min_width(ref_px(85))
+part_view.append_column(format_column)
+part_scroll=Gtk.ScrolledWindow(name='partScroll')
+part_scroll.set_policy(Gtk.PolicyType.NEVER,Gtk.PolicyType.AUTOMATIC)
+part_scroll.set_min_content_height(ref_px(202))
+part_scroll.set_max_content_height(ref_px(202))
+part_scroll.set_propagate_natural_height(False)
+part_scroll.add(part_view)
+disk.add(part_scroll)
+drives=part_view  # old name kept for tests/tools that look for the list
 options=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=px(9))
 options.set_no_show_all(True)
 disk.add(options)
-# One compact row, so selecting a drive never pushes the warning off-screen.
+# Size by slider (blank disks); exact MB typing is advanced-only, below.
+size_row=Gtk.Box(spacing=ref_px(14))
+options.add(size_row)
+size_row.add(Gtk.Label(label='Root size'))
+use_all=Gtk.CheckButton(label='Use all space')
+use_all.set_active(True)
+size_row.add(use_all)
+size_scale=Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL,16,24,1)
+size_scale.set_draw_value(False)
+size_scale.set_sensitive(False)
+size_row.pack_start(size_scale,True,True,0)
+size_label=Gtk.Label(label='All space')
+size_row.add(size_label)
 row=Gtk.Box(spacing=ref_px(14))
 options.add(row)
-size=Gtk.Entry(placeholder_text='Root size MB (empty = all)',width_chars=20,max_length=9)
-size.set_input_purpose(Gtk.InputPurpose.DIGITS)
-row.pack_start(size,True,True,0)
 fmt=Gtk.CheckButton(label='Format ext4')
 row.add(fmt)
+win_check=Gtk.CheckButton(label='Add Windows Boot Manager')
+row.add(win_check)
 row.add(Gtk.Label(label='Swap'))
 swap=Gtk.ComboBoxText()
 row.pack_start(swap,True,True,0)
+advanced=Gtk.Expander(label='Advanced (optional)')
+size=Gtk.Entry(placeholder_text='Exact root size in MB (empty = all space)',width_chars=34,max_length=9)
+size.set_input_purpose(Gtk.InputPurpose.DIGITS)
+advanced.add(size)
+options.add(advanced)
 warning=Gtk.Box(name='warning',spacing=ref_px(22),margin_top=ref_px(19))
 warning.set_size_request(-1,ref_px(105));warning.set_hexpand(True)
 # Demo warning mark: an amber outline triangle with a centred bang, drawn
@@ -180,9 +240,9 @@ disk.add(warning)
 tools=Gtk.Box(spacing=ref_px(10),name='toolbox')
 # Square glass buttons with centred glyphs; the long label lives in the
 # tooltip and accessible name so the nav row stays like the demo.
-edit=Gtk.Button(tooltip_text='Manual partitioning');edit.set_size_request(ref_px(58),ref_px(58));edit.set_valign(Gtk.Align.CENTER)
+edit=Gtk.Button(tooltip_text='Partition manager');edit.set_size_request(ref_px(58),ref_px(58));edit.set_valign(Gtk.Align.CENTER)
 edit_icon=ui.drive_image(ref_px(36));edit_icon.set_halign(Gtk.Align.CENTER);edit_icon.set_valign(Gtk.Align.CENTER);edit.add(edit_icon)
-edit.get_accessible().set_name('Manual partitioning')
+edit.get_accessible().set_name('Partition manager')
 tools.add(edit)
 rescan=Gtk.Button(tooltip_text='Refresh drives');rescan.set_size_request(ref_px(58),ref_px(58));rescan.set_valign(Gtk.Align.CENTER)
 refresh_icon=ui.symbol('view-refresh',ref_px(22));refresh_icon.set_halign(Gtk.Align.CENTER);refresh_icon.set_valign(Gtk.Align.CENTER);rescan.add(refresh_icon)
@@ -199,15 +259,28 @@ repeat=Gtk.Entry(visibility=False,placeholder_text='Confirm password')
 for field in (password,repeat):
     field.set_input_purpose(Gtk.InputPurpose.PASSWORD)
     account.add(field)
-details=Gtk.Label(name='card',xalign=0,wrap=True,max_width_chars=62)
+details=Gtk.Label(name='detailsCard',xalign=0,wrap=True,max_width_chars=72)
 review.add(details)
-review.add(Gtk.Label(label='Back up important files. Verify the device path before continuing.',xalign=0,name='warning',wrap=True))
-backup_check=Gtk.CheckButton(label='I have _backed up important files from this drive (or there is nothing on it to keep).')
-backup_check.set_use_underline(True)
-backup_check.set_active(False)
-review.add(backup_check)
-check=Gtk.Entry(placeholder_text='Choose a target first')
-review.add(check)
+review.add(Gtk.Label(label='Back up important files. Check the drive above is the one you mean.',xalign=0,name='warning',wrap=True))
+def confirm_row(text):
+    # Separate wrapping label: a CheckButton's own label refuses to wrap
+    # and stretches the whole installer window sideways.
+    box=Gtk.CheckButton()
+    box.set_active(False)
+    label=Gtk.Label(label=text,xalign=0,wrap=True,max_width_chars=64)
+    label.set_use_underline(True)
+    label.set_mnemonic_widget(box)
+    row=Gtk.Box(spacing=ref_px(8))
+    row.add(box)
+    row.pack_start(label,True,True,0)
+    review.add(row)
+    return box,label
+backup_check,backup_label=confirm_row(
+    'I have _backed up important files from this drive (or there is nothing on it to keep).')
+# Click-to-confirm replaces typing "INSTALL /dev/…" (Ubuntu asks with
+# clicks too); the wrong-drive dialog after this still defaults to Cancel.
+check,confirm_label=confirm_row(
+    '_Confirm: install SadiqueOS on the drive above. I understand its target will be changed.')
 copy.add(ui.icon('logo',120))
 progress=Gtk.ProgressBar(show_text=True)
 copy.add(progress)
@@ -265,9 +338,11 @@ def stage(n):
             root=(size.get_text()+' MB' if size.get_text() else 'All remaining space') if not p['root'] else p['root']
             drive=p['disk']
             model=(drive.get('model') or 'Unknown model').strip()
-            details.set_text('Drive    '+drive['path']+'    ·    '+model+'    ·    '+f"{drive['size']/2**30:.1f} GiB"+'\nTarget    '+target(p)+'\n\n'+boot+('\nAdd Windows Boot Manager' if p['dual'] else '')+
+            details.set_text('Drive    '+model+'    ·    '+drive_size(drive['size'])+'    ('+drive['path']+')'+'\nTarget    '+target(p)+'    ·    mount point /\n\n'+boot+('\nAdd Windows Boot Manager' if p['dual'] else '')+
                 '\nLinux root    '+root+'\n'+('Format as ext4 and erase the target' if fmt.get_active() else 'Reuse empty ext4 without formatting')+
                 '\nSwap    '+swap.get_active_text()+'\nAccount    sadique   ·   Asia/Karachi')
+            confirm_label.set_label('_Confirm: install on '+model+' ('+target(p)+'). '
+                            'Target will be '+('formatted and erased.' if fmt.get_active() else 'changed.'))
             check.grab_focus()
 def advance(*_):
     if busy or not forward.get_sensitive():return
@@ -276,7 +351,7 @@ def advance(*_):
     elif page_index==1:stage(2)
 def previous(*_):
     if busy or page_index not in (-1,0,1,2):return
-    check.set_text('')
+    check.set_active(False)
     backup_check.set_active(False)
     stage(page_index-1)
 def navigate(_,event):
@@ -315,72 +390,93 @@ def validate(*_):
         # Only a real error breaks the demo spacing on the disk page.
         status.set_visible(bool(p and not size_ok))
     if page_index==0 and p:
-        if not size_ok:status.set_text('Enter 16000 to '+str((p['disk']['size']-550000000)//1000000)+' MB.')
-        elif not p['root']:status.set_text('Create GPT and ext4. Leave size empty to use all remaining space.')
+        if not size_ok:status.set_text('Advanced size must be 16000 to '+str((p['disk']['size']-550000000)//1000000)+' MB, or tick Use all space.')
+        elif not p['root']:status.set_text('Create GPT and ext4. Drag the size slider, or leave Use all space ticked.')
         elif p['dual']:status.set_text('Windows dual boot   ·   Keep '+p['efi']+'   ·   Linux root '+p['root'])
         else:status.set_text('Only empty ext4 can be reused. Formatting erases the selected Linux partition.')
     if page_index==1:
         status.set_text('Passwords match.' if credentials else 'Use at least 10 characters without a colon. Enter the same password twice.')
-    if page_index==2 and p:status.set_text('Confirm your backup, then type INSTALL '+target(p)+' exactly to continue.')
+    if page_index==2 and p:status.set_text('Tick both boxes to continue — nothing to type.')
     forward.set_sensitive(ready and (page_index==0 or credentials))
-    start.set_sensitive(bool(ready and credentials and backup_check.get_active() and check.get_text()=='INSTALL '+target(p)))
+    start.set_sensitive(bool(ready and credentials and backup_check.get_active() and check.get_active()))
 def drive_size(n):
     # Demo units: 256 GB, 1 TB (whole numbers, no decimal noise).
+    if n<2**30:return f"{round(n/2**20)} MB"
     if n>=2**40:
         value=n/2**40
         return f"{value:.0f} TB" if abs(value-round(value))<.05 else f"{value:.1f} TB"
     return f"{round(n/2**30)} GB"
-def drive_card(i,p,title,part):
-    card=Gtk.Button(name='drive')
-    card.set_size_request(ref_px(742),ref_px(125))
-    model=(p['disk'].get('model') or '').strip()
-    card.get_accessible().set_name((model or title)+' '+target(p)+' '+drive_size(part['size']))
-    line=Gtk.Box(spacing=ref_px(26),border_width=ref_px(26))
-    kind='drive-hdd' if 'HDD' in model.upper() else 'drive'
-    drive_icon=ui.drive_image(ref_px(112),kind);drive_icon.set_valign(Gtk.Align.CENTER);line.add(drive_icon)
-    line.add(Gtk.Separator(orientation=Gtk.Orientation.VERTICAL))
-    col=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=ref_px(5),valign=Gtk.Align.CENTER)
-    col.add(Gtk.Label(label=model or title,name='heading',xalign=0,wrap=True))
-    detail=drive_size(part['size'])+'    ·    '+target(p)
-    if model:detail+='    ·    '+title
-    if p['efi']:detail+='    ·    EFI '+p['efi']
-    col.add(Gtk.Label(label=detail,xalign=0,name='muted',wrap=True))
-    line.pack_start(col,True,True,0)
-    # Square radio allocation with the circle drawn at its exact centre;
-    # selected gets a filled centre and a halka cyan glow, like the demo.
-    dot=Gtk.DrawingArea()
-    dot.set_size_request(ref_px(42),ref_px(42))
-    dot.set_valign(Gtk.Align.CENTER);dot.set_halign(Gtk.Align.CENTER)
-    dot.selected=False
-    def draw_radio(widget,cr):
-        width,height=widget.get_allocated_width(),widget.get_allocated_height()
-        cx,cy,radius=width/2,height/2,ref_px(15)
-        if widget.selected:
-            cr.set_source_rgba(0,.85,.97,.18)
-            cr.arc(cx,cy,radius+ref_px(5),0,6.2832);cr.fill()
-            cr.set_source_rgb(0,.88,.98);cr.set_line_width(max(2,ref_px(2)))
-            cr.arc(cx,cy,radius,0,6.2832);cr.stroke()
-            cr.arc(cx,cy,ref_px(7),0,6.2832);cr.fill()
-        else:
-            cr.set_source_rgba(.92,.96,1,.90);cr.set_line_width(max(1.5,ref_px(2)))
-            cr.arc(cx,cy,radius,0,6.2832);cr.stroke()
-        return False
-    dot.connect('draw',draw_radio)
-    line.add(dot)
-    card.add(line)
-    card.connect('clicked',lambda *_:select.set_active(i))
-    cards.append((card,dot))
-    drives.add(card)
-    card.show_all()
-def choose(*_):
+syncing=False
+def free_text(part):
+    # lsblk reports fsavail only for mounted filesystems; installer targets
+    # are unmounted, so unknown free space stays an honest dash.
+    value=part.get('fsavail')
+    try:value=int(value)
+    except (TypeError,ValueError):return '—'
+    return drive_size(value)
+def part_rows():
+    """Ubuntu-style rows: every partition of every candidate drive, with
+    only the installable root/blank rows carrying a plan index."""
+    rows=[];seen=set()
+    for i,p in enumerate(devices):
+        d=p['disk'];model=(d.get('model') or '').strip()
+        if not p['root']:
+            if d['path'] in seen:continue
+            seen.add(d['path'])
+            rows.append([d['path']+'   ·   '+(model or 'Blank disk'),drive_size(d['size']),
+                         'blank disk',drive_size(d['size']),'/',
+                         True,False,i,'Blank disk setup — GPT, boot partitions and ext4 will be created.'])
+            continue
+        if (d['path'],p['root']) in seen:continue  # dual on/off variants share rows
+        seen.add((d['path'],p['root']))
+        used=0
+        for part in d.get('children',[]):
+            used+=part.get('size',0)
+            fs=part.get('fstype') or 'unformatted'
+            if part['path']==p['root']:
+                rows.append([part['path']+'   ·   Linux partition',drive_size(part['size']),fs,
+                             free_text(part),'/',fs!='ext4',fs=='ext4',i,
+                             'Linux root. Tick Format to erase it, or reuse it empty.'])
+            elif part['path']==p['efi']:
+                rows.append([part['path']+'   ·   EFI system',drive_size(part['size']),fs,
+                             free_text(part),'/boot/efi',False,False,-1,
+                             'EFI system partition — kept as it is.'])
+            elif fs=='swap':
+                rows.append([part['path']+'   ·   Swap',drive_size(part['size']),fs,
+                             '—','swap',False,False,-1,'Existing swap — choose it below if you want it.'])
+            elif fs in ('ntfs','BitLocker'):
+                rows.append([part['path']+'   ·   Windows',drive_size(part['size']),fs,
+                             free_text(part),'Do not use',False,False,-1,
+                             'Windows partition — not touched. Install on the Linux partition instead.'])
+            else:
+                rows.append([part['path'],drive_size(part['size']),fs,
+                             free_text(part),'Do not use',False,False,-1,
+                             'Not an installable Linux partition — left untouched.'])
+        free=d['size']-used
+        if free>=2**30:
+            rows.append([d['path']+'   ·   Free space',drive_size(free),'—',
+                         drive_size(free),'Do not use',False,False,-1,
+                         'Free space — open the partition manager (drive button below) to make a partition here.'])
+    return rows
+def pick(i):
+    if 0<=i<len(devices):select.set_active(i)
+def sync_table():
+    global syncing
+    syncing=True
     p=active()
-    check.set_text('')
+    for row in part_model:
+        if row[7]>=0 and p and devices[row[7]]['disk']['path']==p['disk']['path'] \
+                and devices[row[7]]['root']==p['root']:
+            row[4]='/';row[5]=fmt.get_active()
+            part_view.get_selection().select_iter(row.iter)
+        elif row[7]>=0:
+            row[4]='Do not use'
+    syncing=False
+def choose(*_):
+    global syncing
+    p=active()
+    check.set_active(False)
     backup_check.set_active(False)
-    for i,(card,dot) in enumerate(cards):
-        selected=i==select.get_active()
-        card.set_name('driveSelected' if selected else 'drive')
-        dot.selected=selected
-        dot.queue_draw()
     options.set_no_show_all(False)
     options.show_all()
     options.set_visible(bool(p))
@@ -388,10 +484,23 @@ def choose(*_):
     warning.set_size_request(ref_px(742),ref_px(64) if p else ref_px(105))
     warning.set_margin_top(ref_px(10) if p else ref_px(19))
     options.set_no_show_all(True)
+    syncing=True
     size.set_text('')
-    size.set_sensitive(bool(p and not p['root']))
+    use_all.set_active(True)
+    size_scale.set_sensitive(False)
+    advanced.set_expanded(False)
     fmt.set_active(bool(p and not p['root']))
     fmt.set_sensitive(bool(p and p['root']))
+    variants=[q for q in devices if p and q['disk']['path']==p['disk']['path'] and q['root']==p['root']]
+    win_check.set_visible(len(variants)>1)
+    win_check.set_active(bool(p and p['dual']))
+    size_row.set_visible(bool(p and not p['root']))
+    advanced.set_visible(bool(p and not p['root']))
+    if p and not p['root']:
+        max_gb=max(16,(p['disk']['size']-550000000)//1000000000)
+        size_scale.set_range(16,max_gb)
+        size_scale.set_value(max_gb)
+        size_label.set_text('All space ('+drive_size(p['disk']['size'])+')')
     swap.remove_all()
     swap.append('0','No swap')
     for n in ('2','4','8'):swap.append(n,n+' GiB swap file')
@@ -402,39 +511,40 @@ def choose(*_):
             fmt.set_active(required)
             fmt.set_sensitive(not required)
         for path in swaps(p):swap.append(path,'Existing swap '+path)
-        check.set_placeholder_text('Type INSTALL '+target(p)+' to confirm')
-        status.set_text('New GPT, boot partitions and ext4 root. Minimum 16000 MB.' if not p['root'] else
+        status.set_text('New GPT, boot partitions and ext4 root. Minimum 16 GB.' if not p['root'] else
                         'Only empty ext4 can be reused. Formatting erases all files on '+p['root']+'. EFI will be preserved.')
-    size.set_visible(not p or not p['root'])
+    syncing=False
     swap.set_active(0)
+    sync_table()
     validate()
-    if p:(swap if p['root'] else size).grab_focus()
-    else:status.set_text('Select a target or open the partition editor.' if devices else 'No drive selected.')
+    if p:part_view.grab_focus()
+    else:status.set_text('Click a partition in the list, or open the partition manager.' if devices else 'No drive selected.')
 def refresh():
     global devices
-    for c in drives.get_children():drives.remove(c)
     cards.clear()
+    part_model.clear()
     select.remove_all()
     devices=[]
     try:
         if live:devices=available()
-        for p in devices:
+        for i,p in enumerate(devices):
             d=p['disk']
             part=next((v for v in d.get('children',[]) if v['path']==p['root']),d)
             title='Windows dual boot' if p['dual'] else 'Linux partition' if p['root'] else 'Blank disk setup'
-            drive_card(len(cards),p,title,part)
+            cards.append(i)
             select.append_text(f"{title}    {target(p)}    {part['size']/2**30:.1f} GiB   {d.get('model') or ''}   EFI {p['efi']}")
+        for row in part_rows():part_model.append(row)
         choose()
         if not live:status.set_text('Boot the live USB to install.')
-        elif devices:status.set_text('Select a target or open the partition editor.')
+        elif devices:status.set_text('Click a partition in the list to select it.')
         else:
             layout=subprocess.run(['lsblk','-nlo','NAME,FSTYPE,MOUNTPOINTS'],capture_output=True,text=True).stdout
             summary='   '.join(' '.join(l.split()) for l in layout.splitlines() if l.startswith(('sd','nvme','vd')))
             status.set_text('No eligible target. Check partition types and mounted volumes. '+summary[:165])
     except (OSError,ValueError,subprocess.SubprocessError,KeyError):
         devices=[]
-        for c in drives.get_children():c.destroy()
         cards.clear()
+        part_model.clear()
         select.remove_all()
         choose()
         status.set_text('Unable to verify disks. Installation disabled.')
@@ -442,22 +552,537 @@ def refresh():
     if not live or not devices:status.set_visible(True)
     edit.set_sensitive(live)
     rescan.set_sensitive(live)
-def done_editor(ok):
-    global busy
-    busy=False
-    body.set_sensitive(True)
-    refresh()
-    if not ok:
-        status.set_text('Partition editor unavailable. Check for mounted drives.')
-        status.set_visible(True)
-def editor(_):
+# ---------------------------------------------------------------------------
+# Full partition manager (Ubuntu/GParted style), built into the installer.
+# Nothing touches the disk while editing: every action goes into a queue,
+# the bar graph and table preview the queued result, and Apply shows the
+# whole queue again with a backup + destructive confirm before the
+# privileged deploy helper re-validates and executes it.
+import partitions as pm_core
+pm={}
+FS_COLORS={'ext4':(0,.62,.95),'btrfs':(0,.78,.68),'xfs':(.55,.38,.95),
+           'fat32':(.98,.68,.12),'ntfs':(.30,.48,.95),'swap':(.90,.30,.62),
+           'unformatted':(.45,.52,.68)}
+def pm_disks():
+    if pm.get('source') is not None:return pm['source']
+    if not live:
+        seen={}
+        for plan in devices:seen[plan['disk']['path']]=plan['disk']
+        return list(seen.values())
+    try:
+        from disks import disks as all_disks
+        return all_disks()
+    except Exception:
+        return []
+def pm_fmt(n):
+    return drive_size(int(n))
+def pm_sim():
+    sim,errors=pm_core.validate(pm['disk'],pm['ops'])
+    pm['sim'],pm['errors']=sim,errors
+    return sim,errors
+def pm_selected():
+    for seg in pm.get('sim',[]):
+        if seg['id']==pm.get('selected'):return seg
+    return None
+def pm_pending(seg_id):
+    words=[]
+    for op in pm['ops']:
+        if op.get('id')!=seg_id:continue
+        words.append({'create':'new','delete':'delete','format':'format '+op.get('fs',''),
+                      'resize':'resize','move':'move','label':'label',
+                      'flags':'flags','mount':'mount '+op.get('mount','')}.get(op['op'],op['op']))
+    return ', '.join(words)
+def pm_queue(op):
+    sim,errors=pm_core.validate(pm['disk'],pm['ops']+[op])
+    if errors:
+        pm['status'].set_text('Cannot queue: '+'; '.join(errors))
+        return False
+    pm['ops'].append(op)
+    if op['op']=='create':pm['selected']=op['id']
+    pm_redraw()
+    pm['status'].set_text('Queued: '+pm_core.describe(op)+'  —  nothing written yet.')
+    return True
+def pm_redraw():
+    global syncing_pm
+    if not pm.get('win'):return
+    sim,errors=pm_sim()
+    pm['bar'].queue_draw()
+    syncing_pm=True
+    pm['model'].clear()
+    for seg in sim:
+        name=(seg['path'] or 'New partition') if seg['kind']=='part' else 'Free space'
+        pm['model'].append([seg['id'],name,seg['fs'] if seg['kind']=='part' else '—',
+                            seg.get('mount') or 'Do not use',seg.get('label') or '',
+                            pm_fmt(seg['size']),', '.join(seg.get('flags') or []),
+                            pm_pending(seg['id']),seg['kind']])
+    for row in pm['model']:
+        if row[0]==pm.get('selected'):
+            pm['view'].get_selection().select_iter(row.iter)
+    # Queue list with per-operation remove buttons.
+    for child in pm['queue'].get_children():pm['queue'].remove(child)
+    if not pm['ops']:
+        pm['queue'].add(Gtk.Label(label='Queue is empty — select a partition or free space above.',
+                                  xalign=0,name='muted'))
+    for index,op in enumerate(pm['ops']):
+        row=Gtk.Box(spacing=ref_px(10))
+        mark='⚠ ' if op in pm_core.destructive_ops([op]) else ''
+        row.pack_start(Gtk.Label(label=f"{index+1}.  {mark}{pm_core.describe(op)}",
+                                 xalign=0,wrap=True),True,True,0)
+        remove=Gtk.Button(label='×',tooltip_text='Remove from queue')
+        remove.set_size_request(ref_px(40),ref_px(40))
+        remove.connect('clicked',lambda *_ ,i=index:(pm['ops'].pop(i),pm_redraw()))
+        row.add(remove)
+        pm['queue'].add(row)
+    pm['queue'].show_all()
+    seg=pm_selected()
+    is_part=bool(seg and seg['kind']=='part')
+    is_free=bool(seg and seg['kind']=='free')
+    for key,ok in [('new',is_free),('delete',is_part),('resize',is_part),
+                   ('format',is_part),('label',is_part),('flags',is_part)]:
+        pm['buttons'][key].set_sensitive(ok)
+    pm['buttons']['undo'].set_sensitive(bool(pm['ops']))
+    pm['buttons']['clear'].set_sensitive(bool(pm['ops']))
+    pm['buttons']['apply'].set_sensitive(bool(pm['ops']) and not errors)
+    pm['apply'].set_sensitive(bool(pm['ops']) and not errors)
+    if errors:
+        pm['status'].set_text('Queue problem: '+'; '.join(errors))
+    syncing_pm=False
+syncing_pm=False
+def pm_draw_bar(widget,cr):
+    width,height=widget.get_allocated_width(),widget.get_allocated_height()
+    total=max(1,pm['disk']['size'])
+    x=0.0
+    for seg in pm.get('sim',[]):
+        w=max(3.0,width*seg['size']/total)
+        if seg['kind']=='free':
+            cr.set_source_rgba(.16,.22,.40,.95);cr.rectangle(x,6,w,height-12);cr.fill()
+            cr.set_source_rgba(.45,.58,.85,.35);cr.set_line_width(1)
+            step=ref_px(14)
+            for hx in range(int(x)-int(height),int(x+w),int(step)):
+                cr.move_to(hx,height-6);cr.line_to(hx+height,6);cr.stroke()
+            cr.save();cr.rectangle(x,6,w,height-12);cr.clip()
+            for hx in range(int(x)-int(height),int(x+w),int(step)):
+                cr.move_to(hx,height-6);cr.line_to(hx+height,6);cr.stroke()
+            cr.restore()
+        else:
+            r,g,b=FS_COLORS.get(seg['fs'],(.4,.5,.7))
+            grad=__import__('cairo').LinearGradient(x,0,x,height)
+            grad.add_color_stop_rgba(0,r,g,b,.95)
+            grad.add_color_stop_rgba(1,r*.45,g*.45,b*.65,.95)
+            cr.set_source(grad);cr.rectangle(x,6,w,height-12);cr.fill()
+            cr.set_source_rgba(1,1,1,.28);cr.rectangle(x,6,w,(height-12)/2);cr.fill()
+        if pm_pending(seg['id']):
+            cr.set_source_rgba(1,.75,.15,.9);cr.set_line_width(2)
+            cr.set_dash([6,4]);cr.rectangle(x+2,8,w-4,height-16);cr.stroke();cr.set_dash([])
+        if seg['id']==pm.get('selected'):
+            cr.set_source_rgb(.15,.95,1);cr.set_line_width(3)
+            cr.rectangle(x+1.5,4.5,w-3,height-9);cr.stroke()
+        if w>ref_px(92):
+            cr.set_source_rgb(1,1,1);cr.select_font_face('Lato',0,1)
+            cr.set_font_size(ref_px(17))
+            name=(seg['path'] or 'New partition') if seg['kind']=='part' else 'Free space'
+            cr.move_to(x+ref_px(12),height/2-ref_px(2));cr.show_text(name)
+            cr.set_font_size(ref_px(15));cr.set_source_rgba(1,1,1,.88)
+            cr.move_to(x+ref_px(12),height/2+ref_px(20))
+            cr.show_text((seg['fs']+'  ' if seg['kind']=='part' else '')+pm_fmt(seg['size']))
+        x+=w
+    return False
+def pm_bar_click(_,event):
+    width=pm['bar'].get_allocated_width();total=max(1,pm['disk']['size'])
+    at=event.x/width*total
+    for seg in pm.get('sim',[]):
+        if seg['start']<=at<seg['start']+seg['size']:
+            pm['selected']=seg['id'];pm_redraw();return True
+    return False
+def pm_form(title,fields,build):
+    """Glass form dialog; fields=[(label,widget)], build()->op or None."""
+    dialog=Gtk.Window(title=title,name='sadiqueDialog',modal=True,decorated=False)
+    dialog.set_transient_for(pm['win']);dialog.set_position(Gtk.WindowPosition.CENTER_ON_PARENT)
+    ui.round_edges(dialog)
+    shell=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=ref_px(14),border_width=ref_px(22))
+    dialog.add(shell)
+    head=Gtk.Label(name='dialogTitle',label=title,xalign=0);shell.add(head)
+    grid=Gtk.Grid(row_spacing=ref_px(12),column_spacing=ref_px(16))
+    for i,(label,widget) in enumerate(fields):
+        grid.attach(Gtk.Label(label=label,xalign=0),0,i,1,1)
+        widget.set_hexpand(True)
+        grid.attach(widget,1,i,1,1)
+    shell.add(grid)
+    note=Gtk.Label(xalign=0,wrap=True,max_width_chars=58,name='muted');shell.add(note)
+    nav=Gtk.Box(spacing=ref_px(12))
+    cancel=Gtk.Button(name='dialogBtn',label='_Cancel');cancel.set_use_underline(True)
+    add=Gtk.Button(name='dialogBtnPrimary',label='_Add to queue');add.set_use_underline(True)
+    for b in (cancel,add):b.set_size_request(ref_px(190),ref_px(56))
+    nav.pack_end(add,False,False,0);nav.pack_end(cancel,False,False,0)
+    shell.add(nav)
+    result={}
+    def confirm(*_):
+        op=build()
+        if op is None:return
+        ops=op['ops'] if op.get('op')=='_multi' else [op]
+        sim,errors=pm_core.validate(pm['disk'],pm['ops']+ops)
+        if errors:
+            note.set_text('Cannot queue: '+'; '.join(errors));return
+        result['ops']=ops;dialog.destroy()
+    cancel.connect('clicked',lambda *_:dialog.destroy())
+    add.connect('clicked',confirm)
+    dialog.connect('key-press-event',lambda _w,e:e.keyval==Gdk.KEY_Escape and dialog.destroy())
+    dialog.show_all()
+    # Modal via main loop nesting, like themed_dialog.
+    while dialog.get_visible():
+        Gtk.main_iteration_do(True)
+    for op in result.get('ops',[]):
+        pm['ops'].append(op)
+        if op['op']=='create':pm['selected']=op['id']
+    if result.get('ops'):
+        pm_redraw()
+        pm['status'].set_text('Queued: '+'; '.join(pm_core.describe(o) for o in result['ops'])
+                              +'  —  nothing written yet.')
+    return result.get('ops')
+def pm_combo(choices,active=0):
+    combo=Gtk.ComboBoxText()
+    for choice in choices:combo.append_text(choice)
+    combo.set_active(active)
+    return combo
+def pm_flag_checks(current):
+    box=Gtk.Box(spacing=ref_px(14))
+    checks={}
+    for flag in pm_core.FLAGS:
+        check=Gtk.CheckButton(label=flag);check.set_active(flag in current)
+        checks[flag]=check;box.add(check)
+    return box,checks
+def pm_new(*_):
+    seg=pm_selected()
+    if not seg or seg['kind']!='free':return
+    mib=1024**2;max_mb=int(seg['size']//mib)
+    size=Gtk.SpinButton.new_with_range(min(256,max_mb),max_mb,256)
+    size.set_value(max_mb)
+    slider=Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL,min(256,max_mb),max_mb,256)
+    slider.set_value(max_mb);slider.set_draw_value(False)
+    slider.connect('value-changed',lambda w:size.set_value(w.get_value()))
+    size.connect('value-changed',lambda w:slider.set_value(w.get_value()))
+    size_box=Gtk.Box(spacing=ref_px(10));size_box.pack_start(slider,True,True,0)
+    size_box.add(size);size_box.add(Gtk.Label(label='MiB'))
+    fs=pm_combo(pm_core.FILESYSTEMS,0)
+    mount=pm_combo(pm_core.MOUNTS,4)
+    label=Gtk.Entry(placeholder_text='Label (optional)',max_length=32)
+    flag_box,checks=pm_flag_checks([])
+    def build():
+        number=1+sum(1 for op in pm['ops'] if op['op']=='create')
+        return {'op':'create','id':f'new{number}','start':int(seg['start']),
+                'size':int(size.get_value())*mib,'fs':fs.get_active_text(),
+                'label':label.get_text().strip(),'mount':mount.get_active_text(),
+                'flags':[f for f,c in checks.items() if c.get_active()]}
+    pm_form('New partition in '+pm_fmt(seg['size'])+' free space',
+            [('Size',size_box),('Filesystem',fs),('Mount point',mount),
+             ('Label',label),('Flags',flag_box)],build)
+def pm_format(*_):
+    seg=pm_selected()
+    if not seg or seg['kind']!='part':return
+    fs=pm_combo(pm_core.FILESYSTEMS,
+                pm_core.FILESYSTEMS.index(seg['fs']) if seg['fs'] in pm_core.FILESYSTEMS else 0)
+    mount=pm_combo(pm_core.MOUNTS,
+                   pm_core.MOUNTS.index(seg['mount']) if seg.get('mount') in pm_core.MOUNTS else 4)
+    label=Gtk.Entry(text=seg.get('label') or '',max_length=32)
+    warn=Gtk.Label(label='⚠ Formatting erases everything on '+seg['path']+'.',xalign=0)
+    def build():
+        ops=[{'op':'format','id':seg['id'],'fs':fs.get_active_text(),
+              'label':label.get_text().strip()}]
+        if mount.get_active_text()!='Do not use':
+            ops.append({'op':'mount','id':seg['id'],'mount':mount.get_active_text()})
+        return {'op':'_multi','ops':ops}
+    pm_form('Format '+seg['path'],
+            [('Filesystem',fs),('Mount point',mount),('Label',label),('',warn)],build)
+def pm_resize(*_):
+    seg=pm_selected()
+    if not seg or seg['kind']!='part':return
+    mib=1024**2
+    sim=pm['sim'];index=sim.index(seg)
+    after=sim[index+1]['size'] if index+1<len(sim) and sim[index+1]['kind']=='free' else 0
+    before=sim[index-1]['size'] if index and sim[index-1]['kind']=='free' else 0
+    max_mb=int((seg['size']+after)//mib);cur_mb=int(seg['size']//mib)
+    size=Gtk.SpinButton.new_with_range(64,max_mb,64);size.set_value(cur_mb)
+    slider=Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL,64,max_mb,64)
+    slider.set_value(cur_mb);slider.set_draw_value(False)
+    slider.connect('value-changed',lambda w:size.set_value(w.get_value()))
+    size.connect('value-changed',lambda w:slider.set_value(w.get_value()))
+    size_box=Gtk.Box(spacing=ref_px(10));size_box.pack_start(slider,True,True,0)
+    size_box.add(size);size_box.add(Gtk.Label(label='MiB'))
+    move=Gtk.SpinButton.new_with_range(0,int(before//mib),64);move.set_value(0)
+    info=Gtk.Label(label=f"Now {pm_fmt(seg['size'])} · free before {pm_fmt(before)} · "
+                         f"free after {pm_fmt(after)}",xalign=0)
+    def build():
+        ops=[]
+        if int(move.get_value())>0:
+            ops.append({'op':'move','id':seg['id'],
+                        'start':int(seg['start']-int(move.get_value())*mib)})
+        if int(size.get_value())!=cur_mb:
+            ops.append({'op':'resize','id':seg['id'],'size':int(size.get_value())*mib})
+        return ops[0] if len(ops)==1 else ({'op':'_multi','ops':ops} if ops else None)
+    pm_form('Resize / move '+seg['path'],
+            [('',info),('New size',size_box),
+             ('Move earlier by (MiB)',move)],build)
+def pm_label(*_):
+    seg=pm_selected()
+    if not seg or seg['kind']!='part':return
+    label=Gtk.Entry(text=seg.get('label') or '',max_length=32)
+    pm_form('Label '+seg['path'],[('Label',label)],
+            lambda:{'op':'label','id':seg['id'],'label':label.get_text().strip()})
+def pm_flags(*_):
+    seg=pm_selected()
+    if not seg or seg['kind']!='part':return
+    flag_box,checks=pm_flag_checks(seg.get('flags') or [])
+    pm_form('Flags '+seg['path'],[('Flags',flag_box)],
+            lambda:{'op':'flags','id':seg['id'],
+                    'flags':[f for f,c in checks.items() if c.get_active()]})
+def pm_delete(*_):
+    seg=pm_selected()
+    if not seg or seg['kind']!='part':return
+    ok=ui.themed_dialog(pm['win'],'Delete '+seg['path']+'?',
+        'Queue deletion of '+seg['path']+' ('+seg['fs']+', '+pm_fmt(seg['size'])+').\n'
+        'Nothing is written until you apply the queue, but applying will erase this partition.',
+        [('_Cancel',Gtk.ResponseType.CANCEL,''),
+         ('_Queue delete',Gtk.ResponseType.YES,'danger')],
+        default=Gtk.ResponseType.CANCEL,warning=True)==Gtk.ResponseType.YES
+    if ok:pm_queue({'op':'delete','id':seg['id']})
+def pm_new_table(*_):
+    ok=ui.themed_dialog(pm['win'],'New GPT partition table?',
+        'Queue erasing the whole partition table on '+pm['disk']['path']+'.\n'
+        'Every partition on this drive will be gone when the queue is applied.',
+        [('_Cancel',Gtk.ResponseType.CANCEL,''),
+         ('_Queue new table',Gtk.ResponseType.YES,'danger')],
+        default=Gtk.ResponseType.CANCEL,warning=True)==Gtk.ResponseType.YES
+    if ok:
+        pm['ops']=[{'op':'new_table'}]
+        pm['selected']=None;pm_redraw()
+        sim=pm['sim']
+        if sim:pm['selected']=sim[0]['id']
+        pm_redraw()
+def pm_apply_preview(*_):
+    if not pm['ops']:return
+    dialog=Gtk.Window(title='Apply partition queue',name='sadiqueDialog',
+                      modal=True,decorated=False)
+    dialog.set_transient_for(pm['win']);dialog.set_position(Gtk.WindowPosition.CENTER_ON_PARENT)
+    ui.round_edges(dialog)
+    shell=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=ref_px(14),border_width=ref_px(24))
+    dialog.add(shell)
+    shell.add(Gtk.Label(name='dialogTitle',xalign=0,
+                        label='Apply these changes to '+pm['disk']['path']+'?'))
+    lines=[]
+    for index,op in enumerate(pm['ops']):
+        mark='⚠ ERASES DATA — ' if op in pm_core.destructive_ops([op]) else ''
+        lines.append(f"{index+1}.  {mark}{pm_core.describe(op)}")
+    shell.add(Gtk.Label(label='\n'.join(lines),xalign=0,wrap=True,max_width_chars=76))
+    shell.add(Gtk.Label(name='muted',xalign=0,wrap=True,max_width_chars=76,
+                        label='The drive is re-checked before anything is written. '
+                              'If its layout changed since this preview, nothing is applied. '
+                              'There is no rollback: if a later operation fails, earlier ones stay applied.'))
+    backup=Gtk.CheckButton(label='I have backed up important files from this drive.')
+    confirm=Gtk.CheckButton(label='Apply the queue above to '+pm['disk']['path']+'.')
+    shell.add(backup);shell.add(confirm)
+    nav=Gtk.Box(spacing=ref_px(12))
+    cancel=Gtk.Button(name='dialogBtn',label='_Cancel');cancel.set_use_underline(True)
+    apply_btn=Gtk.Button(name='dialogBtnDanger',label='_Apply queue');apply_btn.set_use_underline(True)
+    for b in (cancel,apply_btn):b.set_size_request(ref_px(200),ref_px(58))
+    apply_btn.set_sensitive(False)
+    def gate(*_):
+        apply_btn.set_sensitive(backup.get_active() and confirm.get_active() and live)
+    backup.connect('toggled',gate);confirm.connect('toggled',gate)
+    if not live:
+        shell.add(Gtk.Label(name='muted',xalign=0,
+                            label='Preview only here — applying needs the live USB session.'))
+    nav.pack_end(apply_btn,False,False,0);nav.pack_end(cancel,False,False,0)
+    shell.add(nav)
+    result={}
+    cancel.connect('clicked',lambda *_:dialog.destroy())
+    apply_btn.connect('clicked',lambda *_:(result.update(ok=True),dialog.destroy()))
+    dialog.connect('key-press-event',lambda _w,e:e.keyval==Gdk.KEY_Escape and dialog.destroy())
+    dialog.show_all()
+    while dialog.get_visible():Gtk.main_iteration_do(True)
+    if result.get('ok'):pm_apply()
+def pm_apply():
     global busy
     busy=True
-    body.set_sensitive(False)
-    def run():
-        ok=subprocess.run(['sudo','-n','/usr/local/sbin/sadique-deploy'],input=b'"partition"').returncode==0
-        GLib.idle_add(done_editor,ok)
-    threading.Thread(target=run,daemon=True).start()
+    pm['win'].set_sensitive(False)
+    request=json.dumps({'disk':pm['disk']['path'],'partition_ops':pm['ops'],
+                        'fingerprint':pm_core.fingerprint(pm['disk'])}).encode()
+    def done(ok,message,mounts):
+        global busy
+        busy=False
+        pm['win'].set_sensitive(True)
+        if ok:
+            pm['ops']=[]
+            pm['win'].destroy();pm['win']=None
+            refresh()
+            for path,mount in (mounts or {}).items():
+                if mount=='/':
+                    for i,plan in enumerate(devices):
+                        if plan['root']==path:pick(i)
+            status.set_text('Partition changes applied. '+message)
+            status.set_visible(True)
+        else:
+            pm['status'].set_text('Apply failed, queue kept: '+message)
+    def worker():
+        mounts={};message=''
+        try:
+            with subprocess.Popen(['sudo','-n','/usr/local/sbin/sadique-deploy'],
+                                  stdin=subprocess.PIPE,stdout=subprocess.PIPE,
+                                  stderr=subprocess.STDOUT,text=True,errors='replace') as proc:
+                proc.stdin.write(request.decode());proc.stdin.close()
+                for line in proc.stdout:
+                    if line.startswith('PART '):
+                        GLib.idle_add(pm['status'].set_text,line[5:].strip())
+                    elif line.startswith('PARTITIONS_OK '):
+                        mounts=json.loads(line[14:]).get('mounts',{})
+                    elif line.strip():message=line.strip()
+                ok=proc.wait()==0
+        except (OSError,ValueError) as exc:
+            ok=False;message=str(exc)
+        GLib.idle_add(done,ok,message,mounts)
+    threading.Thread(target=worker,daemon=True).start()
+def open_partition_manager(source=None):
+    if source is not None:pm['source']=source
+    disks_list=pm_disks()
+    if not disks_list:
+        status.set_text('No idle drive available for the partition manager.')
+        status.set_visible(True)
+        return None
+    win_pm=Gtk.Window(title='Partition Manager',name='sadiqueDialog',
+                      modal=True,decorated=False)
+    win_pm.set_transient_for(win);win_pm.set_position(Gtk.WindowPosition.CENTER_ON_PARENT)
+    ui.round_edges(win_pm)
+    win_pm.set_default_size(min(ref_px(1420),Gdk.Screen.width()-ref_px(50)),
+                            min(ref_px(815),Gdk.Screen.height()-ref_px(70)))
+    pm.update(win=win_pm,disks=disks_list,disk=disks_list[0],ops=[],selected=None,
+              sim=[],errors=[],buttons={})
+    shell=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=ref_px(12),
+                  border_width=ref_px(20))
+    win_pm.add(shell)
+    header=Gtk.Box(spacing=ref_px(14))
+    header.add(Gtk.Label(name='dialogTitle',label='Partition Manager',xalign=0))
+    disk_combo=Gtk.ComboBoxText()
+    for d in disks_list:
+        disk_combo.append_text(f"{d['path']}  ·  {(d.get('model') or 'Drive').strip()}  ·  {pm_fmt(d['size'])}")
+    disk_combo.set_active(0)
+    header.pack_start(disk_combo,True,True,0)
+    new_table=Gtk.Button(name='dialogBtn',label='New GPT table')
+    new_table.set_size_request(ref_px(170),ref_px(52))
+    new_table.connect('clicked',pm_new_table)
+    header.add(new_table)
+    close=Gtk.Button(name='dialogBtn',label='×',tooltip_text='Close partition manager')
+    close.set_size_request(ref_px(52),ref_px(52))
+    close.connect('clicked',lambda *_:(win_pm.destroy(),pm.update(win=None)))
+    header.add(close)
+    shell.add(header)
+    bar=Gtk.DrawingArea();bar.set_size_request(-1,ref_px(96))
+    bar.add_events(Gdk.EventMask.BUTTON_PRESS_MASK)
+    bar.connect('draw',pm_draw_bar);bar.connect('button-press-event',pm_bar_click)
+    pm['bar']=bar;shell.add(bar)
+    tools_pm=Gtk.Box(spacing=ref_px(10),homogeneous=True)
+    for key,label,handler in [('new','＋ New',pm_new),('delete','Delete',pm_delete),
+                              ('resize','Resize / Move',pm_resize),('format','Format',pm_format),
+                              ('label','Label',pm_label),('flags','Flags',pm_flags),
+                              ('undo','Undo',lambda *_:(pm['ops'].pop(),pm_redraw())),
+                              ('clear','Clear queue',lambda *_:(pm.update(ops=[]),pm_redraw())),
+                              ('apply','Apply queue',pm_apply_preview)]:
+        button=Gtk.Button(name='dialogBtnPrimary' if key=='apply' else 'dialogBtn',label=label)
+        button.set_size_request(-1,ref_px(54))
+        button.connect('clicked',handler)
+        pm['buttons'][key]=button;tools_pm.add(button)
+    shell.add(tools_pm)
+    model=Gtk.ListStore(str,str,str,str,str,str,str,str,str)
+    view=Gtk.TreeView(model=model,name='partTable')
+    view.set_enable_search(False)
+    for title,col,width in [('Partition',1,ref_px(210)),('Size',5,ref_px(110)),
+                            ('Flags',6,ref_px(170)),('Pending',7,ref_px(190))]:
+        renderer=Gtk.CellRendererText(ypad=ref_px(5),xpad=ref_px(10))
+        column=Gtk.TreeViewColumn(title,renderer,text=col)
+        column.set_min_width(width);view.append_column(column)
+    # Filesystem dropdown: the format type is chosen here, not only ext4.
+    fs_model=Gtk.ListStore(str)
+    for fs in pm_core.FILESYSTEMS:fs_model.append([fs])
+    fs_renderer=Gtk.CellRendererCombo(model=fs_model,text_column=0,editable=False,
+                                      has_entry=False,ypad=ref_px(3),xpad=ref_px(10))
+    fs_column=Gtk.TreeViewColumn('Filesystem',fs_renderer,text=2)
+    fs_column.set_min_width(ref_px(150));view.insert_column(fs_column,1)
+    mount_model=Gtk.ListStore(str)
+    for mount in pm_core.MOUNTS:mount_model.append([mount])
+    mount_renderer_pm=Gtk.CellRendererCombo(model=mount_model,text_column=0,editable=False,
+                                            has_entry=False,ypad=ref_px(3),xpad=ref_px(10))
+    mount_column_pm=Gtk.TreeViewColumn('Mount point',mount_renderer_pm,text=3)
+    mount_column_pm.set_min_width(ref_px(150));view.insert_column(mount_column_pm,2)
+    label_renderer=Gtk.CellRendererText(editable=True,ypad=ref_px(5),xpad=ref_px(10))
+    label_column=Gtk.TreeViewColumn('Label',label_renderer,text=4)
+    label_column.set_min_width(ref_px(170));view.insert_column(label_column,3)
+    pm['model'],pm['view']=model,view
+    def row_id(path):return model[path][0]
+    def fs_edited(_,path,text):
+        if syncing_pm:return
+        seg_id=row_id(path)
+        seg=next((s for s in pm['sim'] if s['id']==seg_id),None)
+        if seg and seg['kind']=='part' and text!=seg['fs']:
+            pm_queue({'op':'format','id':seg_id,'fs':text,
+                      'label':seg.get('label') or ''})
+    def mount_edited_pm(_,path,text):
+        if syncing_pm:return
+        pm_queue({'op':'mount','id':row_id(path),'mount':text})
+    def label_edited(_,path,text):
+        if syncing_pm:return
+        pm_queue({'op':'label','id':row_id(path),'label':text.strip()})
+    fs_renderer.connect('edited',fs_edited)
+    mount_renderer_pm.connect('edited',mount_edited_pm)
+    label_renderer.connect('edited',label_edited)
+    def selection_changed(selection):
+        if syncing_pm:return
+        _m,it=selection.get_selected()
+        if it:
+            pm['selected']=model[it][0];pm_redraw()
+    view.get_selection().connect('changed',selection_changed)
+    scroll=Gtk.ScrolledWindow(name='partScroll')
+    scroll.set_policy(Gtk.PolicyType.NEVER,Gtk.PolicyType.AUTOMATIC)
+    scroll.set_min_content_height(ref_px(235));scroll.set_max_content_height(ref_px(270))
+    scroll.set_propagate_natural_height(False)
+    scroll.add(view);shell.add(scroll)
+    shell.add(Gtk.Label(label='Pending operations — nothing is written until Apply queue is confirmed:',
+                        xalign=0,name='muted'))
+    queue=Gtk.ListBox();pm['queue']=queue
+    queue_scroll=Gtk.ScrolledWindow(name='partScroll')
+    queue_scroll.set_policy(Gtk.PolicyType.NEVER,Gtk.PolicyType.AUTOMATIC)
+    queue_scroll.set_min_content_height(ref_px(118));queue_scroll.set_max_content_height(ref_px(150))
+    queue_scroll.set_propagate_natural_height(False)
+    queue_scroll.add(queue);shell.add(queue_scroll)
+    status_pm=Gtk.Label(xalign=0,wrap=True,name='muted')
+    status_pm.set_text('Click a partition or free space. Filesystem, mount point and label '
+                       'can be changed in the table; every change queues first.')
+    pm['status']=status_pm;shell.add(status_pm)
+    footer=Gtk.Box(spacing=ref_px(12))
+    footer.pack_start(Gtk.Label(name='muted',xalign=0,
+                                label='SadiqueOS root ( / ) is ext4; other filesystems are for '
+                                      'data, /home, EFI and swap.'),True,True,0)
+    close2=Gtk.Button(name='dialogBtn',label='Close')
+    apply2=Gtk.Button(name='dialogBtnPrimary',label='Apply queue')
+    for b in (close2,apply2):b.set_size_request(ref_px(190),ref_px(56))
+    close2.connect('clicked',lambda *_:(win_pm.destroy(),pm.update(win=None)))
+    apply2.connect('clicked',pm_apply_preview)
+    pm['apply']=apply2
+    footer.add(close2);footer.add(apply2);shell.add(footer)
+    def disk_changed(combo):
+        index=combo.get_active()
+        if index<0 or pm['disks'][index] is pm['disk']:return
+        pm['disk']=pm['disks'][index];pm['ops']=[]
+        pm_sim()
+        pm['selected']=pm['sim'][0]['id'] if pm['sim'] else None
+        pm_redraw()
+    disk_combo.connect('changed',disk_changed)
+    pm['disk_combo']=disk_combo
+    pm_sim()
+    parts=[s for s in pm['sim'] if s['kind']=='part']
+    pm['selected']=(parts[0] if parts else pm['sim'][0])['id'] if pm['sim'] else None
+    win_pm.show_all()
+    pm_redraw()
+    return pm
+def editor(_):
+    open_partition_manager()
 def finish(ok,reason=''):
     global busy
     busy=False
@@ -468,7 +1093,8 @@ def finish(ok,reason=''):
     status.set_text('Installation complete. Shut down and remove the live USB before booting.' if ok else
                     'Installation failed. '+reason+' Do not boot the target. Inspect /var/log/sadique-install.log.')
     start.set_label('Restart now' if ok else 'Try again');start.set_sensitive(True)
-    for widget in (select,size,swap,fmt,check,backup_check,edit,password,repeat):widget.set_sensitive(False)
+    for widget in (select,size,swap,fmt,check,backup_check,edit,password,repeat,
+                   part_view,use_all,size_scale,win_check):widget.set_sensitive(False)
 def install(_):
     global busy
     if start.get_label()=='Restart now':
@@ -480,8 +1106,7 @@ def install(_):
     drive=plan['disk']
     model=(drive.get('model') or 'Unknown model').strip()
     part=next((v for v in drive.get('children',[]) if v['path']==plan['root']),drive)
-    summary=('Wrong-drive check — read this before continuing.\n\n'
-             'Drive: '+drive['path']+'  ('+model+', '+f"{drive['size']/2**30:.1f} GiB"+')\n'
+    summary=('Drive: '+drive['path']+'  ('+model+', '+f"{drive['size']/2**30:.1f} GiB"+')\n'
              'Target: '+target(plan)+'  ('+f"{part['size']/2**30:.1f} GiB"+')\n'
              'If this is not the drive you meant, cancel now. '
              'Installing on the wrong drive will destroy the data on it.\n'
@@ -491,12 +1116,14 @@ def install(_):
     summary+='\n'+('FORMAT AS EXT4. All files on the target will be lost.' if fmt.get_active() else 'Use empty ext4 without formatting.')
     summary+='\nSwap: '+swap.get_active_text()
     if not Path('/sys/firmware/efi').exists():summary+='\nBIOS boot code on '+drive['path']+' will change.'
-    d=Gtk.MessageDialog(transient_for=win,modal=True,text=summary,buttons=Gtk.ButtonsType.CANCEL)
-    accept=d.add_button('_Install on '+drive['path'],Gtk.ResponseType.YES)
-    accept.set_use_underline(True)
-    d.set_default_response(Gtk.ResponseType.CANCEL)
-    ok=d.run()==Gtk.ResponseType.YES
-    d.destroy()
+    # Custom undecorated glass dialog: Gtk.MessageDialog carried the
+    # window manager's old title/status bar beside the themed installer.
+    # Default (and Escape) is Cancel; Alt+I is the install mnemonic.
+    ok=ui.themed_dialog(
+        win,'Wrong-drive check — read this before continuing.',summary,
+        [('_Cancel',Gtk.ResponseType.CANCEL,''),
+         ('_Install on '+drive['path'],Gtk.ResponseType.YES,'primary')],
+        default=Gtk.ResponseType.CANCEL,warning=True)==Gtk.ResponseType.YES
     if not ok:return
     busy=True
     req=[plan,password.get_text(),swap.get_active_id(),'format' if fmt.get_active() else 'reuse',int(size.get_text() or 0)]
@@ -532,8 +1159,88 @@ def install(_):
         GLib.idle_add(finish,ok,reason)
     threading.Thread(target=worker,daemon=True).start()
 select.connect('changed',choose)
-for w in (password,repeat,check,size,swap):w.connect('changed',validate)
+for w in (password,repeat,size,swap):w.connect('changed',validate)
 backup_check.connect('toggled',validate)
+check.connect('toggled',validate)
+def row_clicked(selection):
+    if syncing:return
+    model,it=selection.get_selected()
+    if not it:return
+    plan_index,note=model[it][7],model[it][8]
+    if plan_index>=0:
+        if select.get_active()!=plan_index and not (
+                active() and devices[plan_index]['disk']['path']==active()['disk']['path']
+                and devices[plan_index]['root']==active()['root']):
+            select.set_active(plan_index)
+        else:sync_table()
+    else:
+        status.set_text(note)
+        status.set_visible(True)
+        sync_table()  # keep the highlight on the real target
+part_view.get_selection().connect('changed',row_clicked)
+def mount_edited(_,path,text):
+    row=part_model[path]
+    if row[7]<0:
+        status.set_text(row[8]);status.set_visible(True);return
+    if text=='/':
+        pick(row[7])
+    elif text=='Do not use':
+        select.set_active(-1)
+        status.set_text('Nothing selected. Click a partition and set its mount point to / to install on it.')
+        status.set_visible(True)
+    sync_table()
+mount_renderer.connect('edited',mount_edited)
+def format_toggled(_,path):
+    row=part_model[path]
+    if row[7]>=0 and fmt.get_sensitive():
+        fmt.set_active(not fmt.get_active())
+format_renderer.connect('toggled',format_toggled)
+fmt.connect('toggled',lambda *_:(sync_table(),validate()))
+def size_changed(*_):
+    global syncing
+    if syncing:return
+    p=active()
+    syncing=True
+    if use_all.get_active():
+        size.set_text('')
+        size_scale.set_sensitive(False)
+        if p:size_label.set_text('All space ('+drive_size(p['disk']['size'])+')')
+    else:
+        size_scale.set_sensitive(True)
+        gb=int(size_scale.get_value())
+        size.set_text(str(gb*1000))
+        size_label.set_text(str(gb)+' GB')
+    syncing=False
+    validate()
+use_all.connect('toggled',size_changed)
+size_scale.connect('value-changed',size_changed)
+def advanced_size(*_):
+    global syncing
+    if syncing:return
+    text=size.get_text()
+    syncing=True
+    if text.isdigit() and int(text)>=16000:
+        use_all.set_active(False)
+        size_scale.set_sensitive(True)
+        size_scale.set_value(min(size_scale.get_adjustment().get_upper(),int(text)/1000))
+        size_label.set_text(f"{int(text)/1000:.0f} GB")
+    elif not text:
+        use_all.set_active(True)
+        size_scale.set_sensitive(False)
+    else:
+        use_all.set_active(False)
+    syncing=False
+size.connect('changed',advanced_size)
+def windows_toggled(*_):
+    if syncing:return
+    p=active()
+    if not p:return
+    for i,q in enumerate(devices):
+        if q['disk']['path']==p['disk']['path'] and q['root']==p['root'] \
+                and q['dual']==win_check.get_active():
+            if i!=select.get_active():select.set_active(i)
+            return
+win_check.connect('toggled',windows_toggled)
 start.connect('clicked',install)
 edit.connect('clicked',editor)
 win.connect('delete-event',lambda *_:busy)
@@ -544,5 +1251,4 @@ refresh()
 size.connect('activate',advance)
 password.connect('activate',lambda *_:repeat.grab_focus())
 repeat.connect('activate',advance)
-check.connect('activate',lambda *_:start.clicked() if start.get_sensitive() else None)
 Gtk.main()

@@ -22,7 +22,7 @@ cp design/linux/assets/*.svg "$root/usr/local/share/sadique/"
 cp design/linux/assets/COLLOID-*.txt "$root/usr/local/share/sadique/"
 convert -background none design/linux/assets/logo.svg -resize 32x32 "$root/usr/local/share/sadique/note-icon.png"
 share="$root/usr/local/share/sadique"
-install -m644 linux/{midnight,disks}.py "$root/usr/local/bin/"
+install -m644 linux/{midnight,disks,partitions}.py "$root/usr/local/bin/"
 install -m755 linux/center.py "$root/usr/local/bin/sadique-center"
 install -m755 linux/greeter.py "$root/usr/local/bin/sadique-greeter"
 install -m755 linux/installer.py "$root/usr/local/bin/sadique-installer"
@@ -52,19 +52,33 @@ mount --bind /sys "$root/sys"
 trap 'umount "$root/sys"; umount "$root/proc"; umount "$root/dev"' EXIT
 printf '#!/bin/sh\nexit 101\n' > "$root/usr/sbin/policy-rc.d"
 chmod +x "$root/usr/sbin/policy-rc.d"
+# The chroot is a throwaway build tree: skipping dpkg's per-file fsync
+# (force-unsafe-io) cuts a large slice of package install time and
+# changes nothing in the finished image. Removed again before the ISO
+# is packed so the shipped system keeps dpkg's safe default.
+mkdir -p "$root/etc/dpkg/dpkg.cfg.d"
+printf 'force-unsafe-io\n' > "$root/etc/dpkg/dpkg.cfg.d/90-sadique-ci"
+# Seed the chroot apt archive from the workflow cache when present, so
+# unchanged packages are not downloaded again. apt still verifies every
+# .deb hash against the fresh package lists; a stale cached version is
+# simply ignored and the current one downloaded.
+mkdir -p "$root/var/cache/apt/archives/partial" .cache/chroot-apt
+cp .cache/chroot-apt/*.deb "$root/var/cache/apt/archives/" 2>/dev/null || true
+echo "ci: chroot apt cache seeded with $(ls .cache/chroot-apt/*.deb 2>/dev/null | wc -l) debs at ${SECONDS}s"
 mkdir -p "$root/tmp/test/design/linux"
 cp linux/{test_editor,notepad,app_test}.py "$root/tmp/test/"
-# Preserve completed app captures for investigating a later failing test.
-trap 'cp "$root"/tmp/test/*-test.png work/ 2>/dev/null || :; umount "$root/sys"; umount "$root/proc"; umount "$root/dev"' EXIT
+# Preserve completed app captures for investigating a later failing test,
+# and harvest downloaded .debs into the workflow cache even when a test
+# fails, so the always() cache-save step still saves the new packages.
+trap 'cp "$root"/tmp/test/*-test.png work/ 2>/dev/null || :; mkdir -p .cache/chroot-apt; cp "$root"/var/cache/apt/archives/*.deb .cache/chroot-apt/ 2>/dev/null || :; umount "$root/sys"; umount "$root/proc"; umount "$root/dev"' EXIT
 chroot "$root" /bin/bash -e <<'TARGET'
 export DEBIAN_FRONTEND=noninteractive
 apt-get -o Acquire::Retries=3 update
-apt-get install -y --no-install-recommends python3-gi gir1.2-gtk-3.0 fonts-dejavu-core adwaita-icon-theme hicolor-icon-theme appstream openbox picom mesa-utils xserver-xorg-core xserver-xorg-input-libinput xinit xauth dbus-x11 feh xvfb
-apt-get install -y --no-install-recommends librsvg2-common xterm xinput lightdm lightdm-gtk-greeter libgl1-mesa-dri systemd-sysv dbus-user-session linux-image-generic casper initramfs-tools sudo
-apt-get install -y --no-install-recommends console-setup keyboard-configuration systemd-resolved ca-certificates tzdata x11-xserver-utils xsettingsd fonts-lato alsa-utils rfkill libglib2.0-bin python3-gi-cairo python3-pil fonts-liberation python3-docx python3-openpyxl mupdf gir1.2-webkit2-4.1 mpv abiword hunspell-en-us
-apt-get install -y --no-install-recommends zstd grub2-common grub-pc-bin grub-efi-amd64-bin dosfstools gdisk parted squashfs-tools e2fsprogs util-linux plymouth plymouth-themes network-manager iproute2 procps x11-xkb-utils xkbset bluez accountsservice gparted ntfs-3g efibootmgr exfatprogs btrfs-progs xfsprogs
+# One install transaction instead of five: one dependency resolution and
+# one download queue for the whole package set.
 # NOTE: ONLYOFFICE DesktopEditors heavy hai (sainkadon MB), image mein nahi dala; AbiWord halka engine hai.
-apt-get install -y --no-install-recommends gir1.2-lightdm-1 gir1.2-poppler-0.18 ffmpeg
+apt-get install -y --no-install-recommends python3-gi gir1.2-gtk-3.0 fonts-dejavu-core adwaita-icon-theme hicolor-icon-theme appstream openbox picom mesa-utils xserver-xorg-core xserver-xorg-input-libinput xinit xauth dbus-x11 feh xvfb librsvg2-common xterm xinput lightdm lightdm-gtk-greeter libgl1-mesa-dri systemd-sysv dbus-user-session linux-image-generic casper initramfs-tools sudo console-setup keyboard-configuration systemd-resolved ca-certificates tzdata x11-xserver-utils xsettingsd fonts-lato alsa-utils rfkill libglib2.0-bin python3-gi-cairo python3-pil fonts-liberation python3-docx python3-openpyxl mupdf gir1.2-webkit2-4.1 mpv abiword hunspell-en-us zstd grub2-common grub-pc-bin grub-efi-amd64-bin os-prober dosfstools gdisk parted squashfs-tools e2fsprogs util-linux plymouth plymouth-themes network-manager iproute2 procps x11-xkb-utils xkbset bluez accountsservice ntfs-3g efibootmgr exfatprogs btrfs-progs xfsprogs fatresize gir1.2-lightdm-1 gir1.2-poppler-0.18 ffmpeg
+echo "ci: packages installed"
 python3 - <<'VERIFY'
 import gi
 gi.require_version('LightDM','1')
@@ -108,6 +122,7 @@ visudo -cf /etc/sudoers.d/sadique-live
 echo 'COMPRESS=zstd' > /etc/initramfs-tools/conf.d/sadique
 echo 'COMPRESSLEVEL=2' >> /etc/initramfs-tools/conf.d/sadique
 update-initramfs -u -k all
+echo "ci: live initramfs done, app tests starting"
 export PYTHONPATH=/usr/local/bin
 cd /tmp/test
 python3 -m py_compile /usr/local/bin/sadique-office /usr/local/bin/sadique-player /usr/local/bin/sadique-shell /usr/local/bin/sadique-files /usr/local/bin/sadique-browser /usr/local/bin/sadique-terminal
@@ -140,6 +155,7 @@ for resolution in 1440x900 1680x1050; do
   done
 done
 rm -f /tmp/hunza.jpg /tmp/sample.mp4
+echo "ci: app tests done"
 apt-get purge -y xvfb
 # Build the disk initrd once, with the same generic kernel and no live hooks.
 kernel=$(ls /lib/modules | sort -V | tail -1)
@@ -158,16 +174,27 @@ for component in hooks/casper scripts/casper; do
         mv "/tmp/live-hooks/${component%/*}" "/usr/share/initramfs-tools/$component"
     fi
 done
-apt-get clean
+# No apt-get clean here: the downloaded .debs are harvested into the
+# workflow cache below, then removed from the tree before packing.
+echo "ci: chroot done"
 TARGET
+echo "ci: chroot finished at ${SECONDS}s, harvesting apt cache"
+mkdir -p .cache/chroot-apt
+mv "$root"/var/cache/apt/archives/*.deb .cache/chroot-apt/ 2>/dev/null || true
+rm -f "$root"/var/cache/apt/archives/*.deb
+rm -rf "$root"/var/cache/apt/archives/partial
+mkdir -p "$root/var/cache/apt/archives/partial"
+echo "ci: apt cache now holds $(ls .cache/chroot-apt/*.deb 2>/dev/null | wc -l) debs"
 cp "$root"/tmp/test/*-test.png work/
 cp "$root/tmp/test/design/linux/notepad.png" work/notepad.png
 chroot "$root" dpkg-query -W > work/packages.txt
-rm "$root/usr/sbin/policy-rc.d"
+rm "$root/usr/sbin/policy-rc.d" "$root/etc/dpkg/dpkg.cfg.d/90-sadique-ci"
 mv -Tf "$root/etc/resolv.conf.orig" "$root/etc/resolv.conf"
 ln -sfn /run/systemd/resolve/stub-resolv.conf "$root/etc/resolv.conf"
 umount "$root/sys"
 umount "$root/proc"
 umount "$root/dev"
 trap - EXIT
+echo "ci: packing ISO at ${SECONDS}s"
 bash linux/iso.sh "$root"
+echo "ci: ISO packed at ${SECONDS}s"

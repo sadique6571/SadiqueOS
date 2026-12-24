@@ -28,8 +28,19 @@ def snapshot(win,name):
         else:time.sleep(.004)
         if ready and time.monotonic()-ready[0]>.42:break
     assert ready, 'Layout idle handler starved in '+name
+    # The genie open transition hides the real window for ~400ms while the
+    # ghost flies (map +30ms, 400ms lamp), which races the 0.42s settle
+    # above: snapshot could assert while the window was still hidden.
+    # Pump events until it is visible and mapped again (bounded), instead
+    # of asserting on a single instant.
+    deadline=time.monotonic()+6
+    while time.monotonic()<deadline:
+        w=win.get_window()
+        if w and win.get_visible() and win.get_mapped():break
+        if Gtk.events_pending():Gtk.main_iteration_do(False)
+        else:time.sleep(.004)
     w=win.get_window()
-    assert w and win.get_visible()
+    assert w and win.get_visible() and win.get_mapped(),(name,'window not visible/mapped after open transition',bool(w),win.get_visible(),win.get_mapped())
     assert w.get_width()<=Gdk.Screen.width() and w.get_height()<=Gdk.Screen.height(),(name,w.get_width(),w.get_height(),Gdk.Screen.width(),Gdk.Screen.height())
     image=Gdk.pixbuf_get_from_window(w,0,0,w.get_width(),w.get_height())
     assert image
@@ -224,46 +235,126 @@ if mode=='files':
     assert data['ui'].pix('games',64).get_has_alpha()
 if mode=='installer':
     assert not data['start'].get_sensitive()
-    # Use the same enumeration, card rendering and click handlers as the live image.
+    # Use the same enumeration, table rendering and click handlers as the live image.
     scope=data['refresh'].__globals__
     assert not scope['live']
-    scope['available']=lambda:[dict(root='',efi='',dual=False,disk=dict(path=path,size=gib*1024**3,model=model))
-        for path,gib,model in [('/dev/vda',24,'Test SSD'),('/dev/vdb',64,'Test HDD')]]
+    gib=1024**3
+    def blank(path,size,model):
+        return dict(root='',efi='',dual=False,disk=dict(path=path,size=size,model=model,children=[]))
+    def dual_plan(dual):
+        children=[dict(path='/dev/vdc1',size=gib//2,fstype='vfat',parttype='c12a7328-f81f-11d2-ba4b-00a0c93ec93b'),
+                  dict(path='/dev/vdc2',size=60*gib,fstype='ntfs',parttype='ebd0a0a2-b9e5-4433-87c0-68b6b72699c7'),
+                  dict(path='/dev/vdc3',size=40*gib,fstype='ext4',parttype='0fc63daf-8483-4772-8e79-3d69d8477de4'),
+                  dict(path='/dev/vdc4',size=4*gib,fstype='swap',parttype='0657fd6d-a4ab-43c4-84e5-0933c84b4f4f',uuid='swap-uuid')]
+        return dict(root='/dev/vdc3',efi='/dev/vdc1',dual=dual,
+                    disk=dict(path='/dev/vdc',size=128*gib,model='Test NVMe',children=children))
+    scope['available']=lambda:[blank('/dev/vda',24*gib,'Test SSD'),blank('/dev/vdb',64*gib,'Test HDD'),
+                               dual_plan(True),dual_plan(False)]
     scope['live']=True
     data['refresh']()
-    assert len(data['cards'])==2 and not data['forward'].get_sensitive()
+    rows=[list(r) for r in data['part_model']]
+    # Two blank disks + EFI/Windows/Linux/swap/free-space rows; dual variants share rows.
+    assert len(rows)==7,rows
+    assert rows[2][4]=='/boot/efi' and rows[3][0].endswith('Windows') and rows[3][4]=='Do not use' and rows[4][7]==2
+    assert not data['forward'].get_sensitive()
     for direction,index in [('back',-1),('back',-2),('forward',-1),('forward',0)]:
         data[direction].clicked()
         assert scope['page_index']==index and not data['start'].get_sensitive()
     assert not data['forward'].get_sensitive()
-    data['cards'][0][0].clicked()
+    # Click the first table row, exactly as a user would.
+    data['part_view'].get_selection().select_path(Gtk.TreePath.new_from_string('0'))
     assert data['active']()['disk']['path']=='/dev/vda'
+    assert data['part_model'][0][4]=='/' and data['part_model'][0][5]
     assert data['swap'].get_active_id()=='0'
     for field in ['password','repeat']:data[field].set_text('testPassword')
-    data['check'].set_text('INSTALL /dev/vda')
+    # No typing: backup + confirm checkboxes enable Review.
+    assert not data['start'].get_sensitive()
     scope['backup_check'].set_active(True)
+    assert not data['start'].get_sensitive()
+    data['check'].set_active(True)
+    assert data['start'].get_sensitive()
+    # Slider drives size; advanced exact-MB entry is optional typing.
+    data['use_all'].set_active(False)
+    data['size_scale'].set_value(20)
+    assert data['size'].get_text()=='20000' and data['start'].get_sensitive()
     for mb,ok in [('15999',False),('24000',True),('0',False),('abc',False),('26000',False),('',True)]:
         data['size'].set_text(mb)
         assert data['start'].get_sensitive()==ok,mb
-    data['cards'][1][0].clicked()
+    # Mount point dropdown: Do not use deselects, / reselects.
+    scope['mount_edited'](None,'0','Do not use')
+    assert data['active']() is None and not data['forward'].get_sensitive()
+    scope['mount_edited'](None,'0','/')
+    assert data['active']()['disk']['path']=='/dev/vda'
+    # Dual-boot row: Windows checkbox switches plan variant, Format toggle syncs.
+    data['part_view'].get_selection().select_path(Gtk.TreePath.new_from_string('4'))
+    assert data['active']()['root']=='/dev/vdc3' and data['active']()['dual']
+    assert data['win_check'].get_visible() and data['win_check'].get_active()
+    data['win_check'].set_active(False)
+    assert not data['active']()['dual']
+    assert not data['fmt'].get_active()
+    scope['format_toggled'](None,'4')
+    assert data['fmt'].get_active() and data['part_model'][4][5]
+    # Clicking the Windows row explains instead of selecting it.
+    data['part_view'].get_selection().select_path(Gtk.TreePath.new_from_string('3'))
+    assert data['active']()['root']=='/dev/vdc3'
+    assert 'Windows partition' in data['status'].get_text()
+    data['pick'](1)
     assert data['active']()['disk']['path']=='/dev/vdb'
-    assert not data['check'].get_text() and not data['start'].get_sensitive()
+    assert not data['check'].get_active() and not data['start'].get_sensitive()
     data['refresh']()
     assert not data['forward'].get_sensitive() and not data['options'].get_visible()
-    assert 'Select a target' in data['status'].get_text()
+    assert 'Click a partition' in data['status'].get_text()
     data['forward'].clicked()
-    assert scope['page_index']==0 and 'Select a target' in data['status'].get_text()
-    data['cards'][0][0].clicked()
+    assert scope['page_index']==0 and 'Click a partition' in data['status'].get_text()
+    data['pick'](0)
     data['forward'].clicked()
     assert scope['page_index']==1 and not data['tools'].get_visible()
     data['back'].clicked()
-    assert scope['page_index']==0 and 'Create GPT' in data['status'].get_text()
+    assert scope['page_index']==0 and 'slider' in data['status'].get_text()
     data['refresh']()
-    assert 'Select a target' in data['status'].get_text()
+    assert 'Click a partition' in data['status'].get_text()
     assert data['edit'].get_parent().get_parent()==data['nav']
     assert data['tools'].get_visible()
+    # Full partition manager: bar graph, table, filesystem dropdown data and
+    # a validated operation queue.  Nothing is applied in the test.
+    mib=1024**2
+    def child(path,start_mb,size_mb,fstype,parttype,label=''):
+        return dict(path=path,start=start_mb*mib//512,size=size_mb*mib,fstype=fstype,
+                    parttype=parttype,label=label,partlabel='',uuid=path+'-uuid',
+                    partuuid=path+'-partuuid',mountpoints=[None])
+    pm_disk=dict(path='/dev/vdc',size=128*gib,model='Test NVMe',serial='pm-test',
+                 pttype='gpt',children=[
+                     child('/dev/vdc1',1,512,'vfat','c12a7328-f81f-11d2-ba4b-00a0c93ec93b','EFI'),
+                     child('/dev/vdc2',513,60*1024,'ntfs','ebd0a0a2-b9e5-4433-87c0-68b6b72699c7','Windows'),
+                     child('/dev/vdc3',513+60*1024,40*1024,'ext4','0fc63daf-8483-4772-8e79-3d69d8477de4'),
+                     child('/dev/vdc4',513+100*1024,4*1024,'swap','0657fd6d-a4ab-43c4-84e5-0933c84b4f4f')])
+    pm=data['open_partition_manager']([pm_disk])
+    assert pm['win'].get_visible() and len(pm['model'])>=5
+    assert [row[2] for row in pm['model']][:4]==['fat32','ntfs','ext4','swap']
+    free=[s for s in pm['sim'] if s['kind']=='free'][0]
+    assert data['pm_queue']({'op':'create','id':'new1','start':free['start'],
+                             'size':10*gib,'fs':'btrfs','label':'Home',
+                             'mount':'/home','flags':[]})
+    assert data['pm_queue']({'op':'format','id':'/dev/vdc3','fs':'ext4','label':'SadiqueOS'})
+    assert data['pm_queue']({'op':'mount','id':'/dev/vdc3','mount':'/'})
+    assert data['pm_queue']({'op':'resize','id':'/dev/vdc2','size':50*gib})
+    assert data['pm_queue']({'op':'label','id':'/dev/vdc2','label':'Windows'})
+    assert data['pm_queue']({'op':'flags','id':'/dev/vdc1','flags':['esp','boot']})
+    assert data['pm_queue']({'op':'delete','id':'/dev/vdc4'})
+    queued=len(pm['ops'])
+    # Overlap and a btrfs root are refused before anything is queued.
+    assert not data['pm_queue']({'op':'create','id':'new2','start':free['start'],
+                                 'size':gib,'fs':'xfs','label':'','mount':'Do not use','flags':[]})
+    assert not data['pm_queue']({'op':'mount','id':'new1','mount':'/'})
+    assert len(pm['ops'])==queued and pm['buttons']['apply'].get_sensitive()
+    pm['buttons']['undo'].clicked()
+    assert len(pm['ops'])==queued-1
+    pm['buttons']['clear'].clicked()
+    assert not pm['ops'] and not pm['buttons']['apply'].get_sensitive()
+    pm['win'].destroy();pm['win']=None
     scope['live']=False
-    for field in ['password','repeat','check']:data[field].set_text('')
+    for field in ['password','repeat']:data[field].set_text('')
+    data['check'].set_active(False)
 if mode=='viewer':
     import cairo
     data['read']('/tmp/hunza.jpg')

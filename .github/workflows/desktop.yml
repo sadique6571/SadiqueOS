@@ -33,6 +33,14 @@ jobs:
           key: sadiqueos-apt-host-ubuntu-24.04-${{ hashFiles('.github/workflows/desktop.yml') }}
           restore-keys: |
             sadiqueos-apt-host-ubuntu-24.04-
+      - name: Restore chroot apt cache
+        id: chroot-apt-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: .cache/chroot-apt
+          key: sadiqueos-apt-chroot-ubuntu-26.04-${{ hashFiles('linux/ci.sh') }}
+          restore-keys: |
+            sadiqueos-apt-chroot-ubuntu-26.04-
       - name: Get image tools
         timeout-minutes: 8
         run: |
@@ -65,6 +73,12 @@ jobs:
           key: sadiqueos-ubuntu-base-26.04.1-amd64-${{ hashFiles('linux/stage.sh') }}
       - name: Install lightweight session and test Notepad inside target
         run: sudo bash linux/ci.sh
+      - name: Save chroot apt cache
+        if: always() && steps.chroot-apt-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: .cache/chroot-apt
+          key: sadiqueos-apt-chroot-ubuntu-26.04-${{ hashFiles('linux/ci.sh') }}
       - name: Capture interface tests before booting
         uses: actions/upload-artifact@v4
         with:
@@ -108,3 +122,4 @@ jobs:
             work/dual/*.txt
             work/SadiqueOS-QEMU.mp4
           retention-days: 7
+          compression-level: 0

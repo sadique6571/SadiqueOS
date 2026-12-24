@@ -32,7 +32,8 @@ if [[ $1 == manual ]]; then
     echo "PASS manual 20000 MB, remaining free space and no swap" | tee validation.txt
 else
     grep -q 'Windows Boot Manager' boot.txt
-    grep -q 'chainloader /EFI/Microsoft/Boot/bootmgfw.efi' boot.txt
+    grep -q 'bootmgfw.efi' boot.txt
+    test "$(grep -c "menuentry 'Windows" boot.txt)" -eq 1
     grep -q "$(cat root.id)" fstab.txt
     grep -q "$(cat swap.id) none swap" fstab.txt
     echo 'PASS manual reuse of existing ext4, swap UUID and Windows chain entry' | tee validation.txt

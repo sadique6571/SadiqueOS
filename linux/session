@@ -37,6 +37,8 @@ forced=[
     ('W-Tab','pkill -RTMIN+2 -x sadique-shell'),    # workspace switcher
     ('W-S-Tab','pkill -RTMIN+5 -x sadique-shell'),  # workspace switcher, reverse
     ('Print','pkill -RTMIN+3 -x sadique-shell'),    # screenshot + preview
+    ('W-space','pkill -RTMIN+6 -x sadique-shell'),  # command bar
+    ('W-t','pkill -RTMIN+7 -x sadique-shell'),      # tile windows
 ]
 optional=[
     ('C-A-m','pkill -USR1 -x sadique-shell'),
