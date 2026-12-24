@@ -152,7 +152,10 @@ def checkbox_ticked(point):
     # test, and at the old x=.379 point the wide window caught the
     # 'Confirm:' text, faking a tick (196 bright) so Confirm was
     # never clicked. Measured on the dual frames at the real box
-    # centre x=672/1920=.35: ticked 278 cyan, unticked/focus 56/0.
+    # centre x=728/1920=.379: ticked 278 cyan, unticked/focus 56/0.
+    # Build 96: the column had drifted to x=672 (.35), 56px left
+    # of the real box (720-739) in BOTH layouts, so every click
+    # landed on empty card and the verify window never saw the box.
     frame=shot('review-backed-up');w,h=frame.size
     cx,cy=int(point[0]*w),int(point[1]*h)
     # Build 92 dual: Backup ticked, Confirm unticked in the final
@@ -197,9 +200,12 @@ def tick_checkbox(label,words,term,offset,fallback,mnemonic,region,min_y=0,expec
     if expected_y:rows.insert(0,expected_y)
     label_point=None
     if hits:
-        x=hits[0][1]-offset
+        # Never derive the column from OCR: 'backed' sits mid-label,
+        # so hits[0][1]-offset lands ~56px left of the real box
+        # centre x=728/1920=.379 (measured live and dual frames).
+        # The measured fallback column is authoritative; OCR only
+        # contributes a candidate row and the label click point.
         y=hits[0][2]+hits[0][4]/2
-        if .25<x<.45:column=x
         rows.append(y)
         label_point=(hits[0][1]+hits[0][3]/2,y)
     # De-duplicate rows closer than 12px, keep order.
@@ -624,7 +630,7 @@ try:
             record(1.5)
         shot('review')
         # Measured review frames (1920x1080): both boxes centre
-        # x=672 (.35); live backup y=641 (.594), confirm y=689 (.638),
+        # x=728 (.379); live backup y=641 (.594), confirm y=689 (.638),
         # dual card one line taller so 671/719. tick_checkbox derives
         # the point from the OCR label so both layouts click the box,
         # but the fallback must be layout-correct too: build 94 dual
@@ -635,8 +641,8 @@ try:
         # fallback in dual mode.
         words=ocr_words('review')
         backup_y=671/1080 if dual else .594
-        backup_point=tick_checkbox('Backup',words,'backed',.050,(.35,backup_y),'b',(.2,.5,.7,.75))
-        tick_checkbox('Confirm',words,'confirm',.012,(.35,backup_y+48/1080),'c',(.2,.5,.7,.85),min_y=backup_point[1],expected_y=backup_point[1]+48/1080)
+        backup_point=tick_checkbox('Backup',words,'backed',.050,(728/1920,backup_y),'b',(.2,.5,.7,.75))
+        tick_checkbox('Confirm',words,'confirm',.012,(728/1920,backup_y+48/1080),'c',(.2,.5,.7,.85),min_y=backup_point[1],expected_y=backup_point[1]+48/1080)
         # Review button is bottom-right; region excludes heading/entry/status.
         # Poll for the dialog with fuzzy matching: exact substrings
         # ('wrong-drive', 'install on') missed OCR misreads of a
