@@ -165,12 +165,16 @@ def tick_checkbox(label,words,term,offset,fallback,mnemonic,region,min_y=0):
     # never undone by the next attempt. The click stays as a fallback
     # for a mnemonic that somehow does not land.
     hits=sorted((w for w in words if term in w[0] and region[0]<w[1]<region[2] and region[1]<w[2]<region[3] and w[2]>min_y),key=lambda w:(w[2],w[1]))
-    point=(hits[0][1]-offset,hits[0][2]+hits[0][4]/2) if hits else fallback
-    # Build 84 review frame: both boxes sit at x=728/1920=.379. The OCR
-    # anchor for 'backed' landed .033 left of the box, outside the pixel
-    # window, and Alt+B did not toggle, so a far-off anchor must fall
-    # back to the measured centre instead of clicking empty label text.
-    if abs(point[0]-fallback[0])>.025 or abs(point[1]-fallback[1])>.025:point=fallback
+    # Build 85 frames: the box column is fixed at x=728/1920=.379, but
+    # the dual review card has one more line than the blank-disk card,
+    # so its boxes sit 30px lower (backup y=671, confirm y=719, against
+    # 641/689 live). Trust the OCR label's y (it moves with the card)
+    # and the measured x; rejecting the anchor for being >.025 from
+    # the live fallback clicked the empty gap above the dual boxes.
+    point=fallback
+    if hits:
+        y=hits[0][2]+hits[0][4]/2
+        if abs(y-fallback[1])<=.06:point=(fallback[0],y)
     for action in ('click','mnemonic','click'):
         if checkbox_ticked(point):return point
         if action=='mnemonic':key('alt',mnemonic)
@@ -328,7 +332,20 @@ try:
             shot('swap-selected')
             key('alt','n')
         else:
-            # Size slider defaults to Use all space; nothing to type.
+            # Manual check expects a 20000 MB root with free space left
+            # (check-disk.sh); the slider defaults to Use all space,
+            # which made a 49276895-sector root and failed that assert.
+            # Untick Use all space (measured box centre .441,.565),
+            # focus the slider thumb, then Home+Right x4 sets exactly
+            # 20 GB (range starts at 16) without typing.
+            click(.441,.565)
+            click(.754,.565)
+            key('home')
+            for _ in range(4):key('right')
+            record(.8)
+            result=ocr('size-selected')
+            if '20 gb' not in _norm_text(result):
+                raise RuntimeError('Root size not 20 GB: '+result[:300])
             key('alt','n')
             record(.7)
         record(.8)
@@ -339,10 +356,10 @@ try:
         # Review confirmation is a checkbox now, not typed device names.
         record(2)
         shot('review')
-        # Measured on the build 84 review frame (1920x1080): both boxes
-        # centre x=728 (.379), backup y=641 (.594), confirm y=689 (.638).
-        # 'backed' starts ~.050 right of its box centre, 'Confirm' ~.012.
-        # The old .083 offset and (.285,.63) fallback both missed the box.
+        # Measured review frames (1920x1080): both boxes centre
+        # x=728 (.379); live backup y=641 (.594), confirm y=689 (.638),
+        # dual card one line taller so 671/719. tick_checkbox takes y
+        # from the OCR label so both layouts click the real box.
         words=ocr_words('review')
         backup_point=tick_checkbox('Backup',words,'backed',.050,(.379,.594),'b',(.2,.5,.7,.75))
         tick_checkbox('Confirm',words,'confirm',.012,(.379,.638),'c',(.2,.5,.7,.85),min_y=backup_point[1])
