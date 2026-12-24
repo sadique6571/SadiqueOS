@@ -515,7 +515,13 @@ def choose(*_):
         status.set_text('New GPT, boot partitions and ext4 root. Minimum 16 GB.' if not p['root'] else
                         'Only empty ext4 can be reused. Formatting erases all files on '+p['root']+'. EFI will be preserved.')
     syncing=False
-    swap.set_active(0)
+    # Reusing an existing root (dual boot) also reuses its existing swap
+    # partition by default, like Ubuntu; the user can still pick No swap
+    # or a swap file.  Defaulting to No swap here left the swap UUID out
+    # of fstab and failed the dual check-disk grep silently (build 87).
+    existing=swaps(p) if p and p['root'] else []
+    if existing:swap.set_active_id(existing[0])
+    else:swap.set_active(0)
     sync_table()
     validate()
     if p:part_view.grab_focus()

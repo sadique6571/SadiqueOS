@@ -292,6 +292,9 @@ if mode=='installer':
     # Dual-boot row: Windows checkbox switches plan variant, Format toggle syncs.
     data['part_view'].get_selection().select_path(Gtk.TreePath.new_from_string('4'))
     assert data['active']()['root']=='/dev/vdc3' and data['active']()['dual']
+    # Existing swap is preselected for a reused root (build 87: No swap
+    # default left the swap UUID out of fstab).
+    assert data['swap'].get_active_id()=='/dev/vdc4'
     assert data['win_check'].get_visible() and data['win_check'].get_active()
     data['win_check'].set_active(False)
     assert not data['active']()['dual']

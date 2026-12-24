@@ -20,22 +20,32 @@ dd if=scratch.raw of=system.ext4 bs=4M iflag=count_bytes,skip_bytes skip=$((firs
 # Inspect the detached partition copy without modifying or repairing it.
 e2fsck -fn system.ext4
 debugfs -R 'cat /etc/fstab'  system.ext4 > fstab.txt
+# Named checks: a bare grep -q exits 1 with no output, which made build 87
+# fail after every PASS line with nothing naming the broken check.
+need() {
+    if ! grep -q "$1" "$2"; then
+        echo "FAIL check-disk $3: '$1' not found in $2" >&2
+        cat "$2" >&2
+        exit 1
+    fi
+}
 debugfs -R 'cat /boot/grub/grub.cfg' system.ext4 > boot.txt
-grep -q ' / ext4 ' fstab.txt
-grep -q ' /boot/efi vfat ' fstab.txt
-grep -q 'initrd.img-' boot.txt
-grep -q '/boot/grub/themes/midnight/theme.txt' boot.txt
+need ' / ext4 ' fstab.txt root-fstab
+need ' /boot/efi vfat ' fstab.txt efi-fstab
+need 'initrd.img-' boot.txt initrd
+need '/boot/grub/themes/midnight/theme.txt' boot.txt grub-theme
 debugfs -R 'cat /boot/grub/themes/midnight/theme.txt' system.ext4 > theme.txt
-grep -q 'menu.jpg' theme.txt
+need 'menu.jpg' theme.txt theme-menu
 if [[ $1 == manual ]]; then
-    if grep -q ' swap ' fstab.txt; then exit 1; fi
+    if grep -q ' swap ' fstab.txt; then echo 'FAIL check-disk manual: unexpected swap in fstab.txt' >&2; cat fstab.txt >&2; exit 1; fi
     echo "PASS manual 20000 MB, remaining free space and no swap" | tee validation.txt
 else
-    grep -q 'Windows Boot Manager' boot.txt
-    grep -q 'bootmgfw.efi' boot.txt
-    test "$(grep -c "menuentry 'Windows" boot.txt)" -eq 1
-    grep -q "$(cat root.id)" fstab.txt
-    grep -q "$(cat swap.id) none swap" fstab.txt
+    need 'Windows Boot Manager' boot.txt windows-entry
+    need 'bootmgfw.efi' boot.txt windows-chainloader
+    windows_entries=$(grep -c "menuentry 'Windows" boot.txt || true)
+    if [[ $windows_entries -ne 1 ]]; then echo "FAIL check-disk windows-count: $windows_entries Windows menuentries in boot.txt" >&2; cat boot.txt >&2; exit 1; fi
+    need "$(cat root.id)" fstab.txt root-uuid
+    need "$(cat swap.id) none swap" fstab.txt swap-uuid
     echo 'PASS manual reuse of existing ext4, swap UUID and Windows chain entry' | tee validation.txt
 fi
 echo 'PASS read-only ext4 filesystem check' | tee -a validation.txt

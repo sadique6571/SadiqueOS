@@ -68,5 +68,9 @@ boot -serial file:handoff.log
 timeout 125 /usr/bin/python3 ../../linux/handoff.py
 wait "$guest"
 guest=
-grep -aq EFI_HANDOFF_OK handoff.log
+if ! grep -aq EFI_HANDOFF_OK handoff.log; then
+    echo 'FAIL dual handoff: EFI_HANDOFF_OK not found in handoff.log' >&2
+    tail -c 2000 handoff.log >&2 || :
+    exit 1
+fi
 echo 'PASS OVMF to installed GRUB to EFI test payload' | tee -a validation.txt
