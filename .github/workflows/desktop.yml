@@ -1,6 +1,12 @@
 name: SadiqueOS Desktop
 on:
   workflow_dispatch:
+    inputs:
+      iso_run_id:
+        description: 'Reuse ISO artifact from this workflow run ID (blank = build ISO)'
+        required: false
+        type: string
+        default: ''
   pull_request:
     paths: ['linux/**', '.github/workflows/desktop.yml', 'design/linux/assets/**']
   push:
@@ -11,8 +17,10 @@ concurrency:
   cancel-in-progress: true
 permissions:
   contents: read
+  actions: read
 jobs:
   build-iso:
+    if: ${{ inputs.iso_run_id == '' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
@@ -99,6 +107,7 @@ jobs:
           retention-days: 7
   vm-test:
     needs: build-iso
+    if: ${{ always() && (needs.build-iso.result == 'success' || needs.build-iso.result == 'skipped') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 35
     steps:
@@ -121,10 +130,19 @@ jobs:
           sudo timeout 150 apt-get update -qq || sudo timeout 150 apt-get update -qq
           sudo apt-get -o Dir::Cache::Archives="$GITHUB_WORKSPACE/.cache/apt-archives" install -y --no-install-recommends qemu-system-x86 seabios ffmpeg fdisk e2fsprogs python3-pil qemu-utils tesseract-ocr tesseract-ocr-eng grub-common grub-efi-amd64-bin gdisk ovmf ntfs-3g dosfstools mtools
       - name: Download ISO from build-iso job
+        if: ${{ inputs.iso_run_id == '' }}
         uses: actions/download-artifact@v4
         with:
           name: SadiqueOS-live-installer-amd64
           path: work
+      - name: Download reused ISO artifact
+        if: ${{ inputs.iso_run_id != '' }}
+        uses: actions/download-artifact@v4
+        with:
+          name: SadiqueOS-live-installer-amd64
+          path: work
+          run-id: ${{ inputs.iso_run_id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
       - name: Manual MB installation and UEFI dual boot in separate VMs
         run: |
           bash linux/dual.sh &
