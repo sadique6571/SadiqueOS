@@ -144,104 +144,72 @@ def click_text(name,terms,dx=0,dy=0,fallback=None,region=None,anchor='center'):
         record(.8)
     if fallback:click(*fallback)
     return False
-def checkbox_ticked(point):
-    # The unchecked box is dark navy; a ticked Gtk check fills cyan with a
-    # white tick, so bright pixels inside the box prove the state. This
-    # stops blind retries from toggling a ticked box back off. Count
-    # cyan only (r<170): white label text also passes a plain bright
-    # test, and at the old x=.379 point the wide window caught the
-    # 'Confirm:' text, faking a tick (196 bright) so Confirm was
-    # never clicked. Measured on the dual frames at the real box
-    # centre x=728/1920=.379: ticked 278 cyan, unticked/focus 56/0.
-    # Build 96: the column had drifted to x=672 (.35), 56px left
-    # of the real box (720-739) in BOTH layouts, so every click
-    # landed on empty card and the verify window never saw the box.
+def checkbox_ticked(y):
+    # Wide pixel scan for a ticked review checkbox near row y.
+    # Build 98 frames (1920x1080): the box is 19x19, live centre
+    # (704.5,641.5), dual centre (673.5,671.5), confirm +48px. The
+    # old verify window sat at x=728+-16, right of both boxes, so a
+    # landed tick could never verify and retries toggled it back
+    # off. Scan the whole column band instead: a ticked box is a
+    # ~19px tall cluster of >140 cyan fill pixels; the unticked
+    # focus outline is two thin rows of ~20 cyan pixels each and
+    # never forms such a cluster.
     frame=shot('review-backed-up');w,h=frame.size
-    cx,cy=int(point[0]*w),int(point[1]*h)
-    # Build 92 dual: Backup ticked, Confirm unticked in the final
-    # frame. The OCR label centre can sit ~20px off the box centre,
-    # so the old +-12px window missed a real tick and the next retry
-    # toggled it back off. Scan a taller strip and group cyan rows
-    # into clusters: a ticked box is one ~20px cluster of >140 cyan
-    # pixels. Accept only a cluster centred within 24px of the
-    # derived point, so the neighbouring box 48px away (Backup above
-    # Confirm) can never fake this box's tick.
+    cy=int(y*h)
     rows=[]
-    for yy in range(max(0,cy-55),min(h,cy+55)):
-        rows.append((yy,sum(1 for xx in range(max(0,cx-16),min(w,cx+16))
-                            if (lambda p:p[0]<170 and p[1]>170 and p[2]>190)(frame.getpixel((xx,yy))))))
+    for yy in range(max(0,cy-42),min(h,cy+42)):
+        count=0;total_x=0
+        for xx in range(int(w*.333),int(w*.40)):
+            r,g,b=frame.getpixel((xx,yy))
+            if r<170 and g>170 and b>190:
+                count+=1;total_x+=xx
+        rows.append((yy,count,total_x))
     cluster=[]
-    for yy,count in rows+[(None,0)]:
-        if count>=3:
-            cluster.append((yy,count))
+    for yy,count,total_x in rows+[(None,0,0)]:
+        if count>=5:
+            cluster.append((yy,count,total_x))
         elif cluster:
-            total=sum(c for _,c in cluster)
-            centre=sum(y*c for y,c in cluster)/total
-            if total>140 and abs(centre-cy)<=24:return centre/h
+            total=sum(c for _,c,_ in cluster)
+            centre_y=sum(yy*c for yy,c,_ in cluster)/total
+            centre_x=sum(tx for _,_,tx in cluster)/total
+            if total>140 and abs(centre_y-cy)<=24:
+                return (centre_x/w,centre_y/h)
             cluster=[]
     return False
-def tick_checkbox(label,words,term,offset,fallback,mnemonic,region,min_y=0,expected_y=None):
-    # State machine, not a single OCR coordinate. Build 95 dual:
-    # OCR found 'backed' with label centre y=.594, inside the old
-    # .06 tolerance of the dual fallback .621, so the derived point
-    # overrode the measured fallback and every click/verify sat
-    # 30px above the real box; the tick never verified. The review
-    # card has exactly two known layouts (backup 641 live / 671
-    # dual, confirm +48), so enumerate BOTH candidate rows plus the
-    # OCR-derived point, and before every toggle action check every
-    # candidate for an existing tick. A landed tick is therefore
-    # detected wherever it is and can never be toggled back off,
-    # and a click is only ever sent to a row proven unticked.
-    hits=sorted((w for w in words if term in w[0] and region[0]<w[1]<region[2] and region[1]<w[2]<region[3] and w[2]>min_y),key=lambda w:(w[2],w[1]))
+def tick_checkbox(label,words,term,offset,fallback,mnemonic,region,min_y=0,expected_y=None,tab_first=False):
+    # Deterministic keyboard first, no OCR coordinates. The
+    # installer grab_focus()es the Backup check when the review
+    # page opens (installer.py stage(2)); build 98 frames show it
+    # focused but unticked, because Alt+B/Alt+C mnemonics and
+    # clicks at x=728 (right of the real box in both layouts)
+    # never toggled it. Space toggles the focused check; Tab then
+    # moves Backup -> Confirm (the only focusable widgets on the
+    # review page before Back, Review being insensitive until
+    # both boxes tick). Every action is preceded by the pixel
+    # scan, so a landed tick is never toggled back off. Fallbacks
+    # in order: click the measured box centre (caller passes the
+    # layout column: live 704.5/1920, dual 673.5/1920), Space on
+    # the now-focused box, then the Alt mnemonic.
+    y=expected_y if expected_y else fallback[1]
     column=fallback[0]
-    rows=[fallback[1]]
-    # The other layout's row: live and dual differ by exactly 30px.
-    rows.append(fallback[1]+(30/1080 if fallback[1]<.61 else -30/1080))
-    if expected_y:rows.insert(0,expected_y)
-    label_point=None
-    if hits:
-        # Never derive the column from OCR: 'backed' sits mid-label,
-        # so hits[0][1]-offset lands ~56px left of the real box
-        # centre x=728/1920=.379 (measured live and dual frames).
-        # The measured fallback column is authoritative; OCR only
-        # contributes a candidate row and the label click point.
-        y=hits[0][2]+hits[0][4]/2
-        rows.append(y)
-        label_point=(hits[0][1]+hits[0][3]/2,y)
-    # De-duplicate rows closer than 12px, keep order.
-    uniq=[]
-    for y in rows:
-        if all(abs(y-u)>12/1080 for u in uniq):uniq.append(y)
-    def ticked_centre():
-        for y in uniq:
-            centre=checkbox_ticked((column,y))
-            if centre:return centre
-        return False
-    # Mnemonic first: Alt+B / Alt+C are layout-independent. Then
-    # click each candidate row in turn, then the label text (a Gtk
-    # check toggles from its label too), then mnemonic again.
-    # Every action is preceded by a full candidate scan.
-    # Confirm (expected_y set) must never click the other-layout
-    # row: at 689 in the dual layout that point sits on the Backup
-    # widget's lower edge and could toggle Backup back off. It
-    # still scans both rows for an existing tick.
-    click_rows=[expected_y] if expected_y else uniq
-    actions=[('mnemonic',None)]
-    actions+=[('click',(column,y)) for y in click_rows]
-    if label_point:actions.append(('click',label_point))
-    actions+=[('mnemonic',None)]
-    actions+=[('click',(column,y)) for y in click_rows]
-    if label_point:actions.append(('click',label_point))
+    def scan():
+        return checkbox_ticked(y)
+    keyboard=(['tab','spc'] if tab_first else ['spc'])
+    actions=[('keys',keyboard),('click',(column,y)),('keys',['spc']),
+             ('keys',['alt',mnemonic]),('click',(column,y))]
     for action,target in actions:
-        centre=ticked_centre()
-        if centre:return (column,centre)
-        if action=='mnemonic':key('alt',mnemonic)
+        centre=scan()
+        if centre:return centre
+        if action=='keys':
+            if target[0]=='alt':key('alt',target[1])
+            else:
+                for name in target:key(name)
         else:click(*target)
         record(1.2)
-    centre=ticked_centre()
+    centre=scan()
     if not centre:
-        raise RuntimeError(label+' checkbox did not tick at '+str((column,uniq))+' words='+str(words)[:440])
-    return (column,centre)
+        raise RuntimeError(label+' checkbox did not tick at '+str((column,y)))
+    return centre
 
 def _norm_text(value):
     # OCR on the QEMU framebuffer mangles punctuation and a few glyphs
@@ -629,8 +597,8 @@ try:
                 key('ret');record(1.0)
             record(1.5)
         shot('review')
-        # Measured review frames (1920x1080): both boxes centre
-        # x=728 (.379); live backup y=641 (.594), confirm y=689 (.638),
+        # Measured review frames (1920x1080): live box centre
+        # x=704.5, dual x=673.5; live backup y=641 (.594), confirm y=689 (.638),
         # dual card one line taller so 671/719. tick_checkbox derives
         # the point from the OCR label so both layouts click the box,
         # but the fallback must be layout-correct too: build 94 dual
@@ -641,8 +609,9 @@ try:
         # fallback in dual mode.
         words=ocr_words('review')
         backup_y=671/1080 if dual else .594
-        backup_point=tick_checkbox('Backup',words,'backed',.050,(728/1920,backup_y),'b',(.2,.5,.7,.75))
-        tick_checkbox('Confirm',words,'confirm',.012,(728/1920,backup_y+48/1080),'c',(.2,.5,.7,.85),min_y=backup_point[1],expected_y=backup_point[1]+48/1080)
+        column=(673.5 if dual else 704.5)/1920
+        backup_point=tick_checkbox('Backup',words,'backed',.050,(column,backup_y),'b',(.2,.5,.7,.75))
+        tick_checkbox('Confirm',words,'confirm',.012,(column,backup_y+48/1080),'c',(.2,.5,.7,.85),min_y=backup_point[1],expected_y=backup_point[1]+48/1080,tab_first=True)
         # Review button is bottom-right; region excludes heading/entry/status.
         # Poll for the dialog with fuzzy matching: exact substrings
         # ('wrong-drive', 'install on') missed OCR misreads of a
