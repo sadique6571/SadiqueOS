@@ -278,10 +278,24 @@ def slider_filled(frame):
 def wait_text(name,terms,timeout):
     end=time.monotonic()+timeout
     result=""
+    inactive_since=None
     while time.monotonic()<end:
         record(4 if name=="result" else 1.5)
         if name=='files' and not files_visible(shot()):continue
         result=ocr(name)
+        # Fail fast on a dead display instead of burning the whole timeout:
+        # dual install once sat on QEMU's "Display output is not active"
+        # placeholder for the full 850 s. Try to wake the guest (mouse
+        # nudge + Shift, harmless on the install screen); if the display
+        # stays inactive for 75 s the guest is off or hung, so raise now
+        # with a clear error rather than timing out a quarter hour later.
+        if _phrase_matches(result,'display output is not active'):
+            if inactive_since is None:inactive_since=time.monotonic()
+            move(.51,.51);record(.3);move(.5,.5);key('shift')
+            if time.monotonic()-inactive_since>75:
+                raise RuntimeError(name+': guest display inactive for over 75 s (guest off or hung): '+result[:200])
+            continue
+        inactive_since=None
         # The drive heading can be missed by OCR on the UEFI framebuffer.
         # Require both the editor control and a matching VM disk card.
         if name=='installer' and _phrase_matches(result,'manual partitioning'):
@@ -666,7 +680,7 @@ try:
             record(2)
         if _phrase_matches(probe,'backed up important') and not _phrase_matches(probe,'installing'):
             raise RuntimeError('Install did not start (still on review): '+probe[:440])
-        wait_text('result',['installation complete','remove the live usb','restart now'],850)
+        wait_text('result',['installation complete','remove the live usb','restart now'],360)
         mark('install including completion detection',start_copy)
         record(3)
     else:
