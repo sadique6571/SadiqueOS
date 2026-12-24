@@ -518,7 +518,7 @@ def weather_card(compact=False):
         feels=(current or {}).get('apparent_temperature')
         hi,lo=daily_value('temperature_2m_max'),daily_value('temperature_2m_min')
         sub=summary
-        if feels is not None:sub+=f'  ·  Feels {round(feels)}°'
+        if feels is not None:sub+=f'  ·  Feels like {round(feels)}°'
         if hi is not None and lo is not None:
             sub+=f'  ·  H {round(hi)}°  L {round(lo)}°'
         for line,style in [('Okara  ·  '+temp,'heading'),(sub,'muted')]:
@@ -609,6 +609,9 @@ def weather_card(compact=False):
             return True
         GLib.timeout_add(125,animate)
     build()
+    # Forecast badaltay hi card foran rebuild ho sakay; 1s timer sirf
+    # background refresh hai, asal update us par latki nahi rehni chahiye.
+    card.refresh_weather=build
     def refresh():
         if card.get_toplevel() is card:
             return False  # destroyed popup card
@@ -2337,6 +2340,7 @@ def weather():
             except (OSError,ValueError,KeyError,TypeError):
                 data['air']={}
             forecast=data
+            GLib.idle_add(lambda:(desktop_weather.refresh_weather(),False)[1])
 
         except (OSError,ValueError,KeyError,TypeError):
             GLib.timeout_add_seconds(60, retry)

@@ -193,8 +193,14 @@ if mode=='shell':
     scope=data['menu'].__globals__
     scope['forecast']={'current':{'time':'2026-12-24T12:45','temperature_2m':19.3,'apparent_temperature':19.4,'weather_code':0,'is_day':1,'cloud_cover':2,'visibility':7100,'relative_humidity_2m':61,'wind_speed_10m':2.9,'wind_direction_10m':191},'hourly':{'time':[f'2026-12-24T{h:02d}:00' for h in range(24)],'temperature_2m':[20]*24,'precipitation_probability':[0]*24},'daily':{'time':['2026-12-24'],'temperature_2m_max':[19.7],'temperature_2m_min':[8.9],'sunrise':['2026-12-24T07:01'],'sunset':['2026-12-24T17:10']},'air':{'us_aqi':80,'pm2_5':20}}
     # Weather lives on the desktop under the clock, not in the Launcher.
+    # Card 1s timer par refresh hota hai; forecast inject karke foran
+    # labels parhnay se purana Offline card milta tha. Immediate refresh
+    # call karo taake test timer race par na chalay.
+    scope['desktop_weather'].refresh_weather()
+    settle_selection()
     desk_labels={w.get_text() for w in walk(scope['desktop_weather']) if isinstance(w,Gtk.Label)}
     assert any('Feels like' in t for t in desk_labels),desk_labels
+    assert not any('Offline' in t for t in desk_labels),desk_labels
     assert any('Sunrise' in t for t in desk_labels),desk_labels
     data['menu']()
     data['win']=scope['launcher']
