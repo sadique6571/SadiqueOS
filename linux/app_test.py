@@ -28,8 +28,19 @@ def snapshot(win,name):
         else:time.sleep(.004)
         if ready and time.monotonic()-ready[0]>.42:break
     assert ready, 'Layout idle handler starved in '+name
+    # The genie open transition hides the real window for ~400ms while the
+    # ghost flies (map +30ms, 400ms lamp), which races the 0.42s settle
+    # above: snapshot could assert while the window was still hidden.
+    # Pump events until it is visible and mapped again (bounded), instead
+    # of asserting on a single instant.
+    deadline=time.monotonic()+6
+    while time.monotonic()<deadline:
+        w=win.get_window()
+        if w and win.get_visible() and win.get_mapped():break
+        if Gtk.events_pending():Gtk.main_iteration_do(False)
+        else:time.sleep(.004)
     w=win.get_window()
-    assert w and win.get_visible()
+    assert w and win.get_visible() and win.get_mapped(),(name,'window not visible/mapped after open transition',bool(w),win.get_visible(),win.get_mapped())
     assert w.get_width()<=Gdk.Screen.width() and w.get_height()<=Gdk.Screen.height(),(name,w.get_width(),w.get_height(),Gdk.Screen.width(),Gdk.Screen.height())
     image=Gdk.pixbuf_get_from_window(w,0,0,w.get_width(),w.get_height())
     assert image

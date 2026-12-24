@@ -67,8 +67,10 @@ cp .cache/chroot-apt/*.deb "$root/var/cache/apt/archives/" 2>/dev/null || true
 echo "ci: chroot apt cache seeded with $(ls .cache/chroot-apt/*.deb 2>/dev/null | wc -l) debs at ${SECONDS}s"
 mkdir -p "$root/tmp/test/design/linux"
 cp linux/{test_editor,notepad,app_test}.py "$root/tmp/test/"
-# Preserve completed app captures for investigating a later failing test.
-trap 'cp "$root"/tmp/test/*-test.png work/ 2>/dev/null || :; umount "$root/sys"; umount "$root/proc"; umount "$root/dev"' EXIT
+# Preserve completed app captures for investigating a later failing test,
+# and harvest downloaded .debs into the workflow cache even when a test
+# fails, so the always() cache-save step still saves the new packages.
+trap 'cp "$root"/tmp/test/*-test.png work/ 2>/dev/null || :; mkdir -p .cache/chroot-apt; cp "$root"/var/cache/apt/archives/*.deb .cache/chroot-apt/ 2>/dev/null || :; umount "$root/sys"; umount "$root/proc"; umount "$root/dev"' EXIT
 chroot "$root" /bin/bash -e <<'TARGET'
 export DEBIAN_FRONTEND=noninteractive
 apt-get -o Acquire::Retries=3 update
