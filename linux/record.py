@@ -172,10 +172,10 @@ def checkbox_ticked(point):
         elif cluster:
             total=sum(c for _,c in cluster)
             centre=sum(y*c for y,c in cluster)/total
-            if total>140 and abs(centre-cy)<=24:return True
+            if total>140 and abs(centre-cy)<=24:return centre/h
             cluster=[]
     return False
-def tick_checkbox(label,words,term,offset,fallback,mnemonic,region,min_y=0):
+def tick_checkbox(label,words,term,offset,fallback,mnemonic,region,min_y=0,expected_y=None):
     # Mnemonic first: Alt+B / Alt+C toggle the box wherever the layout
     # puts it, while an OCR-anchored click point drifts whenever the
     # review card grows a line (build 76 clicked left of the box).
@@ -196,6 +196,7 @@ def tick_checkbox(label,words,term,offset,fallback,mnemonic,region,min_y=0):
         x=hits[0][1]-offset
         y=hits[0][2]+hits[0][4]/2
         if abs(y-fallback[1])<=.06 and .25<x<.45:point=(x,y)
+        if expected_y and .25<x<.45:point=(x,expected_y)
         # Clicking the label text toggles a Gtk check too, and the
         # word centre is OCR-exact even when the derived box point
         # drifts in y.
@@ -212,13 +213,15 @@ def tick_checkbox(label,words,term,offset,fallback,mnemonic,region,min_y=0):
                ('mnemonic',point)]
     if label_point:attempts.append(('click',label_point))
     for action,target in attempts:
-        if checkbox_ticked(point):return point
+        centre=checkbox_ticked(point)
+        if centre:return (point[0],centre)
         if action=='mnemonic':key('alt',mnemonic)
         else:click(*target)
         record(1.2)
-    if not checkbox_ticked(point):
+    centre=checkbox_ticked(point)
+    if not centre:
         raise RuntimeError(label+' checkbox did not tick at '+str(point)+' words='+str(words)[:440])
-    return point
+    return (point[0],centre)
 
 def _norm_text(value):
     # OCR on the QEMU framebuffer mangles punctuation and a few glyphs
@@ -347,21 +350,28 @@ def tray_popup_tour():
         result=''
         # Retry offsets stay inside the tray button (~64px wide);
         # a wider step reaches the neighbouring app icon.
+        # Build 93 frame: Wi-Fi button ringed but popup closed. Esc
+        # does not close this popup, so Esc+retry click toggled an
+        # open popup shut. Poll OCR after one click; only click an
+        # offset after polling proves nothing opened.
         for attempt,dx in enumerate((0,-.008,.008)):
             click(points[name][0]+dx,points[name][1])
-            record(1.1)
-            result=_ocr_crop('tour-'+name+'-popup')
-            hits=[term for term in terms if _phrase_matches(result,term)]
+            hits=[]
+            for _ in range(5):
+                record(1.1)
+                result=_ocr_crop('tour-'+name+'-popup')
+                hits=[term for term in terms if _phrase_matches(result,term)]
+                if len(hits)>=minimum:break
             if len(hits)>=minimum:
                 break
-            # Wrong tray button or a toggled-closed popup: close whatever
-            # opened before trying the next measured offset, never stack.
-            key('esc');record(.7)
         else:
             raise RuntimeError(name+' tray popup did not open with expected content: '+result[:500])
         _assert_terms(name,result,terms,minimum)
         key('esc');record(.9)
         closed=_ocr_crop('tour-'+name+'-popup-closed')
+        if any(term in closed for term in ('available wi-fi','no networks found','mute')):
+            click(*points[name]);record(.9)
+            closed=_ocr_crop('tour-'+name+'-popup-closed')
         remaining=[term for term in terms if _phrase_matches(closed,term)]
         # The desktop clock/dock cannot contain these popup-only phrases.
         if name=='wifi' and any(term in remaining for term in ('available wi-fi','no networks found')):
@@ -569,7 +579,7 @@ try:
         # the point from the OCR label so both layouts click the box.
         words=ocr_words('review')
         backup_point=tick_checkbox('Backup',words,'backed',.050,(.35,.594),'b',(.2,.5,.7,.75))
-        tick_checkbox('Confirm',words,'confirm',.012,(.35,.638),'c',(.2,.5,.7,.85),min_y=backup_point[1])
+        tick_checkbox('Confirm',words,'confirm',.012,(.35,.638),'c',(.2,.5,.7,.85),min_y=backup_point[1],expected_y=backup_point[1]+48/1080)
         # Review button is bottom-right; region excludes heading/entry/status.
         if not click_text('review-ready',['installation'],region=(.6,.72,.9,.86)):
             key('alt','r')
