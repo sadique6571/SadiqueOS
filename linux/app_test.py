@@ -580,17 +580,43 @@ if mode=='player':
         def player_socket(command):
             import threading,time
             path=data['control_path'];result={}
+            # Server thread bind kar raha ho sakta hai; socket file na
+            # milne par FileNotFound se girne ki jagah deadline tak
+            # connect retry karo, aur asal error saaf assert mein do
+            # (pehle result['value'] KeyError asal wajah chhupa deta tha).
+            ready=data.get('control_ready')
+            if ready is not None:
+                deadline=time.monotonic()+5
+                while not ready.is_set() and time.monotonic()<deadline:
+                    while Gtk.events_pending():Gtk.main_iteration_do(False)
+                    time.sleep(.01)
             def client():
-                with socket.socket(socket.AF_UNIX,socket.SOCK_STREAM) as conn:
-                    conn.settimeout(3);conn.connect(str(path))
-                    conn.sendall((json.dumps({'command':command})+'\n').encode())
-                    result['value']=json.loads(conn.recv(4096).decode())
+                deadline=time.monotonic()+5
+                while True:
+                    try:
+                        with socket.socket(socket.AF_UNIX,socket.SOCK_STREAM) as conn:
+                            conn.settimeout(3);conn.connect(str(path))
+                            conn.sendall((json.dumps({'command':command})+'\n').encode())
+                            raw=b''
+                            while not raw.endswith(b'\n'):
+                                chunk=conn.recv(4096)
+                                if not chunk:break
+                                raw+=chunk
+                            result['value']=json.loads(raw.decode())
+                        return
+                    except (FileNotFoundError,ConnectionRefusedError) as error:
+                        if time.monotonic()>=deadline:
+                            result['error']=repr(error);return
+                        time.sleep(.05)
+                    except (OSError,ValueError) as error:
+                        result['error']=repr(error);return
             thread=threading.Thread(target=client);thread.start()
-            context=GLib.MainContext.default();deadline=time.monotonic()+4
+            context=GLib.MainContext.default();deadline=time.monotonic()+8
             while thread.is_alive() and time.monotonic()<deadline:
                 while context.pending():context.iteration(False)
                 time.sleep(.01)
             thread.join(1)
+            assert 'value' in result,('player socket',command,path,result.get('error','no reply'))
             return result['value']
         state=player_socket('state')
         assert state['ok'] and state['count']==2 and state['index']==0,state

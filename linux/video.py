@@ -657,6 +657,7 @@ queue.connect('row-activated',lambda _,r:play(r.get_index()))
 # state/toggle/previous/next; commands run on the GTK thread.
 control_path=Path(os.environ.get('XDG_RUNTIME_DIR') or '/tmp')/f"sadique-player-{os.getuid()}.sock"
 control_server=None
+control_ready=threading.Event()
 def player_state():
     return {'ok':True,'playing':bool(playing and player),'title':title.get_text(),
             'index':index,'count':len(tracks),'has_track':bool(tracks)}
@@ -686,17 +687,35 @@ def control_command(command):
 
 def serve_control():
     global control_server
+    import time
+    # XDG_RUNTIME_DIR chroot/VM mein maujood nahi hota; pehle directory
+    # banao warna bind FileNotFound se khamoshi se fail ho jata tha aur
+    # shell/test ko socket kabhi milta hi nahi tha.
     try:
-        control_path.unlink()
+        control_path.parent.mkdir(parents=True,exist_ok=True,mode=0o700)
     except OSError:
         pass
-    try:
-        control_server=socket.socket(socket.AF_UNIX,socket.SOCK_STREAM)
-        control_server.bind(str(control_path))
-        control_server.listen(4)
-        control_server.settimeout(1)
-    except OSError:
-        control_server=None
+    # Stale socket file (pichli process ki) hata kar bind retry karo;
+    # ek hi koshish par haar manna race tha.
+    for _ in range(50):
+        try:
+            control_path.unlink()
+        except OSError:
+            pass
+        try:
+            control_server=socket.socket(socket.AF_UNIX,socket.SOCK_STREAM)
+            control_server.bind(str(control_path))
+            control_server.listen(4)
+            control_server.settimeout(1)
+            break
+        except OSError:
+            if control_server is not None:
+                try:control_server.close()
+                except OSError:pass
+            control_server=None
+            time.sleep(.1)
+    control_ready.set()
+    if control_server is None:
         return
     while control_server is not None:
         try:
