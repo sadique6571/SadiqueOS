@@ -271,8 +271,24 @@ try:
         key('down')
         record(1)
         if dual:
-            result=ocr('chosen')
-            if 'no eligible' in result or ('dual boot' not in result and 'linux partition' not in result and 'vda3' not in result):raise RuntimeError('No Windows plan: '+result[:450])
+            # The dual plan is proven by any of these on screen, matched
+            # fuzzily: raw substrings missed OCR misreads of the table
+            # ('dua1 boot', 'vda3' split, 'linux partitlon') and failed
+            # build 80 with the plan visibly selected. 'Add Windows Boot
+            # Manager' only appears when a dual variant exists, so it is
+            # as strong as the old card text. Retry a few frames in case
+            # the table is still painting; never press Down again here,
+            # that would move the table selection off the Linux row.
+            result=''
+            for attempt in range(6):
+                result=ocr('chosen')
+                if _phrase_matches(result,'no eligible'):break
+                if any(_phrase_matches(result,s) for s in ('dual boot','linux partition','add windows boot manager','windows boot manager','linux root')):break
+                if 'vda3' in _norm_text(result).replace(' ',''):break
+                record(1.5)
+            else:
+                raise RuntimeError('No Windows plan: '+result[:450])
+            if _phrase_matches(result,'no eligible'):raise RuntimeError('No Windows plan: '+result[:450])
             key('end')
             record(1)
             shot('swap-selected')
