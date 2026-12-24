@@ -214,6 +214,25 @@ def dual_plan_visible(frame):
     tick=sum(1 for y in range(int(h*.577),int(h*.599)) for x in range(int(w*.463),int(w*.487))
              if (lambda p:p[1]>170 and p[2]>190)(frame.getpixel((x,y))))
     return band>8000 and tick>140
+def root_size_20gb(frame):
+    # Pixel proof from the build 86 size-selected frame, independent of
+    # OCR: _norm_text turns '0' into 'o', so the old literal '20 gb'
+    # check could never match the normalized text and failed with
+    # 20 GB plainly on screen. Unticked Use-all box is dark (0 bright
+    # pixels, ticked 278) and the filled slider track ends at
+    # x=1272/1920=.663 for 20 GB against .757 for All space.
+    return not use_all_ticked(frame) and .64<slider_filled(frame)<.685
+def use_all_ticked(frame):
+    w,h=frame.size
+    bright=sum(1 for y in range(int(h*.554),int(h*.577)) for x in range(int(w*.435),int(w*.448))
+               if (lambda p:p[1]>170 and p[2]>190)(frame.getpixel((x,y))))
+    return bright>=40
+def slider_filled(frame):
+    w,h=frame.size
+    y=int(h*.565)
+    filled=[x/w for x in range(int(w*.53),int(w*.82))
+            if (lambda p:p[0]<130 and p[1]>140 and p[2]>170)(frame.getpixel((x,y)))]
+    return max(filled) if filled else 0
 def wait_text(name,terms,timeout):
     end=time.monotonic()+timeout
     result=""
@@ -337,14 +356,25 @@ try:
             # which made a 49276895-sector root and failed that assert.
             # Untick Use all space (measured box centre .441,.565),
             # focus the slider thumb, then Home+Right x4 sets exactly
-            # 20 GB (range starts at 16) without typing.
-            click(.441,.565)
-            click(.754,.565)
-            key('home')
-            for _ in range(4):key('right')
-            record(.8)
-            result=ocr('size-selected')
-            if '20 gb' not in _norm_text(result):
+            # 20 GB (range starts at 16, installer writes gb*1000 MB,
+            # the 20000 MB check-disk.sh expects) without typing.
+            # Build 86 frame showed Use-all unticked and 20 GB set, yet
+            # the old literal OCR check failed: _norm_text maps 0->o.
+            # Prove it by pixels, retrying the whole gesture; only
+            # re-click Use-all while it is still ticked so a retry can
+            # never toggle it back on.
+            result=''
+            for attempt in range(3):
+                if use_all_ticked(shot()):
+                    click(.441,.565)
+                click(.754,.565)
+                key('home')
+                for _ in range(4):key('right')
+                record(.8)
+                if root_size_20gb(shot('size-selected')):break
+                result=ocr('size-selected')
+                if _phrase_matches(result,'20 gb'):break
+            else:
                 raise RuntimeError('Root size not 20 GB: '+result[:300])
             key('alt','n')
             record(.7)
