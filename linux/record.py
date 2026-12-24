@@ -54,7 +54,22 @@ def type_text(value):
         else:key({' ':'spc','/':'slash'}.get(ch,ch))
 capture='/dev/shm/sadique-'+str(os.getpid())+'.ppm' if os.path.isdir('/dev/shm') else 'frame.ppm'
 def shot(name=None):
-    cmd('screendump',filename=os.path.abspath(capture))
+    # During a VT/mode switch (Plymouth -> greeter -> session) QEMU briefly
+    # has no active display output and screendump errors out. That is a
+    # transient boot state, not a test failure: wait it out, and if the
+    # display stays inactive return a black frame so the caller's own
+    # polling/timeout decides, instead of dying on the QMP error.
+    for _ in range(40):
+        try:
+            cmd('screendump',filename=os.path.abspath(capture))
+            break
+        except RuntimeError as error:
+            if 'display output is not active' not in str(error):raise
+            time.sleep(.25)
+    else:
+        frame=Image.new('RGB',(1920,1080))
+        if name:frame.save(name+'.png')
+        return frame
     with Image.open(capture) as raw:
         frame=raw.convert('RGB')
     if name:frame.save(name+'.png')
@@ -668,7 +683,10 @@ try:
             brand=im.crop((0,0,3*w//10,h//3)).convert('L')
             recovery=im.crop((4*w//10,65*h//100,6*w//10,79*h//100)).convert('L')
             center=im.crop((w//3,h//3,2*w//3,2*h//3)).convert('L')
-            if (sum(backdrop.histogram()[100:])>w*h//200 and
+            # Backdrop is dark navy: measured blue mean ~71, no pixel reaches
+            # 100, so a [100:] histogram count is always 0 and the greeter
+            # was never detected. [40:] separates it from the splash (0).
+            if (sum(backdrop.histogram()[40:])>w*h//200 and
                 sum(brand.histogram()[170:])>650 and sum(recovery.histogram()[170:])>50 and
                 sum(panel.histogram()[160:])>55 and sum(center.histogram()[160:])>100):
                 break
