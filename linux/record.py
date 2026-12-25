@@ -275,14 +275,46 @@ def slider_filled(frame):
     filled=[x/w for x in range(int(w*.53),int(w*.82))
             if (lambda p:p[0]<130 and p[1]>140 and p[2]>170)(frame.getpixel((x,y)))]
     return max(filled) if filled else 0
+def install_complete(frame):
+    # Pixel proof from run 101 dual frames, independent of OCR: the
+    # install finished in 29 s with 'Installation complete' plainly
+    # on screen, but OCR never matched the required phrases and the
+    # wait burned the full 360 s. Complete frame: progress bar cyan
+    # fill reaches x=.861 (bar spans .346-.862) and the long status
+    # line has 3089 white pixels reaching x=.748. Install-started
+    # frame: fill only to x=.604 (3/6) and status 2364 white pixels
+    # to x=.646. Both proofs together also exclude a stage-6 frame
+    # whose bar is full while the short 'Installing...' status is
+    # still up, and the review page (no bar, 125 white pixels).
+    w,h=frame.size
+    frame=frame.convert('RGB')
+    bar=[x/w for y in range(int(h*.419),int(h*.429))
+         for x in range(int(w*.80),int(w*.865))
+         if (lambda p:p[0]<90 and p[1]>140 and p[2]>170)(frame.getpixel((x,y)))]
+    status=[x/w for y in range(int(h*.75),int(h*.79))
+            for x in range(int(w*.34),int(w*.86))
+            if min(frame.getpixel((x,y)))>190]
+    return len(bar)>900 and bool(status) and len(status)>2700 and max(status)>.70
 def wait_text(name,terms,timeout):
     end=time.monotonic()+timeout
     result=""
     inactive_since=None
+    poll=0
     while time.monotonic()<end:
         record(4 if name=="result" else 1.5)
         if name=='files' and not files_visible(shot()):continue
         result=ocr(name)
+        if name=='result':
+            # Save every result OCR poll: run 101's log kept only
+            # garbled fragments, so the exact OCR misread could not
+            # be reconstructed afterwards. The -boot.log name rides
+            # the existing preview artifact upload patterns
+            # (work/*boot.log live, work/dual/*.log dual).
+            poll+=1
+            with open('result-ocr-boot.log','a') as log:
+                print(f'--- poll {poll} elapsed {timeout-(end-time.monotonic()):.0f}s ---',file=log)
+                print(result,file=log)
+            print('result OCR poll',poll,repr(result[:240]),flush=True)
         # Fail fast on a dead display instead of burning the whole timeout:
         # dual install once sat on QEMU's "Display output is not active"
         # placeholder for the full 850 s. Try to wake the guest (mouse
@@ -304,6 +336,13 @@ def wait_text(name,terms,timeout):
         if any(_phrase_matches(result,s) for s in terms):return
         if _phrase_matches(result,"installation failed"):raise RuntimeError(result)
         if name=="result" and _phrase_matches(result,"installation") and _phrase_matches(result,"failed"):raise RuntimeError(result[:450])
+        # OCR phrases missed a plainly complete screen in run 101;
+        # the full progress bar plus long status line prove it.
+        # Checked after the failure phrases so a failed install
+        # with a full bar can never pass as complete.
+        if name=='result' and install_complete(Image.open(name+'.png')):
+            print('result complete by pixel proof',flush=True)
+            return
     raise RuntimeError(name+' timed out: '+result[:400])
 def desktop():
     global booted
@@ -337,6 +376,53 @@ def _dock_diff(frame):
     if dock_reference[0] is None:
         return 999,1.0
     return _frame_diff(dock_reference[0],frame,(.32,.865,.68,.99))
+def _saturated(pixel):
+    return max(pixel)-min(pixel)>55 and max(pixel)>85
+_dock_icon_runs=[None]
+def _dock_icon_score(frame):
+    """Count dock icons present in the icon band only.
+
+    Run 101: Writer maximized, bottom-edge hover revealed the dock
+    icons plainly over the white page, but _dock_diff compared the
+    whole bottom crop against the dark desktop reference and scored
+    153.01/0.715, failing a working reveal. The glass is transparent
+    over a light app, so only the icons themselves are proof. Derive
+    the saturated icon runs from the desktop reference frame (live
+    and installed docks sit at different x), then score each run's
+    saturated-mask overlap (IoU) in the frame. Measured run 101:
+    reference/reveal 6/6 runs IoU>=0.675, Writer hidden 0/6,
+    Files hidden 2/6 (sidebar icons coincide with two runs).
+    """
+    reference=dock_reference[0]
+    if reference is None:
+        return 0,0
+    if _dock_icon_runs[0] is None:
+        w,h=reference.size
+        runs=[];start=None
+        for x in range(w+1):
+            column=(sum(_saturated(reference.getpixel((x,y)))
+                        for y in range(int(h*.89),int(h*.945)))
+                    /max(1,int(h*.945)-int(h*.89))) if x<w else 0
+            if column>.25 and start is None:
+                start=x
+            elif column<=.25 and start is not None:
+                if x-start>=max(12,w//100) and start/w>=.12:
+                    runs.append((start/w,x/w))
+                start=None
+        _dock_icon_runs[0]=runs
+    runs=_dock_icon_runs[0]
+    def mask(image,run):
+        w,h=image.size
+        cell=image.convert('RGB').crop(
+            (int(w*run[0]),int(h*.89),int(w*run[1]),int(h*.945))).resize((24,24))
+        return [_saturated(pixel) for pixel in cell.getdata()]
+    matched=0
+    for run in runs:
+        want,seen=mask(reference,run),mask(frame,run)
+        union=sum(a or b for a,b in zip(want,seen))
+        if union and sum(a and b for a,b in zip(want,seen))/union>.35:
+            matched+=1
+    return matched,len(runs)
 def _ocr_crop(name,box=(.48,.38,1,1)):
     frame=shot(name);w,h=frame.size
     crop=frame.crop((int(w*box[0]),int(h*box[1]),int(w*box[2]),int(h*box[3])))
@@ -455,30 +541,39 @@ def tour_app(shortcut,name,escape=False):
             maximized=shot('tour-'+name+'-maximized')
             mean,changed=_frame_diff(normal,maximized)
             if mean>=3 and changed>=.05:break
-        dock_mean,dock_changed=_dock_diff(maximized)
+        # Dock state from the icon band only: over a light app the
+        # transparent glass vanishes into the page and a whole-crop
+        # diff against the dark desktop fails a working reveal
+        # (run 101 Writer). Hidden scores <=2 of 6 icon runs,
+        # revealed 6 of 6; require all but one for reveal and at
+        # most a third for hidden, so the states cannot blur.
+        dock_icons,dock_total=_dock_icon_score(maximized)
         print(name,'maximize diff',round(mean,2),round(changed,3),
-              'dock diff',round(dock_mean,2),round(dock_changed,3),flush=True)
+              'dock icons',dock_icons,'/',dock_total,flush=True)
         if mean<3 or changed<.05:
             raise RuntimeError(name+' maximized frame did not change: '+str((mean,changed)))
-        if dock_mean<16 or dock_changed<.14:
-            raise RuntimeError(name+' dock still on top of maximized app: '+str((dock_mean,dock_changed)))
+        if dock_total and dock_icons>dock_total//3:
+            raise RuntimeError(name+' dock still on top of maximized app: '+str((dock_icons,dock_total)))
         move(.5,.995)
+        reveal_icons=0
         for _ in range(4):
             record(1.0)
             revealed=shot('tour-'+name+'-dock-reveal')
-            reveal_mean,reveal_changed=_dock_diff(revealed)
-            if reveal_mean<=22 and reveal_changed<=.42:break
-        print(name,'dock reveal diff',round(reveal_mean,2),round(reveal_changed,3),flush=True)
-        if reveal_mean>22 or reveal_changed>.42:
-            raise RuntimeError(name+' dock did not reveal over maximized app: '+str((reveal_mean,reveal_changed)))
+            reveal_icons,dock_total=_dock_icon_score(revealed)
+            if dock_total and reveal_icons>=dock_total-1:break
+        print(name,'dock reveal icons',reveal_icons,'/',dock_total,flush=True)
+        if not dock_total or reveal_icons<dock_total-1:
+            raise RuntimeError(name+' dock did not reveal over maximized app: '+str((reveal_icons,dock_total)))
         move(.5,.35)
+        hidden_icons=dock_total
         for _ in range(4):
             record(1.0)
             hidden=shot('tour-'+name+'-dock-hidden-again')
-            hidden_mean,hidden_changed=_dock_diff(hidden)
-            if hidden_mean>=16 and hidden_changed>=.14:break
-        if hidden_mean<16 or hidden_changed<.14:
-            raise RuntimeError(name+' dock did not hide again: '+str((hidden_mean,hidden_changed)))
+            hidden_icons,dock_total=_dock_icon_score(hidden)
+            if dock_total and hidden_icons<=dock_total//3:break
+        print(name,'dock hidden icons',hidden_icons,'/',dock_total,flush=True)
+        if not dock_total or hidden_icons>dock_total//3:
+            raise RuntimeError(name+' dock did not hide again: '+str((hidden_icons,dock_total)))
         key('alt','f10')  # restore
         record(.9)
         close()
@@ -516,9 +611,9 @@ def show_desktop_tour():
         raise RuntimeError('show desktop peek did not restore windows')
     click(.998,.998);record(1.2)
     minimized=shot('tour-show-desktop-minimized')
-    dock_mean,dock_changed=_dock_diff(minimized)
-    print('show desktop minimized dock diff',round(dock_mean,2),round(dock_changed,3),flush=True)
-    if dock_mean>24 or dock_changed>.45:
+    dock_icons,dock_total=_dock_icon_score(minimized)
+    print('show desktop minimized dock icons',dock_icons,'/',dock_total,flush=True)
+    if not dock_total or dock_icons<dock_total-1:
         raise RuntimeError('dock not visible after show desktop click')
     click(.998,.998);record(1.4)
     shot('tour-show-desktop-restored')
