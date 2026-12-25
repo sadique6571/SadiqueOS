@@ -7,6 +7,16 @@ gi.require_version('GdkX11','3.0')
 from gi.repository import Gtk,Gdk,GdkX11,GLib,GdkPixbuf
 import midnight as ui
 ui.install()
+
+def _alpha(name,fallback):
+    fn=getattr(ui,name,None)
+    try:return float(fn()) if callable(fn) else fallback
+    except Exception:return fallback
+OUTER=_alpha('glass_alpha',.62);INNER=_alpha('inner_alpha',.34)
+ENTRY=_alpha('entry_alpha',.42);SIDE_A=_alpha('sidebar_alpha',.40);HEAD_A=_alpha('header_alpha',.48)
+def _glass(css):
+    provider=Gtk.CssProvider();provider.load_from_data(css.encode())
+    Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(),provider,740)
 win=Gtk.Window(title='Sadique Player',name='playerWin')
 bounds=Gdk.Display.get_default().get_monitor(0).get_geometry()
 def px(n):return ui.px(n,bounds.width,bounds.height)
@@ -31,14 +41,14 @@ music_tools=Gtk.Popover.new(music_menu)
 more=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=px(8),border_width=px(10))
 music_tools.add(more)
 music_menu.set_popover(music_tools)
-area=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=px(10),border_width=px(8) if bounds.width<900 else 14)
+area=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=0,border_width=0)
 win.add(area)
 ui.integrate_header(win,head)
 body=Gtk.Box(spacing=px(8) if bounds.width<900 else 12)
 overlay=Gtk.Overlay()
 overlay.add(body)
 area.pack_start(overlay,True,True,0)
-footer=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=px(4))
+footer=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=px(4),margin_start=px(14),margin_end=px(14),margin_top=px(10),margin_bottom=px(14))
 area.add(footer)
 caption=Gtk.Box(name='movieCaption',spacing=ref_px(18),margin=ref_px(28),halign=Gtk.Align.START,valign=Gtk.Align.START)
 back=Gtk.Button(tooltip_text='Exit full screen')
@@ -56,13 +66,13 @@ caption.hide()
 overlay.add_overlay(caption)
 stack=Gtk.Stack()
 body.pack_start(stack,True,True,0)
-brand=Gtk.Box(spacing=round(bounds.width*.017),valign=Gtk.Align.START,border_width=px(10),margin_top=px(16))
+brand=Gtk.Box(spacing=round(bounds.width*.017),valign=Gtk.Align.START,border_width=px(10),margin_top=px(16),margin_start=px(14))
 art=ui.icon('logo',round(bounds.width*.165))
 art.set_name('cover')
 art.set_halign(Gtk.Align.START);art.set_valign(Gtk.Align.START)
 art.set_size_request(round(bounds.width*.209),round(bounds.width*.209))
 brand.add(art)
-info=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=round(bounds.height*.018),valign=Gtk.Align.START,margin_top=px(6))
+info=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,name='nowPlaying',spacing=round(bounds.height*.018),valign=Gtk.Align.START,margin_top=px(6))
 info.add(Gtk.Label(label='Now Playing',name='muted',xalign=0))
 brand.pack_start(info,True,True,0)
 title=Gtk.Label(label='Sadique Player',name='hero',xalign=0,ellipsize=3)
@@ -133,7 +143,7 @@ side.set_size_request(round(bounds.width*(.17 if bounds.width<900 else .245)),-1
 side.set_min_content_height(0)
 side.set_propagate_natural_height(False)
 side.add(queue)
-playlist=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,name='queue',spacing=px(10),margin=px(4) if bounds.width<900 else 8,margin_top=px(12))
+playlist=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,name='queue',spacing=px(10))
 playlist_style=Gtk.CssProvider()
 playlist_style.load_from_data(b'''
 window#playerWin {border:1px solid rgba(69,200,242,.55);border-top:1px solid rgba(127,244,255,.8);box-shadow:inset 0 1px 8px rgba(69,200,242,.22),0 0 14px rgba(0,174,255,.12);}
@@ -162,6 +172,21 @@ window#playerWin {border:1px solid rgba(69,200,242,.55);border-top:1px solid rgb
 
 ''')
 Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(),playlist_style,674)
+# Glass family override.  Now Playing text sits on a feathered inner
+# tint (radial gradient fading to transparent at every edge) so a bright
+# wallpaper streak can never cut through the title/details text, and
+# there is no hard-edged panel either.  Queue sidebar is flush right.
+_glass(f'''
+window#playerWin {{background-image:linear-gradient(128deg,rgba(24,58,118,{OUTER}),rgba(7,14,48,{OUTER}),rgba(24,34,92,{OUTER}));border:1px solid rgba(120,220,255,.42);box-shadow:inset 0 1px 0 rgba(210,245,255,.28),0 0 14px rgba(0,190,255,.14);}}
+#playerWin headerbar {{background-image:linear-gradient(128deg,rgba(28,64,124,{HEAD_A}),rgba(8,18,58,{HEAD_A}));border:0;border-bottom:1px solid rgba(120,200,255,.14);box-shadow:none;}}
+#playerWin label {{text-shadow:0 1px 3px rgba(0,4,24,.60);}}
+#nowPlaying {{background-image:radial-gradient(ellipse at 38% 42%,rgba(16,38,96,{min(1,INNER+.22)}) 0%,rgba(10,24,68,{INNER}) 52%,rgba(10,24,68,0) 78%);border:0;box-shadow:none;padding:{px(18)}px {px(26)}px {px(18)}px {px(18)}px;border-radius:{ref_px(24)}px;}}
+#queue {{background-image:linear-gradient(200deg,rgba(20,48,110,{SIDE_A}),rgba(6,14,48,{SIDE_A}));border:0;border-left:1px solid rgba(120,200,255,.20);border-radius:0;box-shadow:none;}}
+#queue list row {{background-image:linear-gradient(145deg,rgba(24,44,92,{INNER}),rgba(10,20,50,{INNER}));border:1px solid rgba(120,190,255,.30);box-shadow:inset 0 1px 0 rgba(210,245,255,.20);}}
+#queue list row:selected {{background-image:linear-gradient(145deg,rgba(14,83,144,.92),rgba(10,40,90,.92));}}
+#transport {{background-image:linear-gradient(160deg,rgba(20,48,110,{INNER}),rgba(6,14,48,{INNER}));border:1px solid rgba(120,200,255,.26);border-radius:{ref_px(18)}px;padding:{px(8)}px {px(12)}px;}}
+#movieCaption {{background-image:radial-gradient(ellipse at 30% 50%,rgba(8,18,56,.66) 0%,rgba(8,18,56,0) 75%);border:0;box-shadow:none;padding:{px(14)}px {px(24)}px;border-radius:{ref_px(24)}px;}}
+''')
 playlist.add(Gtk.Label(label='Up Next',name='heading',xalign=0))
 playlist.pack_start(side,True,True,0)
 body.add(playlist)

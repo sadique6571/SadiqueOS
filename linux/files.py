@@ -7,6 +7,16 @@ gi.require_version('Gtk','3.0')
 from gi.repository import Gtk, Gdk, GdkPixbuf, Gio, GLib
 import midnight as ui
 ui.install()
+
+def _alpha(name,fallback):
+    fn=getattr(ui,name,None)
+    try:return float(fn()) if callable(fn) else fallback
+    except Exception:return fallback
+OUTER=_alpha('glass_alpha',.62);INNER=_alpha('inner_alpha',.34)
+ENTRY=_alpha('entry_alpha',.42);SIDE_A=_alpha('sidebar_alpha',.40);HEAD_A=_alpha('header_alpha',.48)
+def _glass(css):
+    provider=Gtk.CssProvider();provider.load_from_data(css.encode())
+    Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(),provider,740)
 home=Path.home()
 win=Gtk.Window(title='Sadique Files',name='filesWindow')
 rect=Gdk.Display.get_default().get_monitor(0).get_geometry()
@@ -50,16 +60,33 @@ style.load_from_data(f"""
 #diskbar.violet progress {{background:linear-gradient(180deg,#d98cff,#8b3dff 52%,#5b21d6);}}
 """.encode())
 Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(),style,675)
+# Glass family override (740 > midnight 730): outer/header/sidebar/inner/
+# search alphas from the midnight API; sidebar flush with only a right
+# divider and the outer bottom-left corner, no inset double frame.
+_glass(f'''
+#filesWindow {{background-image:linear-gradient(128deg,rgba(24,58,118,{OUTER}),rgba(7,14,48,{OUTER}),rgba(24,34,92,{OUTER}));border:1px solid rgba(120,220,255,.42);border-radius:{ref_px(24)}px;box-shadow:inset 0 1px 0 rgba(210,245,255,.28),0 0 14px rgba(0,190,255,.14);}}
+#filesWindow headerbar {{background-image:linear-gradient(128deg,rgba(28,64,124,{HEAD_A}),rgba(8,18,58,{HEAD_A}));border:0;border-bottom:1px solid rgba(120,200,255,.14);border-radius:{ref_px(24)}px {ref_px(24)}px 0 0;box-shadow:none;}}
+#filesWindow label {{text-shadow:0 1px 3px rgba(0,4,24,.55);}}
+#side {{background-image:linear-gradient(160deg,rgba(20,48,110,{SIDE_A}),rgba(6,14,48,{SIDE_A}));border:0;border-right:1px solid rgba(120,200,255,.20);border-radius:0 0 0 {ref_px(24)}px;box-shadow:none;padding:{px(14)}px {px(12)}px;}}
+#side button {{background:transparent;background-image:none;border:1px solid transparent;box-shadow:none;}}
+#side button:hover {{background-image:linear-gradient(160deg,rgba(86,138,215,{INNER}),rgba(20,45,110,{INNER}));border-color:rgba(155,222,255,.40);box-shadow:none;}}
+#side button#selected {{background-image:linear-gradient(160deg,#35c4ff,#0098ff 44%,#0a72e8);border-color:rgba(200,250,255,.82);color:white;}}
+#drive {{background-image:linear-gradient(160deg,rgba(62,102,178,{INNER}),rgba(16,34,92,{INNER}) 50%,rgba(10,24,72,{INNER}));border:1px solid rgba(155,222,255,.34);box-shadow:inset 0 1px 0 rgba(210,245,255,.22);}}
+#path,#filesWindow entry {{background-image:linear-gradient(160deg,rgba(52,88,160,{ENTRY}),rgba(8,18,58,{ENTRY}) 52%,rgba(10,24,72,{ENTRY}));border:1px solid rgba(155,222,255,.38);box-shadow:inset 0 1px 0 rgba(210,245,255,.24);}}
+#navbtn,#filesWindow headerbar button.titlebutton {{background-image:linear-gradient(160deg,rgba(86,138,215,{INNER}),rgba(30,56,125,{INNER}) 48%,rgba(13,26,72,{INNER}));border:1px solid rgba(155,222,255,.42);box-shadow:inset 0 1px 0 rgba(210,245,255,.28);}}
+#navbtn:hover {{background-image:linear-gradient(160deg,rgba(110,165,240,{ENTRY}),rgba(40,75,160,{ENTRY}));}}
+#shortcutTile:hover {{background-image:linear-gradient(160deg,rgba(86,138,215,{INNER}),rgba(20,45,110,{INNER}));}}
+''')
 header=Gtk.HeaderBar(show_close_button=True)
 header.set_size_request(-1,px(52))
 header.pack_start(ui.icon('logo',px(33)))
 ui.title(header,'SadiqueOS    │    Files')
 ui.window_controls(header,win)
-outer=Gtk.Box(border_width=px(12),spacing=px(16))
+outer=Gtk.Box(border_width=0,spacing=0)
 win.add(outer)
 ui.integrate_header(win,header)
 side=Gtk.Box(name="side",orientation=Gtk.Orientation.VERTICAL,spacing=px(8),width_request=ref_px(252))
-main=Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+main=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,margin_start=px(16),margin_end=px(12),margin_top=px(12),margin_bottom=px(12))
 outer.add(side)
 outer.pack_start(main,True,True,0)
 pathbar=Gtk.Box(name='path',spacing=px(12),valign=Gtk.Align.CENTER)

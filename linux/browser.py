@@ -8,6 +8,16 @@ gi.require_version('Gtk','3.0')
 from gi.repository import Gtk, Gdk, GLib
 import midnight as ui
 ui.install()
+
+def _alpha(name,fallback):
+    fn=getattr(ui,name,None)
+    try:return float(fn()) if callable(fn) else fallback
+    except Exception:return fallback
+OUTER=_alpha('glass_alpha',.62);INNER=_alpha('inner_alpha',.34)
+ENTRY=_alpha('entry_alpha',.42);SIDE_A=_alpha('sidebar_alpha',.40);HEAD_A=_alpha('header_alpha',.48)
+def _glass(css):
+    provider=Gtk.CssProvider();provider.load_from_data(css.encode())
+    Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(),provider,740)
 try:
     gi.require_version('WebKit2','4.1')
     from gi.repository import WebKit2
@@ -60,6 +70,18 @@ style.load_from_data(f"""
 #ntpSub {{font-size:{px(16)}px;color:#c3d6f9;}}
 """.encode())
 Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(),style,675)
+# Glass family override: outer/header/inner/search from midnight API.
+_glass(f'''
+#browserWindow {{background-image:linear-gradient(128deg,rgba(24,58,118,{OUTER}),rgba(7,14,48,{OUTER}),rgba(24,34,92,{OUTER}));border:1px solid rgba(120,220,255,.42);border-radius:{ref_px(24)}px;box-shadow:inset 0 1px 0 rgba(210,245,255,.28),0 0 14px rgba(0,190,255,.14);}}
+#browserWindow headerbar {{background-image:linear-gradient(128deg,rgba(28,64,124,{HEAD_A}),rgba(8,18,58,{HEAD_A}));border:0;border-bottom:1px solid rgba(120,200,255,.14);border-radius:{ref_px(24)}px {ref_px(24)}px 0 0;box-shadow:none;}}
+#browserWindow label {{text-shadow:0 1px 3px rgba(0,4,24,.55);}}
+#navbtn,#tab,#bookmark,#shortcut,#browserWindow headerbar button.titlebutton {{background-image:linear-gradient(160deg,rgba(86,138,215,{INNER}),rgba(30,56,125,{INNER}) 48%,rgba(13,26,72,{INNER}));border:1px solid rgba(155,222,255,.42);box-shadow:inset 0 1px 0 rgba(210,245,255,.28);}}
+#navbtn:hover,#tab:hover,#bookmark:hover,#shortcut:hover {{background-image:linear-gradient(160deg,rgba(110,165,240,{ENTRY}),rgba(40,75,160,{ENTRY}));}}
+#tabActive {{background-image:linear-gradient(160deg,#35c4ff,#0098ff 44%,#0a72e8);color:white;}}
+#address,#ntpSearch {{background-image:linear-gradient(160deg,rgba(52,88,160,{ENTRY}),rgba(8,18,58,{ENTRY}) 52%,rgba(10,24,72,{ENTRY}));border:1px solid rgba(155,222,255,.40);box-shadow:inset 0 1px 0 rgba(210,245,255,.24);}}
+#address entry,#ntpSearch entry {{background:transparent;background-image:none;border:0;box-shadow:none;}}
+#tabClose {{background:transparent;background-image:none;border:1px solid transparent;box-shadow:none;}}
+''')
 header=Gtk.HeaderBar(show_close_button=True)
 header.set_size_request(-1,px(52))
 header.pack_start(ui.icon('logo',px(33)))

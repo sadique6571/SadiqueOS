@@ -5,6 +5,14 @@ out=$(xrandr --query | awk '$2=="connected"{print $1;exit}')
 if [ -n "$out" ]; then
     xrandr --output "$out" --auto
 fi
+# No black gap: paint the sharp silk wallpaper (same image the shell
+# uses) on the X root before anything else starts, so the frame after
+# Plymouth/login is already the desktop background, never black.
+if [ -f /usr/local/share/sadique/wall.jpg ] && command -v feh >/dev/null 2>&1; then
+    feh --bg-fill /usr/local/share/sadique/wall.jpg 2>/dev/null || xsetroot -solid '#060d2b' 2>/dev/null
+else
+    xsetroot -solid '#060d2b' 2>/dev/null
+fi
 mkdir -p "$HOME"/Documents "$HOME"/Downloads "$HOME"/Music "$HOME"/Pictures "$HOME"/Videos
 mkdir -p "$HOME"/PDF "$HOME"/Games "$HOME"/.local/share/Trash/files
 if [ ! -f "$HOME/.config/openbox/rc.xml" ]; then
@@ -144,7 +152,9 @@ openbox &
 # Full-quality compositor effects (blur/shadow/fade); self-disables
 # without GPU or when turned off in Settings > Appearance.
 if command -v sadique-effects >/dev/null 2>&1; then
-    (sleep 1; sadique-effects start) &
+    # No sleep: blur/fade must be live for the first desktop frame,
+    # not pop in a second later over an uncomposited black-backed shell.
+    sadique-effects start &
 fi
 if grep -qw sadique.install=1 /proc/cmdline; then
     (sleep 2; sadique-installer) &
@@ -178,4 +188,11 @@ if shutil.which('lpadmin') and shutil.which('lpstat'):
                                 '-o','page-top=36','-o','page-bottom=36'],timeout=6)
     except Exception: pass
 PYEOF
+# If Plymouth is somehow still holding the splash at session start
+# (autologin path), release it retaining the splash frame; the root
+# wallpaper above is already painted, so there is no black frame
+# between splash and desktop.  No-op when Plymouth already quit.
+if command -v plymouth >/dev/null 2>&1; then
+    plymouth quit --retain-splash 2>/dev/null &
+fi
 exec /usr/local/bin/sadique-shell

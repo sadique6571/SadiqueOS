@@ -105,8 +105,8 @@ if mode=='shell':
     for title,button in data['dock_buttons'].items():assert_square_centred(button,title)
     for asset in ('wifi','volume','switches'):assert_square_centred(data['tray_buttons'][asset],asset)
     # One glass level + black-snapshot guard.
-    assert abs(ui.glass_alpha()-.88)<.02,ui.glass_alpha()
-    assert ui.TOKENS['glass_alpha']==.88 and ui.TOKENS['glass_blur']==9
+    assert abs(ui.glass_alpha()-.62)<.02,ui.glass_alpha()
+    assert ui.TOKENS['glass_alpha']==.62 and ui.TOKENS['glass_blur']==12
     from gi.repository import GdkPixbuf
     black=GdkPixbuf.Pixbuf.new(GdkPixbuf.Colorspace.RGB,False,8,320,200)
     black.fill(0x000000ff)

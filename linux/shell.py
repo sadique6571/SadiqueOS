@@ -13,6 +13,103 @@ def px(n): return ui.px(n,rect.width,rect.height)
 def ref_px(n): return ui.ref_px(n,rect.width,rect.height)
 ui.install()
 base=ui.assets
+# Timing spec (ms): dock hide/reveal, dock tooltip, every shell popup,
+# show-desktop minimize/restore-all.  One place, no magic numbers below.
+DOCK_SLIDE_MS=320
+TOOLTIP_MS=267
+POPUP_MS=200
+SHOW_DESKTOP_MS=420
+def _alpha(name,default):
+    # midnight.py owns the glass levels; defaults are the agreed values
+    # (outer .62, inner .34, entry .42) if a build predates a helper.
+    fn=getattr(ui,name,None)
+    try:
+        return max(0.0,min(1.0,float(fn()))) if callable(fn) else default
+    except Exception:
+        return default
+glass_a=_alpha('glass_alpha',0.62)    # outer surface: dock/panel/launcher
+inner_a=_alpha('inner_alpha',0.34)    # tiles/buttons/weather inside it
+entry_a=_alpha('entry_alpha',0.42)    # search/text entries
+sidebar_a=_alpha('sidebar_alpha',inner_a)
+header_a=_alpha('header_alpha',glass_a)
+login_a=_alpha('login_alpha',glass_a)
+def _glass_bg(alpha):
+    return (f'linear-gradient(128deg,rgba(24,58,118,{alpha:.3f}),'
+            f'rgba(7,14,48,{alpha:.3f}),rgba(24,34,92,{alpha:.3f}))')
+def set_visible_if_changed(widget,visible):
+    # Visibility sirf state change par badlo: baar baar set_visible/show_all
+    # flicker aur tooltip ghost banata hai.
+    if widget is not None and widget.get_visible()!=bool(visible):
+        widget.set_visible(bool(visible))
+        return True
+    return False
+def _shell_popup_open(exclude=None):
+    for name in ('launcher','controls','popup','commandbar_win'):
+        win=globals().get(name)
+        if win is not None and win is not exclude and win.get_visible():
+            return True
+    return False
+def suppress_dock_tooltips():
+    # Popup khulay to dock tooltip/preview band: koi ghost tooltip nahi.
+    hide=globals().get('hide_preview')
+    if callable(hide):hide()
+    widgets=list((globals().get('tray_buttons') or {}).values())
+    for name in ('kb_indicator','install_icon'):
+        if globals().get(name) is not None:widgets.append(globals()[name])
+    for widget in widgets:
+        try:widget.set_has_tooltip(False)
+        except Exception:pass
+def restore_dock_tooltips(exclude=None):
+    if _shell_popup_open(exclude=exclude):return
+    widgets=list((globals().get('tray_buttons') or {}).values())
+    for name in ('kb_indicator','install_icon'):
+        if globals().get(name) is not None:widgets.append(globals()[name])
+    for widget in widgets:
+        try:widget.set_has_tooltip(True)
+        except Exception:pass
+def popup_transition_200(win,origin=None,direction='up',max_bottom=None):
+    # Launcher/Control/Wi-Fi/Volume/Power: sab 200ms, midnight ka
+    # popup_transition; close isi ka reverse hai (popup_close_200).
+    # max_bottom: slide ke har frame mein panel ka bottom is se neechay
+    # na jaye (Control Center: dock top se kam az kam 24px gap).
+    win._sadique_popup_ms=POPUP_MS
+    if max_bottom is not None:
+        win._sadique_max_bottom=max_bottom
+        win._sadique_min_dock_gap=ref_px(24)
+    import inspect as _inspect
+    try:params=_inspect.signature(ui.popup_transition).parameters
+    except (TypeError,ValueError):params={}
+    kwargs={}
+    if 'duration_ms' in params:kwargs['duration_ms']=POPUP_MS
+    elif 'duration' in params:kwargs['duration']=POPUP_MS
+    if max_bottom is not None:
+        for key in ('max_bottom','bottom_limit','max_bottom_y'):
+            if key in params:kwargs[key]=max_bottom;break
+    if 'direction' in params:kwargs['direction']=direction
+    return ui.popup_transition(win,origin=origin,**kwargs)
+def popup_close_200(win):
+    import inspect as _inspect
+    try:params=_inspect.signature(ui.popup_close).parameters
+    except (TypeError,ValueError):params={}
+    kwargs={}
+    if 'duration_ms' in params:kwargs['duration_ms']=POPUP_MS
+    elif 'duration' in params:kwargs['duration']=POPUP_MS
+    return ui.popup_close(win,**kwargs)
+def make_transparent(win):
+    # Desktop window transparent: time/weather/dock ke peechay black
+    # backing na ho.  Sirf composited RGBA par, warna backing store
+    # khud kaala par sakta hai (midnight.round_edges wala usool).
+    screen=win.get_screen()
+    visual=screen.get_rgba_visual() if screen else None
+    if visual is not None and screen.is_composited():
+        win.set_visual(visual)
+        win.set_app_paintable(True)
+        def clear_backing(widget,cr):
+            import cairo
+            cr.save();cr.set_operator(cairo.OPERATOR_SOURCE)
+            cr.set_source_rgba(0,0,0,0);cr.paint();cr.restore()
+            return False
+        win.connect('draw',clear_backing)
 zone=ZoneInfo('Asia/Karachi')
 desk=Gtk.Window(decorated=False,name='desktop')
 desk.set_type_hint(Gdk.WindowTypeHint.DESKTOP)
@@ -21,9 +118,10 @@ desk.set_keep_below(True)
 desk.set_skip_taskbar_hint(True)
 desk.set_skip_pager_hint(True)
 desk.stick()
+make_transparent(desk)
 desk.move(rect.x,rect.y)
 desk.set_default_size(rect.width,rect.height)
-fixed=Gtk.Fixed()
+fixed=Gtk.Fixed(name='desktopFixed')
 desk.add(fixed)
 wallpaper_image=Gtk.Image()
 fixed.put(wallpaper_image,0,0)
@@ -64,7 +162,8 @@ def tick():
 tick()
 style=Gtk.CssProvider()
 style.load_from_data(f"""
-#desktop {{background:#020528;border:0;}}
+#desktop, #desktopFixed {{background:transparent;background-image:none;border:0;box-shadow:none;}}
+#brand, #time, #date {{background:transparent;background-image:none;border:0;box-shadow:none;text-shadow:0 2px 14px rgba(0,5,35,.55);}}
 #desktop.light, #desktop.light label, #dock.light button {{color:#08162f;}}
 #dock.light #tile {{background:linear-gradient(145deg,#effaff,#bdd8ff);border-color:white;}}
 #dock.light separator {{background:#aac8ed;}}
@@ -74,7 +173,10 @@ style.load_from_data(f"""
 #installIcon label {{font-size:{ref_px(16)}px;font-weight:600;color:white;}}
 #time {{font-family:Lato;font-weight:300;font-size:{px(67)}px;}}
 #date {{font-size:{px(23)}px;}}
-#dock {{border-color:#26a2db;border-radius:{px(22)}px;}}
+#dock {{background:linear-gradient(128deg,rgba(24,58,118,{glass_a:.3f}),rgba(7,14,48,{glass_a:.3f}),rgba(24,34,92,{glass_a:.3f}));border:1px solid rgba(170,248,255,.38);border-radius:{px(22)}px;box-shadow:inset 0 1px 0 rgba(240,255,255,.28),0 10px 28px rgba(0,0,0,.35),0 0 14px rgba(0,225,255,.14);}}
+#dock #dockCell, #dock #trayCell, #dock row, #dock box {{background:transparent;background-image:none;border:0;box-shadow:none;}}
+#dock.dockGlow {{box-shadow:inset 0 1px 0 rgba(240,255,255,.45),0 10px 30px rgba(0,0,0,.35),0 0 30px rgba(0,225,255,.55);}}
+tooltip {{background:linear-gradient(128deg,rgba(24,58,118,{glass_a:.3f}),rgba(7,14,48,{glass_a:.3f}),rgba(24,34,92,{glass_a:.3f}));border:1px solid rgba(170,248,255,.42);border-radius:{ref_px(14)}px;color:white;box-shadow:0 10px 26px rgba(0,0,0,.40),0 0 16px rgba(0,205,255,.25);}} tooltip label {{color:white;background:transparent;}}
 #dock separator {{background:#527399;min-width:1px;}}
 #dock button {{padding:0;border-radius:{ref_px(16)}px;background:transparent;border:1px solid transparent;box-shadow:none;}} #dock separator {{min-width:1px;}} #dock button image, #dock button label {{margin:0;padding:0;}} #runDot {{color:#19f6ff;font-size:10px;text-shadow:0 0 6px #19f6ff;}} #dock button:hover {{background:radial-gradient(circle at 50% 78%,rgba(255,190,60,.55),rgba(0,220,255,.28) 55%,transparent 78%);border-color:#ffd27a;box-shadow:0 6px 22px rgba(255,170,0,.55),0 0 18px rgba(0,220,255,.45),inset 0 1px 8px rgba(255,255,255,.5);}}
 #launcher, #panel {{background:linear-gradient(135deg,#112755,#071131,#141747);}}
@@ -87,16 +189,16 @@ style.load_from_data(f"""
 #launcher #app label {{font-size:{ref_px(17)}px;}}
 #launcher separator {{background:#354b76;}}
 #launcher #selected {{background:linear-gradient(130deg,#005baf,#00acc7,#077bbb);}}
-#panel #weather, #desktop #weather {{background:linear-gradient(160deg,#123a7d,#154479 45%,#0a2357);color:white;border:1px solid rgba(140,220,255,.55);border-radius:{ref_px(24)}px;padding:{ref_px(10)}px;box-shadow:inset 0 2px 0 rgba(220,250,255,.55),inset 0 14px 24px rgba(120,200,255,.16),inset 0 -14px 24px rgba(0,5,35,.55),inset 2px 0 0 rgba(180,235,255,.20),inset -2px 0 0 rgba(0,5,35,.35),0 8px 20px rgba(0,0,0,.45),0 0 16px rgba(0,190,255,.20);}}
+#panel #weather, #desktop #weather {{background:linear-gradient(160deg,rgba(18,58,125,{inner_a:.3f}),rgba(21,68,121,{inner_a:.3f}) 45%,rgba(10,35,87,{inner_a:.3f}));color:white;border:1px solid rgba(140,220,255,.55);border-radius:{ref_px(24)}px;padding:{ref_px(10)}px;box-shadow:inset 0 2px 0 rgba(220,250,255,.55),inset 0 14px 24px rgba(120,200,255,.16),inset 0 -14px 24px rgba(0,5,35,.55),inset 2px 0 0 rgba(180,235,255,.20),inset -2px 0 0 rgba(0,5,35,.35),0 8px 20px rgba(0,0,0,.45),0 0 16px rgba(0,190,255,.20);}}
 #panel #weather label, #desktop #weather label {{color:white;}}
 #weatherDetail {{font-size:{ref_px(16)}px;color:#dceaff;}}
 #weatherHour {{font-size:{ref_px(16)}px;font-weight:600;}}
-#weatherHourBox {{background:rgba(10,40,100,.45);border:1px solid rgba(140,220,255,.35);border-radius:{ref_px(12)}px;padding:{ref_px(6)}px;}}
+#weatherHourBox {{background:rgba(10,40,100,{inner_a:.3f});border:1px solid rgba(140,220,255,.35);border-radius:{ref_px(12)}px;padding:{ref_px(6)}px;}}
 #panel.light {{background:linear-gradient(135deg,#cae5ff,#ddecff,#becff7);color:#081935;border-color:white;}}
 #panel.light #heading {{color:#091737;}}
 #panel.light button, #panel.light #bar {{background:linear-gradient(135deg,#e4f4ff,#b6d4ff);color:#12244d;border-color:#effbff;}}
 #panel.light button:checked, #panel.light button#selected {{background:linear-gradient(135deg,#0098ff,#224aff);color:white;}}
-#panel.light #weather, #desktop.light #weather {{background:linear-gradient(145deg,#0e5aa4,#113774,#072954);box-shadow:inset 0 0 16px #199bfc;}}
+#panel.light #weather, #desktop.light #weather {{background:linear-gradient(145deg,rgba(14,90,164,{inner_a:.3f}),rgba(17,55,116,{inner_a:.3f}),rgba(7,41,84,{inner_a:.3f}));box-shadow:inset 0 0 16px rgba(25,155,252,.45);}}
 #panel.light scale trough {{background:#91a9cd;}}
 #panel.light scale highlight {{background:linear-gradient(90deg,#054bff,#0499ff);}}
 #panel.light scale slider {{background:white;box-shadow:0 1px 5px #6788c4;}}
@@ -108,8 +210,8 @@ style.load_from_data(f"""
 /* Visible keyboard focus ring everywhere (dock, launcher, panel, popups). */
 button:focus, entry:focus, scale:focus, #launcher #app:focus, #dock button:focus, #panel button:focus {{outline:2px solid #19f6ff;outline-offset:2px;border-color:#19f6ff;box-shadow:0 0 0 3px rgba(25,246,255,.35),0 0 14px rgba(25,246,255,.45);}}
 #launcher entry:focus {{outline:none;border-color:#19c8e8;box-shadow:inset 0 1px 8px rgba(25,200,232,.25);}}
-#commandbar {{background:linear-gradient(125deg,rgba(5,47,98,.70),rgba(8,13,46,.82),rgba(42,23,104,.70));border:2px solid rgba(170,248,255,0.3);border-radius:{px(22)}px;color:white;box-shadow:inset 0 2px 0 rgba(240,255,255,0.28),0 18px 48px rgba(0,0,0,.48),0 0 16px rgba(0,225,255,0.18);}}
-#commandbar entry {{background:linear-gradient(165deg,rgba(86,138,215,.55),rgba(28,52,118,.65) 46%,rgba(12,24,68,.80));color:white;border:1px solid #385784;border-radius:{ref_px(16)}px;padding:{ref_px(12)}px {ref_px(16)}px;font-size:{ref_px(20)}px;min-height:{ref_px(34)}px;}}
+#commandbar {{background:linear-gradient(125deg,rgba(5,47,98,.70),rgba(8,13,46,.82),rgba(42,23,104,.70));border:1px solid rgba(170,248,255,0.38);border-radius:{px(22)}px;color:white;box-shadow:inset 0 2px 0 rgba(240,255,255,0.28),0 18px 48px rgba(0,0,0,.48),0 0 16px rgba(0,225,255,0.18);}}
+#commandbar entry {{background:linear-gradient(165deg,rgba(86,138,215,{entry_a:.3f}),rgba(28,52,118,{entry_a:.3f}) 46%,rgba(12,24,68,{entry_a:.3f}));color:white;border:1px solid #385784;border-radius:{ref_px(16)}px;padding:{ref_px(12)}px {ref_px(16)}px;font-size:{ref_px(20)}px;min-height:{ref_px(34)}px;}}
 #commandbar #cmdRow {{background:transparent;border:1px solid transparent;box-shadow:none;border-radius:{ref_px(14)}px;padding:{ref_px(6)}px;}}
 #commandbar #cmdRow:hover, #commandbar #cmdRow.selected {{background:linear-gradient(165deg,rgba(53,196,255,.55),rgba(0,120,220,.45));border-color:#19f6ff;box-shadow:0 0 14px rgba(0,205,255,.35),inset 0 1px 0 rgba(230,250,255,.55);}}
 #commandbar #cmdTile {{background:linear-gradient(145deg,rgba(43,74,143,.55),rgba(16,29,77,.45),rgba(42,29,99,.5));border:1px solid rgba(90,140,205,.55);border-radius:{ref_px(12)}px;}}
@@ -126,20 +228,20 @@ button:focus, entry:focus, scale:focus, #launcher #app:focus, #dock button:focus
 #launcher #recentApp:hover {{background:rgba(39,103,188,.5);border-color:#19f6ff;}}
 #shotPreview {{background:linear-gradient(125deg,rgba(5,47,98,.72),rgba(8,13,46,.86),rgba(42,23,104,.72));border:1px solid #3e82bb;border-radius:{px(18)}px;color:white;}}
 #shotPreview label {{color:white;}}
-#launcher, #panel {{background:linear-gradient(125deg,rgba(5,47,98,.66),rgba(8,13,46,.76),rgba(42,23,104,.66));}}
+#launcher, #panel {{background:linear-gradient(125deg,rgba(5,47,98,{glass_a:.3f}),rgba(8,13,46,{glass_a:.3f}),rgba(42,23,104,{glass_a:.3f}));}}
 /* Demo top border glow: bright cyan line along the TOP edge and
    following both rounded top corners (border-radius matches the
    round_edges shape radius, inset corner shadows carry the glow
    around the arc); bottom corners stay faint. */
-#panel {{background:radial-gradient(circle at 0 0,rgba(220,255,255,0.12),rgba(0,235,255,0.06) 10%,transparent 30%),radial-gradient(circle at 100% 0,rgba(220,255,255,0.12),rgba(0,235,255,0.06) 10%,transparent 30%),radial-gradient(circle at 0 100%,rgba(220,255,255,0.11),rgba(0,235,255,0.05) 10%,transparent 30%),radial-gradient(circle at 100% 100%,rgba(220,255,255,0.11),rgba(0,235,255,0.05) 10%,transparent 30%),linear-gradient(125deg,rgba(5,47,98,0.66),rgba(8,13,46,0.76),rgba(42,23,104,0.66));background-size:cover;border:2px solid rgba(170,248,255,0.3);border-radius:{px(22)}px;box-shadow:inset 0 2px 0 rgba(240,255,255,0.28),inset 0 -2px 0 rgba(200,250,255,0.22),inset 2px 0 0 rgba(220,255,255,0.22),inset -2px 0 0 rgba(220,255,255,0.22),inset 6px 6px 6px rgba(0,235,255,0.12),inset -6px 6px 6px rgba(0,235,255,0.12),inset 6px -6px 6px rgba(0,235,255,0.11),inset -6px -6px 6px rgba(0,235,255,0.11),0 0 12px rgba(0,225,255,0.15),0 0 4px rgba(190,250,255,0.19);}}
+#panel {{background:radial-gradient(circle at 0 0,rgba(220,255,255,0.12),rgba(0,235,255,0.06) 10%,transparent 30%),radial-gradient(circle at 100% 0,rgba(220,255,255,0.12),rgba(0,235,255,0.06) 10%,transparent 30%),radial-gradient(circle at 0 100%,rgba(220,255,255,0.11),rgba(0,235,255,0.05) 10%,transparent 30%),radial-gradient(circle at 100% 100%,rgba(220,255,255,0.11),rgba(0,235,255,0.05) 10%,transparent 30%),linear-gradient(125deg,rgba(5,47,98,{glass_a:.3f}),rgba(8,13,46,{glass_a:.3f}),rgba(42,23,104,{glass_a:.3f}));background-size:cover;border:1px solid rgba(170,248,255,0.38);border-radius:{px(22)}px;box-shadow:inset 0 2px 0 rgba(240,255,255,0.28),inset 0 -2px 0 rgba(200,250,255,0.22),inset 2px 0 0 rgba(220,255,255,0.22),inset -2px 0 0 rgba(220,255,255,0.22),inset 6px 6px 6px rgba(0,235,255,0.12),inset -6px 6px 6px rgba(0,235,255,0.12),inset 6px -6px 6px rgba(0,235,255,0.11),inset -6px -6px 6px rgba(0,235,255,0.11),0 0 12px rgba(0,225,255,0.15),0 0 4px rgba(190,250,255,0.19);}}
 #panel.light {{background:radial-gradient(circle at 0 0,rgba(255,255,255,0.25),rgba(120,235,255,0.1) 10%,transparent 30%),radial-gradient(circle at 100% 0,rgba(255,255,255,0.25),rgba(120,235,255,0.1) 10%,transparent 30%),radial-gradient(circle at 0 100%,rgba(255,255,255,0.22),rgba(120,235,255,0.09) 10%,transparent 30%),radial-gradient(circle at 100% 100%,rgba(255,255,255,0.22),rgba(120,235,255,0.09) 10%,transparent 30%),linear-gradient(135deg,#cae5ff,#ddecff,#becff7);border:2px solid rgba(140,235,255,0.3);border-radius:{px(22)}px;box-shadow:inset 0 2px 0 rgba(255,255,255,0.33),inset 0 -3px 0 rgba(255,255,255,0.22),inset 3px 0 0 rgba(255,255,255,0.22),inset -3px 0 0 rgba(255,255,255,0.22),inset 6px 6px 6px rgba(100,225,255,0.1),inset -6px 6px 6px rgba(100,225,255,0.1),inset 6px -6px 6px rgba(100,225,255,0.09),inset -6px -6px 6px rgba(100,225,255,0.09),0 0 12px rgba(0,210,255,0.14),0 0 4px rgba(190,250,255,0.19);}}
 /* Embossed glass: bright top rim + inner top light, deep bottom shade,
    side rims and a soft drop shadow so every tile/bar reads raised. */
-#panel button {{border-radius:{ref_px(18)}px;padding:{ref_px(6)}px;background:linear-gradient(165deg,rgba(86,138,215,.72),rgba(30,56,125,.78) 46%,rgba(13,26,72,.88));border:1px solid rgba(155,222,255,.62);box-shadow:inset 0 2px 0 rgba(230,250,255,.62),inset 0 12px 20px rgba(140,210,255,.20),inset 0 -12px 20px rgba(0,5,35,.58),inset 2px 0 0 rgba(190,238,255,.22),inset -2px 0 0 rgba(0,5,35,.38),0 7px 18px rgba(0,0,0,.48),0 0 14px rgba(0,190,255,.20);}}
+#panel button {{border-radius:{ref_px(18)}px;padding:{ref_px(6)}px;background:linear-gradient(165deg,rgba(86,138,215,{inner_a:.3f}),rgba(30,56,125,{inner_a:.3f}) 46%,rgba(13,26,72,{inner_a:.3f}));border:1px solid rgba(155,222,255,.62);box-shadow:inset 0 2px 0 rgba(230,250,255,.62),inset 0 12px 20px rgba(140,210,255,.20),inset 0 -12px 20px rgba(0,5,35,.58),inset 2px 0 0 rgba(190,238,255,.22),inset -2px 0 0 rgba(0,5,35,.38),0 7px 18px rgba(0,0,0,.48),0 0 14px rgba(0,190,255,.20);}}
 #panel button:hover {{background:linear-gradient(165deg,rgba(110,165,240,.80),rgba(40,75,160,.82) 46%,rgba(17,35,92,.90));border-color:rgba(190,242,255,.85);box-shadow:inset 0 2px 0 rgba(245,253,255,.78),inset 0 12px 22px rgba(160,225,255,.30),inset 0 -12px 20px rgba(0,5,35,.52),inset 2px 0 0 rgba(210,246,255,.30),inset -2px 0 0 rgba(0,5,35,.34),0 9px 22px rgba(0,0,0,.50),0 0 20px rgba(0,215,255,.38);}}
 #panel button:active {{box-shadow:inset 0 4px 14px rgba(0,5,35,.68),inset 0 -2px 0 rgba(200,240,255,.38),inset 2px 0 6px rgba(0,5,35,.35),0 3px 10px rgba(0,0,0,.45),0 0 10px rgba(0,190,255,.22);}}
 #panel.light button, #panel.light #bar {{background:linear-gradient(165deg,#ffffff,#dcefff 42%,#aecdf5);border:1px solid rgba(255,255,255,.95);box-shadow:inset 0 2px 0 rgba(255,255,255,.95),inset 0 12px 20px rgba(255,255,255,.55),inset 0 -12px 20px rgba(70,120,200,.38),inset 2px 0 0 rgba(255,255,255,.65),inset -2px 0 0 rgba(70,120,200,.28),0 7px 18px rgba(60,110,190,.35),0 0 14px rgba(0,200,255,.28);}}
-#panel #bar {{background:linear-gradient(165deg,rgba(86,138,215,.62),rgba(28,52,118,.72) 46%,rgba(12,24,68,.84));border:1px solid rgba(155,222,255,.58);padding:{ref_px(6)}px {ref_px(18)}px;border-radius:{ref_px(18)}px;box-shadow:inset 0 2px 0 rgba(230,250,255,.58),inset 0 12px 20px rgba(140,210,255,.18),inset 0 -12px 20px rgba(0,5,35,.56),inset 2px 0 0 rgba(190,238,255,.20),inset -2px 0 0 rgba(0,5,35,.36),0 7px 18px rgba(0,0,0,.46),0 0 14px rgba(0,190,255,.18);}}
+#panel #bar {{background:linear-gradient(165deg,rgba(86,138,215,{inner_a:.3f}),rgba(28,52,118,{inner_a:.3f}) 46%,rgba(12,24,68,{inner_a:.3f}));border:1px solid rgba(155,222,255,.58);padding:{ref_px(6)}px {ref_px(18)}px;border-radius:{ref_px(18)}px;box-shadow:inset 0 2px 0 rgba(230,250,255,.58),inset 0 12px 20px rgba(140,210,255,.18),inset 0 -12px 20px rgba(0,5,35,.56),inset 2px 0 0 rgba(190,238,255,.20),inset -2px 0 0 rgba(0,5,35,.36),0 7px 18px rgba(0,0,0,.46),0 0 14px rgba(0,190,255,.18);}}
 #panel scale trough, #panel scale highlight {{min-height:{ref_px(15)}px;border-radius:{ref_px(8)}px;}}
 #panel scale trough {{background:linear-gradient(180deg,rgba(4,12,45,.85),rgba(45,80,150,.75));border:1px solid rgba(140,215,255,.45);box-shadow:inset 0 3px 7px rgba(0,0,0,.65),inset 0 -1px 0 rgba(200,242,255,.45);}}
 #panel scale highlight {{background:linear-gradient(180deg,#7ff2ff,#00b7f2 52%,#0066e8);box-shadow:inset 0 2px 0 rgba(255,255,255,.75),inset 0 -3px 6px rgba(0,40,140,.55),0 0 12px rgba(0,205,255,.45);}}
@@ -147,17 +249,17 @@ button:focus, entry:focus, scale:focus, #launcher #app:focus, #dock button:focus
 #panel #heading {{font-size:{ref_px(31)}px;}}
 #panel #hero {{font-weight:normal;font-size:{ref_px(54)}px;}}
 #panel button:checked, #panel #selected {{background:linear-gradient(165deg,#35c4ff,#0098ff 42%,#0a5cff 78%,#224aff);border:1px solid rgba(200,250,255,.9);color:white;box-shadow:inset 0 2px 0 rgba(240,254,255,.85),inset 0 14px 24px rgba(170,240,255,.38),inset 0 -14px 24px rgba(0,20,120,.55),inset 2px 0 0 rgba(220,250,255,.35),inset -2px 0 0 rgba(0,20,120,.40),0 8px 22px rgba(0,0,0,.48),0 0 24px rgba(0,170,255,.65);}}
-#launcher {{background:radial-gradient(circle at 0 0,rgba(220,255,255,0.12),rgba(0,235,255,0.06) 10%,transparent 30%),radial-gradient(circle at 100% 0,rgba(220,255,255,0.12),rgba(0,235,255,0.06) 10%,transparent 30%),radial-gradient(circle at 0 100%,rgba(220,255,255,0.11),rgba(0,235,255,0.05) 10%,transparent 30%),radial-gradient(circle at 100% 100%,rgba(220,255,255,0.11),rgba(0,235,255,0.05) 10%,transparent 30%),linear-gradient(125deg,rgba(5,47,98,0.66),rgba(8,13,46,0.76),rgba(42,23,104,0.66));background-size:cover;border:2px solid rgba(170,248,255,0.3);border-radius:{px(22)}px;box-shadow:inset 0 2px 0 rgba(240,255,255,0.28),inset 0 -2px 0 rgba(200,250,255,0.22),inset 2px 0 0 rgba(220,255,255,0.22),inset -2px 0 0 rgba(220,255,255,0.22),inset 6px 6px 6px rgba(0,235,255,0.12),inset -6px 6px 6px rgba(0,235,255,0.12),inset 6px -6px 6px rgba(0,235,255,0.11),inset -6px -6px 6px rgba(0,235,255,0.11),0 0 12px rgba(0,225,255,0.15),0 0 4px rgba(190,250,255,0.19);}}
+#launcher {{background:radial-gradient(circle at 0 0,rgba(220,255,255,0.12),rgba(0,235,255,0.06) 10%,transparent 30%),radial-gradient(circle at 100% 0,rgba(220,255,255,0.12),rgba(0,235,255,0.06) 10%,transparent 30%),radial-gradient(circle at 0 100%,rgba(220,255,255,0.11),rgba(0,235,255,0.05) 10%,transparent 30%),radial-gradient(circle at 100% 100%,rgba(220,255,255,0.11),rgba(0,235,255,0.05) 10%,transparent 30%),linear-gradient(125deg,rgba(5,47,98,{glass_a:.3f}),rgba(8,13,46,{glass_a:.3f}),rgba(42,23,104,{glass_a:.3f}));background-size:cover;border:1px solid rgba(170,248,255,0.38);border-radius:{px(22)}px;box-shadow:inset 0 2px 0 rgba(240,255,255,0.28),inset 0 -2px 0 rgba(200,250,255,0.22),inset 2px 0 0 rgba(220,255,255,0.22),inset -2px 0 0 rgba(220,255,255,0.22),inset 6px 6px 6px rgba(0,235,255,0.12),inset -6px 6px 6px rgba(0,235,255,0.12),inset 6px -6px 6px rgba(0,235,255,0.11),inset -6px -6px 6px rgba(0,235,255,0.11),0 0 12px rgba(0,225,255,0.15),0 0 4px rgba(190,250,255,0.19);}}
 #launcherBody, #panelBody {{background:transparent;background-image:none;border:0;box-shadow:none;}}
 
-#launcher entry {{background:linear-gradient(165deg,rgba(86,138,215,.55),rgba(28,52,118,.65) 46%,rgba(12,24,68,.80));box-shadow:inset 0 2px 0 rgba(230,250,255,.55),inset 0 12px 20px rgba(140,210,255,.16),inset 0 -12px 20px rgba(0,5,35,.55),inset 2px 0 0 rgba(190,238,255,.20),inset -2px 0 0 rgba(0,5,35,.36),0 7px 18px rgba(0,0,0,.45),0 0 14px rgba(0,190,255,.18);color:white;border-color:#385784;padding:{ref_px(12)}px {ref_px(16)}px {ref_px(12)}px {ref_px(54)}px;border-radius:{ref_px(16)}px;font-size:{ref_px(18)}px;min-height:{ref_px(30)}px;}} #launcher entry placeholder {{color:#d7e6ff;opacity:1;}} #launcher #searchHint {{color:#c9dcf7;font-size:{ref_px(18)}px;}}
-#launcher #filter, #launcher #selected {{padding:{ref_px(10)}px;border-radius:{ref_px(16)}px;font-size:{ref_px(18)}px;}} #launcher #filter {{background:linear-gradient(165deg,rgba(86,138,215,.62),rgba(28,52,118,.72) 46%,rgba(12,24,68,.84));border:1px solid rgba(155,222,255,.58);box-shadow:inset 0 2px 0 rgba(230,250,255,.58),inset 0 12px 20px rgba(140,210,255,.18),inset 0 -12px 20px rgba(0,5,35,.56),inset 2px 0 0 rgba(190,238,255,.20),inset -2px 0 0 rgba(0,5,35,.36),0 7px 18px rgba(0,0,0,.46),0 0 14px rgba(0,190,255,.18);}} #launcher #selected {{background:linear-gradient(165deg,#35e0ff,#00b7f2 45%,#0098ff);border:1px solid rgba(200,250,255,.9);color:white;box-shadow:inset 0 2px 0 rgba(240,254,255,.85),inset 0 14px 24px rgba(170,240,255,.38),inset 0 -14px 24px rgba(0,20,120,.45),0 8px 22px rgba(0,0,0,.48),0 0 24px rgba(0,200,255,.65);}} #launcher #app {{border-radius:{ref_px(16)}px;}} #launcher #app:hover {{background:linear-gradient(165deg,rgba(86,138,215,.45),rgba(28,52,118,.55) 46%,rgba(12,24,68,.65));border:1px solid rgba(155,222,255,.55);box-shadow:inset 0 2px 0 rgba(230,250,255,.55),inset 0 -12px 20px rgba(0,5,35,.50),0 7px 18px rgba(0,0,0,.45),0 0 16px rgba(0,200,255,.35);}} #launcher #app image, #launcher #app label {{margin:0;padding:0;}}
-#launcher #user {{padding:{ref_px(12)}px;border-radius:50%;background:linear-gradient(165deg,rgba(86,138,215,.72),rgba(28,52,118,.80) 46%,rgba(12,24,68,.90));border:1px solid rgba(155,222,255,.62);box-shadow:inset 0 2px 0 rgba(230,250,255,.62),inset 0 -10px 16px rgba(0,5,35,.58),0 6px 16px rgba(0,0,0,.48),0 0 14px rgba(0,190,255,.25);}} #launcher #footerBtn {{padding:0;min-width:{ref_px(52)}px;min-height:{ref_px(52)}px;border-radius:{ref_px(14)}px;background:linear-gradient(165deg,rgba(86,138,215,.72),rgba(30,56,125,.78) 46%,rgba(13,26,72,.88));border:1px solid rgba(155,222,255,.62);box-shadow:inset 0 2px 0 rgba(230,250,255,.62),inset 0 12px 20px rgba(140,210,255,.20),inset 0 -12px 20px rgba(0,5,35,.58),inset 2px 0 0 rgba(190,238,255,.22),inset -2px 0 0 rgba(0,5,35,.38),0 7px 18px rgba(0,0,0,.48),0 0 14px rgba(0,190,255,.20);}} #launcher #footerBtn image {{margin:0;padding:0;}} #launcher #subtle {{border-radius:{ref_px(12)}px;}} #launcher #subtle:hover {{background:linear-gradient(165deg,rgba(86,138,215,.50),rgba(28,52,118,.60) 46%,rgba(12,24,68,.72));border:1px solid rgba(155,222,255,.50);box-shadow:inset 0 2px 0 rgba(230,250,255,.50),inset 0 -10px 16px rgba(0,5,35,.50),0 6px 16px rgba(0,0,0,.42),0 0 14px rgba(0,200,255,.28);}}
+#launcher entry {{background:linear-gradient(165deg,rgba(86,138,215,{entry_a:.3f}),rgba(28,52,118,{entry_a:.3f}) 46%,rgba(12,24,68,{entry_a:.3f}));box-shadow:inset 0 2px 0 rgba(230,250,255,.55),inset 0 12px 20px rgba(140,210,255,.16),inset 0 -12px 20px rgba(0,5,35,.55),inset 2px 0 0 rgba(190,238,255,.20),inset -2px 0 0 rgba(0,5,35,.36),0 7px 18px rgba(0,0,0,.45),0 0 14px rgba(0,190,255,.18);color:white;border-color:#385784;padding:{ref_px(12)}px {ref_px(16)}px {ref_px(12)}px {ref_px(54)}px;border-radius:{ref_px(16)}px;font-size:{ref_px(18)}px;min-height:{ref_px(30)}px;}} #launcher entry placeholder {{color:#d7e6ff;opacity:1;}} #launcher #searchHint {{color:#c9dcf7;font-size:{ref_px(18)}px;}}
+#launcher #filter, #launcher #selected {{padding:{ref_px(10)}px;border-radius:{ref_px(16)}px;font-size:{ref_px(18)}px;}} #launcher #filter {{background:linear-gradient(165deg,rgba(86,138,215,{inner_a:.3f}),rgba(28,52,118,{inner_a:.3f}) 46%,rgba(12,24,68,{inner_a:.3f}));border:1px solid rgba(155,222,255,.58);box-shadow:inset 0 2px 0 rgba(230,250,255,.58),inset 0 12px 20px rgba(140,210,255,.18),inset 0 -12px 20px rgba(0,5,35,.56),inset 2px 0 0 rgba(190,238,255,.20),inset -2px 0 0 rgba(0,5,35,.36),0 7px 18px rgba(0,0,0,.46),0 0 14px rgba(0,190,255,.18);}} #launcher #selected {{background:linear-gradient(165deg,#35e0ff,#00b7f2 45%,#0098ff);border:1px solid rgba(200,250,255,.9);color:white;box-shadow:inset 0 2px 0 rgba(240,254,255,.85),inset 0 14px 24px rgba(170,240,255,.38),inset 0 -14px 24px rgba(0,20,120,.45),0 8px 22px rgba(0,0,0,.48),0 0 24px rgba(0,200,255,.65);}} #launcher #app {{border-radius:{ref_px(16)}px;}} #launcher #app:hover {{background:linear-gradient(165deg,rgba(86,138,215,.45),rgba(28,52,118,.55) 46%,rgba(12,24,68,.65));border:1px solid rgba(155,222,255,.55);box-shadow:inset 0 2px 0 rgba(230,250,255,.55),inset 0 -12px 20px rgba(0,5,35,.50),0 7px 18px rgba(0,0,0,.45),0 0 16px rgba(0,200,255,.35);}} #launcher #app image, #launcher #app label {{margin:0;padding:0;}}
+#launcher #user {{padding:{ref_px(12)}px;border-radius:50%;background:linear-gradient(165deg,rgba(86,138,215,.72),rgba(28,52,118,.80) 46%,rgba(12,24,68,.90));border:1px solid rgba(155,222,255,.62);box-shadow:inset 0 2px 0 rgba(230,250,255,.62),inset 0 -10px 16px rgba(0,5,35,.58),0 6px 16px rgba(0,0,0,.48),0 0 14px rgba(0,190,255,.25);}} #launcher #footerBtn {{padding:0;min-width:{ref_px(52)}px;min-height:{ref_px(52)}px;border-radius:{ref_px(14)}px;background:linear-gradient(165deg,rgba(86,138,215,{inner_a:.3f}),rgba(30,56,125,{inner_a:.3f}) 46%,rgba(13,26,72,{inner_a:.3f}));border:1px solid rgba(155,222,255,.62);box-shadow:inset 0 2px 0 rgba(230,250,255,.62),inset 0 12px 20px rgba(140,210,255,.20),inset 0 -12px 20px rgba(0,5,35,.58),inset 2px 0 0 rgba(190,238,255,.22),inset -2px 0 0 rgba(0,5,35,.38),0 7px 18px rgba(0,0,0,.48),0 0 14px rgba(0,190,255,.20);}} #launcher #footerBtn image {{margin:0;padding:0;}} #launcher #subtle {{border-radius:{ref_px(12)}px;}} #launcher #subtle:hover {{background:linear-gradient(165deg,rgba(86,138,215,.50),rgba(28,52,118,.60) 46%,rgba(12,24,68,.72));border:1px solid rgba(155,222,255,.50);box-shadow:inset 0 2px 0 rgba(230,250,255,.50),inset 0 -10px 16px rgba(0,5,35,.50),0 6px 16px rgba(0,0,0,.42),0 0 14px rgba(0,200,255,.28);}}
 """.encode())
 Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(),style,690)
 preview_style=Gtk.CssProvider()
 preview_style.load_from_data(f'''
-#dockPreview {{border-radius:{ref_px(20)}px;padding:{ref_px(10)}px;}}
+#dockPreview {{background:linear-gradient(128deg,rgba(24,58,118,{glass_a:.3f}),rgba(7,14,48,{glass_a:.3f}),rgba(24,34,92,{glass_a:.3f}));border:1px solid rgba(170,248,255,.42);border-radius:{ref_px(20)}px;padding:{ref_px(10)}px;box-shadow:0 12px 30px rgba(0,0,0,.42),0 0 18px rgba(0,205,255,.28);}}
 #dockPreview #previewTitle {{font-size:{ref_px(17)}px;font-weight:700;color:white;}}
 #dockPreview #previewText {{font-size:{ref_px(15)}px;color:#e8f1ff;}}
 #dockPreview #previewThumb {{border-radius:{ref_px(14)}px;border:1px solid rgba(127,244,255,.55);padding:0;}}
@@ -193,14 +295,21 @@ def dock_top():
     height=dock.get_size()[1] if dock.get_visible() else 0
     if height<10:height=ref_px(94)
     return rect.y+rect.height-ref_px(dock_bottom_margin)-height
-def place_panel(win,width,height,x,y):
+def place_panel(win,width,height,x,y,max_bottom=None):
     # Demo-measured panel geometry (1672x941 refs): set size+position
     # before show with static gravity.  Moving only inside size-allocate
     # let the WM place the panel offset from its demo spot.
+    # max_bottom: settled panel ka bottom is se neechay kabhi nahi
+    # (Control Center dock top se 42px oopar, dock par overlap kabhi na ho).
     win.set_gravity(Gdk.Gravity.STATIC)
     win.set_default_size(width,height)
     win.move(x,y)
-    win.connect('size-allocate',lambda obj,a:obj.move(min(x,rect.x+rect.width-a.width-ref_px(8)),min(y,rect.y+rect.height-a.height-ref_px(8))) if (obj.get_position()!=(min(x,rect.x+rect.width-a.width-ref_px(8)),min(y,rect.y+rect.height-a.height-ref_px(8)))) else None)
+    def clamp(obj,a):
+        tx=min(x,rect.x+rect.width-a.width-ref_px(8))
+        ty=min(y,rect.y+rect.height-a.height-ref_px(8))
+        if max_bottom is not None:ty=min(ty,max_bottom-a.height)
+        if obj.get_position()!=(tx,ty):obj.move(tx,ty)
+    win.connect('size-allocate',clamp)
 _dock_x11=[None]
 def dock_strut(*_):
     # Gdk.property_change does not exist in this PyGObject build, so the
@@ -343,7 +452,7 @@ def dismiss_when_unfocused(w):
         if w.get_visible():
             def leave(*_):
                 def after_focus_change():
-                    if w.get_visible() and not w.is_active():ui.popup_close(w)
+                    if w.get_visible() and not w.is_active():popup_close_200(w)
                     return False
                 GLib.timeout_add(90,after_focus_change)
                 return False
@@ -352,7 +461,7 @@ def dismiss_when_unfocused(w):
                 if not w.get_visible():return False
                 active=Gdk.Screen.get_default().get_active_window()
                 if active and active!=w.get_window() and not w.is_active():
-                    ui.popup_close(w)
+                    popup_close_200(w)
                     return False
                 return True
             GLib.timeout_add(280,other_window)
@@ -630,20 +739,22 @@ launcher=None
 def menu(origin=None):
     global launcher
     if launcher:
-        ui.popup_close(launcher)
+        popup_close_200(launcher)
         return
+    suppress_dock_tooltips()
     w=Gtk.Window(name='launcher',decorated=False,resizable=False)
     launcher=w
     ui.round_edges(w)
     def clear(*_):
         global launcher
-        launcher=None
+        if launcher is w:launcher=None
+        restore_dock_tooltips(exclude=w)
     w.connect('destroy',clear)
     w.set_keep_above(True)
     w.set_skip_taskbar_hint(True)
     dismiss_when_unfocused(w)
-    w.connect('key-press-event',lambda _,e:ui.popup_close(w) if e.keyval==Gdk.KEY_Escape else False)
-    ui.popup_transition(w,origin=origin)
+    w.connect('key-press-event',lambda _,e:popup_close_200(w) if e.keyval==Gdk.KEY_Escape else False)
+    popup_transition_200(w,origin=origin,max_bottom=dock_top()-ref_px(24))
     body=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=ref_px(10),border_width=ref_px(22),name='launcherBody')
     w.add(body)
     head=Gtk.Box(spacing=px(15))
@@ -692,7 +803,7 @@ def menu(origin=None):
     body.add(scroll)
     def run(fn,button=None):
         if button is not None:_launch_origin[0]=widget_rect(button)
-        ui.popup_close(w)
+        popup_close_200(w)
         fn()
     def fill(*_):
         for item in grid.get_children():grid.remove(item)
@@ -750,13 +861,16 @@ def menu(origin=None):
     power=Gtk.Button(tooltip_text='Power',name='footerBtn')
     power.get_accessible().set_name('Power')
     power.add(ui.symbol('system-shutdown',ref_px(24)))
-    power.connect('clicked',lambda _:run(lambda:launch('sadique-center','Power')))
+    def open_power(_):
+        anchor=widget_rect(power)
+        run(lambda:power_popup(power,anchor=anchor))
+    power.connect('clicked',open_power)
     bottom.add(power)
     # Demo 02-S-menu panel, weather strip removed (weather lives on the
     # desktop under the clock now): 689x605 ref, horizontally centred,
     # bottom edge 44 ref above the dock top.
     pw,ph=ref_px(689),ref_px(605)
-    place_panel(w,pw,ph,rect.x+(rect.width-pw)//2,max(rect.y+ref_px(16),dock_top()-ref_px(44)-ph))
+    place_panel(w,pw,ph,rect.x+(rect.width-pw)//2,dock_top()-ref_px(44)-ph,max_bottom=dock_top()-ref_px(44))
     w.show_all()
     w.present()
     search.grab_focus()
@@ -781,6 +895,7 @@ apps=[apps[i] for i in (0,1,5,4,3,2,6,7)]
 if live_session:
     apps.insert(1,('drive','Install SadiqueOS',lambda:launch('sadique-installer')))
 preview=None
+preview_anim_source=None
 hover_source=None
 preview_refresh=None
 preview_close_source=None
@@ -811,7 +926,9 @@ def _preview_sources_clear():
             globals()[name]=None
 
 def hide_preview(*_):
-    global preview,preview_button,preview_title
+    global preview,preview_button,preview_title,preview_anim_source
+    if preview_anim_source:
+        GLib.source_remove(preview_anim_source);preview_anim_source=None
     _preview_sources_clear()
     if preview:
         preview.destroy()
@@ -935,8 +1052,9 @@ def player_command(command):
 
 def dock_preview(button,title):
     """Open program: live thumbnail.  Band program: Roman Urdu popup."""
-    global preview,hover_source,preview_refresh,preview_button,preview_title
+    global preview,hover_source,preview_refresh,preview_button,preview_title,preview_anim_source
     hover_source=None
+    if _shell_popup_open():return False  # popup khula hai: tooltip ghost na ho
     hide_preview()
     preview_button=button
     preview_title=title
@@ -1085,16 +1203,36 @@ def dock_preview(button,title):
             transport.hide()
         card.resize(1,1)
         return True
+    rise=[ref_px(10) if ui.options.get('motion',True) else 0]
     def locate(window,allocation):
         x,y=dock.get_position()
         btn=button.get_allocation()
         left=x+btn.x+(btn.width-allocation.width)//2
         left=max(rect.x+ref_px(8),min(left,rect.x+rect.width-allocation.width-ref_px(8)))
-        window.move(left,max(rect.y+ref_px(8),y-allocation.height-ref_px(13)))
+        top=max(rect.y+ref_px(8),y-allocation.height-ref_px(13))+rise[0]
+        if window.get_position()!=(left,top):window.move(left,top)
     card.connect('size-allocate',locate)
     preview=card
+    # Tooltip 267ms fade+rise, glass panel (CSS #dockPreview).
+    card.set_opacity(0 if ui.options.get('motion',True) else 1)
     card.show_all()
     refresh()
+    if ui.options.get('motion',True):
+        import time as _time
+        started=_time.monotonic();start_rise=rise[0]
+        def rise_tick():
+            global preview_anim_source
+            if preview is not card:
+                preview_anim_source=None;return False
+            t=min(1.0,(_time.monotonic()-started)*1000/TOOLTIP_MS)
+            e=1-(1-t)**3
+            rise[0]=round(start_rise*(1-e));card.set_opacity(e)
+            alloc=card.get_allocation();locate(card,alloc)
+            if t>=1:
+                rise[0]=0;card.set_opacity(1);preview_anim_source=None
+                return False
+            return True
+        preview_anim_source=GLib.timeout_add(16,rise_tick)
     preview_refresh=GLib.timeout_add(100 if title=='Player' else 250,refresh)
     return False
 
@@ -1104,11 +1242,13 @@ def file_preview(button):
 
 def schedule_preview(button,title,event=None):
     global hover_source
+    if _shell_popup_open():
+        hide_preview();return False
     if preview is not None and preview_button is button and preview_title==title:
         _cancel_preview_close()
         return False
     hide_preview()
-    hover_source=GLib.timeout_add(350,lambda:dock_preview(button,title))
+    hover_source=GLib.timeout_add(TOOLTIP_MS,lambda:dock_preview(button,title))
     return False
 
 def preview_leave(button,event=None):
@@ -1494,7 +1634,7 @@ def minimize_window(info,origin=None):
                     return False
                 GLib.timeout_add(80,check)
             if ui.ghost_transition(pix,(x,y,w,h),origin or ui.origin_rect(),
-                                    450,1.0,0.9,'linear',finish,
+                                    SHOW_DESKTOP_MS,1.0,0.9,'linear',finish,
                                     mode='lamp-down',ready=win.hide):
                 return True
         win.iconify();return True
@@ -1576,7 +1716,7 @@ def command_items():
         ('switches','Control Center','System',lambda:control(None)),
         ('drive','Tile windows','Super+T',tile_windows),
         ('dock_control','Appearance','Settings',lambda:launch('sadique-center','Appearance')),
-        ('drive','Power','System',lambda:launch('sadique-center','Power')),
+        ('drive','Power','System',lambda:power_popup(None)),
     ]
     if live_session:
         items.append(('drive','Install SadiqueOS','Live',lambda:launch('sadique-installer')))
@@ -1584,12 +1724,12 @@ def command_items():
 def open_commandbar():
     global commandbar_win
     if commandbar_win is not None:
-        ui.popup_close(commandbar_win);return True
+        popup_close_200(commandbar_win);return True
     w=Gtk.Window(name='commandbar',decorated=False,resizable=False)
     commandbar_win=w
     ui.round_edges(w,px(22))
     w.set_keep_above(True);w.set_skip_taskbar_hint(True)
-    ui.popup_transition(w,direction='down')  # drops from the top edge
+    popup_transition_200(w,direction='down')  # drops from the top edge, 200ms
     dismiss_when_unfocused(w)
     body=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=ref_px(12),
                  border_width=ref_px(20))
@@ -1607,7 +1747,7 @@ def open_commandbar():
         commandbar_win=None
     w.connect('destroy',lambda *_:close())
     def run(item):
-        ui.popup_close(w);item[3]()
+        popup_close_200(w);item[3]()
     def highlight():
         for i,row in enumerate(state['rows']):
             context=row.get_style_context()
@@ -1644,7 +1784,7 @@ def open_commandbar():
         results.show_all();highlight()
     def keys(_w,event):
         if event.keyval==Gdk.KEY_Escape:
-            ui.popup_close(w);return True
+            popup_close_200(w);return True
         if event.keyval in (Gdk.KEY_Down,Gdk.KEY_Up) and state['rows']:
             step=1 if event.keyval==Gdk.KEY_Down else -1
             state['index']=(state['index']+step)%len(state['rows'])
@@ -1889,9 +2029,9 @@ def dock_autohide():
             dock_revealed[0]=False
             dock.set_keep_above(False)
             dock.set_keep_below(False)
-            dock.show_all();position();dock_strut()
-        elif not dock.get_visible():
-            dock.show_all();position()
+            dock_slide_to(True);dock_strut()
+        elif not dock.get_visible() or dock_slide['target'] is False:
+            dock_slide_to(True)
         return True
     obstruct_xid,obstruct_fullscreen=obstructed
     if not dock_overlay:
@@ -1912,9 +2052,10 @@ def dock_autohide():
                dock_x-px(8)<=pointer_x<=dock_x+dock_w+px(8) and
                pointer_y>=dock_y-px(12))
     if near_bottom or popup_open or over_dock:
-        # Bottom-edge reveal: float over the app until the pointer leaves.
-        if not dock.get_visible():
-            dock.show_all();position()
+        # Bottom-edge reveal: 320ms slide+fade se float over the app
+        # until the pointer leaves.
+        if not dock.get_visible() or entry_dock_offset[0]>0:
+            dock_slide_to(True)
         if not dock_revealed[0]:
             dock_revealed[0]=True
             dock.set_keep_below(False)
@@ -1931,23 +2072,22 @@ def dock_autohide():
             if win and active_xid()!=win.get_xid():
                 send_client_message(win.get_xid(),'_NET_ACTIVE_WINDOW',
                                     [2,server_time(),active_xid(),0,0])
-    elif dock.get_visible():
-        # Back under the app layer: a mapped dock-type window stays above
-        # normal windows in Openbox, so keep-below plus hiding is what
-        # puts the maximized/fullscreen app on top.
+    elif dock.get_visible() and dock_slide['target'] is not False:
+        # Back under the app layer: 320ms ease-in-out slide+fade pehle,
+        # phir hide + keep-below (mapped dock-type window Openbox mein
+        # normal windows ke oopar rehta hai).
         hide_preview()
         dock_revealed[0]=False
         dock.set_keep_above(False)
-        dock.hide()
-        # After hide: Openbox drops _NET_WM_STATE on withdraw, so set
-        # keep-below last to leave the dock under the app in stacking order.
-        dock.set_keep_below(True)
-        win=dock.get_window()
-        if win:win.lower()
-        if obstruct_fullscreen:
-            # Hand focus back to the fullscreen app we borrowed it from.
-            send_client_message(obstruct_xid,'_NET_ACTIVE_WINDOW',
-                                [2,server_time(),active_xid(),0,0])
+        def finish_hide():
+            dock.set_keep_below(True)
+            win=dock.get_window()
+            if win:win.lower()
+            if obstruct_fullscreen:
+                # Hand focus back to the fullscreen app we borrowed it from.
+                send_client_message(obstruct_xid,'_NET_ACTIVE_WINDOW',
+                                    [2,server_time(),active_xid(),0,0])
+        dock_slide_to(False,done=finish_hide)
     return True
 # --- Screenshot (Print key): save to ~/Pictures + preview popup -------------
 shot_win=None
@@ -2053,14 +2193,18 @@ active_modes=[False,False]
 def control(button=None):
     global controls
     if controls and controls.get_visible():
-        ui.popup_close(controls)
+        popup_close_200(controls)
         return
+    suppress_dock_tooltips()
     w=Gtk.Window(title='Control Center',decorated=False,resizable=False)
     ui.round_edges(w,px(22))
     w.set_keep_above(True)
     w.set_skip_taskbar_hint(True)
-    w.connect('key-press-event',lambda _,e:ui.popup_close(w) if e.keyval==Gdk.KEY_Escape else False)
-    ui.popup_transition(w,origin=widget_rect(button) if button is not None else None)
+    w.connect('key-press-event',lambda _,e:popup_close_200(w) if e.keyval==Gdk.KEY_Escape else False)
+    # Slide frame mein bhi bottom dock top se kam az kam 24px oopar
+    # (max_bottom), settled 42px oopar (place_panel neechay).
+    popup_transition_200(w,origin=widget_rect(button) if button is not None else None,
+                         max_bottom=dock_top()-ref_px(24))
     dismiss_when_unfocused(w)
     b=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,name='panelBody')
     w.add(b)
@@ -2083,18 +2227,23 @@ def control(button=None):
     glyph.set_halign(Gtk.Align.CENTER);glyph.set_valign(Gtk.Align.CENTER)
     glyph.set_margin_start(0);glyph.set_margin_end(0);glyph.set_margin_top(0);glyph.set_margin_bottom(0)
     power.add(glyph)
-    power.connect('clicked',lambda _:launch('sadique-center','Power'))
+    power.connect('clicked',lambda _:power_popup(power,anchor=widget_rect(power)))
     hdr.add(power)
     b.add(hdr)
     controls=w
-    w.connect('destroy',lambda *_:globals().update(controls=None))
+    def _controls_gone(*_):
+        if globals().get('controls') is w:globals().update(controls=None)
+        restore_dock_tooltips(exclude=w)
+    w.connect('destroy',_controls_gone)
     w.set_name('panel')
     if ui.daylight():w.get_style_context().add_class('light')
     w.set_position(Gtk.WindowPosition.NONE)
-    # Demo 08-Control-Center: panel 503x657 ref, right margin 12 ref,
-    # bottom edge 24 ref above the dock top (top lands at 134 ref).
+    # Control Center dock se gap: settled bottom dock top se 42px oopar,
+    # slide frame mein kam az kam 24px (max_bottom oopar transition mein),
+    # dock par overlap kabhi nahi.
     pw,ph=ref_px(503),ref_px(657)
-    place_panel(w,pw,ph,rect.x+rect.width-pw-ref_px(12),max(rect.y+ref_px(16),dock_top()-ref_px(24)-ph))
+    place_panel(w,pw,ph,rect.x+rect.width-pw-ref_px(12),dock_top()-ref_px(42)-ph,
+                max_bottom=dock_top()-ref_px(42))
     b.set_border_width(ref_px(20))
     b.set_spacing(ref_px(14))
     def pair():
@@ -2199,7 +2348,7 @@ def control(button=None):
     focus.set_active(active_modes[1])
     def focus_mode(btn):
         active_modes[1]=btn.get_active()
-        for target in (clock,today):target.set_visible(not btn.get_active())
+        for target in (clock,today):set_visible_if_changed(target,not btn.get_active())
     focus.connect('toggled',focus_mode)
     buttons.add(focus)
     for line in (buttons,radios):
@@ -2216,24 +2365,54 @@ row.pack_start(sep,False,False,0)
 popup=None
 def close_popup():
     global popup
-    if popup:ui.popup_close(popup);popup=None
-def make_popup(button,title,width=340):
+    if popup:popup_close_200(popup);popup=None
+def make_popup(button,title,width=340,anchor=None,placement='dock'):
     global popup
     if popup:close_popup();return None
+    suppress_dock_tooltips()  # popup khulay to dock tooltip band, ghost na ho
     w=Gtk.Window(title=title,decorated=False,resizable=False,name='panel')
     ui.round_edges(w,px(18));w.set_keep_above(True);w.set_skip_taskbar_hint(True)
     w.connect('key-press-event',lambda _,e:close_popup() if e.keyval==Gdk.KEY_Escape else False)
-    ui.popup_transition(w,origin=widget_rect(button))
+    anchor=anchor or (widget_rect(button) if button is not None else None)
+    popup_transition_200(w,origin=anchor,max_bottom=dock_top()-ref_px(24))
     dismiss_when_unfocused(w)
     box=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=px(10),border_width=px(16))
     box.set_size_request(ref_px(width),-1);w.add(box)
     box.add(Gtk.Label(label=title,name='heading',xalign=0))
     def locate(obj,a):
-        x,y=dock.get_position();btn=button.get_allocation()
-        obj.move(max(rect.x+8,min(x+btn.x+btn.width//2-a.width//2,rect.x+rect.width-a.width-8)),y-a.height-px(14))
+        # Dock-anchored (Wi-Fi/Volume): settled bottom dock top se 42px
+        # oopar, slide mein kam az kam 24px; dock par overlap kabhi nahi.
+        if placement=='below-anchor' and anchor:
+            left=anchor[0]+anchor[2]//2-a.width//2
+            top=anchor[1]+anchor[3]+ref_px(10)
+            top=min(top,dock_top()-ref_px(24)-a.height)
+        else:
+            centre=anchor[0]+anchor[2]//2 if anchor else rect.x+rect.width//2
+            left=centre-a.width//2
+            top=dock_top()-ref_px(42)-a.height
+        left=max(rect.x+8,min(left,rect.x+rect.width-a.width-8))
+        top=max(rect.y+8,top)
+        if obj.get_position()!=(left,top):obj.move(left,top)
     w.connect('size-allocate',locate)
-    popup=w;w.connect('destroy',lambda *_:globals().update(popup=None))
+    popup=w
+    def _popup_gone(*_):
+        if globals().get('popup') is w:globals().update(popup=None)
+        restore_dock_tooltips(exclude=w)
+    w.connect('destroy',_popup_gone)
     return w,box
+def power_popup(button=None,anchor=None):
+    # Power bhi wahi 200ms popup transition, close reverse.
+    made=make_popup(button,'Power',320,anchor=anchor,
+                    placement='below-anchor' if anchor else 'dock')
+    if not made:return
+    w,box=made
+    for label,action in [('Lock',lambda:launch('dm-tool','lock')),
+                         ('Restart / Shut down…',lambda:launch('sadique-center','Power')),
+                         ('Cancel',None)]:
+        btn=Gtk.Button(label=label)
+        btn.connect('clicked',lambda _,a=action:(close_popup(),a() if a else None))
+        box.add(btn)
+    w.show_all();w.present()
 def run_text(*argv):
     try:return subprocess.run(argv,timeout=4,capture_output=True,text=True).stdout.strip()
     except (OSError,subprocess.SubprocessError):return ''
@@ -2299,6 +2478,7 @@ for asset,tip,action in [('wifi','Wi-Fi & Bluetooth',wifi_popup),('volume','Volu
     # Live hover tooltip: battery (sysfs) + network (nmcli, ip fallback),
     # refreshed on every hover so it is never stale.
     def hover_tip(widget,x,y,keyboard,tooltip,a=asset,label=tip):
+        if _shell_popup_open():return False
         tooltip.set_text(label+'\n'+control_tooltip(a))
         return True
     button.connect('query-tooltip',hover_tip)
@@ -2352,7 +2532,75 @@ def retry():
     return False
 glass=Gtk.CssProvider()
 Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(),glass,710)
-entry_dock_offset=[0]
+entry_dock_offset=[0]  # entry animation + dock hide/reveal slide offset
+entry_running=[False]
+dock_slide={'src':None,'target':None}
+def _dock_hidden_offset():
+    height=dock.get_size()[1]
+    if height<10:height=ref_px(94)
+    return height+ref_px(dock_bottom_margin)+ref_px(24)
+def dock_slide_to(show,done=None):
+    # Dock hide/reveal 320ms slow ease-in-out: slide + fade + halka
+    # icon scale (0.94<->1) + glow.  Visibility sirf state change par.
+    if entry_running[0]:
+        if show and not dock.get_visible():dock.show_all();position()
+        return False
+    if dock_slide['target'] is bool(show) and dock_slide['src']:
+        return False  # wahi animation pehle se chal rahi hai
+    if show and dock.get_visible() and entry_dock_offset[0]==0 \
+            and dock.get_opacity()>=1:
+        dock_slide['target']=True
+        if done:done()
+        return False
+    if not show and not dock.get_visible():
+        dock_slide['target']=False
+        if done:done()
+        return False
+    if dock_slide['src']:
+        GLib.source_remove(dock_slide['src']);dock_slide['src']=None
+    dock_slide['target']=bool(show)
+    target_offset=0 if show else _dock_hidden_offset()
+    target_opacity=1.0 if show else 0.0
+    if show and not dock.get_visible():
+        entry_dock_offset[0]=_dock_hidden_offset()
+        dock.set_opacity(0);dock.show_all()
+    start_offset=entry_dock_offset[0];start_opacity=dock.get_opacity()
+    # Halka scale: icons 94% se 100% (reveal) / 100% se 94% (hide).
+    try:
+        dock_animate_sizes([round(e['base']*(1.0 if show else 0.94))
+                            for e in dock_anim],DOCK_SLIDE_MS)
+    except Exception:
+        pass
+    dock.get_style_context().add_class('dockGlow')
+    if not ui.options.get('motion',True) or not ui.options.get('effects',True):
+        entry_dock_offset[0]=target_offset;position()
+        dock.set_opacity(target_opacity)
+        dock.get_style_context().remove_class('dockGlow')
+        dock_slide['src']=None
+        if not show:dock.hide()
+        if done:done()
+        return True
+    import time as _time
+    started=_time.monotonic()
+    def ease_in_out(t):
+        t=max(0.0,min(1.0,t))
+        return 4*t**3 if t<.5 else 1-((-2*t+2)**3)/2
+    def tick():
+        t=min(1.0,(_time.monotonic()-started)*1000/DOCK_SLIDE_MS)
+        e=ease_in_out(t)
+        entry_dock_offset[0]=round(start_offset+(target_offset-start_offset)*e)
+        dock.set_opacity(start_opacity+(target_opacity-start_opacity)*e)
+        position()
+        if t<1:return True
+        entry_dock_offset[0]=target_offset;position()
+        dock.set_opacity(target_opacity)
+        dock.get_style_context().remove_class('dockGlow')
+        dock_slide['src']=None
+        if not show:dock.hide()
+        if done:done()
+        return False
+    dock_slide['src']=GLib.timeout_add(16,tick)
+    return True
 def position(*_):
     width,height=dock.get_size()
     dock.move(rect.x+(rect.width-width)//2,
@@ -2371,12 +2619,19 @@ def refresh_theme(force=False):
         else:dock.get_style_context().remove_class('light')
         for name,img in dock_icons:
             img.set_from_pixbuf(ui.centered_pix(name,ref_px(54 if name=='logo' else 58)))
-        # One shared glass level everywhere: dock, launcher, Control
-        # Center, popups and command bar use midnight.glass_alpha()
-        # and the same gradient.  No surface gets its own alpha.
-        alpha=ui.glass_alpha()
+        # Dock single glass, aik border: dock/launcher/Control/popups
+        # sab outer glass_alpha (default 0.62), peechay black backing nahi.
+        alpha=_alpha('glass_alpha',0.62)
+        inner=_alpha('inner_alpha',0.34);entry=_alpha('entry_alpha',0.42)
         glass.load_from_data(('#dock, #panel, #launcher, #commandbar, '
-          '#dockPreview {background:'+ui.glass_gradient(ui.daylight())+';}').encode())
+          '#dockPreview {background:'+ui.glass_gradient(ui.daylight())+
+          ';border:1px solid rgba(170,248,255,.38);} '
+          '#desktop, #desktopFixed, #brand, #time, #date '
+          '{background:transparent;background-image:none;border:0;box-shadow:none;} '
+          f'#panel #weather, #desktop #weather {{background:linear-gradient(160deg,rgba(18,58,125,{inner:.3f}),rgba(21,68,121,{inner:.3f}) 45%,rgba(10,35,87,{inner:.3f}));}} '
+          f'#panel button, #panel #bar, #launcher #filter {{background:linear-gradient(165deg,rgba(86,138,215,{inner:.3f}),rgba(28,52,118,{inner:.3f}) 46%,rgba(12,24,68,{inner:.3f}));}} '
+          f'#launcher entry, #commandbar entry {{background:linear-gradient(165deg,rgba(86,138,215,{entry:.3f}),rgba(28,52,118,{entry:.3f}) 46%,rgba(12,24,68,{entry:.3f}));}}'
+          ).encode())
     return True
 refresh_theme(True)
 dock.show_all()
@@ -2390,6 +2645,7 @@ def entry_animation():
     launches never replay it."""
     if not ui.options.get('motion',True) or not ui.options.get('effects',True):
         return
+    entry_running[0]=True
     import time as _time
     homes=[(brand,px(27),px(25)),(clock,px(34),px(87)),
            (today,px(38),px(163)),(desktop_weather,px(37),px(205))]
@@ -2400,8 +2656,11 @@ def entry_animation():
         zoom=current.scale_simple(round(rect.width*1.04),
                                   round(rect.height*1.04),2)
         wallpaper_image.set_from_pixbuf(zoom)
-    wallpaper_image.set_opacity(0)
+    # Wallpaper poori opacity par rehta hai (sirf drift/zoom): fade
+    # karne se peechay black backing dikhta tha.  Desktop transparent hai.
+    wallpaper_image.set_opacity(1)
     for widget,_,_ in homes:widget.set_opacity(0)
+    if install_icon is not None:install_icon.set_opacity(0)
     icons=list(dock_buttons.values())
     tray=[c for c in tray_row.get_children()]
     for widget in icons+tray:widget.set_opacity(0)
@@ -2414,7 +2673,7 @@ def entry_animation():
     def tick():
         elapsed=(_time.monotonic()-started)*1000
         w=phase(elapsed,0,700)
-        wallpaper_image.set_opacity(w)
+        wallpaper_image.set_opacity(1)
         if zoom is not None:
             fixed.move(wallpaper_image,
                        round(-(zoom.get_width()-rect.width)*w),
@@ -2431,6 +2690,8 @@ def entry_animation():
             widget.set_opacity(phase(elapsed,450+i*45,400))
         for i,widget in enumerate(tray):
             widget.set_opacity(phase(elapsed,450+len(icons)*45+i*45,400))
+        if install_icon is not None:
+            install_icon.set_opacity(phase(elapsed,520,420))
         if elapsed<1250:
             return True
         # Exact final state, no leftover offset/opacity.
@@ -2441,21 +2702,35 @@ def entry_animation():
             fixed.move(widget,x,y);widget.set_opacity(1)
         entry_dock_offset[0]=0;position();dock.set_opacity(1)
         for widget in icons+tray:widget.set_opacity(1)
+        if install_icon is not None:install_icon.set_opacity(1)
+        dock_animate_sizes([e['base'] for e in dock_anim],1)
+        entry_running[0]=False
         return False
     GLib.timeout_add(16,tick)
 entry_animation()
 def sync_desktop():
     ui.read()  # Desktop weather toggle applies at once, not in 2s
     active=Gdk.Screen.get_default().get_active_window()
-    own=(desk,dock,launcher,controls,preview,switcher_win,shot_win,globals().get('commandbar_win'))
-    if active:
+    # POPUP WIDGET FIX: 'popup' (Wi-Fi/Volume/Power make_popup wala)
+    # shell-windows mein shamil hai, warna us ke khulne par branding/
+    # clock/date/weather hide ho jate thay.
+    own=(desk,dock,launcher,controls,preview,popup,switcher_win,shot_win,
+         globals().get('commandbar_win'),globals().get('show_desktop_hotspot'))
+    shell_open=_shell_popup_open() or any(
+        win is not None and win.get_visible()
+        for win in (preview,switcher_win,shot_win))
+    if globals().get('show_desktop_peeking') or shell_open:
+        working=False
+    elif active:
         working=all(not w or active!=w.get_window() for w in own)
     else:
         working=any(w.get_visible() and w not in own and w.get_window_type()==Gtk.WindowType.TOPLEVEL for w in Gtk.Window.list_toplevels())
-    brand.set_visible(not working)
-    for item in (clock,today):item.set_visible(not working and not active_modes[1])
-    desktop_weather.set_visible(not working and not active_modes[1]
-                                and ui.options.get('desktop_weather',True))
+    # Visibility sirf state change par badlo (har 240ms set_visible nahi).
+    set_visible_if_changed(brand,not working)
+    for item in (clock,today):
+        set_visible_if_changed(item,not working and not active_modes[1])
+    set_visible_if_changed(desktop_weather,not working and not active_modes[1]
+                           and ui.options.get('desktop_weather',True))
     return True
 GLib.timeout_add(240,sync_desktop)
 GLib.timeout_add(250,dock_autohide)
@@ -2495,11 +2770,11 @@ if hasattr(signal,'SIGRTMIN'):
 # --- Show Desktop corner: hover peek, click minimize-all/restore ---------
 show_desktop_peeking=False
 show_desktop_timer=0
-show_desktop_saved=[]
+show_desktop_saved=[]       # minimize-all wali windows (restore ke liye)
+show_desktop_peek_saved=[]  # peek wali windows (alag, restore list na bigray)
 show_desktop_active=0
-def _showing_desktop(enabled):
-    root=root_window();xid=root.get_xid() if root is not None and hasattr(root,'get_xid') else 0
-    return send_client_message(xid,'_NET_SHOWING_DESKTOP',[1 if enabled else 0,0,0,0,0])
+show_desktop_busy=False     # 420ms minimize/restore fade chal raha hai
+_show_desktop_fade={'src':None}
 def _set_window_opacity(xid,value):
     conn=x11()
     if not conn:return False
@@ -2508,46 +2783,96 @@ def _set_window_opacity(xid,value):
     lib.XChangeProperty(display,xid,atom_id('_NET_WM_WINDOW_OPACITY'),
                         atom_id('CARDINAL'),32,0,data,1)
     lib.XFlush(display);return True
+def _clear_window_opacity(xid):
+    conn=x11()
+    if not conn:return False
+    lib,display=conn
+    lib.XDeleteProperty(display,xid,atom_id('_NET_WM_WINDOW_OPACITY'))
+    lib.XFlush(display);return True
+def _old_opacity_fraction(info):
+    old=info.get('_old_opacity')
+    return old/0xFFFFFFFF if old is not None else 1.0
+def _restore_window_opacity(info):
+    old=info.get('_old_opacity')
+    if old is None:_clear_window_opacity(info['xid'])
+    else:_set_window_opacity(info['xid'],old)
+def _fade_windows(infos,target_fraction,duration_ms,done=None):
+    # Saari windows aik saath fade: asal windows hi hain (titlebar/
+    # toolbar समेत), koi snapshot ghost nahi, is liye black rectangle
+    # ban hi nahi sakta.  Har info mein _fade_from pehle se set ho.
+    if _show_desktop_fade['src']:
+        GLib.source_remove(_show_desktop_fade['src'])
+        _show_desktop_fade['src']=None
+    if not infos or not ui.options.get('motion',True) \
+            or not ui.options.get('effects',True):
+        for info in infos:
+            _set_window_opacity(info['xid'],
+                                int(0xFFFFFFFF*target_fraction(info))
+                                if callable(target_fraction)
+                                else int(0xFFFFFFFF*target_fraction))
+        if done:done()
+        return
+    import time as _time
+    started=_time.monotonic()
+    def tick():
+        t=min(1.0,(_time.monotonic()-started)*1000/duration_ms)
+        e=4*t**3 if t<.5 else 1-((-2*t+2)**3)/2  # ease-in-out
+        for info in infos:
+            target=(target_fraction(info) if callable(target_fraction)
+                    else target_fraction)
+            value=info.get('_fade_from',1.0)+(target-info.get('_fade_from',1.0))*e
+            _set_window_opacity(info['xid'],int(0xFFFFFFFF*max(0.0,min(1.0,value))))
+        if t<1:return True
+        _show_desktop_fade['src']=None
+        if done:done()
+        return False
+    _show_desktop_fade['src']=GLib.timeout_add(16,tick)
 def show_desktop_peek_start():
-    global show_desktop_peeking,show_desktop_timer
+    global show_desktop_peeking,show_desktop_timer,show_desktop_peek_saved
     show_desktop_timer=0
-    if show_desktop_peeking:return False
-    # EWMH showing-desktop hides windows without iconifying them, so
-    # focus, stacking, maximized state and workspace are preserved.
-    # Opacity is a compositor fallback/aero outline; exact old values
-    # are restored on leave. No ghost snapshot, hence no black rectangle.
-    show_desktop_peeking=True
+    if show_desktop_peeking or show_desktop_busy:return False
+    # Peek: poori window ghost 30% opacity (titlebar/toolbar समेत,
+    # sirf white page nahi) -- _NET_WM_WINDOW_OPACITY client par lagta
+    # hai aur picom usay poori framed window par apply karta hai.
+    # _NET_SHOWING_DESKTOP nahi: woh windows ghayb kar deta tha, ghost
+    # nahi banta tha.  Focus/stacking/maximized sab barqarar.
+    current=_current_desktop()
+    infos=[]
     for info in list_windows():
-        if not info['minimized']:
-            old=prop_ints(info['xid'],'_NET_WM_WINDOW_OPACITY')
-            info['_peek_opacity']=old[0] if old else None
-            _set_window_opacity(info['xid'],int(0xFFFFFFFF*.08))
-            show_desktop_saved.append(info)
-    _showing_desktop(True)
-    dock.show_all();dock.present()
+        if info['minimized'] or info['desktop'] not in (current,0xFFFFFFFF):
+            continue
+        info=dict(info)
+        old=prop_ints(info['xid'],'_NET_WM_WINDOW_OPACITY')
+        info['_old_opacity']=old[0] if old else None
+        info['_fade_from']=_old_opacity_fraction(info)
+        infos.append(info)
+    show_desktop_peeking=True
+    show_desktop_peek_saved=infos
+    _fade_windows(infos,0.30,POPUP_MS)
+    if not dock.get_visible():dock_slide_to(True)
     if show_desktop_hotspot.get_window():show_desktop_hotspot.get_window().raise_()
     return False
-def show_desktop_peek_end():
-    global show_desktop_peeking,show_desktop_timer,show_desktop_saved
+def show_desktop_peek_end(restore=True):
+    global show_desktop_peeking,show_desktop_timer,show_desktop_peek_saved
     if show_desktop_timer:
         GLib.source_remove(show_desktop_timer);show_desktop_timer=0
-    if not show_desktop_peeking:return False
+    if not show_desktop_peeking:return []
     show_desktop_peeking=False
-    _showing_desktop(False)
-    for info in show_desktop_saved:
-        old=info.get('_peek_opacity')
-        if old is None:
-            conn=x11()
-            if conn:
-                lib,display=conn
-                lib.XDeleteProperty(display,info['xid'],atom_id('_NET_WM_WINDOW_OPACITY'));lib.XFlush(display)
-        else:_set_window_opacity(info['xid'],old)
-    show_desktop_saved=[]
-    return False
+    infos=show_desktop_peek_saved;show_desktop_peek_saved=[]
+    if _show_desktop_fade['src']:
+        GLib.source_remove(_show_desktop_fade['src'])
+        _show_desktop_fade['src']=None
+    if restore:
+        for info in infos:_restore_window_opacity(info)
+    return infos
 def show_desktop_click(*_):
-    global show_desktop_saved,show_desktop_active
+    global show_desktop_saved,show_desktop_active,show_desktop_busy
+    if show_desktop_busy:return True
     was_peeking=show_desktop_peeking
-    show_desktop_peek_end()
+    # Click par opacity wapas 100% karke jhatka na do: minimize fade
+    # peek ke 30% se hi aagay barhay ga.
+    peek_infos=show_desktop_peek_end(restore=False) if was_peeking else []
+    peek_by_xid={i['xid']:i for i in peek_infos}
     for name in ('launcher','controls','commandbar_win'):
         win=globals().get(name)
         if win is not None:
@@ -2556,27 +2881,59 @@ def show_desktop_click(*_):
             globals()[name]=None
     close_popup();hide_preview()
     current=_current_desktop()
-    visible=[w for w in list_windows() if not w['minimized']
+    visible=[dict(w) for w in list_windows() if not w['minimized']
              and w['desktop'] in (current,0xFFFFFFFF)]
     if not visible and show_desktop_saved:
-        # Second click restores exactly the windows minimized by the
-        # first click, bottom-to-top, then refocuses the old active one.
+        # Restore-all: saari windows aik saath 420ms fade-in, phir purani
+        # active window focus.  Opacity 0 se shuru, black rectangle nahi.
         restore=list(reversed(show_desktop_saved));active=show_desktop_active
         show_desktop_saved=[];show_desktop_active=0
+        show_desktop_busy=True
+        for info in restore:
+            _set_window_opacity(info['xid'],0)
+            info['_fade_from']=0.0
         for info in restore:activate_window(info)
         if active:activate_window(active)
+        def restored():
+            global show_desktop_busy
+            for info in restore:_restore_window_opacity(info)
+            show_desktop_busy=False
+        _fade_windows(restore,_old_opacity_fraction,SHOW_DESKTOP_MS,restored)
+        if show_desktop_hotspot.get_window():show_desktop_hotspot.get_window().raise_()
         return True
-    show_desktop_saved=visible;show_desktop_active=active_xid()
+    if not visible:
+        for info in peek_infos:_restore_window_opacity(info)
+        return True
+    # Minimize-all: saari windows aik saath 420ms fade (genie/fade),
+    # phir iconify; asal opacity wapas taake restore saaf shuru ho.
     for info in visible:
-        win=foreign_window(info['xid'])
-        if win is not None and hasattr(win,'iconify'):win.iconify()
-        else:minimize_window(info)
-    dock.show_all();dock.present();desk.present()
-    if show_desktop_hotspot.get_window():show_desktop_hotspot.get_window().raise_()
+        peek=peek_by_xid.get(info['xid'])
+        if peek is not None:
+            info['_old_opacity']=peek.get('_old_opacity')
+            info['_fade_from']=0.30
+        else:
+            old=prop_ints(info['xid'],'_NET_WM_WINDOW_OPACITY')
+            info['_old_opacity']=old[0] if old else None
+            info['_fade_from']=_old_opacity_fraction(info)
+    show_desktop_saved=visible;show_desktop_active=active_xid()
+    show_desktop_busy=True
+    def minimized():
+        global show_desktop_busy
+        for info in visible:
+            win=foreign_window(info['xid'])
+            if win is not None and hasattr(win,'iconify'):win.iconify()
+            else:minimize_window(info)
+            _restore_window_opacity(info)
+        show_desktop_busy=False
+        if not dock.get_visible():dock_slide_to(True)
+        dock.present();desk.present()
+        if show_desktop_hotspot.get_window():show_desktop_hotspot.get_window().raise_()
+    _fade_windows(visible,0.0,SHOW_DESKTOP_MS,minimized)
     return True
 show_desktop_hotspot=Gtk.Window(type=Gtk.WindowType.POPUP,decorated=False,
-                                resizable=False,name='showDesktopHotspot',
-                                tooltip_text='Show desktop')
+                                resizable=False,name='showDesktopHotspot')
+show_desktop_hotspot.set_has_tooltip(False)
+show_desktop_hotspot.get_accessible().set_name('Show desktop')
 show_desktop_hotspot.set_accept_focus(False)
 show_desktop_hotspot.set_keep_above(True)
 show_desktop_hotspot.set_skip_taskbar_hint(True)

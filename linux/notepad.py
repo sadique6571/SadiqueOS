@@ -179,18 +179,43 @@ class Editor(Gtk.Window):
         return True
 
 def theme():
+    # Glass family: outer .62 / header / inner .34 / entry .42 from the
+    # midnight API, editor surface ~0.72 so text stays readable over a
+    # bright streak while the wallpaper still glows through.  Provider
+    # 740 sits above midnight's shared glass layer (730).
+    alphas={}
     try:
-        import midnight as ui;ui.apply()
-    except Exception:pass
+        import midnight as ui;ui.install()
+        for name,fallback in [('glass_alpha',.62),('inner_alpha',.34),
+                              ('entry_alpha',.42),('header_alpha',.48)]:
+            fn=getattr(ui,name,None)
+            alphas[name]=float(fn()) if callable(fn) else fallback
+    except Exception:
+        alphas={'glass_alpha':.62,'inner_alpha':.34,'entry_alpha':.42,'header_alpha':.48}
+    outer,inner,entry,head=(alphas['glass_alpha'],alphas['inner_alpha'],
+                            alphas['entry_alpha'],alphas['header_alpha'])
     css = Gtk.CssProvider()
-    css.load_from_data(CSS)
-    Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(), css, 600)
+    css.load_from_data(CSS + f"""
+window {{background-image:linear-gradient(128deg,rgba(24,58,118,{outer}),rgba(7,14,48,{outer}),rgba(24,34,92,{outer}));border:1px solid rgba(120,220,255,.42);border-radius:24px;}}
+headerbar {{background-image:linear-gradient(128deg,rgba(28,64,124,{head}),rgba(8,18,58,{head}));border:0;border-bottom:1px solid rgba(120,200,255,.14);border-radius:24px 24px 0 0;box-shadow:none;}}
+#tools {{background:transparent;background-image:none;}}
+button {{background-image:linear-gradient(115deg,rgba(34,59,113,{inner}),rgba(12,23,57,{inner}));border:1px solid rgba(120,200,255,.38);}}
+button:hover {{background-image:linear-gradient(135deg,rgba(70,140,230,{entry}),rgba(20,50,130,{entry}));}}
+headerbar button {{background:transparent;background-image:none;border:0;box-shadow:none;}}
+#tools button#save {{background-image:linear-gradient(110deg,#385ce2,#7933d4);color:white;}}
+textview, textview text {{background-image:linear-gradient(125deg,rgba(33,26,76,.72),rgba(19,30,67,.72),rgba(16,38,72,.72));color:#eef5ff;text-shadow:none;}}
+#paper {{border:1px solid rgba(120,200,255,.30);border-radius:12px;background:transparent;}}
+entry, combobox button {{background-image:linear-gradient(160deg,rgba(52,88,160,{entry}),rgba(8,18,58,{entry}));border:1px solid rgba(120,200,255,.38);color:white;}}
+label {{text-shadow:0 1px 3px rgba(0,4,24,.55);}}
+""".encode())
+    Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(), css, 740)
 
 if __name__ == "__main__":
     theme()
     editor = Editor()
     try:
         import midnight as ui
+        ui.round_edges(editor)
         ui.install_transitions(editor)
     except Exception:
         pass

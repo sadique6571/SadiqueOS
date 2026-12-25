@@ -7,6 +7,16 @@ gi.require_version('PangoCairo','1.0')
 from gi.repository import Gtk, Gdk, Pango, PangoCairo, GdkPixbuf, GLib
 import midnight as ui
 ui.install()
+
+def _alpha(name,fallback):
+    fn=getattr(ui,name,None)
+    try:return float(fn()) if callable(fn) else fallback
+    except Exception:return fallback
+OUTER=_alpha('glass_alpha',.62);INNER=_alpha('inner_alpha',.34)
+ENTRY=_alpha('entry_alpha',.42);SIDE_A=_alpha('sidebar_alpha',.40);HEAD_A=_alpha('header_alpha',.48)
+def _glass(css):
+    provider=Gtk.CssProvider();provider.load_from_data(css.encode())
+    Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(),provider,740)
 sheet=sys.argv[1]=='sheets'
 kind='Sheets' if sheet else 'Writer'
 ext='.xlsx' if sheet else '.docx'
@@ -116,6 +126,35 @@ css.load_from_data(b"""
 #suite.writer #foot scale slider {min-width:18px;min-height:18px;margin:-7px;}
 """)
 Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(),css,675)
+# Glass family override (740 > midnight 730).  Writer/Sheets chrome is
+# outer/header/inner/entry glass; the document page and sheet grid stay
+# white paper.  Sheets column headers: midnight's shared `button` glass
+# (730) painted a dark background over the local light header while the
+# local dark text stayed -- letters were unreadable.  The header rules
+# below re-assert light background + dark text (label included) above it.
+_glass(f'''
+#suite {{background-image:linear-gradient(128deg,rgba(24,58,118,{OUTER}),rgba(7,14,48,{OUTER}),rgba(24,34,92,{OUTER}));}}
+#suite headerbar {{background-image:linear-gradient(128deg,rgba(28,64,124,{HEAD_A}),rgba(8,18,58,{HEAD_A}));border:0;border-bottom:1px solid rgba(120,200,255,.14);box-shadow:none;}}
+#suite label {{text-shadow:0 1px 3px rgba(0,4,24,.55);}}
+#suite #ribbon {{background-image:linear-gradient(120deg,rgba(27,53,98,{INNER}),rgba(7,17,48,{INNER}),rgba(20,38,83,{INNER}));border:1px solid rgba(120,200,255,.30);box-shadow:inset 0 1px 0 rgba(210,245,255,.20);}}
+#suite #ribbon button,#suite #tabs button,#suite #foot button,#suite headerbar button {{background:transparent;background-image:none;border:1px solid transparent;box-shadow:none;}}
+#suite #ribbon button:hover,#suite #tabs button:hover,#suite #foot button:hover,#suite headerbar button:hover {{background-image:linear-gradient(145deg,rgba(58,108,180,{ENTRY}),rgba(16,38,92,{ENTRY}));border-color:rgba(120,215,255,.55);}}
+#suite #tabs #selected,#suite #foot #selected,#suite #ribbon #aligned {{background-image:linear-gradient(140deg,#0a4a6e,#072f52);border-color:#2eedfc;color:white;}}
+#suite #ribbon combobox button,#suite #ribbon #style {{background-image:linear-gradient(120deg,rgba(22,44,85,{INNER}),rgba(16,31,69,{INNER}));border:1px solid rgba(120,200,255,.34);color:white;}}
+#suite #ribbon #styleactive {{background-image:linear-gradient(140deg,#103a5e,#0a1c44);border-color:#16eeff;}}
+#suite #formula {{background-image:linear-gradient(120deg,rgba(27,53,98,{INNER}),rgba(7,17,48,{INNER}));border-radius:{12}px;padding:4px 8px;}}
+#suite #formula entry {{background-image:linear-gradient(160deg,rgba(52,88,160,{ENTRY}),rgba(8,18,58,{ENTRY}));border:1px solid rgba(120,200,255,.38);color:white;box-shadow:none;}}
+#suite #formula #cellpill,#suite #formula #seg {{background-image:linear-gradient(160deg,rgba(52,88,160,{ENTRY}),rgba(8,18,58,{ENTRY}));border:1px solid rgba(120,200,255,.38);}}
+#suite #formula #cellpill entry {{background:transparent;background-image:none;border:0;}}
+#suite #formula button {{background-image:linear-gradient(145deg,rgba(42,78,140,{INNER}),rgba(10,24,64,{INNER}));border:1px solid rgba(120,200,255,.34);}}
+#suite #foot {{background-image:linear-gradient(160deg,rgba(20,48,110,{INNER}),rgba(6,14,48,{INNER}));border:0;border-top:1px solid rgba(120,200,255,.20);border-radius:0 0 24px 24px;}}
+#suite treeview.view {{background:white;background-image:none;color:#131d44;}}
+#suite treeview header button,#suite treeview header button#colhead {{background:#eef1fc;background-image:none;color:#1a2450;border:1px solid #d2d8eb;border-radius:0;box-shadow:none;text-shadow:none;font-weight:600;}}
+#suite treeview header button label {{color:#1a2450;text-shadow:none;}}
+#suite treeview header button#colsel {{background:#c9ecf7;background-image:none;color:#0b2a4a;border-bottom:2px solid #0bbcd8;}}
+#suite treeview header button#colsel label {{color:#0b2a4a;text-shadow:none;}}
+#suite textview text {{text-shadow:none;}}
+''')
 win=Gtk.Window(title='Sadique '+kind)
 bounds=Gdk.Display.get_default().get_monitor(0).get_geometry()
 win.set_default_size(min(1540,bounds.width-80),min(812,bounds.height-175))
@@ -204,7 +243,7 @@ if sheet:
     header.pack_start(filemenu)
 else:
     header.pack_start(document_icon());header.pack_start(filename)
-area=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=px(8) if sheet else ref_px(2),border_width=px(8) if sheet else 0)
+area=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=px(8) if sheet else ref_px(2),border_width=0)
 win.add(area)
 ui.integrate_header(win,header)
 tabbar=Gtk.Box(name='tabs',spacing=ref_px(10 if sheet else 22))
@@ -1527,7 +1566,7 @@ else:
     address=Gtk.Entry(text='A1',width_chars=5,max_length=4)
     grid.set_fixed_height_mode(False)
     formula=Gtk.Box(spacing=ref_px(12),name='formula')
-    formula.set_margin_start(ref_px(6));formula.set_margin_end(ref_px(6))
+    formula.set_margin_start(ref_px(8));formula.set_margin_end(ref_px(8))
     formula.set_size_request(-1,ref_px(42))
     address.set_size_request(ref_px(84),-1)
     cellpill=Gtk.Box(spacing=0,name='cellpill',valign=Gtk.Align.CENTER)

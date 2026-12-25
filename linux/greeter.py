@@ -16,6 +16,16 @@ from zoneinfo import ZoneInfo
 # Re-use a standard greeter only if the custom client cannot connect on this seat.
 client=LightDM.Greeter()
 ui.install()
+
+def _alpha(name,fallback):
+    fn=getattr(ui,name,None)
+    try:return float(fn()) if callable(fn) else fallback
+    except Exception:return fallback
+OUTER=_alpha('glass_alpha',.62);INNER=_alpha('inner_alpha',.34)
+ENTRY=_alpha('entry_alpha',.42);SIDE_A=_alpha('sidebar_alpha',.40);HEAD_A=_alpha('header_alpha',.48);LOGIN_A=_alpha('login_alpha',.58)
+def _glass(css):
+    provider=Gtk.CssProvider();provider.load_from_data(css.encode())
+    Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(),provider,740)
 geom=Gdk.Display.get_default().get_primary_monitor()
 geom=(geom or Gdk.Display.get_default().get_monitor(0)).get_geometry()
 w,h=geom.width,geom.height
@@ -197,7 +207,7 @@ canvas.move(controls,w-max(_nat_w,r(347))-r(44),h-max(_nat_h,r(52))-r(44))
 
 css=Gtk.CssProvider()
 css.load_from_data(f"""
-#login {{background-image:url("{(ui.assets/'lock.jpg').as_uri()}");background-size:cover;border:0;color:white;font-family:Lato;}}
+#login {{background-image:url("{(ui.assets/'wall.jpg').as_uri()}");background-size:cover;background-position:center;border:0;color:white;font-family:Lato;}}
 #brand {{font-size:{r(31)}px;font-weight:600;color:white;}}
 #time {{font-size:{r(78)}px;font-weight:300;color:white;}}
 #date {{font-size:{r(25)}px;font-weight:400;color:#eef4ff;}}
@@ -220,6 +230,21 @@ css.load_from_data(f"""
 #toolsep {{background:rgba(210,230,255,.38);min-width:1px;}}
 """.encode())
 Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(),css,720)
+# Login glass family (740 > midnight 730): card at login_alpha (~0.58),
+# password row at entry_alpha, tools at inner_alpha.  Forgot password is
+# plain text -- midnight's shared button glass used to paint a pill
+# behind it.  Wallpaper above is wall.jpg (sharp silk); lock.jpg is a
+# deliberately blurred derivative and must not be used here.
+_glass(f'''
+#loginbox {{background-image:linear-gradient(150deg,rgba(20,92,172,{LOGIN_A}),rgba(5,12,48,{LOGIN_A}) 55%,rgba(36,26,112,{LOGIN_A}));border:1px solid rgba(90,200,240,.55);box-shadow:0 0 {r(34)}px rgba(0,150,255,.24),inset 0 1px 0 rgba(190,240,255,.40);}}
+#passrow {{background-image:linear-gradient(120deg,rgba(16,38,96,{ENTRY}),rgba(8,18,58,{ENTRY}));border:1px solid rgba(120,200,255,.38);}}
+#login entry {{background:transparent;background-image:none;border:0;box-shadow:none;}}
+#help,#help:hover,#help:active {{background:transparent;background-image:none;border:0;box-shadow:none;color:#eef4ff;padding:{r(4)}px;}}
+#eye,#eye:hover {{background:transparent;background-image:none;border:0;box-shadow:none;}}
+#tool {{background-image:linear-gradient(150deg,rgba(20,48,110,{INNER}),rgba(6,12,42,{INNER}));border:1px solid rgba(120,200,255,.38);box-shadow:inset 0 1px 0 rgba(190,240,255,.28);}}
+#tool:hover {{background-image:linear-gradient(150deg,rgba(30,70,150,{ENTRY}),rgba(10,20,64,{ENTRY}));}}
+#login label {{text-shadow:0 1px 4px rgba(0,4,24,.65);}}
+''')
 
 def prompt(g,caption,kind):
     if kind!=LightDM.PromptType.SECRET:
@@ -228,9 +253,21 @@ def prompt(g,caption,kind):
     password.set_sensitive(True)
     go.set_sensitive(True)
     password.grab_focus()
+def fade_card(target,duration=260):
+    # Crossfade helper: card opacity eases to target (submit -> dimmed
+    # while PAM checks, failure -> back).  Motion off = instant.
+    if not ui.options.get('motion',True):
+        card.set_opacity(target);return
+    start=card.get_opacity();steps=max(1,duration//16);state=[0]
+    def step():
+        state[0]+=1;t=state[0]/steps
+        card.set_opacity(start+(target-start)*(1-(1-t)**3))
+        return state[0]<steps
+    GLib.timeout_add(16,step)
 def submit(*_):
     if not go.get_sensitive():return
     if not password.get_text():set_hint('Enter your password.');password.grab_focus();return
+    fade_card(.55)
     go.set_sensitive(False)
     password.set_sensitive(False)
     password.set_visibility(False)
@@ -242,8 +279,10 @@ def complete(g):
         try:
             if g.start_session_sync('sadique'):return
         except GLib.Error:pass
+        fade_card(1.0)
         set_hint('Could not start your session.')
     else:
+        fade_card(1.0)
         set_hint('Incorrect password. Try again.')
         password.get_style_context().add_class('error')
         shake()
@@ -273,5 +312,25 @@ except (GLib.Error,RuntimeError):
     os.execlp('lightdm-gtk-greeter','lightdm-gtk-greeter')
 win.show_all()
 caps.hide()
+# Entrance: whole login fades in while the card scales 94% -> 100%
+# (size request + recentre on the Gtk.Fixed canvas).  Motion off shows
+# the final state immediately.  Note: a true crossfade into the desktop
+# is not possible from the greeter -- LightDM replaces this process when
+# the session starts; submit therefore crossfades the card itself.
+if ui.options.get('motion',True):
+    win.set_opacity(0.0);card.set_opacity(0.0)
+    _entrance=[0]
+    def _enter():
+        _entrance[0]+=1;t=min(1.0,_entrance[0]/22);ease=1-(1-t)**3
+        win.set_opacity(ease);card.set_opacity(ease)
+        scale=.94+.06*ease
+        cw,ch=round(r(558)*scale),round(r(476)*scale)
+        card.set_size_request(cw,ch)
+        canvas.move(card,(w-cw)//2,(h-ch)//2)
+        if t>=1.0:
+            card.set_size_request(r(558),r(476));canvas.move(card,card_x,card_y)
+            win.set_opacity(1.0);card.set_opacity(1.0);return False
+        return True
+    GLib.timeout_add(16,_enter)
 begin()
 Gtk.main()

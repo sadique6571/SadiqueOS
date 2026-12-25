@@ -26,9 +26,9 @@ blur_strength() {
     python3 - "$prefs" <<'EOF' 2>/dev/null
 import json,sys
 try:
-    value=int(json.load(open(sys.argv[1])).get('glass_blur',9))
+    value=int(json.load(open(sys.argv[1])).get('glass_blur',12))
 except Exception:
-    value=9
+    value=12
 print(max(0,min(20,value)))
 EOF
 }
@@ -37,11 +37,15 @@ make_config() {
     # $1 = backend. Runtime config with the user's glass-blur slider;
     # xrender gets kernel blur (dual_kawase needs GLX, silently no-ops).
     strength=$(blur_strength)
+    # xrender kernel mapping is one step stronger than the old table:
+    # kernel blur looks weaker than dual_kawase at the same number, so
+    # the default strength 12 must land on 9x9box in a VM (xrender),
+    # not 7x7box, or the 0.62 outer glass looks clear instead of frosted.
     case "$strength" in
-        0|1|2|3) kern="3x3box" ;;
-        4|5|6|7|8|9|10) kern="5x5box" ;;
-        11|12|13|14) kern="7x7box" ;;
-        15|16|17) kern="9x9box" ;;
+        0|1|2) kern="3x3box" ;;
+        3|4|5|6) kern="5x5box" ;;
+        7|8|9|10) kern="7x7box" ;;
+        11|12|13|14) kern="9x9box" ;;
         *) kern="11x11box" ;;
     esac
     out="${XDG_RUNTIME_DIR:-/tmp}/sadique-picom-$1.conf"

@@ -990,6 +990,22 @@ class TerminalApp(Gtk.Window):
         return rc
 
     def _install_css(self):
+        # Glass family alphas from the midnight API (outer .62, header,
+        # inner .34, search/entry .42); fallbacks match the approved
+        # values if midnight is unavailable.  The terminal body is an
+        # inner tint over the outer glass, so shell text keeps contrast
+        # over a bright wallpaper streak.
+        alphas={}
+        try:
+            import midnight as _ui
+            for name,fallback in [('glass_alpha',.62),('inner_alpha',.34),
+                                  ('entry_alpha',.42),('header_alpha',.48)]:
+                fn=getattr(_ui,name,None)
+                alphas[name]=float(fn()) if callable(fn) else fallback
+        except Exception:
+            alphas={'glass_alpha':.62,'inner_alpha':.34,'entry_alpha':.42,'header_alpha':.48}
+        OUTER,INNER,ENTRY,HEAD_A=(alphas['glass_alpha'],alphas['inner_alpha'],
+                                  alphas['entry_alpha'],alphas['header_alpha'])
         s = self.scale
         def px(v):
             return str(round(v * s))
@@ -1067,11 +1083,28 @@ class TerminalApp(Gtk.Window):
           border:1px solid #45d9f5; border-radius:{px(16)}px; padding:{px(8)}px; }}
         menuitem {{ border-radius:{px(11)}px; padding:{px(8)}px {px(14)}px; color:white; }}
         menuitem:hover {{ background:linear-gradient(130deg,#008fd2,#00c8ec); }}
+        /* Glass family (see _install_css): outer/header/inner/entry. */
+        window {{ background-image:linear-gradient(128deg,rgba(24,58,118,{OUTER}),rgba(7,14,48,{OUTER}) 55%,rgba(24,34,92,{OUTER}));
+          border:1px solid rgba(120,220,255,.42); }}
+        #header {{ background-image:linear-gradient(128deg,rgba(28,64,124,{HEAD_A}),rgba(8,18,58,{HEAD_A}));
+          border-radius:{px(24)}px {px(24)}px 0 0; }}
+        label {{ text-shadow:0 1px 3px rgba(0,4,24,.55); }}
+        #chip, #tab {{ background-image:linear-gradient(145deg,rgba(44,74,140,{INNER}),rgba(18,32,78,{INNER}));
+          border:1px solid rgba(120,200,255,.38); box-shadow:inset 0 1px 0 rgba(210,245,255,.24); }}
+        button.sqbtn {{ background-image:linear-gradient(145deg,rgba(52,82,146,{INNER}),rgba(20,32,76,{INNER}));
+          border:1px solid rgba(120,200,255,.38); }}
+        button.sqbtn:hover {{ background-image:linear-gradient(145deg,rgba(70,140,230,{ENTRY}),rgba(20,50,130,{ENTRY})); }}
+        #bodyWrap {{ background-image:linear-gradient(160deg,rgba(10,20,58,{INNER}),rgba(4,8,34,{INNER}) 70%);
+          border:1px solid rgba(120,200,255,.30); }}
+        #searchbar {{ background-image:linear-gradient(145deg,rgba(36,62,122,{INNER}),rgba(14,26,66,{INNER})); }}
+        #searchbar entry {{ background-image:linear-gradient(160deg,rgba(52,88,160,{ENTRY}),rgba(8,18,58,{ENTRY}));
+          border:1px solid rgba(120,200,255,.38); color:white; }}
+        menu {{ background-image:linear-gradient(135deg,rgba(16,39,94,.96),rgba(6,13,43,.96)); }}
         """
         provider = Gtk.CssProvider()
         provider.load_from_data(css.encode())
         Gtk.StyleContext.add_provider_for_screen(
-            Gdk.Screen.get_default(), provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+            Gdk.Screen.get_default(), provider, 740)  # above midnight glass (730)
 
     def _build_chrome(self):
         s = self.scale

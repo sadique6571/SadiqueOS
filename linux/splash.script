@@ -12,14 +12,34 @@ word.SetPosition(cx-title.GetWidth()/2,cy+size*0.28,2);
 edge = Image("edge.png").Scale(cx*2,Math.Int(cy*0.31));
 trace = Sprite(edge);
 trace.SetPosition(0,cy*2-edge.GetHeight(),0);
+// Orbit: a single round dot, NO ring/track.  Radius is 36 reference px
+// (1672x941 canvas), scaled with display height.  Plymouth calls the
+// refresh function at 50 Hz, so one revolution (period 1.4s) is
+// 2*pi/(1.4*50) = 0.08976 radians per refresh.  The script plugin
+// exposes no wall-clock, so the period is exact only at 50 Hz.
 light = Image("ray.png").Scale(18,18);
-radius = Math.Int(cy*0.084);
+radius = Math.Int(36*Window.GetHeight()/941);
+if (radius < 12) radius = 12;
 beam = Sprite(light);
-beam.SetPosition(cx-9+radius,cy*1.64-9,3);
+orbit_y = cy*1.64;
+beam.SetPosition(cx-9+radius,orbit_y-9,3);
 phase = 0;
 fun pulse() {
-    global.phase = global.phase + 0.08;
-    beam.SetPosition(cx-9+radius*Math.Cos(global.phase),cy*1.64-9+radius*Math.Sin(global.phase),3);
-    beam.SetOpacity(0.75+0.25*Math.Cos(global.phase*3));
+    global.phase = global.phase + 0.08976;
+    beam.SetPosition(cx-9+radius*Math.Cos(global.phase),
+                     orbit_y-9+radius*Math.Sin(global.phase),3);
+    // Dot breathes as it orbits; the brand mark pulses gently with it.
+    beam.SetOpacity(0.75+0.25*Math.Cos(global.phase*2));
+    brand.SetOpacity(0.90+0.10*Math.Cos(global.phase));
+    word.SetOpacity(0.92+0.08*Math.Cos(global.phase));
 }
 Plymouth.SetRefreshFunction(pulse);
+// On quit, settle at full opacity so the retained splash frame that
+// LightDM/X inherits is the finished artwork, not a dim pulse frame
+// (that retained frame is what prevents a black gap before login).
+fun quit() {
+    brand.SetOpacity(1);
+    word.SetOpacity(1);
+    beam.SetOpacity(1);
+}
+Plymouth.SetQuitFunction(quit);

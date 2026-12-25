@@ -7,6 +7,16 @@ gi.require_version('Gtk','3.0')
 from gi.repository import Gtk, Gdk, GLib, GdkPixbuf
 import midnight as ui
 ui.install()
+
+def _alpha(name,fallback):
+    fn=getattr(ui,name,None)
+    try:return float(fn()) if callable(fn) else fallback
+    except Exception:return fallback
+OUTER=_alpha('glass_alpha',.62);INNER=_alpha('inner_alpha',.34)
+ENTRY=_alpha('entry_alpha',.42);SIDE_A=_alpha('sidebar_alpha',.40);HEAD_A=_alpha('header_alpha',.48)
+def _glass(css):
+    provider=Gtk.CssProvider();provider.load_from_data(css.encode())
+    Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(),provider,740)
 mode = sys.argv[1] if len(sys.argv)>1 else 'Home'
 win = Gtk.Window()
 screen = Gdk.Display.get_default().get_monitor(0).get_geometry()
@@ -95,6 +105,30 @@ switch slider {min-width:28px;min-height:28px;}
 #side button image {margin-right:24px;}
 ''')
 Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(),style,661)
+# Approved glass family (outer .62 / inner .34 / search .42 / sidebar /
+# header from midnight API).  Priority 740 sits above midnight's shared
+# 730 layer so these app surfaces cannot drift back to opaque tiles;
+# selected/accent states stay saturated.  Sidebars are flush: no inset
+# rounded card, no double frame -- only a right divider and the outer
+# window's bottom-left corner.
+_glass(f'''
+window {{background-image:linear-gradient(128deg,rgba(24,58,118,{OUTER}),rgba(7,14,48,{OUTER}),rgba(24,34,92,{OUTER}));}}
+headerbar {{background-image:linear-gradient(128deg,rgba(28,64,124,{HEAD_A}),rgba(8,18,58,{HEAD_A}),rgba(28,42,102,{HEAD_A}));border:0;border-bottom:1px solid rgba(120,200,255,.14);border-radius:{ref_px(24)}px {ref_px(24)}px 0 0;box-shadow:none;}}
+label {{text-shadow:0 1px 3px rgba(0,4,24,.55);}}
+#side {{background-image:linear-gradient(160deg,rgba(20,48,110,{SIDE_A}),rgba(6,14,48,{SIDE_A}));border:0;border-right:1px solid rgba(120,200,255,.20);border-radius:0 0 0 {ref_px(24)}px;box-shadow:none;padding:{px(14)}px {px(12)}px;}}
+#side.tasks {{padding:{px(14)}px {px(12)}px;}}
+#side button {{background-image:none;background:transparent;border:1px solid transparent;box-shadow:none;}}
+#side button:hover {{background-image:linear-gradient(155deg,rgba(43,74,143,{INNER}),rgba(13,25,65,{INNER}));border-color:rgba(120,200,255,.28);}}
+#side button#selected {{background-image:linear-gradient(130deg,#0098d8,#00c8ec 55%,#18dcf2);border-color:#7ff4ff;color:white;}}
+#side entry, headerbar entry {{background-image:linear-gradient(160deg,rgba(43,74,143,{ENTRY}),rgba(10,20,56,{ENTRY}));border:1px solid rgba(120,200,255,.34);box-shadow:inset 0 1px 0 rgba(210,245,255,.22);}}
+#card,#homeCard,#tasktable,#market,#segmented,#pointerPreview {{background-image:linear-gradient(155deg,rgba(43,74,143,{INNER}),rgba(13,25,65,{INNER}) 55%,rgba(20,32,84,{INNER}));border:1px solid rgba(120,200,255,.30);box-shadow:inset 0 1px 0 rgba(210,245,255,.20);}}
+#action,#cancel {{background-image:linear-gradient(160deg,rgba(56,96,172,{INNER}),rgba(17,36,88,{INNER}) 55%,rgba(10,21,62,{INNER}));border:1px solid rgba(140,215,255,.40);}}
+#action:hover,#cancel:hover {{background-image:linear-gradient(160deg,rgba(76,122,205,{ENTRY}),rgba(24,52,118,{ENTRY}));border-color:#7fe9ff;}}
+#powerWin {{border:1px solid rgba(120,220,255,.45);box-shadow:inset 0 1px 0 rgba(210,245,255,.30),0 0 22px rgba(0,190,255,.22);}}
+#process,#process.view {{background:transparent;background-image:none;}}
+#process header button {{background:transparent;background-image:none;color:white;}}
+#creative {{background-image:linear-gradient(100deg,rgba(8,16,56,.72),rgba(8,16,56,.34) 55%,rgba(8,16,56,.10)),url("{(ui.assets/'creative.jpg').as_uri()}");background-size:cover;background-position:center;}}
+''')
 win.add(root)
 ui.integrate_header(win,head)
 
@@ -130,6 +164,7 @@ def scroll(parent,child):
     view.set_policy(Gtk.PolicyType.NEVER,Gtk.PolicyType.AUTOMATIC)
     view.add(child)
     parent.pack_start(view,True,True,0)
+    return view
 
 page=box()
 page.set_spacing(px(9))
@@ -625,7 +660,9 @@ def store():
         nav.set_name('side')
         nav.set_size_request(ref_px(279),-1)
         nav.set_spacing(px(9))
-        nav.set_margin_top(px(13))
+        root.set_border_width(0);root.set_spacing(0)
+        page_view.set_margin_start(px(15));page_view.set_margin_end(px(11))
+        page_view.set_margin_top(px(11));page_view.set_margin_bottom(px(11))
         for title,art in [('Discover','non-starred'),('Categories','view-app-grid'),('Installed','folder-download'),('Updates','view-refresh')]:
             btn=button('',lambda t=title:launch('sadique-center','Updates') if t=='Updates' else filter_apps(t))
             btn.set_size_request(-1,ref_px(59))
@@ -817,9 +854,12 @@ def settings():
     def filter_pages(entry):
         for k,b in links.items():b.set_visible(entry.get_text().casefold() in k.casefold())
     search.connect('search-changed',filter_pages)
-    scroll(root,nav)
-    root.set_child_packing(root.get_children()[0],False,True,0,Gtk.PackType.START)
-    scroll(root,page)
+    root.set_border_width(0);root.set_spacing(0)
+    nav_view=scroll(root,nav)
+    root.set_child_packing(nav_view,False,True,0,Gtk.PackType.START)
+    page_view=scroll(root,page)
+    page_view.set_margin_start(px(15));page_view.set_margin_end(px(13))
+    page_view.set_margin_top(px(13));page_view.set_margin_bottom(px(13))
     show(mode)
     links[mode].grab_focus()
 
@@ -840,6 +880,11 @@ def tasks():
     nav.get_style_context().add_class('tasks')
     nav.set_size_request(ref_px(288),-1)
     nav.set_spacing(px(11))
+    root.set_border_width(0);root.set_spacing(0)
+    # Flush sidebar; content inset is exactly ref 20px on right/bottom so
+    # the End task button sits 20px from both window edges.
+    page.set_margin_start(ref_px(20));page.set_margin_end(ref_px(20))
+    page.set_margin_top(ref_px(16));page.set_margin_bottom(ref_px(20))
     root.pack_start(nav,False,True,0)
     root.reorder_child(nav,0)
     page.set_spacing(px(13))
@@ -1025,23 +1070,52 @@ def tasks():
         return (clean[:1].upper()+clean[1:] if clean else comm),'page'
     icon_cache={}
     def update():
-        if not tree.get_mapped():return True
+        # Was: `if not tree.get_mapped(): return True` -- the first call
+        # runs before win.show_all(), so the list stayed empty until the
+        # 5s timer, and one missing icon asset then raised inside render
+        # AFTER model.clear(), leaving it empty forever.  Collect
+        # unconditionally, build every row (with icon fallback) before
+        # touching the model, and fall back to /proc if ps is missing or
+        # returns nothing (e.g. procps absent in a minimal image).
         def collect():
-            rows=call('ps','-u',str(os.getuid()),'-o','pid=,pcpu=,rss=,comm=','--sort=-pcpu').splitlines()
             data=[]
+            rows=call('ps','-u',str(os.getuid()),'-o','pid=,pcpu=,rss=,comm=','--sort=-pcpu').splitlines()
             for row in rows:
                 fields=row.split(None,3)
                 if len(fields)!=4:continue
-                pid,cpu,rss,comm=fields
-                name,icon=friendly(pid,comm)
-                data.append((int(pid),name,float(cpu),float(rss)/1024,icon,marker(pid)))
+                try:pid,cpu,rss=int(fields[0]),float(fields[1]),float(fields[2])/1024
+                except ValueError:continue
+                name,icon=friendly(pid,fields[3])
+                data.append((pid,name,cpu,rss,icon,marker(pid)))
+            if not data:
+                uid=os.getuid()
+                for entry in Path('/proc').iterdir():
+                    if not entry.name.isdigit():continue
+                    try:
+                        if entry.stat().st_uid!=uid:continue
+                        comm=(entry/'comm').read_text().strip()
+                        stat=(entry/'stat').read_text().rsplit(')',1)[1].split()
+                        rss=int(stat[21])*os.sysconf('SC_PAGE_SIZE')/1048576
+                    except (OSError,ValueError,IndexError):continue
+                    pid=int(entry.name);name,icon=friendly(pid,comm)
+                    data.append((pid,name,0.0,rss,icon,marker(pid)))
+                data.sort(key=lambda item:-item[3])
+            def icon_pix(icon):
+                if icon not in icon_cache:
+                    try:icon_cache[icon]=ui.pix(icon,px(29))
+                    except Exception:
+                        try:icon_cache[icon]=ui.pix('logo',px(29))
+                        except Exception:icon_cache[icon]=None
+                return icon_cache[icon]
+            prepared=[(pid,name,cpu,rss,icon_pix(icon),key)
+                      for pid,name,cpu,rss,icon,key in data]
             def render():
                 if not tree.get_parent():return False
                 selected=tree.get_selection().get_selected()[1]
                 keep=model[selected][0] if selected is not None else None
                 model.clear()
-                for pid,name,cpu,rss,icon,key in data:
-                    it=model.append([pid,name,cpu,rss,icon_cache.setdefault(icon,ui.pix(icon,px(29))),key])
+                for pid,name,cpu,rss,pixbuf,key in prepared:
+                    it=model.append([pid,name,cpu,rss,pixbuf,key])
                     if pid==keep:tree.get_selection().select_iter(it)
                 return False
             GLib.idle_add(render)
@@ -1163,7 +1237,7 @@ if mode in pages:
     ui.title(head,'Settings')
     settings()
 else:
-    scroll(root,page)
+    page_view=scroll(root,page)
     win.set_title({'Tasks':'Task Manager','Power':'Power','Store':'App Store'}[mode])
     head.set_title(win.get_title())
     if mode=='Store':

@@ -6,6 +6,16 @@ from gi.repository import Gtk,Gdk,GLib,GdkPixbuf
 import midnight as ui
 from disks import available, swaps, valid_size
 ui.install()
+
+def _alpha(name,fallback):
+    fn=getattr(ui,name,None)
+    try:return float(fn()) if callable(fn) else fallback
+    except Exception:return fallback
+OUTER=_alpha('glass_alpha',.62);INNER=_alpha('inner_alpha',.34)
+ENTRY=_alpha('entry_alpha',.42);SIDE_A=_alpha('sidebar_alpha',.40);HEAD_A=_alpha('header_alpha',.48)
+def _glass(css):
+    provider=Gtk.CssProvider();provider.load_from_data(css.encode())
+    Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(),provider,740)
 win=Gtk.Window(title='SadiqueOS Installer')
 ui.round_edges(win)
 win.set_default_size(min(1190,Gdk.Screen.width()-50),min(754,Gdk.Screen.height()-128))
@@ -54,7 +64,28 @@ scale slider {background:linear-gradient(145deg,rgba(220,252,255,.95),rgba(0,190
 expander title {color:#c7d6f2;}
 ''').replace(b'__WARN_W__',str(ref_px(742)).encode()))
 Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(),style,677)
-frame=Gtk.Box(spacing=px(12),border_width=px(12))
+# Glass family override.  Sidebar flush with the outer rounded corner
+# (top-left/bottom-left follow the window radius, right side is only a
+# divider).  Confirmation dialogs (#sadiqueDialog, incl. the wrong-drive
+# check via ui.themed_dialog) are opaque glass so text behind them can
+# never overlap the dialog text.
+_glass(f'''
+window {{background-image:linear-gradient(128deg,rgba(24,58,118,{OUTER}),rgba(7,14,48,{OUTER}),rgba(24,34,92,{OUTER}));}}
+label {{text-shadow:0 1px 3px rgba(0,4,24,.55);}}
+#side {{background-image:linear-gradient(160deg,rgba(20,48,110,{SIDE_A}),rgba(6,14,48,{SIDE_A}));border:0;border-right:1px solid rgba(120,200,255,.20);border-radius:{ref_px(24)}px 0 0 {ref_px(24)}px;box-shadow:none;}}
+#side #rail,#side #done {{background:transparent;background-image:none;border:0;box-shadow:none;}}
+#drive,#driveSelected,#detailsCard,#partScroll {{background-image:linear-gradient(115deg,rgba(30,56,110,{INNER}),rgba(13,24,60,{INNER}) 55%,rgba(20,40,92,{INNER}));border:1px solid rgba(120,200,255,.32);box-shadow:inset 0 1px 0 rgba(210,245,255,.20);}}
+#driveSelected {{border-color:rgba(38,234,255,.95);}}
+#partTable {{background:rgba(10,20,52,{INNER});background-image:none;color:#eef5ff;}}
+#partTable header button {{background-image:linear-gradient(145deg,rgba(38,66,124,{ENTRY}),rgba(14,28,72,{ENTRY}));color:#e8f4ff;}}
+#partTable header button label {{color:#e8f4ff;}}
+#toolbox button,#navBack {{background-image:linear-gradient(145deg,rgba(38,66,124,{INNER}),rgba(14,28,72,{INNER}));border:1px solid rgba(120,200,255,.38);}}
+entry {{background-image:linear-gradient(160deg,rgba(52,88,160,{ENTRY}),rgba(8,18,58,{ENTRY}));border:1px solid rgba(120,200,255,.38);color:white;}}
+#warning,#warningCompact {{background-image:linear-gradient(100deg,rgba(92,58,14,.58),rgba(40,30,20,.58) 60%,rgba(24,22,40,.58));}}
+#pmWindow {{background-image:linear-gradient(128deg,rgba(24,58,118,{OUTER}),rgba(7,14,48,{OUTER}),rgba(24,34,92,{OUTER}));}}
+#sadiqueDialog {{background-image:linear-gradient(140deg,rgba(22,52,112,.97),rgba(7,14,48,.97) 55%,rgba(20,32,92,.97));border:1px solid rgba(140,225,255,.55);border-radius:{ref_px(24)}px;box-shadow:inset 0 1px 0 rgba(220,250,255,.35),0 18px 48px rgba(0,0,0,.55);}}
+''')
+frame=Gtk.Box(spacing=0,border_width=0)
 win.add(frame)
 rail=Gtk.Box(name='side',width_request=ref_px(334),orientation=Gtk.Orientation.VERTICAL,spacing=ref_px(13))
 brand=Gtk.Box(spacing=ref_px(10),margin_top=ref_px(20),margin_left=ref_px(16),margin_bottom=ref_px(30))
@@ -958,7 +989,7 @@ def open_partition_manager(source=None):
         status.set_text('No idle drive available for the partition manager.')
         status.set_visible(True)
         return None
-    win_pm=Gtk.Window(title='Partition Manager',name='sadiqueDialog',
+    win_pm=Gtk.Window(title='Partition Manager',name='pmWindow',
                       modal=True,decorated=False)
     win_pm.set_transient_for(win);win_pm.set_position(Gtk.WindowPosition.CENTER_ON_PARENT)
     ui.round_edges(win_pm)
