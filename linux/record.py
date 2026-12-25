@@ -288,14 +288,17 @@ def next_button_pixels(frame):
     return sum(1 for y in range(int(h*.76),int(h*.83)) for x in range(int(w*.75),int(w*.87))
                if (lambda p:p[0]<90 and p[1]>100 and p[2]>140)(frame.getpixel((x,y))))
 def drive_page_proven(frame,text):
-    # Pixel AND OCR: heading + blank disk row + selected band +
-    # visible size slider. Any one alone passed a wrong screen in
-    # builds 106-108.
-    norm=_norm_text(text)
+    # Pixel AND OCR: heading + selected band + visible size slider +
+    # sensitive Next. Run 110 scored band=28096 slider=.744
+    # next=9548 with the heading read, but OCR missed the disk row
+    # text ('blank disk'/'vda') on the cyan selected row, so that
+    # token is no longer required: the wide selected band can only
+    # be the disk row, and band+slider+next+heading together still
+    # exclude desktop (band 15) and review (band 50, slider 0).
     return (_phrase_matches(text,'choose a drive')
-            and ('blank disk' in norm or 'vda' in norm.split())
             and drive_selected_band(frame)>8000
-            and slider_filled(frame)>.5)
+            and slider_filled(frame)>.5
+            and next_button_pixels(frame)>3000)
 def root_size_ocr_ok(result):
     # OCR half of the proof, exact on purpose: _phrase_matches('20 gb')
     # drops the 2-letter '20' token and passes on any 'GB' on screen,
