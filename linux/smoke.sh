@@ -10,7 +10,7 @@ diagnose() {
         kill "$guest" 2>/dev/null || true
         wait "$guest" || true
         # Read only the ephemeral guest image, never a host block device.
-        sector=$(sfdisk -J scratch.raw | python3 -c 'import json,sys;print(json.load(sys.stdin)["partitiontable"]["partitions"][2]["start"])') || return 0
+        sector=$(sfdisk -J scratch.raw 2>/dev/null | python3 -c 'import json,sys;print(json.load(sys.stdin)["partitiontable"]["partitions"][2]["start"])' 2>/dev/null) || return 0
         dd if=scratch.raw of=guest.img bs=512 skip="$sector" count=1 status=none
         tail -c +$((sector*512+1)) scratch.raw | cp --sparse=always /dev/stdin guest.img
         for log in lightdm/lightdm.log lightdm/seat0-greeter.log lightdm/x-0.log Xorg.0.log; do

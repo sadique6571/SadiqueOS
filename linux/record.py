@@ -371,6 +371,33 @@ def _frame_diff(a,b,box=None):
     b=b.convert('L').resize((240,135))
     values=[abs(x-y) for x,y in zip(a.getdata(),b.getdata())]
     return sum(values)/len(values),sum(v>28 for v in values)/len(values)
+def _settled(name=None,timeout=12):
+    """Wait until the frame stops changing (genie animation done).
+
+    Run 102: show-desktop 'before' was shot mid-genie (Writer warped,
+    white 0.733), the peek poll then diffed animation frames
+    (26.0/0.166) and restore diffed warped-vs-normal (7.35/0.035),
+    failing a peek that may never have been measured. Two
+    consecutive near-identical frames prove the transition ended;
+    clock/weather pixels move far less than this threshold.
+    """
+    previous=shot(name);stable=0;end=time.monotonic()+timeout
+    while time.monotonic()<end:
+        record(.7)
+        frame=shot(name)
+        mean,changed=_frame_diff(previous,frame)
+        if mean<1.2 and changed<.01:
+            stable+=1
+            if stable>=2:return frame
+        else:stable=0
+        previous=frame
+    return previous
+def _white_fraction(frame):
+    """Writer/Sheets page proof: desktop 0.0, settled Writer 0.90."""
+    w,h=frame.size
+    crop=frame.convert('RGB').crop(
+        (int(w*.15),int(h*.25),int(w*.85),int(h*.80))).resize((240,135))
+    return sum(min(p)>225 for p in crop.getdata())/len(crop.getdata())
 dock_reference=[None]
 def _dock_diff(frame):
     if dock_reference[0] is None:
@@ -518,9 +545,17 @@ def tour_app(shortcut,name,escape=False):
     move(.5,.42);record(.3)
     key('ctrl','alt',shortcut)
     record(2.4)
-    normal=shot('tour-'+name)
+    # Settled frame only: a mid-genie normal shot makes the maximize
+    # diff measure animation, not stacking (run 102 show-desktop).
+    normal=_settled('tour-'+name)
     if escape:
         key('esc')
+        record(.9)
+        closed=_settled('tour-'+name+'-closed')
+        mean,changed=_frame_diff(normal,closed,(.08,.05,.92,.85))
+        print(name,'escape close diff',round(mean,2),round(changed,3),flush=True)
+        if mean<2 or changed<.02:
+            raise RuntimeError(name+' did not close on Esc: '+str((mean,changed)))
     else:
         # Maximize stacking proof, not just a bigger window:
         # 1) frame must really change, 2) bottom dock crop must stop
@@ -538,7 +573,7 @@ def tour_app(shortcut,name,escape=False):
             if attempt:click(.5,.083);record(.6)
             key('alt','f10')
             record(2.2)
-            maximized=shot('tour-'+name+'-maximized')
+            maximized=_settled('tour-'+name+'-maximized')
             mean,changed=_frame_diff(normal,maximized)
             if mean>=3 and changed>=.05:break
         # Dock state from the icon band only: over a light app the
@@ -576,47 +611,63 @@ def tour_app(shortcut,name,escape=False):
             raise RuntimeError(name+' dock did not hide again: '+str((hidden_icons,dock_total)))
         key('alt','f10')  # restore
         record(.9)
+        restored=_settled('tour-'+name+'-restored')
         close()
+        record(.9)
+        closed=_settled('tour-'+name+'-closed')
+        mean,changed=_frame_diff(restored,closed,(.08,.05,.92,.85))
+        print(name,'close diff',round(mean,2),round(changed,3),flush=True)
+        if mean<2 or changed<.02:
+            raise RuntimeError(name+' did not close: '+str((mean,changed)))
     record(.9)
 def show_desktop_tour():
-    """Bottom-right corner: hover peek, leave restore, click minimize/restore."""
+    """Bottom-right corner: hover peek, leave restore, click minimize/restore.
+
+    Proof is window content, not frame diff: settled Writer white
+    page 0.90, desktop/peek/minimized 0.0 (runs 101/102 frames).
+    Run 102 diffed mid-genie frames and failed restore at
+    7.35/0.035 while the restored frame plainly showed Writer back.
+    Every state is settled first so animation cannot pass or fail it.
+    """
     mark('show desktop corner')
     key('ctrl','alt','f');record(2.2)
     key('ctrl','alt','w');record(2.4)
-    before=shot('tour-show-desktop-before')
+    before=_settled('tour-show-desktop-before')
+    print('show desktop before white',round(_white_fraction(before),3),flush=True)
+    if _white_fraction(before)<.5:
+        raise RuntimeError('show desktop precondition: Writer page not visible')
     move(.998,.998)
-    for _ in range(4):
+    peek=None
+    for _ in range(6):
         record(1.0)
-        peek=shot('tour-show-desktop-peek')
-        mean,changed=_frame_diff(before,peek,(.08,.08,.92,.82))
-        if mean>=8 and changed>=.08:break
-    print('show desktop peek diff',round(mean,2),round(changed,3),flush=True)
-    if mean<8 or changed<.08:
+        peek=_settled('tour-show-desktop-peek')
+        if _white_fraction(peek)<.05:break
+    print('show desktop peek white',round(_white_fraction(peek),3),flush=True)
+    if _white_fraction(peek)>=.05:
         raise RuntimeError('show desktop peek did not reveal desktop')
     move(.5,.4)
-    for _ in range(4):
+    restored=None
+    for _ in range(6):
         record(1.0)
-        restored=shot('tour-show-desktop-peek-restored')
-        _m,_c=_frame_diff(peek,restored,(.08,.08,.92,.82))
-        if _m>=8 and _c>=.08:break
-    # Build 92 frames: peek revealed the desktop and leaving the
-    # corner restored the windows, but Writer came back on top of
-    # Files, so restored-vs-before diff was huge (127/0.70) and the
-    # old exact-match check failed a working peek. Restacking is
-    # not a failure: prove the windows are back by restored-vs-peek
-    # changing as much as before-vs-peek did.
-    mean,changed=_frame_diff(peek,restored,(.08,.08,.92,.82))
-    print('show desktop peek restore diff',round(mean,2),round(changed,3),flush=True)
-    if mean<8 or changed<.08:
+        restored=_settled('tour-show-desktop-peek-restored')
+        if _white_fraction(restored)>=.5:break
+    print('show desktop restored white',round(_white_fraction(restored),3),flush=True)
+    if _white_fraction(restored)<.5:
         raise RuntimeError('show desktop peek did not restore windows')
     click(.998,.998);record(1.2)
-    minimized=shot('tour-show-desktop-minimized')
+    minimized=_settled('tour-show-desktop-minimized')
     dock_icons,dock_total=_dock_icon_score(minimized)
-    print('show desktop minimized dock icons',dock_icons,'/',dock_total,flush=True)
+    print('show desktop minimized white',round(_white_fraction(minimized),3),
+          'dock icons',dock_icons,'/',dock_total,flush=True)
+    if _white_fraction(minimized)>=.05:
+        raise RuntimeError('show desktop click did not minimize windows')
     if not dock_total or dock_icons<dock_total-1:
         raise RuntimeError('dock not visible after show desktop click')
     click(.998,.998);record(1.4)
-    shot('tour-show-desktop-restored')
+    back=_settled('tour-show-desktop-restored')
+    print('show desktop click-restore white',round(_white_fraction(back),3),flush=True)
+    if _white_fraction(back)<.5:
+        raise RuntimeError('show desktop click did not restore windows')
     close();record(.9);close();record(.9)
 
 def full_tour():
