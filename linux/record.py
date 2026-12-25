@@ -267,11 +267,24 @@ def root_size_20gb(frame):
     # unticked 0. Filled slider track ends at .644-.649 for 20 GB
     # against .735 for All space; .625 still excludes 19 GB (~.619).
     return not use_all_ticked(frame) and .625<slider_filled(frame)<.685
-def use_all_ticked(frame):
+def use_all_bright(frame):
     w,h=frame.size
-    bright=sum(1 for y in range(int(h*.555),int(h*.576)) for x in range(int(w*.420),int(w*.436))
+    return sum(1 for y in range(int(h*.555),int(h*.576)) for x in range(int(w*.420),int(w*.436))
                if (lambda p:p[1]>170 and p[2]>190)(frame.getpixel((x,y))))
-    return bright>=40
+def use_all_ticked(frame):
+    return use_all_bright(frame)>=40
+def root_size_ocr_ok(result):
+    # OCR half of the proof, exact on purpose: _phrase_matches('20 gb')
+    # drops the 2-letter '20' token and passes on any 'GB' on screen,
+    # which let build 106 install all space. Normalized OCR reads the
+    # label as '2o gb' and the exact-MB entry as '2oooo'. If the
+    # Advanced entry is on screen its 20000 must read back too.
+    # 'Use all space' is the checkbox label, always on screen; only a
+    # bare 'all space' left after removing it is the size label.
+    text=_norm_text(result).replace('use all space','')
+    if '2o gb' not in text or 'all space' in text:return False
+    if 'exact root' in text and '2oooo' not in text.replace(' ',''):return False
+    return True
 def slider_filled(frame):
     w,h=frame.size
     y=int(h*.565)
@@ -733,31 +746,77 @@ try:
             key('alt','n')
         else:
             # Manual check expects a 20000 MB root with free space left
-            # (check-disk.sh); the slider defaults to Use all space,
-            # which made a 49276895-sector root and failed that assert.
-            # Untick Use all space (measured indicator centre .428,.565),
-            # focus the slider thumb, then Home+Right x4 sets exactly
-            # 20 GB (range starts at 16, installer writes gb*1000 MB,
-            # the 20000 MB check-disk.sh expects) without typing.
-            # Prove it by pixels, retrying the whole gesture; only
-            # re-click Use-all while it is still ticked so a retry can
-            # never toggle it back on. The OCR fallback must be exact:
-            # _phrase_matches('20 gb') drops the 2-letter '20' token and
-            # passes on any 'GB' on screen, which let build 106 install
-            # all space (25226 MB) without ever unticking.
-            result=''
-            for attempt in range(5):
-                if use_all_ticked(shot()):
-                    click(.428,.565)
-                click(max(.56,min(.80,slider_filled(shot()) or .754)),.565)
-                key('home')
-                for _ in range(4):key('right')
+            # (check-disk.sh); the slider defaults to Use all space.
+            # Build 106 installed all space (25226 MB) because the old
+            # ticked-region sat on the label and the OCR fallback passed
+            # on any 'GB'. Build 107 still showed 24 GB after five
+            # retries: a single click gesture, gated on one pixel
+            # threshold, is not enough in the VM (dim tick, transition
+            # ghost or a missed click all leave Use-all on, and the
+            # insensitive slider then ignores Home/Right). So rotate
+            # three independent gestures, each on settled frames, and
+            # require pixel AND exact OCR proof together:
+            #  1. Advanced exact-MB entry: typing 20000 unticks Use-all
+            #     in installer.advanced_size itself, no checkbox or
+            #     slider click needed. Measured locally at 1920x1080:
+            #     expander text (.405,.688), entry centre (.50,.728);
+            #     typing 2/20/200/2000 keeps Next insensitive, 20000
+            #     sets scale 20, label '20 GB', Next sensitive.
+            #  2. Checkbox indicator click (.428,.575), then label
+            #     click (.462,.575) which also focuses the check, then
+            #     Space if still ticked; slider thumb + Home+Right x4
+            #     (range starts at 16, gb*1000 MB = the 20000 MB
+            #     check-disk.sh expects).
+            # Every action is preceded by settled pixel+OCR state, so a
+            # landed untick is never toggled back on.
+            def size_state(name):
+                frame=_settled(name)
+                text=ocr(name+'-ocr')
+                return frame,text
+            def size_proven(frame,text):
+                return root_size_20gb(frame) and root_size_ocr_ok(text)
+            def all_space_on(frame,text):
+                # Bare 'all space' (size label), not the checkbox label.
+                return use_all_ticked(frame) or 'all space' in _norm_text(text).replace('use all space','')
+            result='';diagnostics=[]
+            for attempt in range(6):
+                frame,result=size_state(f'size-attempt{attempt}')
+                diagnostics.append(f"attempt{attempt} bright={use_all_bright(frame)} "
+                                   f"slider={slider_filled(frame):.3f} ocr={result[:120]!r}")
+                if size_proven(frame,result):
+                    shot('size-selected');break
+                if attempt%3==1:
+                    # Checkbox route: indicator, label+focus, Space.
+                    if all_space_on(frame,result):
+                        click(.428,.575)
+                        frame,result=size_state(f'size-attempt{attempt}-untick')
+                        if all_space_on(frame,result):
+                            click(.462,.575)
+                            frame,result=size_state(f'size-attempt{attempt}-label')
+                        if all_space_on(frame,result):
+                            key('spc')
+                            frame,result=size_state(f'size-attempt{attempt}-space')
+                    click(max(.56,min(.80,slider_filled(frame) or .754)),.575)
+                    key('home')
+                    for _ in range(4):key('right')
+                else:
+                    # Advanced exact-MB route. Only click the expander
+                    # while the entry is not already on screen, so a
+                    # retry can never collapse it again.
+                    if 'exact root' not in _norm_text(result) and '2oooo' not in _norm_text(result).replace(' ',''):
+                        click(.405,.688)
+                        frame,result=size_state(f'size-attempt{attempt}-advanced')
+                    click(.50,.728)
+                    key('ctrl','a')
+                    type_text('20000')
                 record(.8)
-                if root_size_20gb(shot('size-selected')):break
-                result=ocr('size-selected')
-                if '2o gb' in _norm_text(result) and 'all space' not in _norm_text(result):break
+                frame,result=size_state(f'size-attempt{attempt}-done')
+                diagnostics.append(f"attempt{attempt}-done bright={use_all_bright(frame)} "
+                                   f"slider={slider_filled(frame):.3f} ocr={result[:120]!r}")
+                if size_proven(frame,result):
+                    shot('size-selected');break
             else:
-                raise RuntimeError('Root size not 20 GB: '+result[:300])
+                raise RuntimeError('Root size not 20 GB: '+' | '.join(diagnostics))
             key('alt','n')
             record(.7)
         record(.8)
