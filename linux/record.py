@@ -279,8 +279,9 @@ def drive_selected_band(frame):
     # once a plan is active, so slider=0 in run 108 meant the tour
     # was clicking size controls that were not on screen at all.
     w,h=frame.size
-    return sum(1 for y in range(int(h*.37),int(h*.40)) for x in range(int(w*.39),int(w*.88))
-               if (lambda p:p[0]<90 and p[1]>100 and p[2]>140)(frame.getpixel((x,y))))
+    return max(sum(1 for x in range(int(w*.39),int(w*.88))
+                   if (lambda p:p[0]<90 and p[1]>100 and p[2]>140)(frame.getpixel((x,y))))
+               for y in range(int(h*.35),int(h*.43)))*32
 def next_button_pixels(frame):
     # Sensitive Next is a cyan pill bottom-right (run 103: 11962).
     w,h=frame.size
@@ -308,9 +309,12 @@ def root_size_ocr_ok(result):
     if 'exact root' in text and '2oooo' not in text.replace(' ',''):return False
     return True
 def slider_filled(frame):
+    # Scan a band of rows, not one pixel line: the track centre moved
+    # a few px with the glass layout and a single row at .565 scored
+    # 0 on a plainly visible slider.
     w,h=frame.size
-    y=int(h*.565)
-    filled=[x/w for x in range(int(w*.53),int(w*.82))
+    filled=[x/w for y in range(int(h*.55),int(h*.585))
+            for x in range(int(w*.53),int(w*.82))
             if (lambda p:p[0]<130 and p[1]>140 and p[2]>170)(frame.getpixel((x,y)))]
     return max(filled) if filled else 0
 def install_complete(frame):

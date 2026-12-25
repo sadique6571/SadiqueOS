@@ -77,6 +77,8 @@ label {{text-shadow:0 1px 3px rgba(0,4,24,.55);}}
 #drive,#driveSelected,#detailsCard,#partScroll {{background-image:linear-gradient(115deg,rgba(30,56,110,{INNER}),rgba(13,24,60,{INNER}) 55%,rgba(20,40,92,{INNER}));border:1px solid rgba(120,200,255,.32);box-shadow:inset 0 1px 0 rgba(210,245,255,.20);}}
 #driveSelected {{border-color:rgba(38,234,255,.95);}}
 #partTable {{background:rgba(10,20,52,{INNER});background-image:none;color:#eef5ff;}}
+#partTable.view:selected,#partTable.view:selected:backdrop {{background-image:linear-gradient(100deg,rgba(0,140,200,.92),rgba(0,190,230,.82));background-color:rgba(0,150,215,.92);color:white;}}
+#save:disabled,#navBack:disabled {{background-image:linear-gradient(145deg,rgba(52,66,104,.55),rgba(30,40,72,.60));background-color:rgba(52,66,104,.55);color:#8d9cb8;border-color:rgba(92,110,155,.45);box-shadow:none;}}
 #partTable header button {{background-image:linear-gradient(145deg,rgba(38,66,124,{ENTRY}),rgba(14,28,72,{ENTRY}));color:#e8f4ff;}}
 #partTable header button label {{color:#e8f4ff;}}
 #toolbox button,#navBack {{background-image:linear-gradient(145deg,rgba(38,66,124,{INNER}),rgba(14,28,72,{INNER}));border:1px solid rgba(120,200,255,.38);}}
@@ -206,6 +208,21 @@ format_renderer=Gtk.CellRendererToggle(ypad=ref_px(6))
 format_column=Gtk.TreeViewColumn('Format',format_renderer,active=5,activatable=6)
 format_column.set_min_width(ref_px(85))
 part_view.append_column(format_column)
+def paint_cell(column,renderer,model,it,_data=None):
+    # Explicit selected-row paint: CSS :selected on the treeview was
+    # flaky after preselect (model selected, row unpainted, run 109
+    # band=2), so the active plan row paints cyan at cell level.
+    plan=active() if 'active' in globals() else None
+    index=model[it][7]
+    chosen=bool(plan and index>=0 and index<len(devices)
+                and devices[index]['disk']['path']==plan['disk']['path']
+                and devices[index]['root']==plan['root'])
+    renderer.props.cell_background_rgba=Gdk.RGBA(0,.58,.82,.92) if chosen else None
+    if hasattr(renderer.props,'foreground_rgba'):
+        renderer.props.foreground_rgba=Gdk.RGBA(1,1,1,1) if chosen else None
+for column in part_view.get_columns():
+    for renderer in column.get_cells():
+        column.set_cell_data_func(renderer,paint_cell)
 part_scroll=Gtk.ScrolledWindow(name='partScroll')
 part_scroll.set_policy(Gtk.PolicyType.NEVER,Gtk.PolicyType.AUTOMATIC)
 part_scroll.set_min_content_height(ref_px(202))
@@ -500,10 +517,21 @@ def sync_table():
                 and devices[row[7]]['root']==p['root']:
             row[4]='/';row[5]=fmt.get_active()
             part_view.get_selection().select_iter(row.iter)
-            part_view.set_cursor(part_model.get_path(row.iter))
+            # Focus column is required: set_cursor(path) alone left
+            # the preselected row unpainted (no cyan band, run 109)
+            # even though get_selected() returned it.
+            part_view.set_cursor(part_model.get_path(row.iter),
+                                 part_view.get_column(0),False)
+            # Repaint once idle: preselect during refresh left the
+            # row selected in the model but unpainted on screen.
+            path=part_model.get_path(row.iter)
+            GLib.idle_add(lambda:(part_view.set_cursor(
+                path,part_view.get_column(0),False),
+                part_view.queue_draw(),Gdk.flush(),False)[3])
         elif row[7]>=0:
             row[4]='Do not use'
     syncing=False
+    part_view.queue_draw()
 def choose(*_):
     global syncing
     p=active()
@@ -557,8 +585,9 @@ def choose(*_):
     validate()
     if p:part_view.grab_focus()
     else:status.set_text('Click a partition in the list, or open the partition manager.' if devices else 'No drive selected.')
+refresh_retries=0
 def refresh():
-    global devices
+    global devices,refresh_retries
     cards.clear()
     part_model.clear()
     select.remove_all()
@@ -594,6 +623,19 @@ def refresh():
     if not live or not devices:status.set_visible(True)
     edit.set_sensitive(live)
     rescan.set_sensitive(live)
+    # Drive enumeration can lag installer start in a VM (virtio disk
+    # not yet settled / lsblk transiently empty): the list then stayed
+    # empty forever because refresh ran only once (run 109: Choose a
+    # drive with no vda row, slider=0). Retry for ~30 s; a manual
+    # Refresh click also lands here and restarts the chain.
+    if live and not devices and refresh_retries<15:
+        refresh_retries+=1
+        def retry():
+            if live and not devices:refresh()
+            return False
+        GLib.timeout_add_seconds(2,retry)
+    elif devices:
+        refresh_retries=0
 # ---------------------------------------------------------------------------
 # Full partition manager (Ubuntu/GParted style), built into the installer.
 # Nothing touches the disk while editing: every action goes into a queue,
