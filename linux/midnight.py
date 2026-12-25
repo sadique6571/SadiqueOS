@@ -1061,7 +1061,15 @@ def pixbuf_is_usable(pixbuf):
                 samples+=1
                 if a<24:transparent+=1
                 if r<9 and g<9 and b<9:black+=1
-                colors.add((r>>4,g>>4,b>>4,a>>5))
+                # Quantize at >>3, not >>4: the approved outer glass
+                # (alpha 0.62 over a dark backing) is a smooth navy
+                # gradient whose sampled colours collapse to ~6 coarse
+                # (>>4) buckets, so a perfectly painted empty window
+                # was rejected as "not usable" and dock thumbnails /
+                # ghosts fell back.  At >>3 the same gradient yields
+                # ~12 buckets while a black or flat backing store
+                # still yields 1, so the guard keeps its teeth.
+                colors.add((r>>3,g>>3,b>>3,a>>5))
         return (black/samples<.92 and transparent/samples<.70
                 and len(colors)>=8)
     except (TypeError,ValueError,GLib.Error,AttributeError,IndexError):
