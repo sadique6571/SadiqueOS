@@ -257,16 +257,19 @@ def dual_plan_visible(frame):
              if (lambda p:p[1]>170 and p[2]>190)(frame.getpixel((x,y))))
     return band>8000 and tick>140
 def root_size_20gb(frame):
-    # Pixel proof from the build 86 size-selected frame, independent of
-    # OCR: _norm_text turns '0' into 'o', so the old literal '20 gb'
-    # check could never match the normalized text and failed with
-    # 20 GB plainly on screen. Unticked Use-all box is dark (0 bright
-    # pixels, ticked 278) and the filled slider track ends at
-    # x=1272/1920=.663 for 20 GB against .757 for All space.
-    return not use_all_ticked(frame) and .64<slider_filled(frame)<.685
+    # Pixel proof, independent of OCR. Build 106 made a 25226 MB
+    # all-space root: the old use_all_ticked region (.435-.448) sat on
+    # the 'Use all space' label, not the checkbox indicator, scoring
+    # 42 bright label pixels ticked or not (threshold 40), so the tour
+    # could skip the untick click entirely and the OCR fallback below
+    # still passed. The indicator itself is at x .420-.436: measured
+    # locally with the current glass, ticked 147 bright pixels,
+    # unticked 0. Filled slider track ends at .644-.649 for 20 GB
+    # against .735 for All space; .625 still excludes 19 GB (~.619).
+    return not use_all_ticked(frame) and .625<slider_filled(frame)<.685
 def use_all_ticked(frame):
     w,h=frame.size
-    bright=sum(1 for y in range(int(h*.554),int(h*.577)) for x in range(int(w*.435),int(w*.448))
+    bright=sum(1 for y in range(int(h*.555),int(h*.576)) for x in range(int(w*.420),int(w*.436))
                if (lambda p:p[1]>170 and p[2]>190)(frame.getpixel((x,y))))
     return bright>=40
 def slider_filled(frame):
@@ -732,26 +735,27 @@ try:
             # Manual check expects a 20000 MB root with free space left
             # (check-disk.sh); the slider defaults to Use all space,
             # which made a 49276895-sector root and failed that assert.
-            # Untick Use all space (measured box centre .441,.565),
+            # Untick Use all space (measured indicator centre .428,.565),
             # focus the slider thumb, then Home+Right x4 sets exactly
             # 20 GB (range starts at 16, installer writes gb*1000 MB,
             # the 20000 MB check-disk.sh expects) without typing.
-            # Build 86 frame showed Use-all unticked and 20 GB set, yet
-            # the old literal OCR check failed: _norm_text maps 0->o.
             # Prove it by pixels, retrying the whole gesture; only
             # re-click Use-all while it is still ticked so a retry can
-            # never toggle it back on.
+            # never toggle it back on. The OCR fallback must be exact:
+            # _phrase_matches('20 gb') drops the 2-letter '20' token and
+            # passes on any 'GB' on screen, which let build 106 install
+            # all space (25226 MB) without ever unticking.
             result=''
             for attempt in range(5):
                 if use_all_ticked(shot()):
-                    click(.441,.565)
+                    click(.428,.565)
                 click(max(.56,min(.80,slider_filled(shot()) or .754)),.565)
                 key('home')
                 for _ in range(4):key('right')
                 record(.8)
                 if root_size_20gb(shot('size-selected')):break
                 result=ocr('size-selected')
-                if _phrase_matches(result,'20 gb'):break
+                if '2o gb' in _norm_text(result) and 'all space' not in _norm_text(result):break
             else:
                 raise RuntimeError('Root size not 20 GB: '+result[:300])
             key('alt','n')
