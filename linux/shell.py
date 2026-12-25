@@ -2796,6 +2796,19 @@ def _restore_window_opacity(info):
     old=info.get('_old_opacity')
     if old is None:_clear_window_opacity(info['xid'])
     else:_set_window_opacity(info['xid'],old)
+def _compositor_running():
+    # _NET_WM_WINDOW_OPACITY sirf compositor (picom) apply karta hai.
+    # Build 105: VM mein picom nahi chala to peek ka 30% ghost bilkul
+    # nazar nahi aaya, white ratio 0.903 -> 0.903 raha.  Compositor
+    # selection owner check karke peek fallback chunta hai.
+    conn=x11()
+    if not conn:return False
+    lib,display=conn
+    if not hasattr(lib,'XGetSelectionOwner'):return False
+    lib.XGetSelectionOwner.restype=ctypes.c_ulong
+    lib.XGetSelectionOwner.argtypes=[ctypes.c_void_p,ctypes.c_ulong]
+    return bool(lib.XGetSelectionOwner(
+        display,atom_id('_NET_WM_CM_S0')))
 def _fade_windows(infos,target_fraction,duration_ms,done=None):
     # Saari windows aik saath fade: asal windows hi hain (titlebar/
     # toolbar समेत), koi snapshot ghost nahi, is liye black rectangle
@@ -2839,7 +2852,8 @@ def show_desktop_peek_start():
     current=_current_desktop()
     infos=[]
     for info in list_windows():
-        if info['minimized'] or info['desktop'] not in (current,0xFFFFFFFF):
+        if info['minimized'] or (current is not None
+                and info['desktop'] not in (current,0xFFFFFFFF)):
             continue
         info=dict(info)
         old=prop_ints(info['xid'],'_NET_WM_WINDOW_OPACITY')
@@ -2848,7 +2862,16 @@ def show_desktop_peek_start():
         infos.append(info)
     show_desktop_peeking=True
     show_desktop_peek_saved=infos
-    _fade_windows(infos,0.30,POPUP_MS)
+    if _compositor_running():
+        _fade_windows(infos,0.30,POPUP_MS)
+    else:
+        # Compositor nahi (VM/effects off): opacity property ka koi
+        # visual asar nahi hota, is liye peek par windows iconify
+        # karke desktop reveal karo; leave par wapas restore hongi.
+        for info in infos:
+            win=foreign_window(info['xid'])
+            if win is not None and hasattr(win,'iconify'):
+                win.iconify();info['_peek_iconified']=True
     if not dock.get_visible():dock_slide_to(True)
     if show_desktop_hotspot.get_window():show_desktop_hotspot.get_window().raise_()
     return False
@@ -2864,6 +2887,11 @@ def show_desktop_peek_end(restore=True):
         _show_desktop_fade['src']=None
     if restore:
         for info in infos:_restore_window_opacity(info)
+        # Iconified peek fallback: purani stacking ke hisaab se
+        # oldest pehle, active (MRU first) sab se aakhir mein.
+        for info in reversed(infos):
+            if info.get('_peek_iconified'):
+                activate_window(info);info['_peek_iconified']=False
     return infos
 def show_desktop_click(*_):
     global show_desktop_saved,show_desktop_active,show_desktop_busy
@@ -2882,7 +2910,20 @@ def show_desktop_click(*_):
     close_popup();hide_preview()
     current=_current_desktop()
     visible=[dict(w) for w in list_windows() if not w['minimized']
-             and w['desktop'] in (current,0xFFFFFFFF)]
+             and (current is None
+                  or w['desktop'] in (current,0xFFFFFFFF))]
+    if not visible and peek_infos and any(
+            i.get('_peek_iconified') for i in peek_infos):
+        # Bina compositor peek ne windows pehle hi iconify kar di
+        # hain: click ka matlab minimize-all pakka, dobara click
+        # restore-all karega.  Opacity saaf karke saved list banao.
+        for info in peek_infos:
+            _restore_window_opacity(info);info['_peek_iconified']=False
+        show_desktop_saved=peek_infos
+        show_desktop_active=peek_infos[0]['xid'] if peek_infos else 0
+        if not dock.get_visible():dock_slide_to(True)
+        if show_desktop_hotspot.get_window():show_desktop_hotspot.get_window().raise_()
+        return True
     if not visible and show_desktop_saved:
         # Restore-all: saari windows aik saath 420ms fade-in, phir purani
         # active window focus.  Opacity 0 se shuru, black rectangle nahi.
