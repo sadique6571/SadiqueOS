@@ -2774,6 +2774,7 @@ show_desktop_saved=[]       # minimize-all wali windows (restore ke liye)
 show_desktop_peek_saved=[]  # peek wali windows (alag, restore list na bigray)
 show_desktop_active=0
 show_desktop_busy=False     # 420ms minimize/restore fade chal raha hai
+show_desktop_suppress_peek=False  # click ke baad pointer corner se hatnay tak
 _show_desktop_fade={'src':None}
 def _set_window_opacity(xid,value):
     conn=x11()
@@ -2895,7 +2896,17 @@ def show_desktop_peek_end(restore=True):
     return infos
 def show_desktop_click(*_):
     global show_desktop_saved,show_desktop_active,show_desktop_busy
+    global show_desktop_timer,show_desktop_suppress_peek
     if show_desktop_busy:return True
+    # Run 111: click-restore ke baad pointer corner par hi tha, restored
+    # maximized window ke oopar hotspot raise honay se enter-notify
+    # dobara aaya aur peek ne windows phir iconify kar dein (white
+    # 0.007).  Click ke baad peek tab tak band rakho jab tak pointer
+    # corner se hat na jaye; pending peek timer bhi yahin cancel karo,
+    # warna woh click ke baad fire hokar wahi karta hai.
+    show_desktop_suppress_peek=True
+    if show_desktop_timer:
+        GLib.source_remove(show_desktop_timer);show_desktop_timer=0
     was_peeking=show_desktop_peeking
     # Click par opacity wapas 100% karke jhatka na do: minimize fade
     # peek ke 30% se hi aagay barhay ga.
@@ -2988,12 +2999,18 @@ show_desktop_hotspot.add_events(Gdk.EventMask.ENTER_NOTIFY_MASK|
                                 Gdk.EventMask.BUTTON_PRESS_MASK)
 def _hotspot_enter(*_):
     global show_desktop_timer
+    if show_desktop_suppress_peek:
+        return False
     if not show_desktop_peeking and not show_desktop_timer:
         delay=0 if not ui.options.get('motion',True) else 350
         show_desktop_timer=GLib.timeout_add(delay,show_desktop_peek_start)
     return False
+def _hotspot_leave(*_):
+    global show_desktop_suppress_peek
+    show_desktop_suppress_peek=False
+    return show_desktop_peek_end()
 show_desktop_hotspot.connect('enter-notify-event',_hotspot_enter)
-show_desktop_hotspot.connect('leave-notify-event',lambda *_:show_desktop_peek_end())
+show_desktop_hotspot.connect('leave-notify-event',_hotspot_leave)
 show_desktop_hotspot.connect('button-press-event',show_desktop_click)
 show_desktop_hotspot.move(rect.x+rect.width-hotspot_size,
                           rect.y+rect.height-hotspot_size)
