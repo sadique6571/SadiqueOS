@@ -273,6 +273,28 @@ def use_all_bright(frame):
                if (lambda p:p[1]>170 and p[2]>190)(frame.getpixel((x,y))))
 def use_all_ticked(frame):
     return use_all_bright(frame)>=40
+def drive_selected_band(frame):
+    # Selected blank-disk row is a wide cyan band (run 103: 25003
+    # pixels; desktop 15, review 50). Options/slider only exist
+    # once a plan is active, so slider=0 in run 108 meant the tour
+    # was clicking size controls that were not on screen at all.
+    w,h=frame.size
+    return sum(1 for y in range(int(h*.37),int(h*.40)) for x in range(int(w*.39),int(w*.88))
+               if (lambda p:p[0]<90 and p[1]>100 and p[2]>140)(frame.getpixel((x,y))))
+def next_button_pixels(frame):
+    # Sensitive Next is a cyan pill bottom-right (run 103: 11962).
+    w,h=frame.size
+    return sum(1 for y in range(int(h*.76),int(h*.83)) for x in range(int(w*.75),int(w*.87))
+               if (lambda p:p[0]<90 and p[1]>100 and p[2]>140)(frame.getpixel((x,y))))
+def drive_page_proven(frame,text):
+    # Pixel AND OCR: heading + blank disk row + selected band +
+    # visible size slider. Any one alone passed a wrong screen in
+    # builds 106-108.
+    norm=_norm_text(text)
+    return (_phrase_matches(text,'choose a drive')
+            and ('blank disk' in norm or 'vda' in norm.split())
+            and drive_selected_band(frame)>8000
+            and slider_filled(frame)>.5)
 def root_size_ocr_ok(result):
     # OCR half of the proof, exact on purpose: _phrase_matches('20 gb')
     # drops the 2-letter '20' token and passes on any 'GB' on screen,
@@ -778,6 +800,44 @@ try:
             def all_space_on(frame,text):
                 # Bare 'all space' (size label), not the checkbox label.
                 return use_all_ticked(frame) or 'all space' in _norm_text(text).replace('use all space','')
+            def ensure_drive_page():
+                # Run 108: every size attempt scored slider=0.000 --
+                # the size controls were not on screen (no active
+                # plan / options hidden), yet the tour kept clicking
+                # their coordinates. Prove the drive page first:
+                # heading + blank-disk row + selected cyan band +
+                # visible slider, pixel AND OCR. Rotate independent
+                # selection gestures on settled frames; a landed
+                # selection is checked before every gesture, so it
+                # is never clicked back off (row click re-choose()
+                # would also reset the size).
+                diag=[]
+                for attempt in range(8):
+                    frame,text=size_state(f'drive-attempt{attempt}')
+                    diag.append(f"drive{attempt} band={drive_selected_band(frame)} "
+                                f"slider={slider_filled(frame):.3f} next={next_button_pixels(frame)} "
+                                f"ocr={text[:120]!r}")
+                    if drive_page_proven(frame,text):
+                        shot('drive-selected');return frame,text
+                    if attempt==0:
+                        click(.55,.383)  # blank-disk row centre
+                    elif attempt==1:
+                        key('down')  # installer navigate(): select first plan
+                    elif attempt==2:
+                        click_text(f'drive-attempt{attempt}-row',['blank','vda'],
+                                   region=(.34,.33,.90,.45),fallback=(.43,.383))
+                    elif attempt==3:
+                        click(.43,.383)
+                    elif attempt==4:
+                        click(.414,.792)  # Refresh drives, then reselect
+                        record(1.5);click(.55,.383)
+                    elif attempt==5:
+                        key('tab');key('down')
+                    else:
+                        click(.55,.383)
+                    record(.8)
+                raise RuntimeError('Drive plan not selected: '+' | '.join(diag))
+            ensure_drive_page()
             result='';diagnostics=[]
             for attempt in range(6):
                 frame,result=size_state(f'size-attempt{attempt}')
@@ -785,6 +845,14 @@ try:
                                    f"slider={slider_filled(frame):.3f} ocr={result[:120]!r}")
                 if size_proven(frame,result):
                     shot('size-selected');break
+                if slider_filled(frame)==0:
+                    # Size controls vanished (plan deselected / page
+                    # changed): re-prove the drive page instead of
+                    # clicking coordinates that are not on screen.
+                    ensure_drive_page()
+                    frame,result=size_state(f'size-attempt{attempt}-redrive')
+                    if size_proven(frame,result):
+                        shot('size-selected');break
                 if attempt%3==1:
                     # Checkbox route: indicator, label+focus, Space.
                     if all_space_on(frame,result):
@@ -817,7 +885,27 @@ try:
                     shot('size-selected');break
             else:
                 raise RuntimeError('Root size not 20 GB: '+' | '.join(diagnostics))
-            key('alt','n')
+            # Next with proof, not a blind Alt+N: sensitive cyan
+            # Next pill + OCR, then the account page must appear.
+            # Rotate click/Alt+N; check account first each time so
+            # a landed advance is never pressed again.
+            for attempt in range(4):
+                frame,text=size_state(f'next-attempt{attempt}')
+                if any(_phrase_matches(text,t) for t in ('set your password','new password')):
+                    break
+                if next_button_pixels(frame)<3000:
+                    raise RuntimeError(f'Next not sensitive after size proof: '
+                                       f'next={next_button_pixels(frame)} ocr={text[:160]!r}')
+                if attempt%2==0:
+                    if not click_text(f'next-attempt{attempt}-btn',['next'],
+                                      region=(.70,.72,.92,.88),fallback=(.805,.792)):
+                        click(.805,.792)
+                else:
+                    key('alt','n')
+                record(1.0)
+            else:
+                frame,text=size_state('next-failed')
+                raise RuntimeError('Next did not reach account page: '+text[:300])
             record(.7)
         record(.8)
         shot('account')
