@@ -172,9 +172,12 @@ def checkbox_ticked(y):
     frame=shot('review-backed-up');w,h=frame.size
     cy=int(y*h)
     rows=[]
-    for yy in range(max(0,cy-42),min(h,cy+42)):
+    # Halka glass/layout shift par box purani column se hat sakta hai:
+    # scan band chaura rakho, cluster ki shakal (19px uncha, >140
+    # cyan) hi asal proof hai, fixed column nahi.
+    for yy in range(max(0,cy-64),min(h,cy+64)):
         count=0;total_x=0
-        for xx in range(int(w*.333),int(w*.40)):
+        for xx in range(int(w*.30),int(w*.44)):
             r,g,b=frame.getpixel((xx,yy))
             if r<170 and g>170 and b>190:
                 count+=1;total_x+=xx
@@ -187,7 +190,7 @@ def checkbox_ticked(y):
             total=sum(c for _,c,_ in cluster)
             centre_y=sum(yy*c for yy,c,_ in cluster)/total
             centre_x=sum(tx for _,_,tx in cluster)/total
-            if total>140 and abs(centre_y-cy)<=24:
+            if total>140 and abs(centre_y-cy)<=40:
                 return (centre_x/w,centre_y/h)
             cluster=[]
     return False
@@ -207,6 +210,16 @@ def tick_checkbox(label,words,term,offset,fallback,mnemonic,region,min_y=0,expec
     # the now-focused box, then the Alt mnemonic.
     y=expected_y if expected_y else fallback[1]
     column=fallback[0]
+    # OCR label se measured row: 'backed'/'confirm' lafz jis line par
+    # hai box usi line ke left par hai. Layout shift ho to bhi click
+    # asal box par parta hai, puranay fixed coordinate par nahi.
+    label_hits=[w for w in (words or []) if term in w[0] and region[0]<=w[1]<=region[2]
+                and region[1]<=w[2]<=region[3] and w[2]>=min_y-.02]
+    if label_hits:
+        _,lx,ly,lw,lh=min(label_hits,key=lambda w:abs(w[2]-y))
+        if abs(ly+lh/2-y)<.06:
+            y=ly+lh/2
+            column=max(.05,lx-.018)
     def scan():
         return checkbox_ticked(y)
     keyboard=(['tab','spc'] if tab_first else ['spc'])
@@ -501,6 +514,18 @@ def _ocr_crop(name,box=(.48,.38,1,1)):
     crop=crop.resize((crop.width*2,crop.height*2))
     crop.save(name+'-ocr.png')
     return subprocess.check_output(['tesseract',name+'-ocr.png','stdout','--psm','11'],text=True,stderr=subprocess.DEVNULL,env=dict(os.environ,OMP_THREAD_LIMIT='1')).lower()
+def _ocr_crop_strong(name,box):
+    # Halka glass (alpha 0.40) par safed popup text wallpaper streak
+    # ke oopar ghul jata hai aur aam OCR use miss kar deta hai
+    # (build 117). Threshold variant: sirf roshan text pixels rakho,
+    # ulta karke tesseract ko kaala-on-safed do. Yeh proof kamzor
+    # nahi karta -- popup na ho to is crop mein bhi kuch nahi milta.
+    frame=shot(name);w,h=frame.size
+    crop=frame.crop((int(w*box[0]),int(h*box[1]),int(w*box[2]),int(h*box[3])))
+    crop=crop.convert('L').point(lambda v:0 if v>165 else 255)
+    crop=crop.resize((crop.width*3,crop.height*3))
+    crop.save(name+'-ocr-strong.png')
+    return subprocess.check_output(['tesseract',name+'-ocr-strong.png','stdout','--psm','11'],text=True,stderr=subprocess.DEVNULL,env=dict(os.environ,OMP_THREAD_LIMIT='1')).lower()
 def _assert_terms(label,result,terms,minimum=2):
     hits=[term for term in terms if _phrase_matches(result,term)]
     print(label,'OCR hits',hits,flush=True)
@@ -557,15 +582,36 @@ def tray_popup_tour():
             raise RuntimeError('Volume popup did not close: '+closed[:400])
         print(name,'popup opened, content verified, closed',flush=True)
 def dock_closed_hover_tour():
-    """Band Files icon par thumbnail nahi, Roman Urdu popup aana chahiye."""
+    """Band Files icon par thumbnail nahi, Roman Urdu popup aana chahiye.
+
+    Build 117: halka glass popup ka text streak ke oopar OCR ko nahi
+    mila. Ab pointer ahista icon par aata hai (magnification wave ke
+    darmiyan enter/leave churn nahi), popup ko settle honay ka waqt
+    milta hai, aur aam OCR ke saath threshold OCR bhi parha jata hai.
+    Proof pehle se sakht hai: title + body dono ke lafz chahiye.
+    """
     mark('dock closed hover popup')
     x=.323 if mode=='live' else .294
+    terms=['files','folders','kholay','sambhalay','yeh files']
     result=''
     for dx in (0,-.01,.01):
-        move(x+dx,.917);record(1.2)
-        result=_ocr_crop('tour-dock-closed-popup',(.05,.55,.62,.94))
-        if any(_phrase_matches(result,t) for t in ('files','folders','files aur folders')):break
-    _assert_terms('dock closed hover',result,['files','folders','files aur folders'],1)
+        # Neeche se ahista approach: seedha jump magnification wave
+        # shuru kar ke preview schedule cancel kar sakta hai.
+        move(x+dx,.965);record(.5)
+        move(x+dx,.917);record(1.6)
+        for _poll in range(4):
+            box=(.05,.55,.62,.94)
+            result=_ocr_crop('tour-dock-closed-popup',box)
+            hits=[t for t in terms if _phrase_matches(result,t)]
+            if len(hits)<2:
+                strong=_ocr_crop_strong('tour-dock-closed-popup',box)
+                result=result+' '+strong
+                hits=[t for t in terms if _phrase_matches(result,t)]
+            if len(hits)>=2:break
+            record(.9)
+        if len(hits)>=2:break
+        move(.5,.45);record(.8)
+    _assert_terms('dock closed hover',result,terms,2)
     move(.5,.45);record(.8)
 
 def cursor_sweep():
@@ -920,15 +966,36 @@ try:
         # screen, and prove the review page afterwards. Blind typing
         # into a page that had not focused yet used to surface far
         # downstream as a checkbox failure on the wrong screen.
-        for attempt in range(3):
+        # Build 117 root cause: purana tour password 'indigovm2026'
+        # naye strength gate par score 1 leta tha (gate 2 hai), account
+        # ready hi nahi hota tha, aur repeat-field Enter ab PIN field
+        # par jata hai Next par nahi -- review page kabhi aaya hi nahi
+        # aur checkbox scan khali screen par ghoomta raha. Ab strong
+        # password (score 4), field click karke saaf karke type, phir
+        # Alt+N (installer ka apna Next shortcut), aur review page ka
+        # OCR proof checkbox se pehle lazmi hai.
+        for attempt in range(4):
             page=ocr('account')
             if any(_phrase_matches(page,t) for t in ('tick both boxes','backed up important','review installation')):
                 break
-            click(.5,.5);record(.5)
-            for _ in range(2):
-                type_text('indigovm2026')
-                key('ret');record(1.0)
-            record(1.5)
+            # Password field account card ke darmiyan hai; click karke
+            # purana (adhoora) text saaf karo taake retry par password
+            # dohra na ho jaye.
+            click(.62,.502);record(.5)
+            key('ctrl','a')
+            type_text('Indigo-VM-2026!')
+            key('ret');record(.7)          # repeat field par focus
+            key('ctrl','a')
+            type_text('Indigo-VM-2026!')
+            record(.8)
+            page=ocr('account-ready')
+            if _phrase_matches(page,'account ready'):
+                key('alt','n');record(1.5)
+            else:
+                record(1.0)
+        page=ocr('review-proof')
+        if not any(_phrase_matches(page,t) for t in ('tick both boxes','backed up important','review installation')):
+            raise RuntimeError('Review page did not appear after account: '+page[:440])
         shot('review')
         # Measured review frames (1920x1080): live box centre
         # x=704.5, dual x=673.5; live backup y=641 (.594), confirm y=689 (.638),
@@ -1014,7 +1081,7 @@ try:
         mark('greeter visible')
         record(2)
         shot('greeter')
-        type_text('indigovm2026')
+        type_text('Indigo-VM-2026!')
         login=time.monotonic()
         key('ret')
         desktop()

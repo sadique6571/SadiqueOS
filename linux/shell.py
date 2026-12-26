@@ -265,7 +265,7 @@ button:focus, entry:focus {{outline:none;border-color:#19f6ff;box-shadow:0 0 0 1
 Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(),style,690)
 preview_style=Gtk.CssProvider()
 preview_style.load_from_data(f'''
-#dockPreview {{background:linear-gradient(128deg,rgba(24,58,118,{glass_a:.3f}),rgba(7,14,48,{glass_a:.3f}),rgba(24,34,92,{glass_a:.3f}));border:1px solid rgba(170,248,255,.42);border-radius:{ref_px(20)}px;padding:{ref_px(10)}px;box-shadow:0 12px 30px rgba(0,0,0,.42),0 0 18px rgba(0,205,255,.28);}}
+#dockPreview {{background:linear-gradient(128deg,rgba(24,58,118,{max(glass_a,.68):.3f}),rgba(7,14,48,{max(glass_a,.68):.3f}),rgba(24,34,92,{max(glass_a,.68):.3f}));border:1px solid rgba(170,248,255,.42);border-radius:{ref_px(20)}px;padding:{ref_px(10)}px;box-shadow:0 12px 30px rgba(0,0,0,.42),0 0 18px rgba(0,205,255,.28);}}
 #dockPreview #previewTitle {{font-size:{ref_px(17)}px;font-weight:700;color:white;}}
 #dockPreview #previewText {{font-size:{ref_px(15)}px;color:#e8f1ff;}}
 #dockPreview #previewThumb {{border-radius:{ref_px(14)}px;border:1px solid rgba(127,244,255,.55);padding:0;}}
@@ -1383,7 +1383,11 @@ def dock_preview(button,title):
         if window.get_position()!=(left,top):window.move(left,top)
     card.connect('size-allocate',locate)
     preview=card
-    # Tooltip 267ms fade+rise, glass panel (CSS #dockPreview).
+    # Tooltip 267ms fade+rise, glass panel (CSS #dockPreview). Chhota
+    # text popup hai: halka 0.40 glass par wallpaper streak text ke
+    # oopar se guzar kar parhna mushkil kar deti thi (build 117 OCR
+    # content missing), is liye sirf is popup ka tint 0.68 hai --
+    # Player text-zone wali readability rule, baqi glass halka hi hai.
     card.set_opacity(0 if ui.options.get('motion',True) else 1)
     card.show_all()
     refresh()
@@ -2913,6 +2917,8 @@ def refresh_theme(force=False):
           '#dockGlass, #panel, #launcher, #commandbar, '
           '#dockPreview {background:'+ui.glass_gradient(ui.daylight())+
           ';border:1px solid rgba(170,248,255,.38);} '
+          '#dockPreview {background:'+_glass_bg(max(alpha,.68))+
+          ';border:1px solid rgba(170,248,255,.42);} '
           '#desktop, #desktopFixed, #brand, #time, #date '
           '{background:transparent;background-image:none;border:0;box-shadow:none;} '
           f'#panel #weather, #desktop #weather {{background:linear-gradient(115deg,rgba(190,240,255,.16),rgba(190,240,255,0) 42%,rgba(120,200,255,.08) 68%,rgba(120,200,255,0)),linear-gradient(160deg,rgba(18,58,125,{inner:.3f}),rgba(21,68,121,{inner:.3f}) 45%,rgba(10,35,87,{inner:.3f}));}} '
