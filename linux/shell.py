@@ -145,7 +145,7 @@ if live_session:
     install_icon.get_accessible().set_name('Install SadiqueOS')
     cell=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=ref_px(8),
                  halign=Gtk.Align.CENTER,valign=Gtk.Align.CENTER)
-    glyph=ui.icon('drive',ref_px(58));glyph.set_halign(Gtk.Align.CENTER)
+    glyph=ui.icon('drive',ref_px(66));glyph.set_halign(Gtk.Align.CENTER)
     cell.add(glyph)
     caption=Gtk.Label(label='Install\nSadiqueOS',justify=Gtk.Justification.CENTER,
                       halign=Gtk.Align.CENTER)
@@ -275,6 +275,8 @@ preview_style.load_from_data(f'''
    hover/focus/running/focused/press par bhi icon seedha glass par.
    Running nishani sirf neeche wala dot hai.  Yeh layer (740) shared
    glass_css (730) ke hover/focus tile se oopar hai. */
+#installIcon {{background:linear-gradient(165deg,rgba(86,138,215,.52),rgba(28,52,118,.60) 46%,rgba(12,24,68,.72));border:1px solid rgba(190,242,255,.9);box-shadow:inset 0 2px 0 rgba(245,253,255,.8),inset 0 -12px 20px rgba(0,5,35,.55),0 10px 26px rgba(0,0,0,.55),0 0 24px rgba(0,210,255,.5);}}
+#installIcon label {{color:white;font-weight:700;text-shadow:0 1px 6px rgba(0,5,35,.8);}}
 #dock button, #dock button:hover, #dock button:focus,
 #dock button:active, #dock button.running, #dock button.focused,
 #dock button.dockRing {{background:transparent;background-image:none;border:1px solid transparent;box-shadow:none;outline:none;}}
@@ -3035,37 +3037,57 @@ def entry_animation():
     for widget in icons+tray:widget.set_opacity(0)
     dock_icon_layer.set_opacity(0)
     dock.set_opacity(0)
-    entry_dock_offset[0]=ref_px(90);position()
-    started=_time.monotonic()
+    # Offset sirf 36: 90 par glass ka sliver pehle ata tha aur icons
+    # screen ke neeche cut thay (khaali bar).  36 par poora glass +
+    # icons ikathay neeche se uthte nazar ate hain.
+    entry_dock_offset[0]=ref_px(36);position()
+    # Clock pehle tick par start: entry_animation() Gtk.main se pehle
+    # chalti hai, aur slow startup/main-loop starvation par purana
+    # timestamp animation ko darmiyan se jump/freeze kar deta tha
+    # (faint dock, weather ghayab wali preview frames).
+    started=[None]
     def ease(t):return 1-(1-max(0.0,min(1.0,t)))**3
     def phase(elapsed,delay,duration):
         return ease((elapsed-delay)/duration)
     def tick():
-        elapsed=(_time.monotonic()-started)*1000
+        if started[0] is None:started[0]=_time.monotonic()
+        elapsed=(_time.monotonic()-started[0])*1000
         w=phase(elapsed,0,700)
         wallpaper_image.set_opacity(1)
         if zoom is not None:
             fixed.move(wallpaper_image,
                        round(-(zoom.get_width()-rect.width)*w),
                        round(-(zoom.get_height()-rect.height)*w))
-        for (widget,x,y),delay,dy in [(homes[0],0,-24),(homes[1],70,-24),
-                                      (homes[2],140,-18),(homes[3],210,36)]:
-            t=phase(elapsed,delay,620)
+        for (widget,x,y),delay,dy in [(homes[0],0,-24),(homes[1],40,-24),
+                                      (homes[2],80,-18),(homes[3],110,36)]:
+            t=phase(elapsed,delay,500)
             widget.set_opacity(t)
             fixed.move(widget,x,y+round(px(dy)*(1-t)))
         # Glass and icons rise TOGETHER: the old timing faded the
         # empty glass bar in at 250ms and the icons at 450ms+, so a
         # faint empty dock bar sat on screen first (run 131).
-        d=phase(elapsed,300,560)
+        # Glass, icon layer aur buttons aik hi phase par: pehle glass
+        # border/shadow icons se aage nikal kar khaali faint bar
+        # dikhata tha (run 134). Buttons ka stagger bohat halka hai.
+        d=phase(elapsed,60,440)
         dock.set_opacity(d)
-        entry_dock_offset[0]=round(ref_px(90)*(1-d));position()
-        dock_icon_layer.set_opacity(phase(elapsed,300,560))
+        entry_dock_offset[0]=round(ref_px(36)*(1-d));position()
+        dock_icon_layer.set_opacity(d)
         for i,widget in enumerate(icons):
-            widget.set_opacity(phase(elapsed,300+i*40,420))
+            widget.set_opacity(phase(elapsed,60+i*14,440))
         for i,widget in enumerate(tray):
-            widget.set_opacity(phase(elapsed,300+len(icons)*40+i*40,420))
+            widget.set_opacity(phase(elapsed,60+i*14,440))
         if install_icon is not None:
-            install_icon.set_opacity(phase(elapsed,520,420))
+            install_icon.set_opacity(phase(elapsed,200,450))
+        # Bina compositor ke (VM/Xvfb) dock window move honay par
+        # peechay icon trails reh jate thay aur dock neeche cut
+        # lagta tha: desktop ke woh hisse dobara paint karo jahan
+        # branding/weather aur dock harkat kar rahe hain.  Picom
+        # honay par yeh sirf wahi band repaint karta hai.
+        if not Gdk.Screen.get_default().is_composited():
+            desk.queue_draw_area(0,0,ref_px(760),ref_px(460))
+            desk.queue_draw_area(0,rect.height-ref_px(280),
+                                 rect.width,ref_px(280))
         if elapsed<1250:
             return True
         # Exact final state, no leftover offset/opacity.
@@ -3081,6 +3103,7 @@ def entry_animation():
         dock_animate_sizes([e['base'] for e in dock_anim],1,
                            [0]*len(dock_anim),[0]*len(dock_anim))
         entry_running[0]=False
+        desk.queue_draw();dock.queue_draw()
         return False
     GLib.timeout_add(16,tick)
 entry_animation()

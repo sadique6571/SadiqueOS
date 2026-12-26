@@ -121,7 +121,7 @@ ln -sfn /usr/lib/systemd/system/graphical.target "$target/etc/systemd/system/def
 ln -sfn /usr/lib/systemd/system/lightdm.service "$target/etc/systemd/system/display-manager.service"
 test -f "$target/usr/lib/systemd/system/lightdm.service"
 test -f "$target/usr/share/xgreeters/lightdm-gtk-greeter.desktop"
-printf '[Seat:*]\ngreeter-hide-users=false\ngreeter-show-manual-login=false\nuser-session=sadique\ngreeter-session=sadique-greeter\n' > "$target/etc/lightdm/lightdm.conf.d/90-installed.conf"
+printf '[Seat:*]\ngreeter-hide-users=false\ngreeter-show-manual-login=false\nuser-session=sadique\ngreeter-session=sadique-greeter\ndisplay-setup-script=/usr/local/bin/sadique-display-setup\n' > "$target/etc/lightdm/lightdm.conf.d/90-installed.conf"
 printf '127.0.0.1 localhost\n127.0.1.1 sadiqueos\n::1 localhost\n' > "$target/etc/hosts"
 : > "$target/etc/machine-id"
 rm -f "$target/usr/share/initramfs-tools/hooks/casper"

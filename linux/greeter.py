@@ -163,6 +163,37 @@ tick()
 card=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,name='loginbox',spacing=0)
 card.set_size_request(r(558),r(476))
 card_x,card_y=(w-r(558))//2,(h-r(476))//2
+# Frosted card backdrop: blurred wallpaper card ke peeche, taake
+# streak card ke andar sharp na guzre aur text saaf parha jaye.
+# Card ka apna alpha (login_alpha) is ke oopar rehta hai.
+_card_blur=None
+if _wall_pixbuf is not None:
+    try:
+        _bw,_bh=r(558),r(476)
+        _crop=_wall_pixbuf.new_subpixbuf(
+            max(0,( _wall_pixbuf.get_width()-w)//2+card_x),
+            max(0,(_wall_pixbuf.get_height()-h)//2+card_y),_bw,_bh)
+        _card_blur=_crop.scale_simple(max(8,_bw//30),max(8,_bh//30),2)\
+            .scale_simple(_bw,_bh,2)
+    except Exception:
+        _card_blur=None
+if _card_blur is not None:
+    _blur_area=Gtk.DrawingArea();_blur_area.set_size_request(r(558),r(476))
+    def _draw_card_blur(widget,cr):
+        import cairo as _cairo
+        _w,_h=widget.get_allocated_width(),widget.get_allocated_height()
+        _rad=r(34)
+        cr.save()
+        cr.new_path()
+        cr.arc(_w-_rad,_rad,_rad,-1.5708,0);cr.arc(_w-_rad,_h-_rad,_rad,0,1.5708)
+        cr.arc(_rad,_h-_rad,_rad,1.5708,3.1416);cr.arc(_rad,_rad,_rad,3.1416,4.7124)
+        cr.close_path();cr.clip()
+        _pb=_card_blur if (_w,_h)==(_card_blur.get_width(),_card_blur.get_height()) else _card_blur.scale_simple(_w,_h,2)
+        Gdk.cairo_set_source_pixbuf(cr,_pb,0,0);cr.paint()
+        cr.restore();return False
+    _blur_area.connect('draw',_draw_card_blur)
+    if ui.options.get('motion',True):_blur_area.set_opacity(0.0)
+    canvas.put(_blur_area,card_x,card_y)
 canvas.put(card,card_x,card_y)
 shaking=False
 def shake():
@@ -174,6 +205,7 @@ def shake():
     def step(index=0):
         global shaking
         canvas.move(card,card_x+offsets[index],card_y)
+        if _card_blur is not None:canvas.move(_blur_area,card_x+offsets[index],card_y)
         if index+1<len(offsets):
             GLib.timeout_add(45,step,index+1)
         else:
@@ -636,9 +668,18 @@ if ui.options.get('motion',True):
         cw,ch=round(r(558)*scale),round(r(476)*scale)
         card.set_size_request(cw,ch)
         canvas.move(card,(w-cw)//2,(h-ch)//2)
+        _ba=globals().get('_blur_area')
+        if _ba is not None:
+            _ba.set_opacity(ease);_ba.set_size_request(cw,ch)
+            canvas.move(_ba,(w-cw)//2,(h-ch)//2)
         if t>=1.0:
             card.set_size_request(r(558),r(476));canvas.move(card,card_x,card_y)
-            card.set_opacity(1.0);return False
+            card.set_opacity(1.0)
+            _ba=globals().get('_blur_area')
+            if _ba is not None:
+                _ba.set_opacity(1.0);_ba.set_size_request(r(558),r(476))
+                canvas.move(_ba,card_x,card_y)
+            return False
         return True
     GLib.timeout_add(16,_enter)
 if pin_available and not pin_lock_remaining():

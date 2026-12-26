@@ -128,7 +128,19 @@ if mode=='shell':
     assert ui.TOKENS['glass_alpha']==.40 and ui.TOKENS['glass_inner_alpha']==.16
     assert ui.TOKENS['glass_entry_alpha']==.22 and ui.TOKENS['glass_sidebar_alpha']==.12
     assert ui.TOKENS['glass_header_alpha']==.14 and ui.TOKENS['glass_login_alpha']==.44
-    assert ui.TOKENS['glass_blur']==18
+    assert ui.TOKENS['glass_blur']==17
+    # Picom/effects mapping token se match kare (drift guard).
+    import re as _re
+    _pc=Path('/usr/local/share/sadique/picom.conf')
+    if _pc.exists():
+        _txt=_pc.read_text()
+        assert _re.search(r'blur-strength = 17;',_txt),_txt
+        assert 'blur-kern = "15x15box"' in _txt,_txt
+    _ef=Path('/usr/local/bin/sadique-effects')
+    if _ef.exists():
+        _txt=_ef.read_text()
+        assert "get('glass_blur',17)" in _txt
+        assert '16|17) kern="15x15box"' in _txt
     from gi.repository import GdkPixbuf
     black=GdkPixbuf.Pixbuf.new(GdkPixbuf.Colorspace.RGB,False,8,320,200)
     black.fill(0x000000ff)

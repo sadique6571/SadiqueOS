@@ -6,6 +6,17 @@ Window.SetBackgroundTopColor(0.031, 0.071, 0.220);
 Window.SetBackgroundBottomColor(0.024, 0.051, 0.169);
 cx = Window.GetWidth()/2;
 cy = Window.GetHeight()/2;
+// Silk wallpaper peeche (greeter/desktop wali hi image, halki dark):
+// splash -> login -> desktop aik hi tasveer rehti hai, flat navy ya
+// kaala gap frame nahi ata.
+// Cover-fit: aspect barqarar, stretch nahi (4:3/ultrawide par silk
+// distort nahi hogi), darmiyan se crop hoga.
+sw = 960; sh = 540;
+scale = cx*2/sw;
+if (cy*2/sh > scale) scale = cy*2/sh;
+bgimg = Image("splash-wall.png").Scale(Math.Int(sw*scale),Math.Int(sh*scale));
+bg = Sprite(bgimg);
+bg.SetPosition(cx-bgimg.GetWidth()/2,cy-bgimg.GetHeight()/2,-1);
 size = Math.Int(cy*0.72);
 logo = Image("mark.png").Scale(size,size);
 brand = Sprite(logo);
@@ -21,11 +32,11 @@ trace.SetPosition(0,cy*2-edge.GetHeight(),0);
 // refresh function at 50 Hz, so one revolution (period 1.4s) is
 // 2*pi/(1.4*50) = 0.08976 radians per refresh.  The script plugin
 // exposes no wall-clock, so the period is exact only at 50 Hz.
-dot = Math.Int(30*Window.GetHeight()/941);
-if (dot < 20) dot = 20;
+dot = Math.Int(54*Window.GetHeight()/941);
+if (dot < 36) dot = 36;
 light = Image("ray.png").Scale(dot,dot);
-radius = Math.Int(36*Window.GetHeight()/941);
-if (radius < 12) radius = 12;
+radius = Math.Int(54*Window.GetHeight()/941);
+if (radius < 30) radius = 30;
 beam = Sprite(light);
 orbit_y = cy*1.64;
 beam.SetPosition(cx-dot/2+radius,orbit_y-dot/2,3);
@@ -35,7 +46,7 @@ fun pulse() {
     beam.SetPosition(cx-dot/2+radius*Math.Cos(global.phase),
                      orbit_y-dot/2+radius*Math.Sin(global.phase),3);
     // Dot breathes as it orbits; the brand mark pulses gently with it.
-    beam.SetOpacity(0.9+0.1*Math.Cos(global.phase*2));
+    beam.SetOpacity(1);
     brand.SetOpacity(0.90+0.10*Math.Cos(global.phase));
     word.SetOpacity(0.92+0.08*Math.Cos(global.phase));
 }

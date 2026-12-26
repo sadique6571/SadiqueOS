@@ -26,9 +26,9 @@ blur_strength() {
     python3 - "$prefs" <<'EOF' 2>/dev/null
 import json,sys
 try:
-    value=int(json.load(open(sys.argv[1])).get('glass_blur',18))
+    value=int(json.load(open(sys.argv[1])).get('glass_blur',17))
 except Exception:
-    value=18
+    value=17
 print(max(0,min(20,value)))
 EOF
 }
@@ -39,16 +39,16 @@ make_config() {
     strength=$(blur_strength)
     # xrender kernel mapping is one step stronger than the old table:
     # kernel blur looks weaker than dual_kawase at the same number, so
-    # the default strength 18 must land on 15x15box in a VM (xrender),
-    # not 11x11box, or the 0.40 outer glass looks clear instead of frosted.
+    # default strength 17 xrender par 15x15box hai: frosted bhi,
+    # Haswell/VM CPU par 17x17 jitna bhaari bhi nahi, streak halki dikhti hai.
     case "$strength" in
         0|1|2) kern="3x3box" ;;
         3|4|5|6) kern="5x5box" ;;
         7|8|9|10) kern="7x7box" ;;
         11|12|13) kern="9x9box" ;;
         14|15) kern="11x11box" ;;
-        16|17) kern="13x13box" ;;
-        *) kern="15x15box" ;;
+        16|17) kern="15x15box" ;;
+        *) kern="17x17box" ;;
     esac
     out="${XDG_RUNTIME_DIR:-/tmp}/sadique-picom-$1.conf"
     if [ "$1" = xrender ]; then

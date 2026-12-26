@@ -28,16 +28,28 @@ tile() {
 tile panel '#0a1638d9' '#3d6ea8' 64 26 28
 tile active '#00b9dd' '#35e6ff' 44 16 18
 # Soft high-resolution dots: the old 8x8 hard circles looked pixelated/beaded.
-convert -size 64x64 radial-gradient:'#19f6ff-#19f6ff00' "PNG32:$share/ray.png"
+convert -size 128x128 radial-gradient:'#19f6ff-#19f6ff00' \
+    -fill '#eaffff' -stroke none -draw 'circle 64,64 64,40' \
+    -fill '#19f6ff' -draw 'circle 64,64 64,46' "PNG32:$share/ray.png"
+# Splash background: desktop/greeter wali silk wallpaper, halki dark,
+# taake splash se login tak aik hi tasveer rahe (black gap nahi).
+convert "$share/wall.jpg" -resize 1920x1080! -fill '#040a24' -colorize 22% \
+    -strip -quality 92 "$share/splash-wall.jpg"
+# Plymouth PNG 960x540 quantized: initramfs halka, decode tez,
+# silk gradient banding ke baghair (160 rang kaafi hain).
+convert "$share/splash-wall.jpg" -resize 960x540! -colors 160 -strip \
+    -define png:compression-level=9 "PNG8:$share/splash-wall.png"
+# display-setup/session ke liye 1080p wallpaper: 4K decode greeter late karta tha.
+convert "$share/wall.jpg" -resize 1920x1080! -strip -quality 85 "$share/wall-1080.jpg"
 convert -size 64x64 radial-gradient:'#8837ff-#8837ff00' "PNG32:$share/violet.png"
 convert "$share/wall.jpg" -resize 1920x1080! -crop 1920x290+0+790 +repage -resize 1280x120! \
     -fill '#030419' -colorize 24% \( -size 1280x120 gradient:black-white \) \
     -alpha off -compose CopyOpacity -composite "PNG32:$share/edge.png"
 # GRUB can spend several seconds reading the initrd from optical media.
 # Render a still of the initial Plymouth state in that interval, after menu selection.
-convert -size 1920x1080 gradient:'#020312-#030419' \
+convert "$share/splash-wall.jpg" -resize 1920x1080! \
     \( "$share/edge.png" -resize 1920x167! \) -gravity south -geometry +0+0 -composite \
     \( "$share/mark.png" -resize 388x388 \) -gravity north -geometry +0+225 -composite \
     \( "$share/title.png" -resize 480x106! \) -gravity north -geometry +0+648 -composite \
-    \( "$share/ray.png" -resize 36x36 \) -gravity north -geometry +27+868 -composite \
+    \( "$share/ray.png" -resize 64x64 \) -gravity north -geometry +42+854 -composite \
     -strip -interlace none -sampling-factor 4:4:4 -quality 96 "$dir/loading.jpg"

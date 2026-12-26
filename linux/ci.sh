@@ -14,6 +14,7 @@ install -m755 linux/terminal.py "$root/usr/local/bin/sadique-terminal"
 install -Dm644 linux/terminal.desktop "$root/usr/local/share/applications/sadique-terminal.desktop"
 install -m755 linux/session "$root/usr/local/bin/sadique-session"
 install -m755 linux/effects.sh "$root/usr/local/bin/sadique-effects"
+install -m755 linux/display-setup.sh "$root/usr/local/bin/sadique-display-setup"
 install -Dm644 linux/picom.conf "$root/usr/local/share/sadique/picom.conf"
 install -m755 linux/shell.py "$root/usr/local/bin/sadique-shell"
 cp -r design/linux/assets/nasa "$root/usr/local/share/sadique/"
@@ -133,7 +134,7 @@ echo Asia/Karachi > /etc/timezone
 systemctl enable NetworkManager systemd-resolved
 mkdir -p /etc/lightdm/lightdm.conf.d /usr/share/xsessions
 printf '[Desktop Entry]\nName=SadiqueOS\nExec=/usr/local/bin/sadique-session\nType=Application\n' > /usr/share/xsessions/sadique.desktop
-printf '[Seat:*]\nautologin-user=sadique\nautologin-session=sadique\nuser-session=sadique\n' > /etc/lightdm/lightdm.conf.d/99-sadique.conf
+printf '[Seat:*]\nautologin-user=sadique\nautologin-session=sadique\nuser-session=sadique\ndisplay-setup-script=/usr/local/bin/sadique-display-setup\n' > /etc/lightdm/lightdm.conf.d/99-sadique.conf
 systemctl enable lightdm || test -e /etc/systemd/system/display-manager.service
 printf 'sadique ALL=(root) NOPASSWD: /usr/local/sbin/sadique-deploy ""\n' > /etc/sudoers.d/sadique-live
 chmod 440 /etc/sudoers.d/sadique-live

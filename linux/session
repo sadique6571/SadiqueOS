@@ -6,10 +6,13 @@ export GTK_THEME=Midnight
 # Plymouth/login is already the desktop background, never black.  The
 # indigo solid colour underneath matches the splash/login base.
 paint_root() {
-    xsetroot -solid '#060d2b' 2>/dev/null
-    if [ -f /usr/local/share/sadique/wall.jpg ] && command -v feh >/dev/null 2>&1; then
-        feh --bg-fill /usr/local/share/sadique/wall.jpg 2>/dev/null
-    fi
+    # Solid indigo frame nahi; seedha 1080p wallpaper (tez decode).
+    for img in /usr/local/share/sadique/wall-1080.jpg /usr/local/share/sadique/wall.jpg; do
+        if [ -f "$img" ] && command -v feh >/dev/null 2>&1; then
+            feh --bg-fill "$img" 2>/dev/null
+            break
+        fi
+    done
 }
 paint_root
 # Release Plymouth now (autologin path), retaining its splash frame;
@@ -47,6 +50,11 @@ if [ ! -f "$HOME/.config/openbox/rc.xml" ]; then
     <keybind key="C-A-f"><action name="Execute"><command>sadique-files</command></action></keybind>\
     <keybind key="C-A-s"><action name="Execute"><command>sadique-center Home</command></action></keybind>' /etc/xdg/openbox/rc.xml > "$HOME/.config/openbox/rc.xml"
 fi
+# rc.xml mein saaray binds pehle se hon to python wala hissa skip:
+# har login par parse/rewrite wallpaper-only frame lamba karta tha.
+if grep -qs 'key="W-space"' "$HOME/.config/openbox/rc.xml" && grep -qs 'key="A-F10"' "$HOME/.config/openbox/rc.xml" && grep -qs 'key="A-Tab"' "$HOME/.config/openbox/rc.xml" && grep -qs 'key="Print"' "$HOME/.config/openbox/rc.xml" && grep -qs 'key="W-t"' "$HOME/.config/openbox/rc.xml" && grep -qs 'key="C-A-f"' "$HOME/.config/openbox/rc.xml" && grep -qs '<name>Midnight</name>' "$HOME/.config/openbox/rc.xml"; then
+    :
+else
 python3 - <<'PYEOF'
 from pathlib import Path
 import re
@@ -135,6 +143,7 @@ else:
 if text!=original:
     path.write_text(text)
 PYEOF
+fi
 # Sticky keys / pointer size / xsettingsd shell ko roktay thay aur
 # login ke baad wallpaper-only frame lamba ho jata tha (run 131):
 # yeh sab background mein, shell foran aye.

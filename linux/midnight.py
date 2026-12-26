@@ -51,7 +51,7 @@ TOKENS = {
     'glass_accent_alpha': 0.92,
     'glass_dialog_alpha': 0.92,
     'glass_dialog_button_alpha': 0.85,
-    'glass_blur': 18,
+    'glass_blur': 17,
     'glass_border_alpha': 0.30,
     'glass_glow_alpha': 0.08,
     'glass_highlight_alpha': 0.22,
@@ -329,7 +329,7 @@ def glass_css():
         '''
     return css
 colors = ['#00def8','#588bff','#7262ff','#aa7aff','#ff76cf','#ff687e','#ff8a3d','#ffd23d','#8fe33d','#2ee66b','#12d8c8']
-defaults = dict(accent=0, glass=70, glass_blur=18, size=16, motion=True, contrast=False,
+defaults = dict(accent=0, glass=70, glass_blur=17, glass_blur_v=1, size=16, motion=True, contrast=False,
                 pointer=24, wallpaper=0, dock=44, theme=0, sticky=False, effects=True,
                 tiling=True, keyboard='us', paper='oficio', margins='narrow',
                 desktop_weather=True)
@@ -508,7 +508,7 @@ def _blurred_wallpaper(width,height):
     try:
         full=GdkPixbuf.Pixbuf.new_from_file_at_scale(str(path),width,height,False)
         if flip:full=full.flip(True)
-        small_w=max(8,width//28);small_h=max(8,height//28)  # stronger frost
+        small_w=max(8,width//30);small_h=max(8,height//30)  # frost, streak halki nazar aye
         blurred=full.scale_simple(small_w,small_h,GdkPixbuf.InterpType.BILINEAR)\
                     .scale_simple(width,height,GdkPixbuf.InterpType.BILINEAR)
     except (GLib.Error,OSError,ValueError):
@@ -710,6 +710,10 @@ def read():
         if stamp == current:
             return False
         data = json.loads(prefs.read_text())
+        # Purana default (14/18/20) save ho to naya 17 do; user ki
+        # apni slider value (marker maujood) kabhi nahi badalti.
+        if 'glass_blur_v' not in data and data.get('glass_blur') in (14,18,20):
+            data['glass_blur']=17
         for k, default in defaults.items():
             v = data.get(k)
             if type(v) is type(default) and (isinstance(v,bool) or not isinstance(v,(int,float)) or 0 <= v <= 100):
@@ -999,7 +1003,7 @@ def apply():
     css += '\n#creative {border:1px solid #4663ac;border-radius:18px;padding:24px;background-image:url("'+(assets/'creative.jpg').as_uri()+'");background-size:cover;background-position:center;}'
     if not options['contrast']:
         # Frosted glass: translucent tint only, NO opaque panel.jpg under
-        # it.  Outer alpha 0.40 by default over picom blur 18; inner
+        # it.  Outer alpha 0.40 by default over picom blur 20; inner
         # layers are split in glass_css() above this base layer.
         # #dock is list mein NAHI: dock window transparent hai, glass
         # sirf #dockGlass par hai, warna magnification headroom poori
@@ -1988,8 +1992,27 @@ def static_ghost(pixbuf,rect,opacity=0.30):
         # kuch paint nahi: asal desktop khud peeche hai.
         if not _is_composited():
             _paint_wallpaper_aligned(cr,x,y,w,h)
+        # Gradient alpha mask: titlebar/chrome zyada saaf, safed page
+        # halka -- poori window ka ghost lagta hai, grey slab nahi.
+        # Uniform 30% par safed page kaala wallpaper par grey
+        # rectangle ban jata tha (run 134).
+        base=max(0.0,min(1.0,opacity))
+        mask=cairo.LinearGradient(0,0,0,h)
+        mask.add_color_stop_rgba(0,1,1,1,min(1.0,base*1.7))
+        mask.add_color_stop_rgba(min(1.0,64/max(1,h)),1,1,1,base*0.8)
+        mask.add_color_stop_rgba(1,1,1,1,base*0.22)
         cr.set_source_surface(surface,0,0)
-        cr.paint_with_alpha(max(0.0,min(1.0,opacity)))
+        cr.mask(mask)
+        # Indigo tint overlay: safed page grey slab ki bajaye gehra
+        # translucent glass ghost banta hai, chrome oopar saaf rehta hai.
+        tint=cairo.LinearGradient(0,0,0,h)
+        tint.add_color_stop_rgba(0,0.03,0.07,0.22,0.10)
+        tint.add_color_stop_rgba(1,0.03,0.07,0.22,0.34)
+        cr.set_source(tint);cr.paint()
+        # Halki cyan rim: ghost ki hudood window jaisi parhi jayen.
+        _rounded_rect_path(cr,0.5,0.5,w-1,h-1,radius)
+        cr.set_source_rgba(140/255,220/255,255/255,0.35)
+        cr.set_line_width(1.0);cr.stroke()
         cr.restore()
         return False
     popup.connect('draw',draw)
