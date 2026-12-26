@@ -577,14 +577,21 @@ def tray_popup_tour():
     # EN indicator ki OCR jagah se tray derive karo: dock chaura/
     # tang ho to fixed x divider ya parosi icon par par sakta hai.
     # Measured live frame: EN centre .818, wifi .711, volume .746.
-    try:
-        en=[w for w in ocr_words('tour-tray-en') if w[0]=='en' and w[2]>.85]
-        if en:
-            ex=en[0][1]+en[0][3]/2
-            points={'wifi':(ex-.104,.917),'volume':(ex-.069,.917)}
-            print('tray points from EN',round(ex,3),points,flush=True)
-    except Exception as error:
-        print('tray EN derive failed, fixed points:',error,flush=True)
+    # Tray glyph clusters frame se measured (run 121: wifi .713,
+    # volume .743, control .790); EN OCR sirf fallback hai.
+    _apps,tray=_dock_clusters(shot('tour-tray-measure'))
+    if len(tray)>=2:
+        points={'wifi':tray[0],'volume':tray[1]}
+        print('tray points from clusters',points,flush=True)
+    else:
+        try:
+            en=[w for w in ocr_words('tour-tray-en') if w[0]=='en' and w[2]>.85]
+            if en:
+                ex=en[0][1]+en[0][3]/2
+                points={'wifi':(ex-.104,.917),'volume':(ex-.069,.917)}
+                print('tray points from EN',round(ex,3),points,flush=True)
+        except Exception as error:
+            print('tray EN derive failed, fixed points:',error,flush=True)
     checks={
         'wifi':(['wi-fi','connected','available wi-fi','bluetooth','no networks found','not connected'],2),
         'volume':(['volume','mute','unmute'],2),
@@ -669,6 +676,110 @@ def _dock_files_centre(frame):
             xs=[q[0] for q in cluster];ys=[q[1] for q in cluster]
             return ((min(xs)+max(xs))/2/w,(min(ys)+max(ys))/2/h)
     return None
+def _dock_clusters(frame):
+    """Dock icon/tray centres asal frame ke pixel clusters se.
+
+    Run 121: fixed/pitch-derived centres par bharosa khatam. Dock
+    glass (gehra navy) ke muqable icon pixels roshan/saturated hain;
+    column score se runs bante hain. Measured run 121 live frame:
+    9 app clusters width 45-67, centres .193/.250/.308/.365/.422/
+    .480/.537/.594/.651; tray glyphs width 15-20, centres .713/
+    .743/.790. Installed (run 114) 8 app centres .222-.622, tray
+    .684/.715/.761. Width hi app (bare icon) aur tray (chhota
+    glyph) ko alag karta hai, fixed x kabhi nahi.
+    """
+    w,h=frame.size;runs=[];start=None
+    y0,y1=int(h*.885),int(h*.955)
+    for x in range(w+1):
+        if x<w:
+            count=0
+            for y in range(y0,y1):
+                r,g,b=frame.getpixel((x,y))
+                glass=r<45 and g<75 and b<120 and b>r+10
+                if not glass and max(r,g,b)>70:count+=1
+            score=count/max(1,y1-y0)
+        else:score=0
+        if score>.08 and start is None:start=x
+        elif score<=.08 and start is not None:
+            if x-start>=12 and start/w>.12:
+                runs.append(((start+x)/2/w,.916,(x-start)/w))
+            start=None
+    apps=[(x,y) for x,y,width in runs if width>=.020]
+    tray=[(x,y) for x,y,width in runs if width<.020]
+    return apps,tray
+def _dock_app_centre(frame,name):
+    """Naam se dock app centre, cluster order se (live Install समेत)."""
+    apps,_tray=_dock_clusters(frame)
+    names=(['launcher','install','files','browser','photos','store',
+            'writer','player','settings'] if mode=='live' else
+           ['launcher','files','browser','photos','store','writer',
+            'player','settings'])
+    if name not in names or len(apps)!=len(names):
+        print('dock clusters',name,'apps',len(apps),
+              [round(x,3) for x,_ in apps],flush=True)
+        return None
+    centre=apps[names.index(name)]
+    print('dock centre',name,tuple(round(v,3) for v in centre),flush=True)
+    return centre
+def _cyan_bbox(frame,box):
+    w,h=frame.size
+    pts=[(x,y) for y in range(int(h*box[1]),int(h*box[3]))
+         for x in range(int(w*box[0]),int(w*box[2]))
+         if (lambda q:q[0]<90 and q[1]>100 and q[2]>140)(frame.getpixel((x,y)))]
+    if len(pts)<800:return None
+    xs=[q[0] for q in pts];ys=[q[1] for q in pts]
+    return ((min(xs)+max(xs))/2/w,(min(ys)+max(ys))/2/h,
+            min(xs)/w,min(ys)/h,max(xs)/w,max(ys)/h,len(pts))
+def _installer_measure(frame):
+    """Installer nav button + sidebar current pill, frame se measured.
+
+    Run 121 dual frame: Next pill bbox x1452-1674 y837-911, centre
+    (.814,.809); sidebar current (Disk) pill y444-507. Sidebar rows
+    asal mein button nahi hain (Gtk.Box), un par click page nahi
+    badalta -- sidebar sirf current stage ka proof hai, asal click
+    hamesha measured nav pill (Next/Review) par hota hai. OCR lafz
+    'next'/'installation' heading/status mein bhi mil sakta hai,
+    cyan pill kabhi nahi.
+    """
+    nav=_cyan_bbox(frame,(.65,.72,.92,.88))
+    # Sidebar current pill: cyan rows ka sab se bara cluster.
+    w,h=frame.size;clusters=[];current=[]
+    for y in range(int(h*.15),int(h*.75)):
+        count=sum(1 for x in range(int(w*.19),int(w*.35))
+                  if (lambda q:q[0]<90 and q[1]>100 and q[2]>140)(frame.getpixel((x,y))))
+        if count>80:current.append(y)
+        elif current:clusters.append(current);current=[]
+    if current:clusters.append(current)
+    sidebar=None
+    if clusters:
+        rows=max(clusters,key=len)
+        sidebar=_cyan_bbox(frame,(.15,rows[0]/h-.01,.35,rows[-1]/h+.01))
+    print('installer measure nav',nav,'sidebar',sidebar,flush=True)
+    return {'nav':nav,'sidebar':sidebar}
+def _click_installer_forward(name,attempt):
+    """Advance ke teen independent tareeqay rotate karo.
+
+    Run 121 dual Disk page par atka raha: Alt+N aur OCR 'next'
+    click dono ke baad bhi account page nahi aya. Ab measured nav
+    pill centre par click, sidebar pill par click karke installer
+    ko focus de kar Alt+N, aur lambi press wala click bhi hai.
+    Har attempt se pehle caller page proof check karta hai, is
+    liye landed advance dobara nahi dabta.
+    """
+    frame=shot(name+'-measure')
+    measure=_installer_measure(frame)
+    nav=measure['nav'];sidebar=measure['sidebar']
+    route=attempt%3
+    if route==0 and nav:
+        click(nav[0],nav[1])
+    elif route==1:
+        if sidebar:click(sidebar[0],sidebar[1]);record(.5)
+        key('alt','n')
+    elif nav:
+        move(nav[0],nav[1]);record(.4);mouse(True);record(.45)
+        mouse(False);record(.8)
+    else:
+        key('alt','n')
 def _dock_icon_centres(frame):
     """Dock icon centres saturated runs se; sweep fixed x par na chale."""
     w,h=frame.size;runs=[];start=None
@@ -708,7 +819,7 @@ def dock_closed_hover_tour():
     for attempt,(dx,ty) in enumerate(((0,.916),(-.012,.910),(.012,.922),(0,.905))):
         move(.5,.45);record(1.4)
         baseline=shot('tour-dock-closed-baseline')
-        centre=_dock_files_centre(baseline) or centre or (.307 if mode=='live' else .250,.916)
+        centre=_dock_app_centre(baseline,'files') or _dock_files_centre(baseline) or centre or (.307 if mode=='live' else .250,.916)
         x,y=centre[0]+dx,ty
         box=(max(0,centre[0]-.16),.60,min(1,centre[0]+.16),.89)
         # Oopar se ahista chhotay steps mein button par aao: aik hi
@@ -757,13 +868,17 @@ def cursor_sweep():
     # 120 frame) par saaray centres
     # derive karo. Live Files index 2 (logo, Install, Files),
     # installed index 1.
-    files=_dock_files_centre(dock_reference[0]) if dock_reference[0] else None
-    if files:
-        index=2 if mode=='live' else 1
-        count=9 if mode=='live' else 8
-        centres=[files[0]+(i-index)*.0573 for i in range(count)]
+    apps,_tray=_dock_clusters(dock_reference[0]) if dock_reference[0] else ([],[])
+    if len(apps)>=(9 if mode=='live' else 8):
+        centres=[x for x,_y in apps]
     else:
-        centres=[.193,.250,.307,.365,.422,.479,.537,.594,.651]
+        files=_dock_files_centre(dock_reference[0]) if dock_reference[0] else None
+        if files:
+            index=2 if mode=='live' else 1
+            count=9 if mode=='live' else 8
+            centres=[files[0]+(i-index)*.0573 for i in range(count)]
+        else:
+            centres=[.193,.250,.307,.365,.422,.479,.537,.594,.651]
     print('dock sweep centres',[round(c,3) for c in centres],flush=True)
     x=.5
     for pause,order in ((.55,centres),(.3,list(reversed(centres)))):
@@ -780,8 +895,24 @@ def tour_app(shortcut,name,escape=False):
     move(.5,.42);record(.3)
     before=shot('tour-'+name+'-before')
     normal=None
+    # Dock app hai to pehle measured cluster centre par asal dock
+    # click se kholo (run 121: dock se Software/Store nahi khula
+    # tha, shortcut hi wahid rasta tha aur dock launch kabhi prove
+    # hi nahi huwa). Click diff-proof se fail ho to shortcut route.
+    dock_centre=_dock_app_centre(before,name) if name in (
+        'files','writer','player','settings','store') else None
     for launch in range(3):
-        key('ctrl','alt',shortcut)
+        if launch==0 and dock_centre:
+            x,y=dock_centre
+            move(x,.80);record(.3)
+            for yy in (.85,.885,y):
+                move(x,yy);record(.25)
+            record(.8)  # magnification settle, button centre fixed
+            click(x,y)
+            print(name,'dock click launch at',
+                  tuple(round(v,3) for v in dock_centre),flush=True)
+        else:
+            key('ctrl','alt',shortcut)
         record(2.4)
         # Settled frame only: a mid-genie normal shot makes the maximize
         # diff measure animation, not stacking (run 102 show-desktop).
@@ -976,7 +1107,9 @@ try:
                 # Installer preselects the dual plan; if selection drifted,
                 # click the Linux row at its measured centre. Never Down:
                 # that can move selection onto the swap/free rows.
-                if attempt in (2,6):click(.46,.421)
+                if attempt in (2,6):
+                    band=_cyan_bbox(shot('chosen-measure'),(.34,.33,.90,.46))
+                    click(band[0],band[1]) if band else click(.46,.421)
                 record(1.5)
             else:
                 raise RuntimeError('No Windows plan: '+result[:450])
@@ -985,13 +1118,11 @@ try:
             shot('swap-selected')
             # Blind Alt+N nahi: account page OCR se prove karo, warna
             # account-fill disk page par click/type kar deta hai.
-            for attempt in range(4):
+            for attempt in range(6):
                 page=ocr('dual-account-check')
                 if any(_phrase_matches(page,t) for t in ('create your account','full name','optional pin')):
                     break
-                if attempt%2==0:key('alt','n')
-                elif not click_text('dual-next-btn',['next'],region=(.70,.72,.92,.88),fallback=(.815,.809)):
-                    click(.815,.809)
+                _click_installer_forward('dual-next',attempt)
                 record(1.2)
             else:
                 raise RuntimeError('Dual Next did not reach account page: '+page[:300])
@@ -1049,21 +1180,26 @@ try:
                     if drive_page_proven(frame,text):
                         shot('drive-selected');return frame,text
                     if attempt==0:
-                        click(.55,.383)  # blank-disk row centre
+                        band=_cyan_bbox(frame,(.34,.33,.90,.46))
+                        click(band[0],band[1]) if band else click(.55,.383)
                     elif attempt==1:
                         key('down')  # installer navigate(): select first plan
                     elif attempt==2:
                         click_text(f'drive-attempt{attempt}-row',['blank','vda'],
                                    region=(.34,.33,.90,.45),fallback=(.43,.383))
                     elif attempt==3:
-                        click(.43,.383)
+                        band=_cyan_bbox(frame,(.34,.33,.90,.46))
+                        click(band[0],band[1]) if band else click(.43,.383)
                     elif attempt==4:
                         click(.414,.792)  # Refresh drives, then reselect
-                        record(1.5);click(.55,.383)
+                        record(1.5)
+                        band=_cyan_bbox(shot('drive-refresh-measure'),(.34,.33,.90,.46))
+                        click(band[0],band[1]) if band else click(.55,.383)
                     elif attempt==5:
                         key('tab');key('down')
                     else:
-                        click(.55,.383)
+                        band=_cyan_bbox(frame,(.34,.33,.90,.46))
+                        click(band[0],band[1]) if band else click(.55,.383)
                     record(.8)
                 raise RuntimeError('Drive plan not selected: '+' | '.join(diag))
             ensure_drive_page()
@@ -1085,10 +1221,17 @@ try:
                 if attempt%3==1:
                     # Checkbox route: indicator, label+focus, Space.
                     if all_space_on(frame,result):
-                        click(.428,.575)
+                        if not click_text(f'size-attempt{attempt}-useall',
+                                          ['use all space','use all'],
+                                          dx=-.045,region=(.34,.52,.70,.62),
+                                          fallback=(.428,.575),anchor='left'):
+                            pass
                         frame,result=size_state(f'size-attempt{attempt}-untick')
                         if all_space_on(frame,result):
-                            click(.462,.575)
+                            click_text(f'size-attempt{attempt}-useall-label',
+                                       ['use all space','use all'],
+                                       region=(.34,.52,.70,.62),
+                                       fallback=(.462,.575))
                             frame,result=size_state(f'size-attempt{attempt}-label')
                         if all_space_on(frame,result):
                             key('spc')
@@ -1101,9 +1244,19 @@ try:
                     # while the entry is not already on screen, so a
                     # retry can never collapse it again.
                     if 'exact root' not in _norm_text(result) and '2oooo' not in _norm_text(result).replace(' ',''):
-                        click(.405,.688)
+                        click_text(f'size-attempt{attempt}-advanced-btn',
+                                   ['advanced','exact root','exact'],
+                                   region=(.34,.62,.75,.74),fallback=(.405,.688))
                         frame,result=size_state(f'size-attempt{attempt}-advanced')
-                    click(.50,.728)
+                    # Entry exact-root label ke neeche hai; label OCR se
+                    # y derive karo, fixed .728 sirf fallback hai.
+                    entry_words=[w for w in ocr_words(f'size-attempt{attempt}-entry')
+                                 if w[0] in ('exact','root','mb') and .60<w[2]<.80]
+                    if entry_words:
+                        ey=max(w[2]+w[4] for w in entry_words)
+                        click(.50,min(.78,ey+.035))
+                    else:
+                        click(.50,.728)
                     key('ctrl','a')
                     type_text('20000')
                 record(.8)
@@ -1118,19 +1271,14 @@ try:
             # Next pill + OCR, then the account page must appear.
             # Rotate click/Alt+N; check account first each time so
             # a landed advance is never pressed again.
-            for attempt in range(4):
+            for attempt in range(6):
                 frame,text=size_state(f'next-attempt{attempt}')
                 if any(_phrase_matches(text,t) for t in ('create your account','full name','optional pin','new password')):
                     break
                 if next_button_pixels(frame)<3000:
                     raise RuntimeError(f'Next not sensitive after size proof: '
                                        f'next={next_button_pixels(frame)} ocr={text[:160]!r}')
-                if attempt%2==0:
-                    if not click_text(f'next-attempt{attempt}-btn',['next'],
-                                      region=(.70,.72,.92,.88),fallback=(.815,.809)):
-                        click(.815,.809)
-                else:
-                    key('alt','n')
+                _click_installer_forward(f'next-attempt{attempt}',attempt)
                 record(1.0)
             else:
                 frame,text=size_state('next-failed')
@@ -1204,7 +1352,7 @@ try:
                 key('esc');record(1.2)
                 page=ocr('account')
                 if picture_dialog_visible(page):
-                    click(.687,.797)  # Cancel, measured run 120 frame
+                    click_text('picture-cancel',['cancel'],region=(.45,.65,.95,.90),fallback=(.687,.797))
                     record(1.2)
                 continue
             if not account_visible(page):
@@ -1230,11 +1378,8 @@ try:
                 key('esc');record(1.2);continue
             if not _phrase_matches(page,'account ready'):
                 record(1.0);continue
-            # Advance rotate: Alt+N, phir Next button OCR click.
-            if attempt%2==0:
-                key('alt','n')
-            elif not click_text('account-next-btn',['next'],region=(.70,.72,.92,.88),fallback=(.815,.809)):
-                click(.815,.809)
+            # Advance measured nav pill / sidebar-focus+Alt+N rotate.
+            _click_installer_forward('account-next',attempt)
             record(1.6)
             page=ocr('account-after-next')
             if review_visible(page):break
@@ -1268,7 +1413,13 @@ try:
         confirmation=''
         for attempt in range(4):
             if attempt==0:
-                if not click_text('review-ready',['installation'],region=(.6,.72,.9,.86)):
+                # Review button measured cyan nav pill hai; OCR lafz
+                # 'installation' heading/status mein bhi milta tha aur
+                # click ghalat jagah ja sakta tha (run 121).
+                measure=_installer_measure(shot('review-measure'))
+                if measure['nav']:
+                    click(measure['nav'][0],measure['nav'][1])
+                else:
                     key('alt','r')
             record(2)
             confirmation=ocr('confirmation')
@@ -1352,7 +1503,7 @@ try:
             labels=[w for w in words if w[0] in ('password','pin') and .3<w[2]<.75]
             if labels:
                 _,lx,ly,lw,lh=min(labels,key=lambda w:w[2])
-                click(.47,min(.85,ly+lh+.045));record(.4)
+                click(min(.65,max(.35,lx+lw/2+.08)),min(.85,ly+lh+.045));record(.4)
             key('ctrl','a')
             type_text(TOUR_PASSWORD)
             key('ret')
