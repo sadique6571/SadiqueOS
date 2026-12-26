@@ -554,7 +554,12 @@ if mode=='installer':
     data['use_all'].set_active(False)
     data['size_scale'].set_value(20)
     assert data['size'].get_text()=='20000' and data['start'].get_sensitive()
-    for mb,ok in [('15999',False),('24000',False),('0',False),('abc',False),('26000',False),('',True)]:
+    # 24 GiB blank: max root 20868 MB (ESP/BIOS/slack + 4 GiB recovery
+    # reserved).  Typed 0/000 is NOT use-all; only empty entry is.
+    for mb,ok in [('15999',False),('16000',True),('20868',True),('20869',False),
+                  ('24000',False),('0',False),('000',False),('abc',False),
+                  ('26000',False),(' 20000',False),('20000 ',False),
+                  ('+20000',False),('20000.0',False),('',True)]:
         data['size'].set_text(mb)
         assert data['start'].get_sensitive()==ok,mb
     data['size'].set_text('20000')
@@ -568,6 +573,14 @@ if mode=='installer':
     assert not data['start'].get_sensitive()
     data['encrypt_pass'].set_text('correct horse battery')
     data['encrypt_repeat'].set_text('correct horse battery')
+    # Encryption reserves a separate 1 GiB /boot, so on this 24 GiB
+    # disk the max root drops 20868 -> 19795 MB: the 20000 typed above
+    # must now block Start (not silently shrink), 19796 blocks,
+    # 19795 fits exactly.
+    assert not data['start'].get_sensitive()
+    data['size'].set_text('19796')
+    assert not data['start'].get_sensitive()
+    data['size'].set_text('19795')
     assert data['start'].get_sensitive()
     data['encrypt_check'].set_active(False)
     assert data['start'].get_sensitive()

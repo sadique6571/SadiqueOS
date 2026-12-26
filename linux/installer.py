@@ -861,8 +861,11 @@ def validate(*_):
     encrypt_on=encrypt_check.get_active()
     if p and not p['root']:
         # Blank disk: root size must leave room for ESP, the optional
-        # unencrypted /boot partition (encryption).
-        size_ok=mb_int>=0 and systools.root_size_ok(
+        # unencrypted /boot partition (encryption).  Only an EMPTY
+        # entry means "use all space" (mb_int 0 sentinel); a typed
+        # "0"/"000" is a real size request and must be rejected, not
+        # silently treated as use-all (build 139 app_test mb='0').
+        size_ok=(not mb or mb_int>0) and mb_int>=0 and systools.root_size_ok(
             p['disk']['size'],mb_int,encrypt_on)
     else:
         size_ok=not mb or (mb_int>0 and p and valid_size(p,mb_int))

@@ -24,6 +24,20 @@ class LayoutTests(unittest.TestCase):
         plain = tools.max_root_mb(64 * GIB, encrypt=False)
         enc = tools.max_root_mb(64 * GIB, encrypt=True)
         self.assertGreaterEqual(plain - enc, 1000)
+        # Exact 24 GiB boundaries the installer app_test drives:
+        # plain max 20868, encrypted (1 GiB /boot) max 19795.
+        self.assertEqual(tools.max_root_mb(24 * GIB), 20868)
+        self.assertEqual(tools.max_root_mb(24 * GIB, encrypt=True), 19795)
+        self.assertTrue(tools.root_size_ok(24 * GIB, 20868))
+        self.assertFalse(tools.root_size_ok(24 * GIB, 20869))
+        self.assertTrue(tools.root_size_ok(24 * GIB, 19795, encrypt=True))
+        self.assertFalse(tools.root_size_ok(24 * GIB, 19796, encrypt=True))
+        self.assertFalse(tools.root_size_ok(24 * GIB, 20000, encrypt=True))
+        # mb=0 is the internal use-all sentinel only; the installer
+        # must not pass a typed "0" through as use-all (build 139).
+        self.assertTrue(tools.root_size_ok(24 * GIB, 0))
+        self.assertFalse(tools.root_size_ok(24 * GIB, -1))
+        self.assertFalse(tools.root_size_ok(24 * GIB, 15999))
 
 
     def test_selected_partition_split_4gib_recovery(self):
