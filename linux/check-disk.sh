@@ -14,11 +14,14 @@ import json,sys
 table=json.load(open('layout.json'))['partitiontable']
 parts=table['partitions']
 assert table['label']=='gpt' and table['sectorsize']==512
-assert len(parts)==(3 if sys.argv[1]=='manual' else 4)
+assert len(parts)==(4 if sys.argv[1]=='manual' else 5),parts
 root=parts[2]
+recovery=[p for p in parts if p.get('name')=='SadiqueRecovery']
+assert len(recovery)==1 and abs(recovery[0]['size']*512-4*1024**3)<1048576,recovery
+assert recovery[0]['start']>=root['start']+root['size']
+assert recovery[0]['start']-(root['start']+root['size'])<=4096
 if sys.argv[1]=='manual':
     assert abs(root['size']*512-20000*1000000)<1048576,root
-    assert root['start']+root['size']<table['lastlba']-4*1024**3//512
 print(root['start'],root['size'])
 PY
 )
@@ -38,6 +41,9 @@ need() {
 debugfs -R 'cat /boot/grub/grub.cfg' system.ext4 > boot.txt
 need ' / ext4 ' fstab.txt root-fstab
 need ' /boot/efi vfat ' fstab.txt efi-fstab
+need ' /recovery ext4 ro' fstab.txt recovery-fstab
+need 'SadiqueOS Recovery' boot.txt recovery-grub
+need 'sadique.recovery=1' boot.txt recovery-cmdline
 need 'initrd.img-' boot.txt initrd
 need '/boot/grub/themes/midnight/theme.txt' boot.txt grub-theme
 debugfs -R 'cat /boot/grub/themes/midnight/theme.txt' system.ext4 > theme.txt

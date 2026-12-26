@@ -26,7 +26,8 @@ cp design/linux/assets/*.svg "$root/usr/local/share/sadique/"
 cp design/linux/assets/COLLOID-*.txt design/linux/assets/PAPIRUS-*.txt "$root/usr/local/share/sadique/"
 convert -background none design/linux/assets/logo.svg -resize 32x32 "$root/usr/local/share/sadique/note-icon.png"
 share="$root/usr/local/share/sadique"
-install -m644 linux/{midnight,disks,partitions}.py "$root/usr/local/bin/"
+install -m644 linux/{midnight,disks,partitions,system_tools}.py "$root/usr/local/bin/"
+install -m755 linux/snapshot.py "$root/usr/local/bin/sadique-snapshot"
 install -m755 linux/center.py "$root/usr/local/bin/sadique-center"
 install -m755 linux/greeter.py "$root/usr/local/bin/sadique-greeter"
 install -m755 linux/installer.py "$root/usr/local/bin/sadique-installer"
@@ -71,7 +72,7 @@ mkdir -p "$root/var/cache/apt/archives/partial" .cache/chroot-apt
 cp .cache/chroot-apt/*.deb "$root/var/cache/apt/archives/" 2>/dev/null || true
 echo "ci: chroot apt cache seeded with $(ls .cache/chroot-apt/*.deb 2>/dev/null | wc -l) debs at ${SECONDS}s"
 mkdir -p "$root/tmp/test/design/linux"
-cp linux/{test_editor,notepad,app_test}.py "$root/tmp/test/"
+cp linux/{test_editor,notepad,app_test,test_system_tools,snapshot,system_tools}.py "$root/tmp/test/"
 # Preserve completed app captures for investigating a later failing test,
 # and harvest downloaded .debs into the workflow cache even when a test
 # fails, so the always() cache-save step still saves the new packages.
@@ -82,7 +83,7 @@ apt-get -o Acquire::Retries=3 update
 # One install transaction instead of five: one dependency resolution and
 # one download queue for the whole package set.
 # NOTE: ONLYOFFICE DesktopEditors heavy hai (sainkadon MB), image mein nahi dala; AbiWord halka engine hai.
-apt-get install -y --no-install-recommends python3-gi gir1.2-gtk-3.0 fonts-dejavu-core adwaita-icon-theme hicolor-icon-theme appstream openbox picom mesa-utils xserver-xorg-core xserver-xorg-input-libinput xinit xauth dbus-x11 feh xvfb librsvg2-common xterm xinput lightdm lightdm-gtk-greeter libgl1-mesa-dri systemd-sysv dbus-user-session linux-image-generic casper initramfs-tools sudo console-setup keyboard-configuration systemd-resolved ca-certificates tzdata x11-xserver-utils xsettingsd fonts-lato alsa-utils rfkill libglib2.0-bin python3-gi-cairo python3-pil fonts-liberation python3-docx python3-openpyxl mupdf gir1.2-webkit2-4.1 mpv abiword hunspell-en-us zstd grub2-common grub-pc-bin grub-efi-amd64-bin os-prober dosfstools gdisk parted squashfs-tools e2fsprogs util-linux plymouth plymouth-themes network-manager iproute2 procps x11-xkb-utils xkbset bluez accountsservice ntfs-3g efibootmgr exfatprogs btrfs-progs xfsprogs fatresize gir1.2-lightdm-1 gir1.2-poppler-0.18 ffmpeg cups cups-client cups-filters cups-browsed avahi-daemon printer-driver-cups-pdf printer-driver-gutenprint printer-driver-hpcups printer-driver-escpr printer-driver-brlaser printer-driver-foo2zjs printer-driver-splix fonts-noto-core
+apt-get install -y --no-install-recommends python3-gi gir1.2-gtk-3.0 fonts-dejavu-core adwaita-icon-theme hicolor-icon-theme appstream openbox picom mesa-utils xserver-xorg-core xserver-xorg-input-libinput xinit xauth dbus-x11 feh xvfb librsvg2-common xterm xinput lightdm lightdm-gtk-greeter libgl1-mesa-dri systemd-sysv dbus-user-session linux-image-generic casper initramfs-tools sudo console-setup keyboard-configuration systemd-resolved ca-certificates tzdata x11-xserver-utils xsettingsd fonts-lato alsa-utils rfkill libglib2.0-bin python3-gi-cairo python3-pil fonts-liberation python3-docx python3-openpyxl mupdf gir1.2-webkit2-4.1 mpv abiword hunspell-en-us zstd grub2-common grub-pc-bin grub-efi-amd64-bin os-prober dosfstools gdisk parted squashfs-tools e2fsprogs util-linux plymouth plymouth-themes network-manager iproute2 procps x11-xkb-utils xkbset bluez accountsservice ntfs-3g efibootmgr exfatprogs btrfs-progs xfsprogs fatresize gir1.2-lightdm-1 gir1.2-poppler-0.18 ffmpeg cups cups-client cups-filters cups-browsed avahi-daemon printer-driver-cups-pdf printer-driver-gutenprint printer-driver-hpcups printer-driver-escpr printer-driver-brlaser printer-driver-foo2zjs printer-driver-splix fonts-noto-core cryptsetup cryptsetup-initramfs ufw fwupd onboard
 echo "ci: packages installed"
 python3 - <<'VERIFY'
 import gi
@@ -145,7 +146,8 @@ update-initramfs -u -k all
 echo "ci: live initramfs done, app tests starting"
 export PYTHONPATH=/usr/local/bin
 cd /tmp/test
-python3 -m py_compile /usr/local/bin/sadique-office /usr/local/bin/sadique-player /usr/local/bin/sadique-shell /usr/local/bin/sadique-files /usr/local/bin/sadique-browser /usr/local/bin/sadique-terminal /usr/local/bin/account.py /usr/local/sbin/sadique-deploy /usr/local/sbin/sadique-pam-pin
+python3 -m py_compile /usr/local/bin/system_tools.py /usr/local/bin/sadique-snapshot /usr/local/bin/sadique-installer /usr/local/bin/sadique-center /usr/local/bin/sadique-greeter /usr/local/bin/sadique-office /usr/local/bin/sadique-player /usr/local/bin/sadique-shell /usr/local/bin/sadique-files /usr/local/bin/sadique-browser /usr/local/bin/sadique-terminal /usr/local/bin/account.py /usr/local/sbin/sadique-deploy /usr/local/sbin/sadique-pam-pin
+python3 test_system_tools.py
 GDK_BACKEND=x11 GDK_GL=disable xvfb-run -a python3 test_editor.py
 for app in writer sheets shell files installer center viewer player browser; do
     GDK_BACKEND=x11 GDK_GL=disable timeout 75 xvfb-run -a -s '-screen 0 1920x1080x24' python3 app_test.py "$app"

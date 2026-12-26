@@ -150,8 +150,8 @@ def glass_gradient(light=False,alpha=None):
         return ('linear-gradient(128deg,rgba(233,243,255,%.3f),'
                 'rgba(215,227,255,%.3f),rgba(202,218,250,%.3f))'
                 % (alpha,alpha,alpha))
-    return ('linear-gradient(128deg,rgba(52,104,178,%.3f),'
-            'rgba(22,44,104,%.3f),rgba(52,62,148,%.3f))'
+    return ('linear-gradient(128deg,rgba(96,156,232,%.3f),'
+            'rgba(58,98,182,%.3f),rgba(96,114,208,%.3f))'
             % (alpha,alpha,alpha))
 
 def inner_gradient(light=False):
@@ -332,7 +332,7 @@ colors = ['#00def8','#588bff','#7262ff','#aa7aff','#ff76cf','#ff687e','#ff8a3d',
 defaults = dict(accent=0, glass=70, glass_blur=17, glass_blur_v=1, size=16, motion=True, contrast=False,
                 pointer=24, wallpaper=0, dock=44, theme=0, sticky=False, effects=True,
                 tiling=True, keyboard='us', paper='oficio', margins='narrow',
-                desktop_weather=True)
+                desktop_weather=True, dnd=False)
 options = defaults.copy()
 
 # Printer default: Oficio page, narrow margins (user hidayat 2026-12-24).
@@ -508,7 +508,7 @@ def _blurred_wallpaper(width,height):
     try:
         full=GdkPixbuf.Pixbuf.new_from_file_at_scale(str(path),width,height,False)
         if flip:full=full.flip(True)
-        small_w=max(8,width//30);small_h=max(8,height//30)  # frost, streak halki nazar aye
+        small_w=max(8,width//18);small_h=max(8,height//18)  # frost, streak halki nazar aye
         blurred=full.scale_simple(small_w,small_h,GdkPixbuf.InterpType.BILINEAR)\
                     .scale_simple(width,height,GdkPixbuf.InterpType.BILINEAR)
     except (GLib.Error,OSError,ValueError):
@@ -609,8 +609,8 @@ def _paint_outer_glass(widget,cr,radius):
         stops=((0.0,(233,243,255,alpha)),(0.58,(215,227,255,alpha)),
                (1.0,(202,218,250,alpha)))
     else:
-        stops=((0.0,(52,104,178,alpha)),(0.58,(22,44,104,alpha)),
-               (1.0,(52,62,148,alpha)))
+        stops=((0.0,(96,156,232,alpha)),(0.58,(58,98,182,alpha)),
+               (1.0,(96,114,208,alpha)))
     # 128deg-ish diagonal, matching the CSS gradient direction.
     gradient=cairo.LinearGradient(0,0,width*0.78,height)
     for offset,(r,g,b,a) in stops:
@@ -626,6 +626,25 @@ def _paint_outer_glass(widget,cr,radius):
     _rounded_rect_path(cr,0.5,0.5,width-1,height-1,rim)
     cr.set_source(gradient)
     cr.fill_preserve()
+    # Glass sheen: shell CSS ki corner radial glow glass_css layer ke
+    # neeche dab jati thi aur app-paintable window par CSS background
+    # paint hi nahi hota, is liye panel flat solid lagta tha.  Halki
+    # diagonal sheen + top-corner roshni yahin paint karo; alpha
+    # approved .40 hi rehta hai, sirf roshni ka ehsaas ata hai.
+    if not options.get('contrast'):
+        cr.clip_preserve()
+        sheen=cairo.LinearGradient(0,0,width*0.9,height*0.55)
+        sheen.add_color_stop_rgba(0.0,190/255,240/255,255/255,0.10)
+        sheen.add_color_stop_rgba(0.38,190/255,240/255,255/255,0.0)
+        sheen.add_color_stop_rgba(1.0,190/255,240/255,255/255,0.0)
+        cr.set_source(sheen);cr.paint()
+        for cx in (0,width):
+            glow=cairo.RadialGradient(cx,0,0,cx,0,max(width,height)*0.42)
+            glow.add_color_stop_rgba(0.0,220/255,255/255,255/255,0.10)
+            glow.add_color_stop_rgba(1.0,220/255,255/255,255/255,0.0)
+            cr.set_source(glow);cr.paint()
+        cr.reset_clip()
+        _rounded_rect_path(cr,0.5,0.5,width-1,height-1,rim)
     # One rim border at the approved border alpha; the CSS layer adds
     # the inset highlight/glow, so do not stack a second glow here.
     cr.set_source_rgba(140/255,220/255,255/255,
@@ -645,6 +664,15 @@ def round_edges(win,radius=None):
         return
     win._sadique_round_edges=True
     win._sadique_corner_radius=radius
+    # Apni windows ko aik pehchan do taake picom animation presets
+    # sirf external apps par lagen; apni genie ghost ke saath picom
+    # appear/disappear double-open feel dega.  Shell/ghost apni
+    # class pehle se set karte hain, unhein mat chhero.
+    try:
+        if not win.get_wmclass() or not any(win.get_wmclass()):
+            win.set_wmclass('sadique-app','sadique-app')
+    except Exception:
+        pass
     # A hard X11 shape alone leaves black wedges between the shape and the
     # CSS rounded background.  Use an RGBA visual and paint the rounded
     # outer glass ourselves (see _paint_outer_glass) so wallpaper shows
@@ -724,7 +752,7 @@ def read():
         data = json.loads(prefs.read_text())
         # Purana default (14/18/20) save ho to naya 17 do; user ki
         # apni slider value (marker maujood) kabhi nahi badalti.
-        if 'glass_blur_v' not in data and data.get('glass_blur') in (14,18,20):
+        if 'glass_blur_v' not in data and data.get('glass_blur') in (9,12,14,18,20):
             data['glass_blur']=17
         for k, default in defaults.items():
             v = data.get(k)
@@ -734,6 +762,15 @@ def read():
     except (OSError, ValueError, AttributeError):
         return False
     return True
+
+def write():
+    """Appearance options save karo (DND / Reduce Motion waghera)."""
+    try:
+        prefs.parent.mkdir(parents=True,exist_ok=True)
+        prefs.write_text(json.dumps(options,indent=2))
+        return True
+    except OSError:
+        return False
 
 def pointer_size(value=None):
     if value is None:
@@ -860,7 +897,7 @@ def apply():
     a_highlight='%.3f'%TOKENS['glass_highlight_alpha']
     css = """
     window, #panel, #launcher {
-      background:linear-gradient(128deg,rgba(52,104,178,__A_OUTER__),rgba(22,44,104,__A_OUTER__),rgba(52,62,148,__A_OUTER__));
+      background:linear-gradient(128deg,rgba(96,156,232,__A_OUTER__),rgba(58,98,182,__A_OUTER__),rgba(96,114,208,__A_OUTER__));
       color:white; font-family:Lato; font-size:SIZEpx;
     }
     window {border:1px solid rgba(69,200,242,__A_BORDER__);border-radius:__RADIUS_WINDOW__px;box-shadow:inset 0 1px 0 rgba(190,240,255,__A_HIGHLIGHT__),0 0 12px rgba(0,174,255,__A_GLOW__);}
@@ -875,7 +912,20 @@ def apply():
     #side button image {margin-right:10px;}
     scrolledwindow, viewport {background:transparent;}
     list, #process.view {background:#091436;color:#ecf2ff;}
-    list row:selected, #process.view:selected {background:#164f8c;}
+    list row {border-radius:13px;margin:3px 6px;}
+    list row:selected {background:linear-gradient(130deg,#008fd2,#00c8ec);
+      border-radius:13px;color:white;}
+    #process.view:selected {background:transparent;color:white;}
+    flowboxchild {border-radius:14px;margin:3px;}
+    flowboxchild:selected {background:linear-gradient(130deg,#008fd2,#00c8ec);
+      border-radius:14px;color:white;}
+    iconview:selected {background:linear-gradient(130deg,#008fd2,#00c8ec);
+      border-radius:14px;color:white;}
+    calendar:selected {background:linear-gradient(130deg,#008fd2,#00c8ec);
+      border-radius:50%;color:white;}
+    notebook > header tab {border-radius:12px 12px 0 0;margin:2px;}
+    notebook > header tab:checked {background:linear-gradient(130deg,#008fd2,#00c8ec);
+      border-radius:12px 12px 0 0;color:white;}
     #bar {background:rgba(13,25,65,__A_INNER__);padding:__PAD_SM__px;border-radius:__RADIUS_CONTROL__px;}
     #transport {background:rgba(10,20,58,__A_INNER__);border:1px solid rgba(57,98,148,__A_BORDER__);padding:__PAD_SM__px;border-radius:__RADIUS_CARD__px;}
     #transport button {border-radius:999px;min-width:__REF_48__px;min-height:__REF_48__px;padding:0;}
@@ -916,7 +966,7 @@ def apply():
       padding:__REF_10__px __REF_17__px; box-shadow:inset 0 1px 0 rgba(190,240,255,__A_HIGHLIGHT__);
     }
     #greeterCard, #loginCard {
-      background:linear-gradient(128deg,rgba(52,104,178,__A_LOGIN__),rgba(22,44,104,__A_LOGIN__),rgba(52,62,148,__A_LOGIN__));
+      background:linear-gradient(128deg,rgba(96,156,232,__A_LOGIN__),rgba(58,98,182,__A_LOGIN__),rgba(96,114,208,__A_LOGIN__));
       border:1px solid rgba(69,200,242,__A_BORDER__);border-radius:__RADIUS_PANEL__px;
     }
     #card {padding:__PAD_MD__px;border-radius:__RADIUS_CARD__px;} #side button image {margin-right:10px;}
@@ -1010,12 +1060,19 @@ def apply():
     check {border-radius:6px;} radio {border-radius:50%;}
     check:checked, radio:checked {background:linear-gradient(135deg,#00c8ec,#20d8f2);border-color:#7ff4ff;color:#04203a;}
 
-    treeview.view:selected, textview text selection {background:#3543ad;color:white;}
+    /* TreeView selection square band nahi: rounded pill
+       rounded_tree_selection() draw karta hai. */
+    treeview.view:selected {background:transparent;background-image:none;color:white;}
+    textview text selection {background:#3543ad;color:white;}
+    list row {border-radius:13px;margin:3px 6px;}
+    list row:selected {border-radius:13px;}
+    flowboxchild, iconview:selected {border-radius:14px;}
+    menuitem, popover modelbutton {margin:2px 4px;}
     """
     css += '\n#creative {border:1px solid #4663ac;border-radius:18px;padding:24px;background-image:url("'+(assets/'creative.jpg').as_uri()+'");background-size:cover;background-position:center;}'
     if not options['contrast']:
         # Frosted glass: translucent tint only, NO opaque panel.jpg under
-        # it.  Outer alpha 0.40 by default over picom blur 20; inner
+        # it.  Outer alpha 0.40 by default over picom blur 17; inner
         # layers are split in glass_css() above this base layer.
         # #dock is list mein NAHI: dock window transparent hai, glass
         # sirf #dockGlass par hai, warna magnification headroom poori
@@ -1114,6 +1171,94 @@ def change(key, value):
                 pass
             return False
         _effects_timer=GLib.timeout_add(350,restart_effects)
+
+def rounded_tree_selection(view):
+    """TreeView selected row par rounded pill (square band nahi).
+
+    TreeView ka bin window widget draw ko dhak deta hai, is liye
+    pill aik transparent overlay par banta hai jo mouse ko pass
+    karta hai.  Button gol hain to selection bhi gol.
+    """
+    if getattr(view,'_sadique_round_selection',False):return view
+    view._sadique_round_selection=True
+    overlay=Gtk.Overlay()
+    layer=Gtk.DrawingArea()
+    layer.set_can_focus(False);layer.set_no_show_all(False)
+    def draw(widget,cr):
+        try:
+            model,it=view.get_selection().get_selected()
+            if it is None:return False
+            # get_cell_area(path,None) width 0 deta hai; pehle aur
+            # aakhri column se poori row ki chaudai lo.
+            cols=view.get_columns()
+            if not cols:return False
+            area=view.get_cell_area(model.get_path(it),cols[0])
+            last=view.get_cell_area(model.get_path(it),cols[-1])
+            area.width=max(0,last.x+last.width-area.x)
+            if area.width<10 or area.height<6:return False
+            x,y=view.convert_bin_window_to_widget_coords(area.x,area.y)
+            # Overlay aur view aik hi jagah hain; header ki unchai
+            # convert mein shamil hai.
+            inset=4;radius=13
+            x+=inset;y+=2;width=area.width-2*inset;height=area.height-4
+            if y+height<0 or y>widget.get_allocated_height():return False
+            cr.save();cr.new_sub_path()
+            cr.arc(x+width-radius,y+radius,radius,-1.5708,0)
+            cr.arc(x+width-radius,y+height-radius,radius,0,1.5708)
+            cr.arc(x+radius,y+height-radius,radius,1.5708,3.1416)
+            cr.arc(x+radius,y+radius,radius,3.1416,4.7124)
+            cr.close_path()
+            grad=cairo.LinearGradient(x,y,x+width,y)
+            grad.add_color_stop_rgba(0,0,.55,.82,.34)
+            grad.add_color_stop_rgba(1,0,.75,.92,.26)
+            cr.set_source(grad);cr.fill_preserve()
+            cr.set_source_rgba(.10,.92,1,.95);cr.set_line_width(1.6)
+            cr.stroke();cr.restore()
+        except Exception as exc:
+            if os.environ.get('SADIQUE_DEBUG'):print('rounded selection',exc)
+        return False
+    layer.connect('draw',draw)
+    def refresh(*_args):
+        layer.show();layer.queue_draw();return False
+    view.get_selection().connect('changed',refresh)
+    view.connect_after('draw',refresh)
+    def attach():
+        parent=view.get_parent()
+        if parent is None or isinstance(parent,Gtk.Overlay):
+            return False
+        # ScrolledWindow/viewport se view nikaal kar overlay lagao;
+        # baqi packing waisi ki waisi rehti hai.
+        if isinstance(parent,Gtk.ScrolledWindow):
+            parent.remove(view);overlay.add(view);overlay.add_overlay(layer)
+            overlay.set_overlay_pass_through(layer,True)
+            parent.add(overlay);overlay.show_all()
+            adj=parent.get_vadjustment()
+            if adj is not None:adj.connect('value-changed',refresh)
+        elif isinstance(parent,Gtk.Viewport):
+            grand=parent.get_parent()
+            if isinstance(grand,Gtk.ScrolledWindow):
+                parent.remove(view);overlay.add(view)
+                overlay.add_overlay(layer)
+                overlay.set_overlay_pass_through(layer,True)
+                parent.add(overlay);overlay.show_all()
+                adj=grand.get_vadjustment()
+                if adj is not None:adj.connect('value-changed',refresh)
+        else:
+            # Aam box: view ki jagah overlay, wahi packing.
+            packing=parent.query_child_packing(view) \
+                if isinstance(parent,Gtk.Box) else None
+            parent.remove(view);overlay.add(view);overlay.add_overlay(layer)
+            overlay.set_overlay_pass_through(layer,True)
+            if packing is not None:
+                parent.pack_start(overlay,*packing[:3])
+                parent.reorder_child(overlay,0)
+            else:
+                parent.add(overlay)
+            overlay.show_all()
+        refresh()
+        return False
+    GLib.idle_add(attach)
+    return view
 
 def install():
     read()
@@ -2100,7 +2245,22 @@ def popup_transition(win,origin=None,direction='up'):
 
 def popup_close(win):
     state=_tstate(win)
-    if state['busy']:return
+    if state['busy']:
+        # Open transition ke darmiyan close manga gaya: pehle yeh
+        # return kar deta tha aur popup khula reh jata tha.  Ab
+        # busy khatam hotay hi close chalega (zyada se zyada ~1s).
+        if not state.get('close_queued'):
+            state['close_queued']=True
+            tries=[0]
+            def retry():
+                tries[0]+=1
+                if not win.get_visible():
+                    state['close_queued']=False;return False
+                if state['busy'] and tries[0]<20:return True
+                state['close_queued']=False
+                popup_close(win);return False
+            GLib.timeout_add(50,retry)
+        return
     if not _motion_on() or not win.get_visible():
         win.destroy();return
     rect=_win_rect(win);pixbuf=_snapshot(win)

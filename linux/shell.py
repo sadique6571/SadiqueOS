@@ -193,7 +193,7 @@ tooltip {{background:linear-gradient(128deg,rgba(24,58,118,{glass_a:.3f}),rgba(7
 /* Frosted weather glass: inner alpha wahi (wallpaper streak peechay se
    nazar aye, solid slab nahi), oopar halki diagonal sheen streak, aur
    label par soft shadow taake bright streak par bhi text saaf parha jaye. */
-#panel #weather, #desktop #weather {{background:linear-gradient(115deg,rgba(190,240,255,.16),rgba(190,240,255,0) 42%,rgba(120,200,255,.08) 68%,rgba(120,200,255,0)),linear-gradient(160deg,rgba(18,58,125,{inner_a:.3f}),rgba(21,68,121,{inner_a:.3f}) 45%,rgba(10,35,87,{inner_a:.3f}));color:white;border:1px solid rgba(140,220,255,.55);border-radius:{ref_px(24)}px;padding:{ref_px(10)}px {ref_px(12)}px;box-shadow:inset 0 2px 0 rgba(220,250,255,.55),inset 0 14px 24px rgba(120,200,255,.16),inset 0 -14px 24px rgba(0,5,35,.55),inset 2px 0 0 rgba(180,235,255,.20),inset -2px 0 0 rgba(0,5,35,.35),0 8px 20px rgba(0,0,0,.45),0 0 16px rgba(0,190,255,.20);}}
+#panel #weather, #desktop #weather {{background:linear-gradient(115deg,rgba(190,240,255,.08),rgba(190,240,255,0) 42%,rgba(120,200,255,.04) 68%,rgba(120,200,255,0)),linear-gradient(160deg,rgba(18,58,125,{inner_a:.3f}),rgba(21,68,121,{inner_a:.3f}) 45%,rgba(10,35,87,{inner_a:.3f}));color:white;border:1px solid rgba(140,220,255,.55);border-radius:{ref_px(24)}px;padding:{ref_px(10)}px {ref_px(12)}px;box-shadow:inset 0 2px 0 rgba(220,250,255,.55),inset 0 14px 24px rgba(120,200,255,.16),inset 0 -14px 24px rgba(0,5,35,.28),inset 2px 0 0 rgba(180,235,255,.20),inset -2px 0 0 rgba(0,5,35,.18),0 8px 20px rgba(0,0,0,.28),0 0 16px rgba(0,190,255,.20);}}
 #panel #weather label, #desktop #weather label {{color:white;text-shadow:0 1px 8px rgba(0,5,35,.65);}}
 #weatherDetail {{font-size:{ref_px(16)}px;color:#dceaff;}}
 #weatherHour {{font-size:{ref_px(16)}px;font-weight:600;}}
@@ -216,38 +216,38 @@ button:focus, entry:focus {{outline:none;border-color:#19f6ff;box-shadow:0 0 0 1
 /* Volume/launcher/dock focus rectangle nahi, sirf halka glow. */
 #panel scale:focus, #panel button:focus, #launcher #app:focus, #dock button:focus {{outline:none;outline-offset:0;border-color:rgba(127,244,255,.55);box-shadow:0 0 12px rgba(0,205,255,.30);}}
 #launcher entry:focus {{outline:none;border-color:#19c8e8;box-shadow:inset 0 1px 8px rgba(25,200,232,.25);}}
-#commandbar {{background:linear-gradient(125deg,rgba(5,47,98,.70),rgba(8,13,46,.82),rgba(42,23,104,.70));border:1px solid rgba(170,248,255,0.38);border-radius:{px(22)}px;color:white;box-shadow:inset 0 2px 0 rgba(240,255,255,0.28),0 18px 48px rgba(0,0,0,.48),0 0 16px rgba(0,225,255,0.18);}}
+#commandbar {{background:linear-gradient(125deg,rgba(72,124,205,{glass_a:.3f}),rgba(46,82,162,{glass_a:.3f}),rgba(80,92,190,{glass_a:.3f}));border:1px solid rgba(170,248,255,0.38);border-radius:{px(22)}px;color:white;box-shadow:inset 0 2px 0 rgba(240,255,255,0.28),0 18px 48px rgba(0,0,0,.48),0 0 16px rgba(0,225,255,0.18);}}
 #commandbar entry {{background:linear-gradient(165deg,rgba(86,138,215,{entry_a:.3f}),rgba(28,52,118,{entry_a:.3f}) 46%,rgba(12,24,68,{entry_a:.3f}));color:white;border:1px solid #385784;border-radius:{ref_px(16)}px;padding:{ref_px(12)}px {ref_px(16)}px;font-size:{ref_px(20)}px;min-height:{ref_px(34)}px;}}
 #commandbar #cmdRow {{background:transparent;border:1px solid transparent;box-shadow:none;border-radius:{ref_px(14)}px;padding:{ref_px(6)}px;}}
 #commandbar #cmdRow:hover, #commandbar #cmdRow.selected {{background:linear-gradient(165deg,rgba(53,196,255,.55),rgba(0,120,220,.45));border-color:#19f6ff;box-shadow:0 0 14px rgba(0,205,255,.35),inset 0 1px 0 rgba(230,250,255,.55);}}
 #commandbar #cmdTile {{background:linear-gradient(145deg,rgba(43,74,143,.55),rgba(16,29,77,.45),rgba(42,29,99,.5));border:1px solid rgba(90,140,205,.55);border-radius:{ref_px(12)}px;}}
 #commandbar label {{color:white;}} #commandbar #cmdSub {{color:#b9d2f7;font-size:{px(12)}px;}}
-#switcher {{background:linear-gradient(125deg,rgba(5,47,98,.70),rgba(8,13,46,.82),rgba(42,23,104,.70));border:1px solid #3e82bb;border-radius:{px(22)}px;color:white;}}
+#switcher {{background:linear-gradient(125deg,rgba(72,124,205,{glass_a:.3f}),rgba(46,82,162,{glass_a:.3f}),rgba(80,92,190,{glass_a:.3f}));border:1px solid #3e82bb;border-radius:{px(26)}px;color:white;box-shadow:inset 0 1px 0 rgba(210,245,255,.20),0 18px 48px rgba(0,0,0,.42);}}
 #switcher label {{color:white;}}
-#switcher #card {{background:rgba(16,39,94,.45);border:1px solid rgba(90,140,205,.45);border-radius:{px(16)}px;padding:{px(10)}px;}}
-#switcher.motion #card {{transition:all 140ms ease-in-out;}}
-#switcher #card.selected, #switcher #card:focus {{background:linear-gradient(140deg,rgba(0,140,220,.75),rgba(0,90,200,.55),rgba(70,40,180,.65));border-color:#19f6ff;box-shadow:0 0 0 2px rgba(25,246,255,.55),0 8px 24px rgba(0,160,255,.45),inset 0 1px 8px rgba(255,255,255,.35);outline:none;}}
+#switcher #card {{background:rgba(40,84,160,{inner_a:.3f});border:1px solid rgba(120,190,255,.28);border-radius:{px(18)}px;padding:{px(10)}px;box-shadow:inset 0 1px 0 rgba(210,245,255,.12);}}
+#switcher.motion #card, #switcher.motion #cardSelected {{transition:all 140ms ease-in-out;}}
+#switcher #cardSelected, #switcher #card.selected, #switcher #card:focus {{background:linear-gradient(140deg,rgba(0,165,245,.95),rgba(0,105,220,.90),rgba(90,55,205,.90));border:2px solid #19f6ff;box-shadow:0 0 0 2px rgba(25,246,255,.55),0 8px 24px rgba(0,160,255,.45),inset 0 1px 8px rgba(255,255,255,.35);outline:none;}}
 #switcher #cardTitle {{font-size:{px(14)}px;font-weight:600;}}
 #switcher #cardSub {{font-size:{px(11)}px;color:#b9d2f7;}}
 #launcher #hint {{font-size:{px(11)}px;color:#8fb3e8;}}
 #launcher #recentApp {{padding:{px(4)}px {px(10)}px;border-radius:{px(12)}px;background:rgba(37,92,154,.30);border:1px solid rgba(90,140,205,.5);}}
 #launcher #recentApp:hover {{background:rgba(39,103,188,.5);border-color:#19f6ff;}}
-#shotPreview {{background:linear-gradient(125deg,rgba(5,47,98,.72),rgba(8,13,46,.86),rgba(42,23,104,.72));border:1px solid #3e82bb;border-radius:{px(18)}px;color:white;}}
+#shotPreview {{background:linear-gradient(125deg,rgba(72,124,205,{glass_a:.3f}),rgba(46,82,162,{glass_a:.3f}),rgba(80,92,190,{glass_a:.3f}));border:1px solid #3e82bb;border-radius:{px(18)}px;color:white;}}
 #shotPreview label {{color:white;}}
-#launcher, #panel {{background:linear-gradient(125deg,rgba(5,47,98,{glass_a:.3f}),rgba(8,13,46,{glass_a:.3f}),rgba(42,23,104,{glass_a:.3f}));}}
+#launcher, #panel {{background:linear-gradient(125deg,rgba(72,124,205,{glass_a:.3f}),rgba(46,82,162,{glass_a:.3f}),rgba(80,92,190,{glass_a:.3f}));}}
 /* Demo top border glow: bright cyan line along the TOP edge and
    following both rounded top corners (border-radius matches the
    round_edges shape radius, inset corner shadows carry the glow
    around the arc); bottom corners stay faint. */
-#panel {{background:radial-gradient(circle at 0 0,rgba(220,255,255,0.12),rgba(0,235,255,0.06) 10%,transparent 30%),radial-gradient(circle at 100% 0,rgba(220,255,255,0.12),rgba(0,235,255,0.06) 10%,transparent 30%),radial-gradient(circle at 0 100%,rgba(220,255,255,0.11),rgba(0,235,255,0.05) 10%,transparent 30%),radial-gradient(circle at 100% 100%,rgba(220,255,255,0.11),rgba(0,235,255,0.05) 10%,transparent 30%),linear-gradient(125deg,rgba(5,47,98,{glass_a:.3f}),rgba(8,13,46,{glass_a:.3f}),rgba(42,23,104,{glass_a:.3f}));background-size:cover;border:1px solid rgba(170,248,255,0.38);border-radius:{px(22)}px;box-shadow:inset 0 2px 0 rgba(240,255,255,0.28),inset 0 -2px 0 rgba(200,250,255,0.22),inset 2px 0 0 rgba(220,255,255,0.22),inset -2px 0 0 rgba(220,255,255,0.22),inset 6px 6px 6px rgba(0,235,255,0.12),inset -6px 6px 6px rgba(0,235,255,0.12),inset 6px -6px 6px rgba(0,235,255,0.11),inset -6px -6px 6px rgba(0,235,255,0.11),0 0 12px rgba(0,225,255,0.15),0 0 4px rgba(190,250,255,0.19);}}
+#panel {{background:radial-gradient(circle at 0 0,rgba(220,255,255,0.12),rgba(0,235,255,0.06) 10%,transparent 30%),radial-gradient(circle at 100% 0,rgba(220,255,255,0.12),rgba(0,235,255,0.06) 10%,transparent 30%),radial-gradient(circle at 0 100%,rgba(220,255,255,0.11),rgba(0,235,255,0.05) 10%,transparent 30%),radial-gradient(circle at 100% 100%,rgba(220,255,255,0.11),rgba(0,235,255,0.05) 10%,transparent 30%),linear-gradient(125deg,rgba(72,124,205,{glass_a:.3f}),rgba(46,82,162,{glass_a:.3f}),rgba(80,92,190,{glass_a:.3f}));background-size:cover;border:1px solid rgba(170,248,255,0.38);border-radius:{px(22)}px;box-shadow:inset 0 2px 0 rgba(240,255,255,0.28),inset 0 -2px 0 rgba(200,250,255,0.22),inset 2px 0 0 rgba(220,255,255,0.22),inset -2px 0 0 rgba(220,255,255,0.22),inset 6px 6px 6px rgba(0,235,255,0.12),inset -6px 6px 6px rgba(0,235,255,0.12),inset 6px -6px 6px rgba(0,235,255,0.11),inset -6px -6px 6px rgba(0,235,255,0.11),0 0 12px rgba(0,225,255,0.15),0 0 4px rgba(190,250,255,0.19);}}
 #panel.light {{background:radial-gradient(circle at 0 0,rgba(255,255,255,0.25),rgba(120,235,255,0.1) 10%,transparent 30%),radial-gradient(circle at 100% 0,rgba(255,255,255,0.25),rgba(120,235,255,0.1) 10%,transparent 30%),radial-gradient(circle at 0 100%,rgba(255,255,255,0.22),rgba(120,235,255,0.09) 10%,transparent 30%),radial-gradient(circle at 100% 100%,rgba(255,255,255,0.22),rgba(120,235,255,0.09) 10%,transparent 30%),linear-gradient(135deg,#cae5ff,#ddecff,#becff7);border:2px solid rgba(140,235,255,0.3);border-radius:{px(22)}px;box-shadow:inset 0 2px 0 rgba(255,255,255,0.33),inset 0 -3px 0 rgba(255,255,255,0.22),inset 3px 0 0 rgba(255,255,255,0.22),inset -3px 0 0 rgba(255,255,255,0.22),inset 6px 6px 6px rgba(100,225,255,0.1),inset -6px 6px 6px rgba(100,225,255,0.1),inset 6px -6px 6px rgba(100,225,255,0.09),inset -6px -6px 6px rgba(100,225,255,0.09),0 0 12px rgba(0,210,255,0.14),0 0 4px rgba(190,250,255,0.19);}}
 /* Embossed glass: bright top rim + inner top light, deep bottom shade,
    side rims and a soft drop shadow so every tile/bar reads raised. */
-#panel button {{border-radius:{ref_px(18)}px;padding:{ref_px(6)}px;background:linear-gradient(165deg,rgba(86,138,215,{inner_a:.3f}),rgba(30,56,125,{inner_a:.3f}) 46%,rgba(13,26,72,{inner_a:.3f}));border:1px solid rgba(155,222,255,.62);box-shadow:inset 0 2px 0 rgba(230,250,255,.62),inset 0 12px 20px rgba(140,210,255,.20),inset 0 -12px 20px rgba(0,5,35,.58),inset 2px 0 0 rgba(190,238,255,.22),inset -2px 0 0 rgba(0,5,35,.38),0 7px 18px rgba(0,0,0,.48),0 0 14px rgba(0,190,255,.20);}}
-#panel button:hover {{background:linear-gradient(165deg,rgba(110,165,240,.80),rgba(40,75,160,.82) 46%,rgba(17,35,92,.90));border-color:rgba(190,242,255,.85);box-shadow:inset 0 2px 0 rgba(245,253,255,.78),inset 0 12px 22px rgba(160,225,255,.30),inset 0 -12px 20px rgba(0,5,35,.52),inset 2px 0 0 rgba(210,246,255,.30),inset -2px 0 0 rgba(0,5,35,.34),0 9px 22px rgba(0,0,0,.50),0 0 20px rgba(0,215,255,.38);}}
+#panel button {{border-radius:{ref_px(18)}px;padding:{ref_px(6)}px;background:linear-gradient(165deg,rgba(86,138,215,{inner_a:.3f}),rgba(30,56,125,{inner_a:.3f}) 46%,rgba(13,26,72,{inner_a:.3f}));border:1px solid rgba(155,222,255,.38);box-shadow:inset 0 2px 0 rgba(230,250,255,.62),inset 0 12px 20px rgba(140,210,255,.20),inset 0 -12px 20px rgba(0,5,35,.28),inset 2px 0 0 rgba(190,238,255,.22),inset -2px 0 0 rgba(0,5,35,.18),0 7px 18px rgba(0,0,0,.28),0 0 14px rgba(0,190,255,.20);}}
+#panel button:hover {{background:linear-gradient(165deg,rgba(110,165,240,.34),rgba(40,75,160,.36) 46%,rgba(17,35,92,.42));border-color:rgba(190,242,255,.85);box-shadow:inset 0 2px 0 rgba(245,253,255,.78),inset 0 12px 22px rgba(160,225,255,.30),inset 0 -12px 20px rgba(0,5,35,.52),inset 2px 0 0 rgba(210,246,255,.30),inset -2px 0 0 rgba(0,5,35,.34),0 9px 22px rgba(0,0,0,.50),0 0 20px rgba(0,215,255,.38);}}
 #panel button:active {{box-shadow:inset 0 4px 14px rgba(0,5,35,.68),inset 0 -2px 0 rgba(200,240,255,.38),inset 2px 0 6px rgba(0,5,35,.35),0 3px 10px rgba(0,0,0,.45),0 0 10px rgba(0,190,255,.22);}}
 #panel.light button, #panel.light #bar {{background:linear-gradient(165deg,#ffffff,#dcefff 42%,#aecdf5);border:1px solid rgba(255,255,255,.95);box-shadow:inset 0 2px 0 rgba(255,255,255,.95),inset 0 12px 20px rgba(255,255,255,.55),inset 0 -12px 20px rgba(70,120,200,.38),inset 2px 0 0 rgba(255,255,255,.65),inset -2px 0 0 rgba(70,120,200,.28),0 7px 18px rgba(60,110,190,.35),0 0 14px rgba(0,200,255,.28);}}
-#panel #bar {{background:linear-gradient(165deg,rgba(86,138,215,{inner_a:.3f}),rgba(28,52,118,{inner_a:.3f}) 46%,rgba(12,24,68,{inner_a:.3f}));border:1px solid rgba(155,222,255,.58);padding:{ref_px(6)}px {ref_px(18)}px;border-radius:{ref_px(18)}px;box-shadow:inset 0 2px 0 rgba(230,250,255,.58),inset 0 12px 20px rgba(140,210,255,.18),inset 0 -12px 20px rgba(0,5,35,.56),inset 2px 0 0 rgba(190,238,255,.20),inset -2px 0 0 rgba(0,5,35,.36),0 7px 18px rgba(0,0,0,.46),0 0 14px rgba(0,190,255,.18);}}
+#panel #bar {{background:linear-gradient(165deg,rgba(86,138,215,{inner_a:.3f}),rgba(28,52,118,{inner_a:.3f}) 46%,rgba(12,24,68,{inner_a:.3f}));border:1px solid rgba(155,222,255,.38);padding:{ref_px(6)}px {ref_px(18)}px;border-radius:{ref_px(18)}px;box-shadow:inset 0 2px 0 rgba(230,250,255,.58),inset 0 12px 20px rgba(140,210,255,.18),inset 0 -12px 20px rgba(0,5,35,.28),inset 2px 0 0 rgba(190,238,255,.20),inset -2px 0 0 rgba(0,5,35,.18),0 7px 18px rgba(0,0,0,.28),0 0 14px rgba(0,190,255,.18);}}
 #panel scale trough, #panel scale highlight {{min-height:{ref_px(15)}px;border-radius:{ref_px(8)}px;}}
 #panel scale trough {{background:linear-gradient(180deg,rgba(4,12,45,.85),rgba(45,80,150,.75));border:1px solid rgba(140,215,255,.45);box-shadow:inset 0 3px 7px rgba(0,0,0,.65),inset 0 -1px 0 rgba(200,242,255,.45);}}
 #panel scale highlight {{background:linear-gradient(180deg,#7ff2ff,#00b7f2 52%,#0066e8);box-shadow:inset 0 2px 0 rgba(255,255,255,.75),inset 0 -3px 6px rgba(0,40,140,.55),0 0 12px rgba(0,205,255,.45);}}
@@ -255,12 +255,12 @@ button:focus, entry:focus {{outline:none;border-color:#19f6ff;box-shadow:0 0 0 1
 #panel #heading {{font-size:{ref_px(31)}px;}}
 #panel #hero {{font-weight:normal;font-size:{ref_px(54)}px;}}
 #panel button:checked, #panel #selected {{background:linear-gradient(165deg,#35c4ff,#0098ff 42%,#0a5cff 78%,#224aff);border:1px solid rgba(200,250,255,.9);color:white;box-shadow:inset 0 2px 0 rgba(240,254,255,.85),inset 0 14px 24px rgba(170,240,255,.38),inset 0 -14px 24px rgba(0,20,120,.55),inset 2px 0 0 rgba(220,250,255,.35),inset -2px 0 0 rgba(0,20,120,.40),0 8px 22px rgba(0,0,0,.48),0 0 24px rgba(0,170,255,.65);}}
-#launcher {{background:radial-gradient(circle at 0 0,rgba(220,255,255,0.12),rgba(0,235,255,0.06) 10%,transparent 30%),radial-gradient(circle at 100% 0,rgba(220,255,255,0.12),rgba(0,235,255,0.06) 10%,transparent 30%),radial-gradient(circle at 0 100%,rgba(220,255,255,0.11),rgba(0,235,255,0.05) 10%,transparent 30%),radial-gradient(circle at 100% 100%,rgba(220,255,255,0.11),rgba(0,235,255,0.05) 10%,transparent 30%),linear-gradient(125deg,rgba(5,47,98,{glass_a:.3f}),rgba(8,13,46,{glass_a:.3f}),rgba(42,23,104,{glass_a:.3f}));background-size:cover;border:1px solid rgba(170,248,255,0.38);border-radius:{px(22)}px;box-shadow:inset 0 2px 0 rgba(240,255,255,0.28),inset 0 -2px 0 rgba(200,250,255,0.22),inset 2px 0 0 rgba(220,255,255,0.22),inset -2px 0 0 rgba(220,255,255,0.22),inset 6px 6px 6px rgba(0,235,255,0.12),inset -6px 6px 6px rgba(0,235,255,0.12),inset 6px -6px 6px rgba(0,235,255,0.11),inset -6px -6px 6px rgba(0,235,255,0.11),0 0 12px rgba(0,225,255,0.15),0 0 4px rgba(190,250,255,0.19);}}
+#launcher {{background:radial-gradient(circle at 0 0,rgba(220,255,255,0.12),rgba(0,235,255,0.06) 10%,transparent 30%),radial-gradient(circle at 100% 0,rgba(220,255,255,0.12),rgba(0,235,255,0.06) 10%,transparent 30%),radial-gradient(circle at 0 100%,rgba(220,255,255,0.11),rgba(0,235,255,0.05) 10%,transparent 30%),radial-gradient(circle at 100% 100%,rgba(220,255,255,0.11),rgba(0,235,255,0.05) 10%,transparent 30%),linear-gradient(125deg,rgba(72,124,205,{glass_a:.3f}),rgba(46,82,162,{glass_a:.3f}),rgba(80,92,190,{glass_a:.3f}));background-size:cover;border:1px solid rgba(170,248,255,0.38);border-radius:{px(22)}px;box-shadow:inset 0 2px 0 rgba(240,255,255,0.28),inset 0 -2px 0 rgba(200,250,255,0.22),inset 2px 0 0 rgba(220,255,255,0.22),inset -2px 0 0 rgba(220,255,255,0.22),inset 6px 6px 6px rgba(0,235,255,0.12),inset -6px 6px 6px rgba(0,235,255,0.12),inset 6px -6px 6px rgba(0,235,255,0.11),inset -6px -6px 6px rgba(0,235,255,0.11),0 0 12px rgba(0,225,255,0.15),0 0 4px rgba(190,250,255,0.19);}}
 #launcherBody, #panelBody {{background:transparent;background-image:none;border:0;box-shadow:none;}}
 
-#launcher entry {{background:linear-gradient(165deg,rgba(86,138,215,{entry_a:.3f}),rgba(28,52,118,{entry_a:.3f}) 46%,rgba(12,24,68,{entry_a:.3f}));box-shadow:inset 0 2px 0 rgba(230,250,255,.55),inset 0 12px 20px rgba(140,210,255,.16),inset 0 -12px 20px rgba(0,5,35,.55),inset 2px 0 0 rgba(190,238,255,.20),inset -2px 0 0 rgba(0,5,35,.36),0 7px 18px rgba(0,0,0,.45),0 0 14px rgba(0,190,255,.18);color:white;border-color:#385784;padding:{ref_px(12)}px {ref_px(16)}px {ref_px(12)}px {ref_px(54)}px;border-radius:{ref_px(16)}px;font-size:{ref_px(18)}px;min-height:{ref_px(30)}px;}} #launcher entry placeholder {{color:#d7e6ff;opacity:1;}} #launcher #searchHint {{color:#c9dcf7;font-size:{ref_px(18)}px;}}
-#launcher #filter, #launcher #selected {{padding:{ref_px(10)}px;border-radius:{ref_px(16)}px;font-size:{ref_px(18)}px;}} #launcher #filter {{background:linear-gradient(165deg,rgba(86,138,215,{inner_a:.3f}),rgba(28,52,118,{inner_a:.3f}) 46%,rgba(12,24,68,{inner_a:.3f}));border:1px solid rgba(155,222,255,.58);box-shadow:inset 0 2px 0 rgba(230,250,255,.58),inset 0 12px 20px rgba(140,210,255,.18),inset 0 -12px 20px rgba(0,5,35,.56),inset 2px 0 0 rgba(190,238,255,.20),inset -2px 0 0 rgba(0,5,35,.36),0 7px 18px rgba(0,0,0,.46),0 0 14px rgba(0,190,255,.18);}} #launcher #selected {{background:linear-gradient(165deg,#35e0ff,#00b7f2 45%,#0098ff);border:1px solid rgba(200,250,255,.9);color:white;box-shadow:inset 0 2px 0 rgba(240,254,255,.85),inset 0 14px 24px rgba(170,240,255,.38),inset 0 -14px 24px rgba(0,20,120,.45),0 8px 22px rgba(0,0,0,.48),0 0 24px rgba(0,200,255,.65);}} #launcher #app {{border-radius:{ref_px(16)}px;}} #launcher #app:hover {{background:linear-gradient(165deg,rgba(86,138,215,.45),rgba(28,52,118,.55) 46%,rgba(12,24,68,.65));border:1px solid rgba(155,222,255,.55);box-shadow:inset 0 2px 0 rgba(230,250,255,.55),inset 0 -12px 20px rgba(0,5,35,.50),0 7px 18px rgba(0,0,0,.45),0 0 16px rgba(0,200,255,.35);}} #launcher #app image, #launcher #app label {{margin:0;padding:0;}}
-#launcher #user {{padding:{ref_px(12)}px;border-radius:50%;background:linear-gradient(165deg,rgba(86,138,215,.72),rgba(28,52,118,.80) 46%,rgba(12,24,68,.90));border:1px solid rgba(155,222,255,.62);box-shadow:inset 0 2px 0 rgba(230,250,255,.62),inset 0 -10px 16px rgba(0,5,35,.58),0 6px 16px rgba(0,0,0,.48),0 0 14px rgba(0,190,255,.25);}} #launcher #footerBtn {{padding:0;min-width:{ref_px(52)}px;min-height:{ref_px(52)}px;border-radius:{ref_px(14)}px;background:linear-gradient(165deg,rgba(86,138,215,{inner_a:.3f}),rgba(30,56,125,{inner_a:.3f}) 46%,rgba(13,26,72,{inner_a:.3f}));border:1px solid rgba(155,222,255,.62);box-shadow:inset 0 2px 0 rgba(230,250,255,.62),inset 0 12px 20px rgba(140,210,255,.20),inset 0 -12px 20px rgba(0,5,35,.58),inset 2px 0 0 rgba(190,238,255,.22),inset -2px 0 0 rgba(0,5,35,.38),0 7px 18px rgba(0,0,0,.48),0 0 14px rgba(0,190,255,.20);}} #launcher #footerBtn image {{margin:0;padding:0;}} #launcher #subtle {{border-radius:{ref_px(12)}px;}} #launcher #subtle:hover {{background:linear-gradient(165deg,rgba(86,138,215,.50),rgba(28,52,118,.60) 46%,rgba(12,24,68,.72));border:1px solid rgba(155,222,255,.50);box-shadow:inset 0 2px 0 rgba(230,250,255,.50),inset 0 -10px 16px rgba(0,5,35,.50),0 6px 16px rgba(0,0,0,.42),0 0 14px rgba(0,200,255,.28);}}
+#launcher entry {{background:linear-gradient(165deg,rgba(86,138,215,{entry_a:.3f}),rgba(28,52,118,{entry_a:.3f}) 46%,rgba(12,24,68,{entry_a:.3f}));box-shadow:inset 0 2px 0 rgba(230,250,255,.55),inset 0 12px 20px rgba(140,210,255,.16),inset 0 -12px 20px rgba(0,5,35,.28),inset 2px 0 0 rgba(190,238,255,.20),inset -2px 0 0 rgba(0,5,35,.18),0 7px 18px rgba(0,0,0,.45),0 0 14px rgba(0,190,255,.18);color:white;border-color:#385784;padding:{ref_px(12)}px {ref_px(16)}px {ref_px(12)}px {ref_px(54)}px;border-radius:{ref_px(16)}px;font-size:{ref_px(18)}px;min-height:{ref_px(30)}px;}} #launcher entry placeholder {{color:#d7e6ff;opacity:1;}} #launcher #searchHint {{color:#c9dcf7;font-size:{ref_px(18)}px;}}
+#launcher #filter, #launcher #selected {{padding:{ref_px(10)}px;border-radius:{ref_px(16)}px;font-size:{ref_px(18)}px;}} #launcher #filter {{background:linear-gradient(165deg,rgba(86,138,215,{inner_a:.3f}),rgba(28,52,118,{inner_a:.3f}) 46%,rgba(12,24,68,{inner_a:.3f}));border:1px solid rgba(155,222,255,.58);box-shadow:inset 0 2px 0 rgba(230,250,255,.58),inset 0 12px 20px rgba(140,210,255,.18),inset 0 -12px 20px rgba(0,5,35,.56),inset 2px 0 0 rgba(190,238,255,.20),inset -2px 0 0 rgba(0,5,35,.36),0 7px 18px rgba(0,0,0,.46),0 0 14px rgba(0,190,255,.18);}} #launcher #selected {{background:linear-gradient(165deg,#35e0ff,#00b7f2 45%,#0098ff);border:1px solid rgba(200,250,255,.9);color:white;box-shadow:inset 0 2px 0 rgba(240,254,255,.85),inset 0 14px 24px rgba(170,240,255,.38),inset 0 -14px 24px rgba(0,20,120,.45),0 8px 22px rgba(0,0,0,.48),0 0 24px rgba(0,200,255,.65);}} #launcher #app {{border-radius:{ref_px(16)}px;}} #launcher #app:hover {{background:linear-gradient(165deg,rgba(86,138,215,.28),rgba(28,52,118,.32) 46%,rgba(12,24,68,.38));border:1px solid rgba(155,222,255,.55);box-shadow:inset 0 2px 0 rgba(230,250,255,.55),inset 0 -12px 20px rgba(0,5,35,.50),0 7px 18px rgba(0,0,0,.45),0 0 16px rgba(0,200,255,.35);}} #launcher #app image, #launcher #app label {{margin:0;padding:0;}}
+#launcher #user {{padding:{ref_px(12)}px;border-radius:50%;background:linear-gradient(165deg,rgba(86,138,215,.42),rgba(28,52,118,.48) 46%,rgba(12,24,68,.56));border:1px solid rgba(155,222,255,.38);box-shadow:inset 0 2px 0 rgba(230,250,255,.62),inset 0 -10px 16px rgba(0,5,35,.58),0 6px 16px rgba(0,0,0,.48),0 0 14px rgba(0,190,255,.25);}} #launcher #footerBtn {{padding:0;min-width:{ref_px(52)}px;min-height:{ref_px(52)}px;border-radius:{ref_px(14)}px;background:linear-gradient(165deg,rgba(86,138,215,{inner_a:.3f}),rgba(30,56,125,{inner_a:.3f}) 46%,rgba(13,26,72,{inner_a:.3f}));border:1px solid rgba(155,222,255,.38);box-shadow:inset 0 2px 0 rgba(230,250,255,.62),inset 0 12px 20px rgba(140,210,255,.20),inset 0 -12px 20px rgba(0,5,35,.28),inset 2px 0 0 rgba(190,238,255,.22),inset -2px 0 0 rgba(0,5,35,.18),0 7px 18px rgba(0,0,0,.28),0 0 14px rgba(0,190,255,.20);}} #launcher #footerBtn image {{margin:0;padding:0;}} #launcher #subtle {{border-radius:{ref_px(12)}px;}} #launcher #subtle:hover {{background:linear-gradient(165deg,rgba(86,138,215,.28),rgba(28,52,118,.32) 46%,rgba(12,24,68,.38));border:1px solid rgba(155,222,255,.50);box-shadow:inset 0 2px 0 rgba(230,250,255,.50),inset 0 -10px 16px rgba(0,5,35,.50),0 6px 16px rgba(0,0,0,.42),0 0 14px rgba(0,200,255,.28);}}
 """.encode())
 Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(),style,690)
 preview_style=Gtk.CssProvider()
@@ -548,7 +548,16 @@ def launch(*args,origin=None):
     env=dict(os.environ)
     rect=origin or _launch_origin[0]
     if rect:env['SADIQUE_ORIGIN']=','.join(str(int(v)) for v in rect)
-    subprocess.Popen(args,env=env)
+    try:
+        subprocess.Popen(args,env=env)
+    except OSError:
+        # Notification ka asal caller: app na khulay to khamoshi
+        # nahi, saaf notification (pehle show_notification kahin
+        # se call hi nahi hoti thi).
+        notify=globals().get('show_notification')
+        if callable(notify):
+            notify('App nahi khuli',
+                   f"{args[0] if args else 'App'} start nahi ho saki.")
 if install_icon is not None:
     install_icon.connect('clicked',lambda b:launch('sadique-installer',origin=widget_rect(b)))
 def optional_app(executable):
@@ -926,9 +935,60 @@ fit_desktop_weather_width()
 fixed.put(desktop_weather,ref_px(37),ref_px(205))
 desktop_weather.show_all()
 launcher=None
+def _fuzzy_score(query,text):
+    """Subsequence fuzzy match: 'wrt' -> Writer. Lower is better."""
+    q=query.casefold().strip();t=text.casefold()
+    if not q:return 0
+    if q in t:return t.index(q)
+    pos=0;score=100
+    for ch in q:
+        found=t.find(ch,pos)
+        if found<0:return None
+        score+=found-pos;pos=found+1
+    return score
+def _calc_result(query):
+    """Safe calculator for launcher/command bar: numbers + - * / % ( )."""
+    q=query.strip().replace('x','*').replace('×','*').replace('÷','/')
+    if not re.fullmatch(r'[0-9+\-*/().% ]+',q) or not any(c in q for c in '+-*/%'):
+        return None
+    try:
+        import ast,operator
+        ops={ast.Add:operator.add,ast.Sub:operator.sub,ast.Mult:operator.mul,
+             ast.Div:operator.truediv,ast.Mod:operator.mod,ast.USub:operator.neg,
+             ast.UAdd:operator.pos}
+        def ev(node):
+            if isinstance(node,ast.Expression):return ev(node.body)
+            if isinstance(node,ast.Constant) and isinstance(node.value,(int,float)):return node.value
+            if isinstance(node,ast.BinOp) and type(node.op) in ops:
+                return ops[type(node.op)](ev(node.left),ev(node.right))
+            if isinstance(node,ast.UnaryOp) and type(node.op) in ops:
+                return ops[type(node.op)](ev(node.operand))
+            raise ValueError
+        value=ev(ast.parse(q,mode='eval'))
+        return ('%g'%value)
+    except Exception:
+        return None
+def _file_results(query,limit=4):
+    """Home folders ki halki file search, poora disk scan nahi."""
+    if len(query.strip())<2:return []
+    out=[]
+    for folder in ('Documents','Downloads','Pictures','Music','Videos','Desktop'):
+        base=Path.home()/folder
+        try:
+            for path in base.iterdir():
+                score=_fuzzy_score(query,path.name)
+                if score is not None:out.append((score,path))
+        except OSError:pass
+    out.sort(key=lambda item:(item[0],item[1].name.casefold()))
+    return [path for _score,path in out[:limit]]
+
+
 def menu(origin=None):
     global launcher
-    if launcher:
+    if launcher and getattr(launcher,'_sadique_closing',False):
+        launcher.destroy();launcher=None
+    elif launcher:
+        launcher._sadique_closing=True
         popup_close_200(launcher)
         return
     suppress_dock_tooltips()
@@ -948,7 +1008,7 @@ def menu(origin=None):
     body=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=ref_px(10),border_width=ref_px(22),name='launcherBody')
     w.add(body)
     head=Gtk.Box(spacing=px(15))
-    body.add(head)
+    body.pack_start(head,False,False,0)
     search=Gtk.Entry(placeholder_text='Search apps and files')
     # no entry icon: GTK shrinks it; overlay glyph below is demo-sized
     search.set_size_request(-1,ref_px(54))
@@ -993,15 +1053,23 @@ def menu(origin=None):
     body.add(scroll)
     def run(fn,button=None):
         if button is not None:_launch_origin[0]=widget_rect(button)
-        popup_close_200(w)
+        w._sadique_closing=True;popup_close_200(w)
         fn()
     def fill(*_):
         for item in grid.get_children():grid.remove(item)
         query=search.get_text().casefold().strip()
-        visible=[a for a in shortcuts if query in a[1].casefold()]
+        scored=[(_fuzzy_score(query,a[1]),a) for a in shortcuts]
+        visible=[a for score,a in sorted((x for x in scored if x[0] is not None),
+                                         key=lambda x:x[0])]
+        calc=_calc_result(query)
+        if calc is not None:
+            visible.insert(0,('calculator','= '+calc,lambda:optional_app('galculator')))
         for item in entries:
-            if query and query in item.get_display_name().casefold():
+            if query and _fuzzy_score(query,item.get_display_name()) is not None:
                 visible.append(('page',item.get_display_name()[:12],lambda v=item:launch('sadique-files',v.get_uri_display())))
+        for path in _file_results(query):
+            visible.append(('page',path.name[:12],
+                            lambda v=path:launch('sadique-files',str(v))))
         if not query and pinned.get_name()=='selected':visible=visible[:10]
         for i,(n,title,fn) in enumerate(visible):
             button=Gtk.Button(name='app');button.set_can_focus(False)
@@ -1212,26 +1280,202 @@ def _matching_dock_windows(title):
     scored.sort(key=lambda item:-item[0])
     return [info for _,info in scored]
 
-def _capture_window_pixbuf(info):
-    """Capture one real window; reject black/transparent backing stores."""
-    if not info or info.get('minimized'):
+_xcomposite=[None]
+def _composite_lib():
+    if _xcomposite[0] is None:
+        try:
+            lib=ctypes.CDLL('libXcomposite.so.1')
+            lib.XCompositeQueryExtension.restype=ctypes.c_int
+            lib.XCompositeQueryExtension.argtypes=[ctypes.c_void_p,
+                ctypes.POINTER(ctypes.c_int),ctypes.POINTER(ctypes.c_int)]
+            lib.XCompositeRedirectWindow.argtypes=[ctypes.c_void_p,
+                ctypes.c_ulong,ctypes.c_int]
+            lib.XCompositeUnredirectWindow.argtypes=[ctypes.c_void_p,
+                ctypes.c_ulong,ctypes.c_int]
+            lib.XCompositeNameWindowPixmap.restype=ctypes.c_ulong
+            lib.XCompositeNameWindowPixmap.argtypes=[ctypes.c_void_p,
+                ctypes.c_ulong]
+            _xcomposite[0]=lib
+        except OSError:
+            _xcomposite[0]=False
+    return _xcomposite[0] or None
+def _xcomposite_pixbuf(xid):
+    """Window ki asal tasveer XComposite pixmap se (original code).
+
+    pixbuf_get_from_window sirf saamne wali window deta hai: peeche
+    chhupi ya minimized window ka hissa kaala/ghayb ata tha, Alt+Tab
+    ka bara preview isi liye khaali lagta tha.  Compositor (picom)
+    chal raha ho to window pehle se redirected hai, sirf pixmap ka
+    naam lo; na ho to Automatic redirect karke kaam ke baad wapas
+    unredirect kar do (picom ki redirect ko kabhi haath nahi lagana).
+    """
+    conn=x11();lib=_composite_lib()
+    if not conn or lib is None or not xid:return None
+    xlib,display=conn
+    event_base=ctypes.c_int();error_base=ctypes.c_int()
+    if not lib.XCompositeQueryExtension(display,ctypes.byref(event_base),
+                                         ctypes.byref(error_base)):
         return None
-    current_desktop=_current_desktop()
-    if (info.get('desktop',-1) not in (-1,current_desktop)
-            and current_desktop is not None):
-        return None
+    composited=False
     try:
-        foreign=GdkX11.X11Window.foreign_new_for_display(
-            Gdk.Display.get_default(),info['xid'])
-        if foreign is None:
+        screen=Gdk.Screen.get_default()
+        composited=bool(screen and screen.is_composited())
+    except Exception:
+        composited=False
+    redirected=False;pixmap=0;image=None
+    try:
+        if not composited:
+            lib.XCompositeRedirectWindow(display,xid,0)  # Automatic
+            redirected=True
+            # Chhupi hui window ka purana backing store sirf khulay
+            # hissay ka hota hai, baqi kaala rectangle ata tha.
+            # Expose bhej kar app se poori window dobara paint
+            # karwao, phir pixmap lo.
+            xlib.XClearArea.argtypes=[ctypes.c_void_p,ctypes.c_ulong,
+                ctypes.c_int,ctypes.c_int,ctypes.c_uint,ctypes.c_uint,
+                ctypes.c_int]
+            xlib.XClearArea(display,xid,0,0,0,0,True)
+            xlib.XSync.argtypes=[ctypes.c_void_p,ctypes.c_int]
+            xlib.XSync(display,False)
+            time.sleep(0.05)
+        pixmap=lib.XCompositeNameWindowPixmap(display,xid)
+        if not pixmap:return None
+        # Geometry/depth pixmap se, phir XGetImage se pixels.
+        root_ret=ctypes.c_ulong();gx=ctypes.c_int();gy=ctypes.c_int()
+        gw=ctypes.c_uint();gh=ctypes.c_uint();border=ctypes.c_uint()
+        depth=ctypes.c_uint()
+        xlib.XGetGeometry.restype=ctypes.c_int
+        xlib.XGetGeometry.argtypes=[ctypes.c_void_p,ctypes.c_ulong,
+            ctypes.POINTER(ctypes.c_ulong),ctypes.POINTER(ctypes.c_int),
+            ctypes.POINTER(ctypes.c_int),ctypes.POINTER(ctypes.c_uint),
+            ctypes.POINTER(ctypes.c_uint),ctypes.POINTER(ctypes.c_uint),
+            ctypes.POINTER(ctypes.c_uint)]
+        if not xlib.XGetGeometry(display,pixmap,ctypes.byref(root_ret),
+                ctypes.byref(gx),ctypes.byref(gy),ctypes.byref(gw),
+                ctypes.byref(gh),ctypes.byref(border),ctypes.byref(depth)):
             return None
-        pixbuf=Gdk.pixbuf_get_from_window(
-            foreign,0,0,foreign.get_width(),foreign.get_height())
-    except (TypeError,ValueError,GLib.Error,AttributeError):
+        width,height=int(gw.value),int(gh.value)
+        if width<8 or height<8 or depth.value not in (24,32):return None
+        class XImage(ctypes.Structure):
+            _fields_=[('width',ctypes.c_int),('height',ctypes.c_int),
+                ('xoffset',ctypes.c_int),('format',ctypes.c_int),
+                ('data',ctypes.POINTER(ctypes.c_ubyte)),
+                ('byte_order',ctypes.c_int),('bitmap_unit',ctypes.c_int),
+                ('bitmap_bit_order',ctypes.c_int),
+                ('bitmap_pad',ctypes.c_int),('depth',ctypes.c_int),
+                ('bytes_per_line',ctypes.c_int),
+                ('bits_per_pixel',ctypes.c_int),
+                ('red_mask',ctypes.c_ulong),('green_mask',ctypes.c_ulong),
+                ('blue_mask',ctypes.c_ulong),('obdata',ctypes.c_void_p),
+                ('funcs',ctypes.c_void_p*16)]
+        xlib.XGetImage.restype=ctypes.POINTER(XImage)
+        xlib.XGetImage.argtypes=[ctypes.c_void_p,ctypes.c_ulong,
+            ctypes.c_int,ctypes.c_int,ctypes.c_uint,ctypes.c_uint,
+            ctypes.c_ulong,ctypes.c_int]
+        image=xlib.XGetImage(display,pixmap,0,0,width,height,
+                             (1<<64)-1,2)  # AllPlanes, ZPixmap
+        if not image:return None
+        img=image.contents
+        if img.bits_per_pixel!=32 or not img.data:return None
+        stride=int(img.bytes_per_line)
+        raw=ctypes.string_at(img.data,stride*height)
+        # BGRA/BGRX -> RGBA, aik hi pass; alpha 0 wali jagah opaque
+        # rakho warna glass window preview mein ghayb ho jati hai.
+        rgba=bytearray(width*height*4)
+        for row in range(height):
+            src=raw[row*stride:row*stride+width*4]
+            dst=row*width*4
+            rgba[dst:dst+width*4:4]=src[2::4]
+            rgba[dst+1:dst+width*4:4]=src[1::4]
+            rgba[dst+2:dst+width*4:4]=src[0::4]
+            rgba[dst+3:dst+width*4:4]=b'\xff'*width
+        pixbuf=GdkPixbuf.Pixbuf.new_from_bytes(
+            GLib.Bytes.new(bytes(rgba)),GdkPixbuf.Colorspace.RGB,True,8,
+            width,height,width*4)
+        return pixbuf
+    except Exception:
         return None
-    if not ui.pixbuf_is_usable(pixbuf):
+    finally:
+        if image:
+            try:
+                # XDestroyImage macro hai, symbol nahi: XImage ke
+                # funcs.destroy_image (offset 88+8) ko call karo.
+                addr=ctypes.cast(image,ctypes.c_void_p).value
+                fn=ctypes.cast(addr+96,ctypes.POINTER(ctypes.c_void_p))[0]
+                ctypes.CFUNCTYPE(ctypes.c_int,ctypes.c_void_p)(fn)(addr)
+            except Exception:
+                pass
+        if pixmap:
+            try:
+                xlib.XFreePixmap.argtypes=[ctypes.c_void_p,ctypes.c_ulong]
+                xlib.XFreePixmap(display,pixmap)
+            except Exception:
+                pass
+        if redirected:
+            try:lib.XCompositeUnredirectWindow(display,xid,0)
+            except Exception:pass
+        try:xlib.XFlush(display)
+        except Exception:pass
+def _thumbnail_usable(pixbuf):
+    """Thumbnail ke liye sirf kaala/transparent reject karo.
+
+    ui.pixbuf_is_usable ghost ke liye hai aur flat frame bhi reject
+    karta hai -- lekin khaali Writer safha ya saada app window
+    asal mein flat hi hoti hai, us ka preview khaali icon ban
+    jata tha.
+    """
+    if pixbuf is None:return False
+    try:
+        width,height=pixbuf.get_width(),pixbuf.get_height()
+        if width<40 or height<40:return False
+        channels=pixbuf.get_n_channels();stride=pixbuf.get_rowstride()
+        data=pixbuf.get_pixels();samples=black=transparent=0
+        for gy in range(12):
+            y=min(height-1,round((gy+.5)*height/12))
+            for gx in range(16):
+                x=min(width-1,round((gx+.5)*width/16))
+                i=y*stride+x*channels
+                samples+=1
+                if data[i]<9 and data[i+1]<9 and data[i+2]<9:black+=1
+                if channels>3 and data[i+3]<24:transparent+=1
+        return black<samples*0.85 and transparent<samples*0.85
+    except Exception:
+        return False
+def _capture_window_pixbuf(info,allow_minimized=False):
+    """Capture one real window; reject black/transparent backing stores.
+
+    XComposite pehle (chhupi/minimized window bhi), phir purana
+    pixbuf_get_from_window fallback.  Cache mein 960px se bari
+    tasveer nahi rakhtay: Alt+Tab bara preview itna hi mangta hai
+    aur har window ki full-size copy memory/perf dono khaati thi.
+    """
+    if not info or (info.get('minimized') and not allow_minimized):
         return None
+    pixbuf=_xcomposite_pixbuf(info['xid'])
+    if pixbuf is None and not info.get('minimized'):
+        current_desktop=_current_desktop()
+        if (info.get('desktop',-1) not in (-1,current_desktop)
+                and current_desktop is not None):
+            return None
+        try:
+            foreign=GdkX11.X11Window.foreign_new_for_display(
+                Gdk.Display.get_default(),info['xid'])
+            if foreign is None:
+                return None
+            pixbuf=Gdk.pixbuf_get_from_window(
+                foreign,0,0,foreign.get_width(),foreign.get_height())
+        except (TypeError,ValueError,GLib.Error,AttributeError):
+            return None
+    if not _thumbnail_usable(pixbuf):
+        return None
+    if pixbuf.get_width()>960:
+        scale=960/pixbuf.get_width()
+        pixbuf=pixbuf.scale_simple(960,max(1,round(pixbuf.get_height()*scale)),
+                                   GdkPixbuf.InterpType.BILINEAR)
     thumbnail_cache[info['xid']]=(pixbuf,info.get('title') or '')
+    if len(thumbnail_cache)>24:  # band windows ki tasveerein jama na hon
+        for stale in list(thumbnail_cache)[:-24]:
+            thumbnail_cache.pop(stale,None)
     return pixbuf
 
 def _scaled_thumbnail(pixbuf):
@@ -1520,36 +1764,60 @@ def dock_set_size(entry,size,offset=None,wave_lift=None):
     dock_icon_layer.queue_draw()
     dock_update_shape()
 def dock_animate_sizes(targets,duration=140,offsets=None,lifts=None):
-    # Size ke saath icon ki visual x-offset aur wave-lift bhi animate
-    # hoti hai; button/cell aur glass box bilkul fixed rehte hain.
+    # Damped-spring magnification (original implementation, KDockW
+    # se sirf khayal liya: velocity-preserving spring, code copy
+    # nahi).  Har icon ki size/offset/lift apni velocity rakhti hai;
+    # cursor ulta ghume to animation restart nahi hoti, wahin se
+    # physical tareeqay se palatti hai -- jhatka nahi lagta.
+    # Button/cell aur glass box bilkul fixed rehte hain.
     if offsets is None:offsets=[e.get('offset',0) for e in dock_anim]
     if lifts is None:lifts=[e.get('wave_lift',0) for e in dock_anim]
+    for entry,size,offset,lift in zip(dock_anim,targets,offsets,lifts):
+        entry['target']=(float(size),float(offset),float(lift))
+        entry.setdefault('vel',[0.0,0.0,0.0])
+        entry.setdefault('pos',[float(entry['size']),
+                                float(entry.get('offset',0)),
+                                float(entry.get('wave_lift',0))])
     if not ui.options.get('motion',True):
-        for entry,size,offset,lift in zip(dock_anim,targets,offsets,lifts):
-            dock_set_size(entry,size,offset,lift)
+        for entry in dock_anim:
+            entry['pos']=list(entry['target']);entry['vel']=[0.0,0.0,0.0]
+            dock_set_size(entry,round(entry['target'][0]),
+                          round(entry['target'][1]),
+                          round(entry['target'][2]))
         return
-    starts=[(entry['size'],entry.get('offset',0),
-             entry.get('wave_lift',0)) for entry in dock_anim]
-    removed=set()
-    for entry in dock_anim:
-        if entry.get('src') and entry['src'] not in removed:
-            removed.add(entry['src']);GLib.source_remove(entry['src'])
-        entry['src']=None
-    # Time-based progress: tick slow ho to bhi duration utna hi rahay,
-    # aur har frame sirf aik redraw + aik shape update (pehle har icon
-    # alag queue/shape karta tha, animation sust par jati thi).
+    if any(e.get('src') for e in dock_anim):
+        return  # spring pehle se chal raha hai, target update kaafi hai
     import time as _time
-    started=_time.monotonic()
+    # duration chhota = sakht spring (press dip), bara = naram wave.
+    stiffness=42000.0/max(60.0,float(duration))  # ~233 @180ms
+    damping=2*0.92*(stiffness**0.5)              # halka under-damped
+    last=[_time.monotonic()]
     def tick():
-        raw=min(1.0,(_time.monotonic()-started)*1000/max(1,duration))
-        t=1-(1-raw)**3
-        for entry,start,size,offset,lift in zip(
-                dock_anim,starts,targets,offsets,lifts):
-            entry['size']=round(start[0]+(size-start[0])*t)
-            entry['offset']=round(start[1]+(offset-start[1])*t)
-            entry['wave_lift']=round(start[2]+(lift-start[2])*t)
-        dock_icon_layer.queue_draw();dock_update_shape()
-        if raw>=1:
+        now=_time.monotonic();dt=min(0.05,now-last[0]);last[0]=now
+        settled=True
+        steps=max(1,int(dt/0.004)+1);h=dt/steps
+        for entry in dock_anim:
+            pos,vel,target=entry['pos'],entry['vel'],entry['target']
+            for _ in range(steps):
+                for i in range(3):
+                    accel=stiffness*(target[i]-pos[i])-damping*vel[i]
+                    vel[i]+=accel*h;pos[i]+=vel[i]*h
+            if max(abs(target[i]-pos[i]) for i in range(3))>0.4 or \
+                    max(abs(v) for v in vel)>6:
+                settled=False
+            else:
+                pos[:]=target;vel[:]=[0.0,0.0,0.0]
+            entry['size']=round(pos[0]);entry['offset']=round(pos[1])
+            entry['wave_lift']=round(pos[2])
+        # X shape har frame dobara banana mehenga hai; sirf jab
+        # rounded size/offset/lift asal mein badlay tab update karo.
+        shape_key=tuple((e['size'],e['offset'],e['wave_lift'])
+                        for e in dock_anim)
+        dock_icon_layer.queue_draw()
+        if shape_key!=tick.__dict__.get('shape_key'):
+            tick.__dict__['shape_key']=shape_key
+            dock_update_shape()
+        if settled:
             for entry in dock_anim:entry['src']=None
             return False
         return True
@@ -1599,20 +1867,48 @@ def dock_magnify(index):
                  for i in range(len(dock_anim))]
     dock_animate_sizes(targets,180,offsets,lifts)
 def dock_press(index,button):
-    # Click: dip, bounce back, glow ring.  Reduce Motion: no movement.
+    # Click: maujooda (magnified) size se halka dip, phir wapas usi
+    # size par.  Pehle base-6 target tha: 2x bara icon press par
+    # aadha ho jata tha, phir base+5, phir magnify -- teen jhatkay.
     if not ui.options.get('motion',True):
         return
-    base=dock_anim[index]['base']
-    dock_animate_sizes([base-6 if i==index else e['size']
-                        for i,e in enumerate(dock_anim)],70)
+    entry=dock_anim[index]
+    for src in entry.pop('press_srcs',[]):
+        GLib.source_remove(src)
+    current=entry.get('target',(entry['size'],))[0]
+    targets=[max(30,round(current*0.92)) if i==index else e['size']
+             for i,e in enumerate(dock_anim)]
+    dock_animate_sizes(targets,70)
     def bounce():
-        dock_animate_sizes([base+5 if i==index else e['size']
+        entry['press_srcs']=[s for s in entry.get('press_srcs',[])
+                             if s]
+        dock_animate_sizes([round(current) if i==index else e['size']
                             for i,e in enumerate(dock_anim)],110)
-        GLib.timeout_add(120,lambda:(dock_magnify(index),False)[1])
         return False
-    GLib.timeout_add(80,bounce)
+    entry['press_srcs']=[GLib.timeout_add(90,bounce)]
     button.get_style_context().add_class('dockRing')
-    GLib.timeout_add(360,lambda:(button.get_style_context().remove_class('dockRing'),False)[1])
+    entry['press_srcs'].append(GLib.timeout_add(
+        360,lambda:(button.get_style_context().remove_class('dockRing'),
+                    False)[1]))
+def _dock_context_menu(button,title,action,event):
+    menu=Gtk.Menu(name='desktopMenu')
+    def add(label,fn):
+        item=Gtk.MenuItem(label=label)
+        item.connect('activate',lambda _i,f=fn:f());menu.append(item)
+    add('Open '+title,lambda:dock_click(title,action,button))
+    add('Show all windows',lambda:open_switcher('app',1))
+    matches=_matching_dock_windows(title)
+    if matches:
+        add('Minimize',lambda:minimize_window(matches[0],widget_rect(button)))
+        def close_window():
+            win=foreign_window(matches[0]['xid'])
+            if win is not None:win.destroy()
+        add('Close window',close_window)
+    add('Pinned to dock',lambda:show_notification(title,'Yeh app dock par pinned hai.'))
+    menu.show_all();menu.popup_at_pointer(event)
+    menu.connect('hide',lambda *_:menu.destroy())
+    return True
+
 for name,title,action in apps:
     button=Gtk.Button(tooltip_text=title,name='dockBtn')
     button.set_size_request(ref_px(76),ref_px(76));button.set_halign(Gtk.Align.CENTER);button.set_valign(Gtk.Align.CENTER)
@@ -1633,8 +1929,10 @@ for name,title,action in apps:
         return False
     button.connect('enter-notify-event',hover)
     button.connect('leave-notify-event',hover)
-    button.connect('button-press-event',
-                   lambda b,e,i=index:(dock_press(i,b),False)[1])
+    def _dock_press(b,e,i=index,t=title,f=action):
+        if e.button==3:return _dock_context_menu(b,t,f,e)
+        dock_press(i,b);return False
+    button.connect('button-press-event',_dock_press)
     if title=='Files':
         files_button=button
     button.set_has_tooltip(False)
@@ -1889,15 +2187,19 @@ def _current_desktop():
     current=prop_ints(root_window(),'_NET_CURRENT_DESKTOP')
     return current[0] if current else None
 def window_thumbnail(info,width,height):
-    pix=_capture_window_pixbuf(info)
+    pix=_capture_window_pixbuf(info,allow_minimized=True)
     if pix is None:
         cached=thumbnail_cache.get(info.get('xid'))
         pix=cached[0] if cached else None
     if pix is None:return None
-    scale=min(width/pix.get_width(),height/pix.get_height(),1.0)
-    return pix.scale_simple(max(1,round(pix.get_width()*scale)),
-                            max(1,round(pix.get_height()*scale)),
+    # Letterbox ka kaala kinara preview ko khaali banata tha; asal
+    # window ko frame ke aspect par centre-crop karo, stretch nahi.
+    scale=max(width/pix.get_width(),height/pix.get_height())
+    scaled=pix.scale_simple(max(width,round(pix.get_width()*scale)),
+                            max(height,round(pix.get_height()*scale)),
                             GdkPixbuf.InterpType.BILINEAR)
+    x=(scaled.get_width()-width)//2;y=(scaled.get_height()-height)//3
+    return scaled.new_subpixbuf(x,y,width,height)
 def server_time():
     # GdkX11.x11_get_server_time hangs in this build (verified under
     # Xvfb+Openbox: it never returns, freezing the shell). Timestamp 0
@@ -2060,8 +2362,19 @@ def open_commandbar():
     def fill(*_):
         for child in results.get_children():results.remove(child)
         query=entry.get_text().casefold().strip()
-        visible=[it for it in command_items()
-                 if not query or query in it[1].casefold() or query in it[2].casefold()][:7]
+        scored=[]
+        for it in command_items():
+            score=_fuzzy_score(query,it[1]+' '+it[2])
+            if score is not None:scored.append((score,it))
+        visible=[it for _score,it in sorted(scored,key=lambda x:x[0])][:7]
+        calc=_calc_result(query)
+        if calc is not None:
+            visible.insert(0,('calculator',f'{query} = {calc}','Calculator',
+                              lambda:optional_app('galculator')))
+        for path in _file_results(query,2):
+            visible.append(('page',path.name,'File',
+                            lambda v=path:launch('sadique-files',str(v))))
+        visible=visible[:7]
         state['items']=visible;state['rows']=[];state['index']=0
         for item in visible:
             row=Gtk.Button(name='cmdRow')
@@ -2104,18 +2417,75 @@ def open_commandbar():
     return True
 
 # --- Alt+Tab app switcher / Super+Tab workspace switcher --------------------
+# Bara preview: selected window ki bari asal tasveer (XComposite)
+# oopar, baqi windows chhotay cards neeche -- Windows jaisa, lekin
+# code apna.  Selection badlay to sirf bari tasveer badalti hai,
+# window ka size fixed rehta hai (jump nahi).
 switcher_win=None
 switcher_state=None
+_switcher_provider=[None]
+_switcher_gen=[0]
+def _switcher_css_once():
+    # Provider har open par dobara lagana leak tha aur purani
+    # provider nayi par race karti thi; aik dafa, hamesha ke liye.
+    if _switcher_provider[0] is not None:return
+    provider=Gtk.CssProvider()
+    provider.load_from_data(
+        b'#switcher #cardSelected{background:linear-gradient(140deg,'
+        b'rgba(0,140,220,.82),rgba(0,90,200,.78),rgba(70,45,180,.78));'
+        b'border:1px solid #35e8ff;box-shadow:0 0 0 1px '
+        b'rgba(53,232,255,.45),0 8px 24px rgba(0,160,255,.35),'
+        b'inset 0 1px 0 rgba(255,255,255,.35);}'
+        b'#switcher #bigPreview{background:rgba(40,84,160,.22);'
+        b'border:1px solid rgba(120,200,255,.38);border-radius:20px;'
+        b'box-shadow:inset 0 1px 0 rgba(210,245,255,.18);}'
+        b'#switcher #bigTitle{font-size:16px;font-weight:600;}'
+        b'#switcher #switchHint{font-size:12px;color:#b9d2f7;}')
+    Gtk.StyleContext.add_provider_for_screen(
+        Gdk.Screen.get_default(),provider,800)
+    _switcher_provider[0]=provider
 def close_switcher(activate=False):
     global switcher_win,switcher_state
     state,switcher_state=switcher_state,None
     win,switcher_win=switcher_win,None
-    if win:win.destroy()
-    if activate and state and state['items']:
-        item=state['items'][state['index']]
-        if state['kind']=='app':activate_window(item)
-        else:switch_desktop(item['index'])
-    return False
+    if state is not None:
+        state['closed']=True
+    gen=_switcher_gen[0]
+    def finish():
+        # Naya switcher khul gaya ho to purani fade usay activate
+        # ya destroy na kare (race).
+        if win:win.destroy()
+        if activate and state and state['items'] and \
+                _switcher_gen[0]==gen:
+            item=state['items'][state['index']]
+            if state['kind']=='app':activate_window(item)
+            else:switch_desktop(item['index'])
+        return False
+    if win and ui.options.get('motion',True):
+        started=time.monotonic();base=win.get_opacity()
+        def fade():
+            t=min(1.0,(time.monotonic()-started)*1000/120)
+            try:win.set_opacity(base*(1-t))
+            except Exception:return finish()
+            return True if t<1 else finish()
+        GLib.timeout_add(16,fade)
+        return False
+    return finish()
+def _switcher_big_update(state):
+    """Selected window ki bari tasveer + title update karo."""
+    big=state.get('big_image');title=state.get('big_title')
+    if big is None or not state['items']:return
+    item=state['items'][state['index']]
+    if title is not None:
+        title.set_text(item['title']+
+                       ('  ·  minimized' if item.get('minimized') else ''))
+    thumb=window_thumbnail(item,state['big_w'],state['big_h'])
+    if thumb is not None:
+        big.set_from_pixbuf(thumb)
+    else:
+        icon=window_icon(item['xid'],px(96))
+        if icon is not None:big.set_from_pixbuf(icon)
+        else:big.set_from_icon_name('view-app-grid',Gtk.IconSize.DIALOG)
 def switcher_advance(direction):
     state=switcher_state
     if not state or not state['items']:return
@@ -2123,14 +2493,19 @@ def switcher_advance(direction):
     state['last_nav']=time.monotonic()
     for i,card in enumerate(state['cards']):
         context=card.get_style_context()
-        if i==state['index']:context.add_class('selected')
-        else:context.remove_class('selected')
+        if i==state['index']:
+            context.add_class('selected');card.set_name('cardSelected')
+        else:
+            context.remove_class('selected');card.set_name('card')
+    if direction:
+        _switcher_big_update(state)
 def open_switcher(kind,direction=1):
     global switcher_win,switcher_state
     if switcher_state and switcher_state['kind']==kind:
         switcher_advance(direction)  # repeated Alt+Tab while held
         return True
     if switcher_state:close_switcher()
+    _switcher_gen[0]+=1
     if kind=='app':
         items=list_windows()
         if not items:return True
@@ -2152,46 +2527,76 @@ def open_switcher(kind,direction=1):
                 'current':i==current,'windows':counts[i]} for i in range(total)]
         index=(current+direction)%total
         heading='Workspaces'
+    _switcher_css_once()
     w=Gtk.Window(name='switcher',decorated=False,resizable=False)
     switcher_win=w
-    ui.round_edges(w,px(22))
+    ui.round_edges(w,ui.token_px('radius_panel',rect.width,rect.height))
     if ui.options['motion']:w.get_style_context().add_class('motion')
     w.set_keep_above(True)
     w.set_skip_taskbar_hint(True)
     w.set_skip_pager_hint(True)
     w.stick()
-    body=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=px(10),border_width=px(16))
+    body=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=px(14),border_width=px(20))
     w.add(body)
-    body.add(Gtk.Label(label=heading,name='heading',xalign=0))
-    flow=Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE,
-                     max_children_per_line=6,min_children_per_line=1,
-                     column_spacing=px(10),row_spacing=px(10),homogeneous=True)
-    flow.set_size_request(min(rect.width-px(120),px(176)*min(len(items),6)+px(80)),-1)
-    body.add(flow)
+    head=Gtk.Box(spacing=px(16))
+    head.pack_start(Gtk.Label(label=heading,name='heading',xalign=0),False,False,0)
     modifier='Alt' if kind=='app' else 'Super'
-    body.add(Gtk.Label(label=f'{modifier}+Tab / arrows to choose  ·  release {modifier} or Enter to open  ·  Esc to cancel',
-                       name='cardSub',xalign=0))
+    hint=Gtk.Label(label=f'{modifier}+Tab choose  ·  release {modifier} open  ·  Esc cancel',
+                   name='switchHint',xalign=1)
+    head.pack_end(hint,False,False,0)
+    body.pack_start(head,False,False,0)
+    # Bara preview sirf app switcher mein; size screen ke hisaab se
+    # lekin fixed, taake selection badalnay par window jump na kare.
+    big_w=min(int(rect.width*0.46),ref_px(760))
+    big_h=min(int(big_w*9/16),int(rect.height*0.36))
+    big_image=None;big_title=None
+    if kind=='app':
+        frame=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=px(8),
+                      name='bigPreview')
+        frame.set_size_request(big_w+px(24),big_h+px(62))
+        big_image=Gtk.Image()
+        big_image.set_size_request(big_w,big_h)
+        big_image.set_halign(Gtk.Align.CENTER)
+        big_image.set_valign(Gtk.Align.CENTER)
+        big_image.set_margin_top(px(12));big_image.set_margin_left(px(12));big_image.set_margin_right(px(12))
+        frame.pack_start(big_image,True,True,0)
+        big_title=Gtk.Label(name='bigTitle',xalign=0.5,ellipsize=3)
+        big_title.set_max_width_chars(60)
+        big_title.set_margin_bottom(px(10));frame.pack_start(big_title,False,False,0)
+        frame.set_halign(Gtk.Align.CENTER)
+        body.pack_start(frame,False,False,0)
+    flow=Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE,
+                     max_children_per_line=min(len(items),6),min_children_per_line=1,
+                     column_spacing=px(12),row_spacing=px(12),homogeneous=True)
+    _cols=min(len(items),6);_card_w=px(176)
+    flow.set_size_request(_cols*_card_w+(_cols-1)*px(12),-1)
+    flow.set_halign(Gtk.Align.CENTER)
+    body.pack_start(flow,False,False,0)
+    _content_w=max(big_w+px(24),_cols*_card_w+(_cols-1)*px(12),px(640))
+    body.set_size_request(_content_w+px(40),-1)
+    w.set_default_size(_content_w+px(40),-1)
     cards=[]
     state={'kind':kind,'items':items,'index':index,'cards':cards,
-           'opened':time.monotonic(),'last_nav':time.monotonic(),'armed':False}
+           'opened':time.monotonic(),'last_nav':time.monotonic(),
+           'armed':False,'closed':False,'big_image':big_image,
+           'big_title':big_title,'big_w':big_w,'big_h':big_h}
     switcher_state=state
     for i,item in enumerate(items):
         card=Gtk.Button(name='card')
-        card.set_can_focus(False)
+        card.set_can_focus(False);card.set_size_request(px(176),px(154))
         col=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=px(6))
         if kind=='app':
-            thumb=window_thumbnail(item,px(156),px(92))
+            thumb=window_thumbnail(item,px(148),px(84))
             if thumb:
                 col.add(Gtk.Image.new_from_pixbuf(thumb))
             else:
-                icon=window_icon(item['xid'],px(56))
-                col.add(Gtk.Image.new_from_pixbuf(icon) if icon else ui.symbol('view-app-grid',px(52)))
+                icon=window_icon(item['xid'],px(48))
+                col.add(Gtk.Image.new_from_pixbuf(icon) if icon else ui.symbol('view-app-grid',px(44)))
             title=Gtk.Label(label=item['title'],name='cardTitle',ellipsize=3)
-            title.set_max_width_chars(20)
+            title.set_max_width_chars(18)
             col.add(title)
-            sub=item['class'].split()[-1] if item['class'] else ''
-            if item['minimized']:sub=(sub+'  ·  minimized').strip(' ·')
-            col.add(Gtk.Label(label=sub or 'App',name='cardSub',ellipsize=3))
+            sub='Minimized' if item['minimized'] else 'Open'
+            col.add(Gtk.Label(label=sub,name='cardSub',ellipsize=3))
         else:
             col.add(Gtk.Label(label=str(i+1),name='hero'))
             title=Gtk.Label(label=item['title'],name='cardTitle',ellipsize=3)
@@ -2205,6 +2610,16 @@ def open_switcher(kind,direction=1):
         flow.add(card)
         cards.append(card)
     switcher_advance(0)
+    _switcher_big_update(state)
+    # Live preview: sirf selected window, 600ms par -- har card ko
+    # baar baar capture karna perf khaata tha.
+    if kind=='app':
+        def refresh_big():
+            if switcher_state is not state or state.get('closed'):
+                return False
+            _switcher_big_update(state)
+            return True
+        GLib.timeout_add(600,refresh_big)
     def on_key_press(_,event):
         key=event.keyval
         if key==Gdk.KEY_Escape:
@@ -2218,6 +2633,14 @@ def open_switcher(kind,direction=1):
             switcher_advance(1);return True
         if key in (Gdk.KEY_Left,Gdk.KEY_Up):
             switcher_advance(-1);return True
+        if key==Gdk.KEY_Home and state['items']:
+            switcher_advance(-state['index']);return True
+        if key==Gdk.KEY_End and state['items']:
+            switcher_advance(len(state['items'])-1-state['index']);return True
+        if key==Gdk.KEY_Page_Down:
+            switcher_advance(3);return True
+        if key==Gdk.KEY_Page_Up:
+            switcher_advance(-3);return True
         return False
     def on_key_release(_,event):
         release_keys=(Gdk.KEY_Alt_L,Gdk.KEY_Alt_R) if kind=='app' else \
@@ -2228,24 +2651,24 @@ def open_switcher(kind,direction=1):
     w.connect('key-press-event',on_key_press)
     w.connect('key-release-event',on_key_release)
     w.connect('destroy',lambda *_:close_switcher() if switcher_win is w else None)
-    w.connect('size-allocate',lambda win,a:win.move(rect.x+(rect.width-a.width)//2,
-                                                     rect.y+(rect.height-a.height)//2))
-    # Fade+scale-in feel: 180ms opacity ease (cards already glow on
-    # selection via #card.selected + transition in CSS).
+    def _place_switcher(win,a):
+        # Dock ke oopar gap lazmi: switcher kabhi dock ko na dhake.
+        y=rect.y+(rect.height-a.height)//2
+        y=min(y,rect.y+rect.height-a.height-px(132))
+        win.move(rect.x+(rect.width-a.width)//2,max(rect.y+px(8),y))
+    w.connect('size-allocate',_place_switcher)
     if ui.options.get('motion',True):
         w.set_opacity(0)
         _started=time.monotonic()
         def _fade_in():
+            if switcher_win is not w:return False
             t=min(1.0,(time.monotonic()-_started)*1000/180)
             w.set_opacity(1-(1-t)**3)
-            return t<1 and switcher_win is w
+            return t<1
         GLib.timeout_add(16,_fade_in)
     w.show_all()
     w.present()
     w.grab_focus()
-    # Fallback if the modifier-release event is missed (quick tap, focus
-    # race): once we have seen the modifier held and it goes up, activate.
-    # If it is never seen held, activate 0.9s after the last navigation.
     mask=Gdk.ModifierType.MOD1_MASK if kind=='app' else Gdk.ModifierType.SUPER_MASK
     def poll_modifier():
         if switcher_state is not state:return False
@@ -2277,20 +2700,33 @@ dock_patterns={
     'Settings':('settings','sadique-center','center'),
 }
 def dock_launch_bounce(title):
-    # Launch bounce (approved): icon hops 3 times, decaying, while
-    # the app starts; stops by itself after ~1.2s.
+    # Launch bounce: icon uchhalta hai jab tak app ki window na
+    # aye; window atay hi ruk jata hai.  Cap 6 hops (~2.4s) taake
+    # app na khulay to hamesha bounce na karta rahe (KDockW se
+    # khayal, code apna).  Heights har hop par ghatti hain.
     if not ui.options.get('motion',True):return
     titles=[t for _,t,_ in apps]
     if title not in titles:return
     entry=dock_anim[titles.index(title)]
+    if entry.get('bouncing'):return
+    entry['bouncing']=True
     import time as _time,math as _math
-    started=_time.monotonic()
+    started=_time.monotonic();last_check=[0.0]
+    def stop():
+        entry['bouncing']=False;entry['lift']=0
+        dock_icon_layer.queue_draw();dock_update_shape()
+        return False
     def tick():
         t=(_time.monotonic()-started)*1000
-        if t>=1200:
-            entry['lift']=0;dock_icon_layer.queue_draw();dock_update_shape();return False
+        if t-last_check[0]>120:
+            last_check[0]=t
+            try:
+                if _matching_dock_windows(title):return stop()
+            except Exception:
+                pass
+        if t>=2400:return stop()
         hop=t%400/400
-        height=(52,42,32)[min(2,int(t//400))]
+        height=(52,46,40,34,28,22)[min(5,int(t//400))]
         entry['lift']=round(height*_math.sin(_math.pi*hop))
         dock_icon_layer.queue_draw();dock_update_shape()
         return True
@@ -2528,7 +2964,10 @@ controls=None
 active_modes=[False,False]
 def control(button=None):
     global controls
-    if controls and controls.get_visible():
+    if controls and getattr(controls,'_sadique_closing',False):
+        controls.destroy();controls=None
+    elif controls and controls.get_visible():
+        controls._sadique_closing=True
         popup_close_200(controls)
         return
     suppress_dock_tooltips()
@@ -2693,6 +3132,22 @@ def control(button=None):
     buttons.add(focus)
     for line in (buttons,radios):
         for item in line.get_children():item.set_size_request(-1,ref_px(82))
+    modes=pair()
+    dnd=tile(Gtk.ToggleButton(tooltip_text='Notifications band rakho'),'notifications-disabled','Do Not Disturb',29)
+    dnd.set_active(bool(ui.options.get('dnd',False)))
+    dnd.set_name('selected' if dnd.get_active() else 'radio')
+    def _dnd(btn):
+        ui.options['dnd']=btn.get_active();ui.write()
+        btn.set_name('selected' if btn.get_active() else 'radio')
+    dnd.connect('toggled',_dnd);modes.add(dnd)
+    motion=tile(Gtk.ToggleButton(tooltip_text='Animations kam karo'),'media-playback-start','Reduce Motion',29)
+    motion.set_active(not ui.options.get('motion',True))
+    motion.set_name('selected' if motion.get_active() else 'radio')
+    def _motion(btn):
+        ui.options['motion']=not btn.get_active();ui.write();ui.apply()
+        btn.set_name('selected' if btn.get_active() else 'radio')
+    motion.connect('toggled',_motion);modes.add(motion)
+    for item in modes.get_children():item.set_size_request(-1,ref_px(82))
     make_slider('light','sunlight',brightness)
     make_slider('audio','volume',audio)
     def fit_control():
@@ -2718,10 +3173,14 @@ row.pack_start(sep,False,False,0)
 popup=None
 def close_popup():
     global popup
-    if popup:popup_close_200(popup);popup=None
+    if popup:
+        popup._sadique_closing=True
+        popup_close_200(popup)
 def make_popup(button,title,width=340,anchor=None,placement='dock'):
     global popup
-    if popup:close_popup();return None
+    if popup and getattr(popup,'_sadique_closing',False):
+        popup.destroy();popup=None  # band hotay popup par naya kholo
+    elif popup:close_popup();return None
     suppress_dock_tooltips()  # popup khulay to dock tooltip band, ghost na ho
     w=Gtk.Window(title=title,decorated=False,resizable=False,name='panel')
     ui.round_edges(w,px(18));w.set_keep_above(True);w.set_skip_taskbar_hint(True)
@@ -2731,7 +3190,7 @@ def make_popup(button,title,width=340,anchor=None,placement='dock'):
     dismiss_when_unfocused(w)
     box=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=px(10),border_width=px(16))
     box.set_size_request(ref_px(width),-1);w.add(box)
-    box.add(Gtk.Label(label=title,name='heading',xalign=0))
+    title_label=Gtk.Label(label=title,name='heading',xalign=0);box.add(title_label)
     def locate(obj,a):
         # Dock-anchored (Wi-Fi/Volume): settled bottom dock top se 42px
         # oopar, slide mein kam az kam 24px; dock par overlap kabhi nahi.
@@ -2999,7 +3458,7 @@ def refresh_theme(force=False):
           ';border:1px solid rgba(170,248,255,.42);} '
           '#desktop, #desktopFixed, #brand, #time, #date '
           '{background:transparent;background-image:none;border:0;box-shadow:none;} '
-          f'#panel #weather, #desktop #weather {{background:linear-gradient(115deg,rgba(190,240,255,.16),rgba(190,240,255,0) 42%,rgba(120,200,255,.08) 68%,rgba(120,200,255,0)),linear-gradient(160deg,rgba(18,58,125,{inner:.3f}),rgba(21,68,121,{inner:.3f}) 45%,rgba(10,35,87,{inner:.3f}));}} '
+          f'#panel #weather, #desktop #weather {{background:linear-gradient(115deg,rgba(190,240,255,.08),rgba(190,240,255,0) 42%,rgba(120,200,255,.04) 68%,rgba(120,200,255,0)),linear-gradient(160deg,rgba(18,58,125,{inner:.3f}),rgba(21,68,121,{inner:.3f}) 45%,rgba(10,35,87,{inner:.3f}));}} '
           f'#panel button, #panel #bar, #launcher #filter {{background:linear-gradient(165deg,rgba(86,138,215,{inner:.3f}),rgba(28,52,118,{inner:.3f}) 46%,rgba(12,24,68,{inner:.3f}));}} '
           f'#launcher entry, #commandbar entry {{background:linear-gradient(165deg,rgba(86,138,215,{entry:.3f}),rgba(28,52,118,{entry:.3f}) 46%,rgba(12,24,68,{entry:.3f}));}}'
           ).encode())
@@ -3466,14 +3925,41 @@ GLib.timeout_add_seconds(1,_hotspot_raise)
 # the snap rect in 280ms.  Dragging a snapped window away restores
 # its old size.  Folder/icon size never changes -- apps reflow.
 _snap={'outline':None,'xid':0,'edge':None,'geom':None,'stable':0,
-       'saved':{},'animating':False}
+       'saved':{},'animating':False,'held':False,'dragging':False,
+       'pending_unsnap':None}
+def _pointer_state():
+    """(x, y, button1_held) XQueryPointer se; Gdk seat button
+    state nahi deta aur snap ka faisla release par hona chahiye."""
+    conn=x11()
+    if not conn:return None
+    lib,display=conn
+    root_ret=ctypes.c_ulong();child=ctypes.c_ulong()
+    rx=ctypes.c_int();ry=ctypes.c_int();wx=ctypes.c_int();wy=ctypes.c_int()
+    mask=ctypes.c_uint()
+    lib.XQueryPointer.restype=ctypes.c_int
+    lib.XQueryPointer.argtypes=[ctypes.c_void_p,ctypes.c_ulong,
+        ctypes.POINTER(ctypes.c_ulong),ctypes.POINTER(ctypes.c_ulong),
+        ctypes.POINTER(ctypes.c_int),ctypes.POINTER(ctypes.c_int),
+        ctypes.POINTER(ctypes.c_int),ctypes.POINTER(ctypes.c_int),
+        ctypes.POINTER(ctypes.c_uint)]
+    ok=lib.XQueryPointer(display,lib.XDefaultRootWindow(display),
+        ctypes.byref(root_ret),ctypes.byref(child),ctypes.byref(rx),
+        ctypes.byref(ry),ctypes.byref(wx),ctypes.byref(wy),
+        ctypes.byref(mask))
+    if not ok:return None
+    return rx.value,ry.value,bool(mask.value & (1<<8))  # Button1Mask
 def _snap_rect(edge):
     gap=ref_px(12)
     area=(rect.x+gap,rect.y+gap,rect.width-2*gap,
           dock_top()-rect.y-gap-ref_px(12))
     x,y,w,h=area
-    if edge=='left':return (x,y,(w-gap)//2,h)
-    if edge=='right':return (x+(w+gap)//2,y,w-(w+gap)//2,h)
+    hw,hh=(w-gap)//2,(h-gap)//2
+    if edge=='left':return (x,y,hw,h)
+    if edge=='right':return (x+hw+gap,y,w-hw-gap,h)
+    if edge=='top-left':return (x,y,hw,hh)
+    if edge=='top-right':return (x+hw+gap,y,w-hw-gap,hh)
+    if edge=='bottom-left':return (x,y+hh+gap,hw,h-hh-gap)
+    if edge=='bottom-right':return (x+hw+gap,y+hh+gap,w-hw-gap,h-hh-gap)
     return area  # top = full workarea, dock stays below
 def _snap_outline(edge):
     win=_snap['outline']
@@ -3485,6 +3971,10 @@ def _snap_outline(edge):
                        resizable=False,name='snapOutline')
         win.set_accept_focus(False);win.set_keep_above(True)
         win.set_skip_taskbar_hint(True);win.set_skip_pager_hint(True)
+        win.set_wmclass('sadique-ghost','sadique-ghost')
+        _screen=win.get_screen()
+        _visual=_screen.get_rgba_visual() if _screen else None
+        if _visual is not None:win.set_visual(_visual)
         css=Gtk.CssProvider()
         css.load_from_data(b'#snapOutline{background:rgba(0,160,230,.16);'
                            b'border:2px solid rgba(25,246,255,.85);'
@@ -3492,9 +3982,23 @@ def _snap_outline(edge):
         win.get_style_context().add_provider(css,800)
         _snap['outline']=win
     target=_snap_rect(edge)
+    if _snap['edge']==edge and win.get_visible():
+        return  # wahi outline, har poll par move/resize/present nahi
+    win.set_default_size(target[2],target[3])
     win.move(target[0],target[1]);win.resize(target[2],target[3])
-    win.set_opacity(0.9 if ui.options.get('motion',True) else 1)
-    win.show_all();_snap['edge']=edge
+    win.show_all();win.present()
+    win.move(target[0],target[1]);win.resize(target[2],target[3])
+    if ui.options.get('motion',True):
+        _snap['edge']=edge
+        started=time.monotonic()
+        def _fade():
+            t=min(1.0,(time.monotonic()-started)*1000/160)
+            if _snap['edge'] is None:return False
+            win.set_opacity(0.9*(1-(1-t)**3));return t<1
+        win.set_opacity(0);GLib.timeout_add(16,_fade)
+    else:
+        win.set_opacity(1)
+    _snap['edge']=edge
 def _snap_animate(xid,frm,to,duration=280):
     _snap['animating']=True
     started=time.monotonic()
@@ -3514,43 +4018,79 @@ def _snap_poll():
     try:
         if _snap['animating'] or not ui.options.get('tiling',True):
             return True
+        pointer=_pointer_state()
+        if pointer is None:return True
+        px_,py_,held=pointer
+        was_held=_snap['held'];_snap['held']=held
+        if not held and not was_held:
+            # Idle: koi window query nahi (perf).  Outline reh gaya
+            # ho to saaf karo.
+            if _snap['edge'] is not None:_snap_outline(None)
+            _snap['dragging']=False
+            return True
         xid=active_xid()
         if not xid or xid in own_xids():
-            _snap_outline(None);return True
+            _snap_outline(None);_snap['dragging']=False;return True
         win=foreign_window(xid)
         if win is None:return True
         x,y=win.get_origin()[-2:];w,h=win.get_width(),win.get_height()
         geom=(x,y,w,h)
-        seat=Gdk.Display.get_default().get_default_seat()
-        pointer=seat.get_pointer() if seat else None
-        if pointer is None:return True
-        _,px_,py_=pointer.get_position()
         edge=None
-        if px_<=rect.x+ref_px(6):edge='left'
-        elif px_>=rect.x+rect.width-ref_px(6):edge='right'
+        corner_x=ref_px(90);corner_y=ref_px(90)
+        if px_<=rect.x+ref_px(6):
+            edge='top-left' if py_<=rect.y+corner_y else \
+                 'bottom-left' if py_>=rect.y+rect.height-corner_y else 'left'
+        elif px_>=rect.x+rect.width-ref_px(6):
+            edge='top-right' if py_<=rect.y+corner_y else \
+                 'bottom-right' if py_>=rect.y+rect.height-corner_y else 'right'
         elif py_<=rect.y+ref_px(6):edge='top'
-        moved=geom!=_snap['geom']
         if xid!=_snap['xid']:
-            _snap['xid']=xid;_snap['stable']=0
-        if moved:
-            _snap['geom']=geom;_snap['stable']=0
-            # Unsnap: snapped window dragged away from its edge.
+            _snap['xid']=xid;_snap['geom']=geom;_snap['dragging']=False
+        moved=geom!=_snap['geom']
+        if held:
+            if moved:
+                _snap['dragging']=True
+                _snap['geom']=geom
+            if not _snap['dragging']:
+                return True  # sirf click/selection hai, drag nahi
+            # Unsnap pending: snapped window kinare se door drag ho
+            # rahi hai.  Drag ke darmiyan animate karna WM se larta
+            # tha aur ghost/outline ghayb ho jata tha; faisla
+            # release par hoga, outline abhi saaf.
             if xid in _snap['saved'] and edge is None and \
-                    abs(w-_snap_rect('left')[2])>ref_px(40) and \
-                    abs(w-_snap_rect('top')[2])>ref_px(40):
-                pass  # WM already restored size during drag
-            if edge:_snap_outline(edge)
-            else:_snap_outline(None)
-        else:
-            _snap['stable']+=1
-            if edge and _snap['edge']==edge and _snap['stable']>=4:
-                target=_snap_rect(edge)
-                if geom!=target:
-                    if xid not in _snap['saved']:
-                        _snap['saved'][xid]=geom
-                    _snap_outline(None)
-                    _snap_animate(xid,geom,target)
-                _snap['stable']=0
+                    px_>rect.x+ref_px(60) and \
+                    px_<rect.x+rect.width-ref_px(60):
+                _snap['pending_unsnap']=xid
+                _snap_outline(None)
+            elif edge:
+                _snap['pending_unsnap']=None
+                _snap_outline(edge)
+            else:
+                _snap_outline(None)
+            return True
+        # --- release: ab snap/unsnap ka asal faisla ---
+        dragging=_snap['dragging'];_snap['dragging']=False
+        _snap_outline(None)
+        if not dragging:
+            _snap['pending_unsnap']=None;return True
+        if _snap['pending_unsnap']==xid and xid in _snap['saved']:
+            _snap['pending_unsnap']=None
+            saved=_snap['saved'].pop(xid)
+            target=(max(rect.x,min(px_-saved[2]//2,
+                                    rect.x+rect.width-saved[2])),
+                    max(rect.y,py_-ref_px(24)),saved[2],saved[3])
+            if geom!=target:
+                _snap_animate(xid,geom,target)
+                _snap['geom']=target
+            return True
+        _snap['pending_unsnap']=None
+        if edge:
+            target=_snap_rect(edge)
+            if geom!=target:
+                if xid not in _snap['saved']:
+                    _snap['saved'][xid]=geom
+                _snap_animate(xid,geom,target)
+                _snap['geom']=target
     except Exception:
         pass
     return True
@@ -3559,16 +4099,31 @@ GLib.timeout_add(60,_snap_poll)
 # --- Notifications ---------------------------------------------------------
 _notifications=[]
 def show_notification(title,body=''):
-    # Slide-in from top-right (350ms), stack, fade-out (400ms).
+    # DND on ho to notification nahi dikhti; grouped: aik hi title
+    # dobara aye to naya card nahi, count barhta hai.
+    if ui.options.get('dnd',False):return None
+    for old in list(_notifications):
+        if getattr(old,'_sadique_title',None)==title:
+            old._sadique_count=getattr(old,'_sadique_count',1)+1
+            label=getattr(old,'_sadique_count_label',None)
+            if label is not None:
+                label.set_text(f"{title}  ·  {old._sadique_count}")
+            return old
+    while len(_notifications)>=4:
+        _notifications.pop(0).destroy()
     win=Gtk.Window(type=Gtk.WindowType.POPUP,decorated=False,
                    resizable=False,name='panel')
     win.set_accept_focus(False);win.set_keep_above(True)
     win.set_skip_taskbar_hint(True);win.set_skip_pager_hint(True)
     box=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=ref_px(4),
                 border_width=ref_px(16))
-    box.add(Gtk.Label(label=title,name='heading',xalign=0))
-    if body:box.add(Gtk.Label(label=body,name='muted',xalign=0,wrap=True))
+    title_label=Gtk.Label(label=title,name='heading',xalign=0);box.add(title_label)
+    if body:
+        body_label=Gtk.Label(label=body,name='muted',xalign=0,wrap=True)
+        body_label.set_max_width_chars(42)
+        box.add(body_label)
     win.add(box);win.set_default_size(ref_px(380),-1)
+    win._sadique_title=title;win._sadique_count=1;win._sadique_count_label=title_label
     _notifications.append(win)
     def place(offset=0):
         top=rect.y+ref_px(170)
@@ -3595,8 +4150,22 @@ def show_notification(title,body=''):
             if t<1:return True
             if win in _notifications:_notifications.remove(win)
             win.destroy()
+            # Baqi notifications jhatkay se nahi, 220ms slide se
+            # oopar apni nayi jagah par jati hain.
+            top=rect.y+ref_px(170);starts=[]
             for other in _notifications:
-                pass
+                starts.append((other,other.get_position()[1],top))
+                top+=other.get_size()[1]+ref_px(12)
+            if starts and ui.options.get('motion',True):
+                rstarted=time.monotonic()
+                def reflow():
+                    t=min(1.0,(time.monotonic()-rstarted)*1000/220)
+                    e=1-(1-t)**3
+                    for other,frm,to in starts:
+                        other.move(rect.x+rect.width-ref_px(404),
+                                   round(frm+(to-frm)*e))
+                    return t<1
+                GLib.timeout_add(16,reflow)
             return False
         if ui.options.get('motion',True):
             GLib.timeout_add(16,fade)
@@ -3621,6 +4190,19 @@ def _desktop_context_menu(event):
         menu.append(item)
     menu.show_all()
     menu.popup_at_pointer(event)
+    menu.connect('hide',lambda *_:menu.destroy())
+    if ui.options.get('motion',True):
+        # Menu 150ms fade-in (Gtk.Menu apna transition nahi deta).
+        mwin=menu.get_window()
+        if mwin is not None:
+            started=time.monotonic()
+            def _menu_fade():
+                if not menu.get_visible():return False
+                t=min(1.0,(time.monotonic()-started)*1000/150)
+                try:mwin.set_opacity(1-(1-t)**3)
+                except Exception:return False
+                return t<1
+            mwin.set_opacity(0);GLib.timeout_add(16,_menu_fade)
     return True
 def _desk_button(_widget,event):
     if event.button==3:

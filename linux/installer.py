@@ -6,6 +6,7 @@ gi.require_version('Gtk','3.0')
 from gi.repository import Gtk,Gdk,GLib,GdkPixbuf
 import midnight as ui
 from disks import available, swaps, valid_size
+import system_tools as systools
 ui.install()
 
 def _alpha(name,fallback):
@@ -55,8 +56,26 @@ separator {background:rgba(120,170,230,.38);min-width:1px;min-height:1px;}
 /* Ubuntu-style partition table: glass rows, cyan selection, no typing. */
 #detailsCard {padding:14px 18px;border-radius:15px;background:linear-gradient(115deg,rgba(34,59,113,.77),rgba(12,23,57,.78));border:1px solid #40588a;}
 #partTable {background:rgba(10,20,52,.55);color:#eef5ff;border-radius:15px;}
-#partTable:selected {background:linear-gradient(100deg,rgba(0,140,200,.85),rgba(0,190,230,.70));color:white;}
-#partTable header button {background:linear-gradient(145deg,rgba(38,66,124,.92),rgba(14,28,72,.94));color:#cfe6ff;border:0;border-bottom:1px solid rgba(92,140,205,.55);padding:8px 10px;font-weight:600;}
+/* Selection square nahi: asal rounded pill draw hota hai
+   (ui.rounded_tree_selection), CSS wala square band band hai. */
+#partTable:selected, #partTable.view:selected {background:transparent;background-image:none;color:white;}
+#partTable header button {background:linear-gradient(145deg,rgba(38,66,124,.92),rgba(14,28,72,.94));color:#cfe6ff;border:0;border-bottom:1px solid rgba(92,140,205,.55);padding:8px 10px;font-weight:600;border-radius:0;}
+#partTable header button:first-child {border-radius:14px 0 0 0;}
+#partTable header button:last-child {border-radius:0 14px 0 0;}
+button, entry, combobox button, spinbutton {border-radius:14px;}
+checkbutton check, radiobutton radio {border-radius:6px;}
+radiobutton radio {border-radius:50%;}
+combobox window, menu, popover {border-radius:16px;padding:6px;}
+menuitem, popover modelbutton {border-radius:11px;padding:7px 12px;margin:2px 4px;}
+menuitem:hover, menuitem:selected, popover modelbutton:hover {background:linear-gradient(100deg,rgba(0,140,200,.85),rgba(0,190,230,.70));color:white;}
+list row {border-radius:13px;margin:3px 6px;padding:6px 10px;}
+list row:selected, list row:hover {background:linear-gradient(100deg,rgba(0,140,200,.80),rgba(0,190,230,.62));color:white;border-radius:13px;}
+scrollbar {background:transparent;border:0;margin:4px 3px;}
+scrollbar trough {background:rgba(90,140,205,.16);border-radius:999px;}
+scrollbar slider {background:rgba(91,139,205,.78);border:1px solid rgba(127,244,255,.42);border-radius:999px;min-width:10px;min-height:28px;}
+scrollbar slider:hover {background:rgba(32,216,242,.86);}
+progressbar trough, progressbar progress {border-radius:999px;min-height:12px;}
+expander title {border-radius:11px;padding:4px 8px;}
 #partScroll {border:1px solid rgba(92,140,205,.55);border-radius:15px;background:rgba(10,20,52,.45);box-shadow:inset 0 1px 0 rgba(190,240,255,.25),0 6px 16px rgba(0,8,36,.35);}
 checkbutton {color:#eef5ff;}
 scale trough {background:rgba(20,40,92,.85);border:1px solid rgba(92,140,205,.55);border-radius:8px;min-height:10px;}
@@ -87,7 +106,7 @@ label {{text-shadow:0 1px 3px rgba(0,4,24,.55);}}
 #drive,#driveSelected,#detailsCard,#partScroll {{background-image:linear-gradient(115deg,rgba(30,56,110,{INNER}),rgba(13,24,60,{INNER}) 55%,rgba(20,40,92,{INNER}));border:1px solid rgba(120,200,255,.32);box-shadow:inset 0 1px 0 rgba(210,245,255,.20);}}
 #driveSelected {{border-color:rgba(38,234,255,.95);}}
 #partTable {{background:rgba(10,20,52,{INNER});background-image:none;color:#eef5ff;}}
-#partTable.view:selected,#partTable.view:selected:backdrop {{background-image:linear-gradient(100deg,rgba(0,140,200,.92),rgba(0,190,230,.82));background-color:rgba(0,150,215,.92);color:white;}}
+#partTable.view:selected,#partTable.view:selected:backdrop {{background-image:none;background-color:transparent;color:white;}}
 #save:disabled,#navBack:disabled {{background-image:linear-gradient(145deg,rgba(52,66,104,.55),rgba(30,40,72,.60));background-color:rgba(52,66,104,.55);color:#8d9cb8;border-color:rgba(92,110,155,.45);box-shadow:none;}}
 #partTable header button {{background-image:linear-gradient(145deg,rgba(38,66,124,{ENTRY}),rgba(14,28,72,{ENTRY}));color:#e8f4ff;}}
 #partTable header button label {{color:#e8f4ff;}}
@@ -170,6 +189,56 @@ def move(_,event):
     return True
 drag.connect('button-press-event',move)
 caption.pack_start(drag,True,True,0)
+# Accessibility from the first screen: large text, high contrast and an
+# on-screen keyboard, without leaving the installer.  Glass stays the
+# default; high contrast only replaces it while switched on.
+access_state={'large':False,'contrast':False,'provider':None}
+def _access_button(label,tip,fn):
+    b=Gtk.Button(label=label,tooltip_text=tip,valign=Gtk.Align.CENTER)
+    b.get_accessible().set_name(tip)
+    b.connect('clicked',fn)
+    caption.add(b)
+    return b
+def toggle_large_text(_btn):
+    access_state['large']=not access_state['large']
+    settings=Gtk.Settings.get_default()
+    base=int(ui.options.get('size',16))
+    settings.set_property('gtk-font-name',
+                          'Lato %d'%(base+4 if access_state['large'] else base))
+    status.set_text('Large text on.' if access_state['large'] else 'Large text off.')
+    status.set_visible(True)
+def toggle_high_contrast(_btn):
+    screen=Gdk.Screen.get_default()
+    if access_state['provider'] is not None:
+        Gtk.StyleContext.remove_provider_for_screen(
+            screen,access_state['provider'])
+        access_state['provider']=None
+        access_state['contrast']=False
+    else:
+        provider=Gtk.CssProvider()
+        provider.load_from_data(b'''
+window, box, label, entry, button, treeview {background:#000000;color:#ffffff;}
+button, entry {border:2px solid #ffffff;border-radius:12px;}
+button:focus, entry:focus, checkbutton:focus {border:3px solid #ffe600;outline:3px solid #ffe600;}
+#selected, button:checked {background:#ffe600;color:#000000;}
+''')
+        Gtk.StyleContext.add_provider_for_screen(screen,provider,790)
+        access_state['provider']=provider
+        access_state['contrast']=True
+    status.set_text('High contrast on.' if access_state['contrast']
+                    else 'High contrast off.')
+    status.set_visible(True)
+def open_keyboard(_btn):
+    import shutil
+    if shutil.which('onboard'):
+        subprocess.Popen(['onboard'])
+        status.set_text('On-screen keyboard opened.')
+    else:
+        status.set_text('On-screen keyboard (onboard) is not in this image yet.')
+    status.set_visible(True)
+large_text_btn=_access_button('A+','Large text',toggle_large_text)
+contrast_btn=_access_button('Contrast','High contrast',toggle_high_contrast)
+keyboard_btn=_access_button('Keyboard','On-screen keyboard',open_keyboard)
 # No close button in the demo; the live installer is left via Back or by
 # shutting down, which also avoids an accidental exit mid-install.
 body.add(caption)
@@ -184,8 +253,17 @@ pages=[]
 for n in range(4):
     page=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=px(12),border_width=px(3))
     pages.append(page)
-    sc=Gtk.ScrolledWindow()
+    # Zyada cheezain hon to page scroll ho, window screen se bahir
+    # na jaye aur neeche wali cheezain kat na jayen.
+    sc=Gtk.ScrolledWindow(name='pageScroll')
     sc.set_policy(Gtk.PolicyType.NEVER,Gtk.PolicyType.AUTOMATIC)
+    # Overlay scrollbar chhupa rehta hai: neeche cheezain hon to user ko
+    # pata hi nahi chalta. Hamesha dikhne wala scrollbar indicator hai,
+    # footer (status+nav) stack ke bahir fixed rehta hai.
+    sc.set_overlay_scrolling(False)
+    sc.set_kinetic_scrolling(True)
+    sc.set_propagate_natural_height(False)
+    sc.set_min_content_height(0)
     sc.add(page)
     stack.add_named(sc,str(n))
 disk,account,review,copy=pages
@@ -194,7 +272,16 @@ for index,rows in [(-2,['SadiqueOS   ·   64-bit','Connect the computer to power
                    (-1,['English (United States)','US keyboard','Pakistan    ·    Asia/Karachi','Change the keyboard in Settings after sign-in.'])]:
     intro=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=px(12))
     for value in rows:intro.add(Gtk.Label(label=value,name='card',xalign=0,wrap=True))
-    stack.add_named(intro,str(index))
+    # Welcome/Language bhi scroll mein: baray text par kuch katay na,
+    # scrollbar indicator dikhe, footer fixed rahe.
+    sc=Gtk.ScrolledWindow(name='pageScroll')
+    sc.set_policy(Gtk.PolicyType.NEVER,Gtk.PolicyType.AUTOMATIC)
+    sc.set_overlay_scrolling(False)
+    sc.set_kinetic_scrolling(True)
+    sc.set_propagate_natural_height(False)
+    sc.set_min_content_height(0)
+    sc.add(intro)
+    stack.add_named(sc,str(index))
 # A single selection model drives both keyboard and pointer navigation.
 # `select` stays as the hidden plan index; the visible control is the
 # Ubuntu-style partition table below, driven entirely by clicks.
@@ -209,7 +296,7 @@ part_view.set_headers_visible(True)
 part_view.set_enable_search(False)
 for title,col,width in [('Device',0,ref_px(190)),('Size',1,ref_px(105)),
                         ('Filesystem',2,ref_px(130)),('Free',3,ref_px(105))]:
-    renderer=Gtk.CellRendererText(ypad=ref_px(6),xpad=ref_px(10))
+    renderer=Gtk.CellRendererText(ypad=ref_px(8),xpad=ref_px(12))
     column=Gtk.TreeViewColumn(title,renderer,text=col)
     column.set_min_width(width)
     part_view.append_column(column)
@@ -233,16 +320,20 @@ def paint_cell(column,renderer,model,it,_data=None):
     chosen=bool(plan and index>=0 and index<len(devices)
                 and devices[index]['disk']['path']==plan['disk']['path']
                 and devices[index]['root']==plan['root'])
-    renderer.props.cell_background_rgba=Gdk.RGBA(0,.58,.82,.92) if chosen else None
+    # Square cell band nahi; rounded pill ui.rounded_tree_selection
+    # banata hai, yahan sirf text safed hota hai.
+    renderer.props.cell_background_rgba=None
     if hasattr(renderer.props,'foreground_rgba'):
         renderer.props.foreground_rgba=Gdk.RGBA(1,1,1,1) if chosen else None
 for column in part_view.get_columns():
     for renderer in column.get_cells():
         column.set_cell_data_func(renderer,paint_cell)
+ui.rounded_tree_selection(part_view)
 part_scroll=Gtk.ScrolledWindow(name='partScroll')
 part_scroll.set_policy(Gtk.PolicyType.NEVER,Gtk.PolicyType.AUTOMATIC)
-part_scroll.set_min_content_height(ref_px(202))
-part_scroll.set_max_content_height(ref_px(202))
+part_scroll.set_overlay_scrolling(False)
+part_scroll.set_min_content_height(min(ref_px(262),int(Gdk.Screen.height()*0.32)))
+part_scroll.set_max_content_height(ref_px(262))
 part_scroll.set_propagate_natural_height(False)
 part_scroll.add(part_view)
 disk.add(part_scroll)
@@ -272,13 +363,50 @@ row.add(win_check)
 row.add(Gtk.Label(label='Swap'))
 swap=Gtk.ComboBoxText()
 row.pack_start(swap,True,True,0)
+# Encryption (LUKS2).  Validated by
+# system_tools here, again in sadique-deploy, and again in the copy
+# backend; the passphrase travels only inside the install request to
+# the root helper, never to a file or log.
+encrypt_check=Gtk.CheckButton(
+    label='Encrypt this disk (LUKS2) — passphrase asked at every boot')
+encrypt_row=Gtk.Box(spacing=ref_px(14))
+encrypt_pass=Gtk.Entry(visibility=False,max_length=128,
+                       placeholder_text='Encryption passphrase (12+ characters)')
+encrypt_repeat=Gtk.Entry(visibility=False,max_length=128,
+                         placeholder_text='Confirm encryption passphrase')
+for field in (encrypt_pass,encrypt_repeat):
+    field.set_input_purpose(Gtk.InputPurpose.PASSWORD)
+    field.set_name('acctEntry')
+    encrypt_row.pack_start(field,True,True,0)
+encrypt_row.set_no_show_all(True)
+options.add(encrypt_check)
+options.add(encrypt_row)
+# Recovery partition: 4 GiB is always carved from the tail of the
+# selected OS partition (blank disk: from the selected disk space).
+# Windows/neighbouring partitions are never shrunk.
+recovery_label=Gtk.Label(
+    label='Recovery: 4 GB from selected OS partition · boot “SadiqueOS Recovery” to recover whole OS',
+    xalign=0,wrap=True,name='muted')
+options.add(recovery_label)
+try:
+    recovery_boot='sadique.recovery=1' in Path('/proc/cmdline').read_text().split()
+except OSError:
+    recovery_boot=False
+recovery_row=Gtk.Box(spacing=ref_px(14))
+keep_files=Gtk.RadioButton(label='Keep my files')
+factory_reset=Gtk.RadioButton.new_from_widget(keep_files)
+factory_reset.set_label('Factory reset — erase everything')
+keep_files.set_active(True)
+recovery_row.add(keep_files);recovery_row.add(factory_reset)
+recovery_row.set_no_show_all(not recovery_boot)
+options.add(recovery_row)
 advanced=Gtk.Expander(label='Advanced (optional)')
 size=Gtk.Entry(placeholder_text='Exact root size in MB (empty = all space)',width_chars=34,max_length=9)
 size.set_input_purpose(Gtk.InputPurpose.DIGITS)
 advanced.add(size)
 options.add(advanced)
-warning=Gtk.Box(name='warning',spacing=ref_px(22),margin_top=ref_px(19))
-warning.set_size_request(-1,ref_px(105));warning.set_hexpand(True)
+warning=Gtk.Box(name='warning',spacing=ref_px(18),margin_top=ref_px(8))
+warning.set_size_request(-1,ref_px(88));warning.set_hexpand(True)
 # Demo warning mark: an amber outline triangle with a centred bang, drawn
 # vectorially so it stays exact at every resolution.
 warn_icon=Gtk.DrawingArea()
@@ -665,7 +793,7 @@ def stage(n):
         forward.set_sensitive(True)
         forward.grab_focus()
         return
-    heading.set_text(['Choose a drive.','Create your account','Review installation','Installing SadiqueOS'][n])
+    heading.set_text((['Recover SadiqueOS','Create your account','Review recovery','Recovering SadiqueOS'] if recovery_boot else ['Choose a drive.','Create your account','Review installation','Installing SadiqueOS'])[n])
     stack.set_visible_child_name(str(n))
     tools.set_visible(n==0)
     back.set_visible(-2<n<3)
@@ -682,7 +810,10 @@ def stage(n):
             model=(drive.get('model') or 'Unknown model').strip()
             details.set_text('Drive    '+model+'    ·    '+drive_size(drive['size'])+'    ('+drive['path']+')'+'\nTarget    '+target(p)+'    ·    mount point /\n\n'+boot+('\nAdd Windows Boot Manager' if p['dual'] else '')+
                 '\nLinux root    '+root+'\n'+('Format as ext4 and erase the target' if fmt.get_active() else 'Reuse empty ext4 without formatting')+
-                '\nSwap    '+swap.get_active_text()+'\nAccount    '+username.get_text().strip()+
+                '\nSwap    '+swap.get_active_text()+
+                '\nRecovery      4 GB from selected OS partition'+(' · keep my files' if recovery_boot and keep_files.get_active() else ' · factory reset' if recovery_boot else '')+
+                '\nEncryption    '+('LUKS2 — passphrase at every boot' if encrypt_check.get_active() else 'Off')+
+                '\nAccount    '+username.get_text().strip()+
                 '   ·   Asia/Karachi'+('\nPIN sign-in    On' if pin.get_text() else '\nPIN sign-in    Off'))
             confirm_label.set_label('_Confirm: install on '+model+' ('+target(p)+'). '
                             'Target will be '+('formatted and erased.' if fmt.get_active() else 'changed.'))
@@ -725,9 +856,33 @@ def validate(*_):
     if busy:return
     p=active()
     mb=size.get_text()
-    size_ok=not mb or (mb.isascii() and mb.isdigit() and len(mb)<10 and
-        p and int(mb)>0 and valid_size(p,int(mb)))
-    ready=bool(p and size_ok and swap.get_active_id())
+    mb_int=(int(mb) if mb.isascii() and mb.isdigit() and len(mb)<10
+            else 0 if not mb else -1)
+    encrypt_on=encrypt_check.get_active()
+    if p and not p['root']:
+        # Blank disk: root size must leave room for ESP, the optional
+        # unencrypted /boot partition (encryption).
+        size_ok=mb_int>=0 and systools.root_size_ok(
+            p['disk']['size'],mb_int,encrypt_on)
+    else:
+        size_ok=not mb or (mb_int>0 and p and valid_size(p,mb_int))
+    encrypt_err='' if recovery_boot else (systools.encryption_error(
+        encrypt_on,encrypt_pass.get_text(),encrypt_repeat.get_text(),
+        blank=bool(p and not p['root']),
+        fmt='format' if fmt.get_active() else 'reuse') if p else '')
+    encrypt_row.set_visible(encrypt_on)
+    # Row is no-show-all so the first show_all keeps it hidden; the
+    # fields themselves must be shown explicitly when encryption is on.
+    encrypt_pass.set_visible(encrypt_on)
+    encrypt_repeat.set_visible(encrypt_on)
+    # Passphrase fields need room: shrink the partition list instead of
+    # letting the fields slide under the footer.
+    table_h=105 if encrypt_on else 170 if recovery_boot else 210
+    part_scroll.set_min_content_height(
+        min(ref_px(table_h),int(Gdk.Screen.height()*0.32)))
+    part_scroll.set_max_content_height(ref_px(table_h))
+    ready=bool(p and size_ok and swap.get_active_id()
+               and not encrypt_err)
     disk_ready=ready
     pwd=password.get_text()
     name=username.get_text().strip()
@@ -751,12 +906,13 @@ def validate(*_):
     pin_hint.set_name('fieldError' if pin_err else 'fieldHint')
     if page_index==0:
         # Only a real error breaks the demo spacing on the disk page.
-        status.set_visible(bool(p and not size_ok))
+        status.set_visible(bool(p and (not size_ok or encrypt_err)))
     if page_index==0 and p:
-        if not size_ok:status.set_text('Advanced size must be 16000 to '+str((p['disk']['size']-550000000)//1000000)+' MB, or tick Use all space.')
+        if encrypt_err:status.set_text(encrypt_err)
+        elif not size_ok:status.set_text('Root size must be 16000 to '+str(systools.max_root_mb(p['disk']['size'],encrypt_on))+' MB with these options, or tick Use all space.')
         elif not p['root']:status.set_text('Create GPT and ext4. Drag the size slider, or leave Use all space ticked.')
         elif p['dual']:status.set_text('Windows dual boot   ·   Keep '+p['efi']+'   ·   Linux root '+p['root'])
-        else:status.set_text('Only empty ext4 can be reused. Formatting erases the selected Linux partition.')
+        else:status.set_text('4 GB recovery will be made from this selected partition; Windows will not be shrunk.')
     if page_index==1:
         if credentials:status.set_text('Account ready.'+(' PIN sign-in is on.' if pin.get_text() else ''))
         elif full_err:status.set_text(full_err)
@@ -885,7 +1041,7 @@ def choose(*_):
     size_row.set_visible(bool(p and not p['root']))
     advanced.set_visible(bool(p and not p['root']))
     if p and not p['root']:
-        max_gb=max(16,(p['disk']['size']-550000000)//1000000000)
+        max_gb=max(16,systools.max_root_mb(p['disk']['size'])//1000)
         size_scale.set_range(16,max_gb)
         size_scale.set_value(max_gb)
         size_label.set_text('All space ('+drive_size(p['disk']['size'])+')')
@@ -901,6 +1057,11 @@ def choose(*_):
         for path in swaps(p):swap.append(path,'Existing swap '+path)
         status.set_text('New GPT, boot partitions and ext4 root. Minimum 16 GB.' if not p['root'] else
                         'Only empty ext4 can be reused. Formatting erases all files on '+p['root']+'. EFI will be preserved.')
+    # Encryption only on a blank-disk layout (separate /boot).
+    blank=bool(p and not p['root'])
+    encrypt_check.set_sensitive(blank or recovery_boot)
+    if recovery_boot:encrypt_check.set_label('Old disk is encrypted — passphrase to keep my files')
+    if not blank and not recovery_boot:encrypt_check.set_active(False)
     syncing=False
     # Reusing an existing root (dual boot) also reuses its existing swap
     # partition by default, like Ubuntu; the user can still pick No swap
@@ -1370,6 +1531,15 @@ def open_partition_manager(source=None):
     shell=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=ref_px(12),
                   border_width=ref_px(20))
     win_pm.add(shell)
+    # Darmiyan wala hissa scroll ho: zyada partitions/queue hon to
+    # header/footer apni jagah, beech wali cheezain scroll.
+    middle=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=ref_px(12))
+    middle_scroll=Gtk.ScrolledWindow(name='pageScroll')
+    middle_scroll.set_policy(Gtk.PolicyType.NEVER,Gtk.PolicyType.AUTOMATIC)
+    middle_scroll.set_overlay_scrolling(False)
+    middle_scroll.set_propagate_natural_height(False)
+    middle_scroll.set_min_content_height(0)
+    middle_scroll.add(middle)
     header=Gtk.Box(spacing=ref_px(14))
     header.add(Gtk.Label(name='dialogTitle',label='Partition Manager',xalign=0))
     disk_combo=Gtk.ComboBoxText()
@@ -1389,7 +1559,7 @@ def open_partition_manager(source=None):
     bar=Gtk.DrawingArea();bar.set_size_request(-1,ref_px(96))
     bar.add_events(Gdk.EventMask.BUTTON_PRESS_MASK)
     bar.connect('draw',pm_draw_bar);bar.connect('button-press-event',pm_bar_click)
-    pm['bar']=bar;shell.add(bar)
+    pm['bar']=bar;middle.add(bar)
     tools_pm=Gtk.Box(spacing=ref_px(10),homogeneous=True)
     for key,label,handler in [('new','＋ New',pm_new),('delete','Delete',pm_delete),
                               ('resize','Resize / Move',pm_resize),('format','Format',pm_format),
@@ -1401,7 +1571,7 @@ def open_partition_manager(source=None):
         button.set_size_request(-1,ref_px(54))
         button.connect('clicked',handler)
         pm['buttons'][key]=button;tools_pm.add(button)
-    shell.add(tools_pm)
+    middle.add(tools_pm)
     model=Gtk.ListStore(str,str,str,str,str,str,str,str,str)
     view=Gtk.TreeView(model=model,name='partTable')
     view.set_enable_search(False)
@@ -1450,23 +1620,29 @@ def open_partition_manager(source=None):
         if it:
             pm['selected']=model[it][0];pm_redraw()
     view.get_selection().connect('changed',selection_changed)
+    ui.rounded_tree_selection(view)
     scroll=Gtk.ScrolledWindow(name='partScroll')
     scroll.set_policy(Gtk.PolicyType.NEVER,Gtk.PolicyType.AUTOMATIC)
-    scroll.set_min_content_height(ref_px(235));scroll.set_max_content_height(ref_px(270))
+    scroll.set_overlay_scrolling(False)
+    scroll.set_min_content_height(min(ref_px(235),int(Gdk.Screen.height()*0.30)))
+    scroll.set_max_content_height(ref_px(270))
     scroll.set_propagate_natural_height(False)
-    scroll.add(view);shell.add(scroll)
-    shell.add(Gtk.Label(label='Pending operations — nothing is written until Apply queue is confirmed:',
+    scroll.add(view);middle.add(scroll)
+    middle.add(Gtk.Label(label='Pending operations — nothing is written until Apply queue is confirmed:',
                         xalign=0,name='muted'))
     queue=Gtk.ListBox();pm['queue']=queue
     queue_scroll=Gtk.ScrolledWindow(name='partScroll')
     queue_scroll.set_policy(Gtk.PolicyType.NEVER,Gtk.PolicyType.AUTOMATIC)
-    queue_scroll.set_min_content_height(ref_px(118));queue_scroll.set_max_content_height(ref_px(150))
+    queue_scroll.set_overlay_scrolling(False)
+    queue_scroll.set_min_content_height(min(ref_px(118),int(Gdk.Screen.height()*0.16)))
+    queue_scroll.set_max_content_height(ref_px(150))
     queue_scroll.set_propagate_natural_height(False)
-    queue_scroll.add(queue);shell.add(queue_scroll)
+    queue_scroll.add(queue);middle.add(queue_scroll)
     status_pm=Gtk.Label(xalign=0,wrap=True,name='muted')
     status_pm.set_text('Click a partition or free space. Filesystem, mount point and label '
                        'can be changed in the table; every change queues first.')
-    pm['status']=status_pm;shell.add(status_pm)
+    pm['status']=status_pm;middle.add(status_pm)
+    shell.pack_start(middle_scroll,True,True,0)
     footer=Gtk.Box(spacing=ref_px(12))
     footer.pack_start(Gtk.Label(name='muted',xalign=0,
                                 label='SadiqueOS root ( / ) is ext4; other filesystems are for '
@@ -1518,7 +1694,8 @@ def finish(ok,reason=''):
     start.set_label('Restart now' if ok else 'Try again');start.set_sensitive(True)
     for widget in (select,size,swap,fmt,check,backup_check,edit,password,repeat,
                    username,pin,pin_repeat,avatar_btn,choose_pic,*preset_buttons,
-                   part_view,use_all,size_scale,win_check):widget.set_sensitive(False)
+                   part_view,use_all,size_scale,win_check,encrypt_check,keep_files,factory_reset,
+                   encrypt_pass,encrypt_repeat):widget.set_sensitive(False)
 def install(_):
     global busy
     if start.get_label()=='Restart now':
@@ -1538,7 +1715,11 @@ def install(_):
     if not plan['root']:summary+='Create GPT and new boot partitions. Root MB: '+(size.get_text() or 'remaining space')
     else:summary+='Reuse EFI '+plan['efi']+(' and add Windows Boot Manager' if plan['dual'] else '')
     summary+='\n'+('FORMAT AS EXT4. All files on the target will be lost.' if fmt.get_active() else 'Use empty ext4 without formatting.')
+    summary+='\nRecovery: 4 GB partition will be made from the selected OS partition only. Windows/neighbouring partitions will not be shrunk.'
+    if recovery_boot:summary+='\nRecovery choice: '+('keep my files (backed up first; stops if they do not fit)' if keep_files.get_active() else 'FACTORY RESET — everything on the OS partition will be erased')
     summary+='\nSwap: '+swap.get_active_text()
+    summary+='\nEncryption: '+('LUKS2, passphrase at every boot. Forgotten passphrase = data cannot be recovered.'
+                                if encrypt_check.get_active() else 'off')
     if not Path('/sys/firmware/efi').exists():summary+='\nBIOS boot code on '+drive['path']+' will change.'
     # Custom undecorated glass dialog: Gtk.MessageDialog carried the
     # window manager's old title/status bar beside the themed installer.
@@ -1555,12 +1736,21 @@ def install(_):
         status.set_text('Could not save the account choices: '+str(exc))
         return
     busy=True
-    req=[plan,password.get_text(),swap.get_active_id(),'format' if fmt.get_active() else 'reuse',int(size.get_text() or 0)]
+    extras={'recovery_mode':'recover' if recovery_boot else 'install',
+            'keep_files':bool(keep_files.get_active()),
+            'encrypt':bool(encrypt_check.get_active()),
+            'encrypt_passphrase':encrypt_pass.get_text()
+            if encrypt_check.get_active() and not recovery_boot else '',
+            'recovery_passphrase':encrypt_pass.get_text()
+            if recovery_boot and encrypt_check.get_active() else ''}
+    req=[plan,password.get_text(),swap.get_active_id(),'format' if fmt.get_active() else 'reuse',int(size.get_text() or 0),extras]
     request=json.dumps(req).encode()
     password.set_text('')
     repeat.set_text('')
     pin.set_text('')
     pin_repeat.set_text('')
+    encrypt_pass.set_text('')
+    encrypt_repeat.set_text('')
     stage(3)
     started=time.monotonic()
     def clock():
@@ -1605,6 +1795,8 @@ select.connect('changed',choose)
 for w in (full_name,username,password,repeat,pin,pin_repeat,size,swap):w.connect('changed',validate)
 backup_check.connect('toggled',validate)
 check.connect('toggled',validate)
+encrypt_check.connect('toggled',validate)
+for w in (encrypt_pass,encrypt_repeat):w.connect('changed',validate)
 def row_clicked(selection):
     if syncing:return
     model,it=selection.get_selected()

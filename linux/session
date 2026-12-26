@@ -52,7 +52,15 @@ if [ ! -f "$HOME/.config/openbox/rc.xml" ]; then
 fi
 # rc.xml mein saaray binds pehle se hon to python wala hissa skip:
 # har login par parse/rewrite wallpaper-only frame lamba karta tha.
-if grep -qs 'key="W-space"' "$HOME/.config/openbox/rc.xml" && grep -qs 'key="A-F10"' "$HOME/.config/openbox/rc.xml" && grep -qs 'key="A-Tab"' "$HOME/.config/openbox/rc.xml" && grep -qs 'key="Print"' "$HOME/.config/openbox/rc.xml" && grep -qs 'key="W-t"' "$HOME/.config/openbox/rc.xml" && grep -qs 'key="C-A-f"' "$HOME/.config/openbox/rc.xml" && grep -qs '<name>Midnight</name>' "$HOME/.config/openbox/rc.xml"; then
+# Fast-path sirf tab jab SAARAY binds hon: pehle W-Left honay par
+# python skip ho jata tha aur W-Right/W-Up/W-Down/A-S-Tab kabhi
+# lagtay hi nahi thay (keybind gap).
+_sadique_binds_ok=1
+for _k in W-space A-F10 A-Tab A-S-Tab W-Tab W-S-Tab Print W-t C-A-f C-A-m C-A-c C-A-t C-A-p C-A-a C-A-w C-A-x C-A-v C-A-i C-A-s W-Left W-Right W-Up W-Down; do
+    grep -qs "key=\"$_k\"" "$HOME/.config/openbox/rc.xml" || _sadique_binds_ok=0
+done
+grep -qs '<name>Midnight</name>' "$HOME/.config/openbox/rc.xml" || _sadique_binds_ok=0
+if [ "$_sadique_binds_ok" = 1 ]; then
     :
 else
 python3 - <<'PYEOF'
@@ -92,11 +100,24 @@ optional=[
 action_binds=[
     ('A-F10','ToggleMaximize'),
 ]
+# Side-by-side keyboard snap (Super+arrows): Openbox native
+# MoveResizeTo, koi daemon nahi.  Dock strut workarea mein hai,
+# is liye aadhi screen dock ke oopar rukti hai.
+raw_binds=[
+    ('W-Left','<action name="Unmaximize"/><action name="MoveResizeTo">'
+     '<x>0</x><y>0</y><width>50%</width><height>100%</height></action>'),
+    ('W-Right','<action name="Unmaximize"/><action name="MoveResizeTo">'
+     '<x>-0</x><y>0</y><width>50%</width><height>100%</height></action>'),
+    ('W-Up','<action name="ToggleMaximize"/>'),
+    ('W-Down','<action name="Unmaximize"/>'),
+]
 def keybind(key,command):
     return ('    <keybind key="%s"><action name="Execute"><command>%s</command>'
             '</action></keybind>'%(key,command))
 def action_keybind(key,action):
     return ('    <keybind key="%s"><action name="%s"/></keybind>'%(key,action))
+def raw_keybind(key,actions):
+    return '    <keybind key="%s">%s</keybind>'%(key,actions)
 path.parent.mkdir(parents=True,exist_ok=True)
 text=path.read_text() if path.exists() else ''
 original=text
@@ -105,7 +126,8 @@ if '<openbox_config' not in text:
     # when the sed above ran): start from a minimal valid config instead of
     # leaving an empty file that Openbox would silently ignore forever.
     binds='\n'.join([keybind(k,c) for k,c in forced+optional]
-                    +[action_keybind(k,a) for k,a in action_binds])
+                    +[action_keybind(k,a) for k,a in action_binds]
+                    +[raw_keybind(k,a) for k,a in raw_binds])
     text=('<?xml version="1.0" encoding="UTF-8"?>\n'
           '<openbox_config xmlns="http://openbox.org/3.4/rc">\n'
           '  <theme><name>Midnight</name></theme>\n'
@@ -127,9 +149,16 @@ else:
         if existing and action not in existing.group(0):
             text=re.sub(r'[ \t]*<keybind key="%s">.*?</keybind>\n?'%re.escape(key),
                         '',text,flags=re.S)
+    for key,actions in raw_binds:
+        existing=re.search(r'<keybind key="%s">.*?</keybind>'%re.escape(key),
+                           text,flags=re.S)
+        if existing and actions not in existing.group(0):
+            text=re.sub(r'[ \t]*<keybind key="%s">.*?</keybind>\n?'%re.escape(key),
+                        '',text,flags=re.S)
     missing=[keybind(k,c) for k,c in forced if 'key="%s"'%k not in text]
     missing+=[keybind(k,c) for k,c in optional if 'key="%s"'%k not in text]
     missing+=[action_keybind(k,a) for k,a in action_binds if 'key="%s"'%k not in text]
+    missing+=[raw_keybind(k,a) for k,a in raw_binds if 'key="%s"'%k not in text]
     if missing:
         block='\n'.join(missing)+'\n'
         if '</keyboard>' in text:

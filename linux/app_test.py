@@ -136,6 +136,12 @@ if mode=='shell':
         _txt=_pc.read_text()
         assert _re.search(r'blur-strength = 17;',_txt),_txt
         assert 'blur-kern = "15x15box"' in _txt,_txt
+        # Picom presets sirf external windows par; apni genie ghost
+        # double-open na ho is liye sadique classes excluded hain.
+        for _preset in ('"appear"','"disappear"','"geometry-change"'):
+            assert _preset in _txt,_preset
+        assert "class_g != 'sadique-ghost'" in _txt
+        assert "class_g != 'sadique-app'" in _txt
     _ef=Path('/usr/local/bin/sadique-effects')
     if _ef.exists():
         _txt=_ef.read_text()
@@ -545,9 +551,29 @@ if mode=='installer':
     data['use_all'].set_active(False)
     data['size_scale'].set_value(20)
     assert data['size'].get_text()=='20000' and data['start'].get_sensitive()
-    for mb,ok in [('15999',False),('24000',True),('0',False),('abc',False),('26000',False),('',True)]:
+    for mb,ok in [('15999',False),('24000',False),('0',False),('abc',False),('26000',False),('',True)]:
         data['size'].set_text(mb)
         assert data['start'].get_sensitive()==ok,mb
+    data['size'].set_text('20000')
+    assert data['start'].get_sensitive()
+    # Encryption: blank disk only, passphrase must match and be 12+.
+    assert data['encrypt_check'].get_sensitive()
+    data['encrypt_check'].set_active(True)
+    assert data['encrypt_row'].get_visible()
+    assert data['encrypt_pass'].get_visible()
+    assert data['encrypt_repeat'].get_visible()
+    assert not data['start'].get_sensitive()
+    data['encrypt_pass'].set_text('correct horse battery')
+    data['encrypt_repeat'].set_text('correct horse battery')
+    assert data['start'].get_sensitive()
+    data['encrypt_check'].set_active(False)
+    assert data['start'].get_sensitive()
+    # Accessibility buttons exist on the first screen.
+    assert '4 GB' in data['recovery_label'].get_text()
+    assert data['keep_files'].get_active() and not data['factory_reset'].get_active()
+    assert data['large_text_btn'].get_visible()
+    assert data['contrast_btn'].get_visible()
+    assert data['keyboard_btn'].get_visible()
     # Mount point dropdown: Do not use deselects, / reselects.
     scope['mount_edited'](None,'0','Do not use')
     assert data['active']() is None and not data['forward'].get_sensitive()
@@ -560,6 +586,9 @@ if mode=='installer':
     # default left the swap UUID out of fstab).
     assert data['swap'].get_active_id()=='/dev/vdc4'
     assert data['win_check'].get_visible() and data['win_check'].get_active()
+    # Dual/manual layout: encryption off (no separate /boot to add).
+    assert not data['encrypt_check'].get_sensitive()
+    assert not data['encrypt_check'].get_active()
     data['win_check'].set_active(False)
     assert not data['active']()['dual']
     assert not data['fmt'].get_active()

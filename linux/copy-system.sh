@@ -7,11 +7,22 @@ src=/cdrom/casper
 test -s "$src/filesystem.squashfs"
 test -s "$src/vmlinuz"
 test -s "$src/installed-initrd"
+test -s "$src/initrd"
+recovery_mode=${SADIQUE_RECOVERY_MODE:-install}
+keep_files=${SADIQUE_KEEP_FILES:-1}
+old_luks=${SADIQUE_OLD_LUKS:-0}
+recovery_bytes=4294967296
+image_bytes=$(( $(stat -c%s "$src/filesystem.squashfs") + $(stat -c%s "$src/vmlinuz") + $(stat -c%s "$src/initrd") ))
+# Refuse before touching any disk if the live image cannot fit the
+# fixed 4 GiB recovery partition with ext4 headroom.
+test "$image_bytes" -le $((recovery_bytes-402653184))
+encrypt=${SADIQUE_ENCRYPT:-0}
+if [[ $encrypt == 1 ]]; then command -v cryptsetup >/dev/null; fi
 echo 'STAGE 1 Checking disk and boot files'
 test -b "$disk"
 test -x /usr/sbin/grub-install
 test "$(blockdev --getsize64 "$disk")" -ge 17179869184
-for tool in grub-install sgdisk mkfs.vfat mkfs.ext4 unsquashfs chpasswd python3; do command -v "$tool"; done
+for tool in grub-install sgdisk mkfs.vfat mkfs.ext4 unsquashfs chpasswd python3 resize2fs e2fsck partprobe lsblk; do command -v "$tool"; done
 # Chosen account payload, located and validated by sadique-deploy
 # before this engine starts; fail here, before any disk change, if
 # it is not handed over.
@@ -20,14 +31,26 @@ test -f "$SADIQUE_ACCOUNT_PAYLOAD"
 test -f /usr/local/bin/account.py
 IFS= read -r password
 test "${#password}" -ge 10
+luks_pass=''
+# Secrets arrive on stdin only, in deploy's fixed order.
+if [[ $encrypt == 1 ]]; then IFS= read -r luks_pass; test "${#luks_pass}" -ge 12; fi
+old_pass=''
+if [[ $old_luks == 1 && $recovery_mode == recover && $keep_files == 1 ]]; then IFS= read -r old_pass; test -n "$old_pass"; fi
 if lsblk -nrpo MOUNTPOINTS "$disk" | grep -q '[^[:space:]]'; then exit 1; fi
 trap 'echo "Installer failed at line $LINENO" >&2' ERR
 target=$(mktemp -d)
+recovery_mount=$(mktemp -d)
+old_mount=$(mktemp -d)
+backup_dir=''
 cleanup() {
-    for point in run sys proc dev boot/efi ''; do
+    for point in run sys proc dev boot/efi boot ''; do
         if mountpoint -q "$target/$point"; then umount -R "$target/$point" || true; fi
     done
-    rmdir "$target" || true
+    if mountpoint -q "$old_mount"; then umount -R "$old_mount" || true; fi
+    if mountpoint -q "$recovery_mount"; then umount -R "$recovery_mount" || true; fi
+    if [[ -e /dev/mapper/sadique-root ]]; then cryptsetup close sadique-root || true; fi
+    if [[ -e /dev/mapper/sadique-old-root ]]; then cryptsetup close sadique-old-root || true; fi
+    rmdir "$target" "$recovery_mount" "$old_mount" || true
 }
 trap cleanup EXIT
 root=$2
@@ -36,6 +59,9 @@ dual=$4
 swap=$5
 fmt=$6
 mb=$7
+boot_dev=''
+recovery_dev=''
+root_part=$root
 echo 'STAGE 2 Preparing partitions'
 blank=no
 if [[ -z $root ]]; then
@@ -43,23 +69,48 @@ if [[ -z $root ]]; then
     test -z "$(wipefs --noheadings --output TYPE "$disk")"
     test "$(lsblk -nrpo NAME "$disk" | wc -l)" -eq 1
     blank=yes
-    end=0
-    if (( mb > 0 )); then end=+$((mb*1000000/$(blockdev --getss "$disk"))); fi
-    sgdisk -n 1:0:+2M -t 1:ef02 -n 2:0:+512M -t 2:ef00 -n 3:0:"$end" -t 3:8300 "$disk"
+    ss=$(blockdev --getss "$disk")
+    disk_bytes=$(blockdev --getsize64 "$disk")
+    reserve=$((2*1048576 + 512*1048576 + 64*1048576 + recovery_bytes))
+    if [[ $encrypt == 1 ]]; then reserve=$((reserve + 1073741824)); fi
+    if (( mb > 0 )); then root_bytes=$((mb*1000000)); else root_bytes=$((disk_bytes-reserve)); fi
+    test "$root_bytes" -ge 16000000000
+    test $((root_bytes + reserve)) -le "$disk_bytes"
+    root_sectors=$((root_bytes/ss))
+    # Layout: BIOS | ESP | [/boot if encrypted] | root | recovery 4 GiB.
+    # Recovery comes from the selected disk space; root stays partition
+    # 3 in the plain layout (check-disk relies on it).
+    recovery_sectors=$((recovery_bytes/ss))
+    if [[ $encrypt == 1 ]]; then
+        sgdisk -n 1:0:+2M -t 1:ef02 -n 2:0:+512M -t 2:ef00 \
+               -n 3:0:+1G -t 3:8300 -c 3:SadiqueBoot \
+               -n 4:0:+${root_sectors} -t 4:8309 -c 4:SadiqueOS \
+               -n 5:0:+${recovery_sectors} -t 5:8300 -c 5:SadiqueRecovery "$disk"
+    else
+        sgdisk -n 1:0:+2M -t 1:ef02 -n 2:0:+512M -t 2:ef00 \
+               -n 3:0:+${root_sectors} -t 3:8300 -c 3:SadiqueOS \
+               -n 4:0:+${recovery_sectors} -t 4:8300 -c 4:SadiqueRecovery "$disk"
+    fi
     partprobe "$disk"
     udevadm settle --timeout=30
     prefix=$disk
     if [[ $disk =~ [0-9]$ ]]; then prefix=${disk}p; fi
     esp=${prefix}2
-    root=${prefix}3
+    if [[ $encrypt == 1 ]]; then
+        boot_dev=${prefix}3; root=${prefix}4; recovery_dev=${prefix}5
+    else
+        root=${prefix}3; recovery_dev=${prefix}4
+    fi
+    root_part=$root
 fi
-for dev in "$esp" "$root"; do
+if [[ $encrypt == 1 ]]; then test "$blank" == yes; test "$fmt" == format; fi
+for dev in "$esp" "$root" $boot_dev; do
     test -b "$dev"
     test "$(lsblk -ndpo PKNAME "$dev")" = "$disk"
     test -z "$(lsblk -nrpo MOUNTPOINTS "$dev" | tr -d '[:space:]')"
 done
 test "$esp" != "$root"
-if [[ $blank == yes ]]; then mkfs.vfat -F32 "$esp"; fi
+if [[ $blank == yes ]]; then mkfs.vfat -F32 "$esp"; mkfs.ext4 -F -L SadiqueRecovery "$recovery_dev"; fi
 mount -t vfat -o ro,nosuid,nodev,noexec "$esp" "$target"
 if [[ $dual == 1 ]]; then
     test -d /sys/firmware/efi/efivars
@@ -74,7 +125,112 @@ if [[ $blank == no && -d /sys/firmware/efi ]]; then
     efibootmgr >/dev/null
 fi
 umount "$target"
+
+# --- Recovery partition: 4 GiB from the selected OS partition only ---
+find_recovery() {
+    # Adjacent labelled partition immediately after selected root.
+    local root_start root_size ss root_end path partlabel label start size lss
+    root_start=$(lsblk -ndbo START "$root"); root_size=$(lsblk -ndbo SIZE "$root")
+    ss=$(lsblk -ndbo LOG-SEC "$root"); root_end=$((root_start*ss+root_size))
+    while read -r path partlabel label start size lss; do
+        [[ $path == "$root" ]] && continue
+        if [[ $partlabel == SadiqueRecovery || $label == SadiqueRecovery ]] && (( size >= 3800000000 )); then
+            local start_bytes=$((start*lss)) diff=$((start*lss-root_end))
+            (( diff < 0 )) && diff=$((-diff))
+            if (( diff <= 2097152 )); then echo "$path"; return 0; fi
+        fi
+    done < <(lsblk -nrpo PATH,PARTLABEL,LABEL,START,SIZE,LOG-SEC "$disk")
+    return 1
+}
+if [[ $blank == no ]]; then
+    recovery_dev=$(find_recovery || true)
+    if [[ $recovery_mode == recover && -z $recovery_dev ]]; then
+        echo 'Recovery partition not found beside the selected OS partition.' >&2; exit 1
+    fi
+    if [[ -z $recovery_dev ]]; then
+        # Split ONLY the selected partition's tail.  Root start stays
+        # identical and recovery ends inside the old selected extent,
+        # so Windows and every neighbouring partition are untouched.
+        root_start=$(lsblk -ndbo START "$root")
+        root_size=$(lsblk -ndbo SIZE "$root")
+        ss=$(lsblk -ndbo LOG-SEC "$root")
+        root_type=$(lsblk -ndbo PARTTYPE "$root")
+        test "$root_size" -ge $((16000000000+recovery_bytes))
+        new_root_bytes=$(( (root_size-recovery_bytes)/1048576*1048576 ))
+        test "$new_root_bytes" -ge 16000000000
+        root_sectors=$((new_root_bytes/ss))
+        recovery_start=$((root_start+root_sectors))
+        recovery_sectors=$((recovery_bytes/ss))
+        root_end=$((recovery_start-1))
+        recovery_end=$((recovery_start+recovery_sectors-1))
+        original_end=$((root_start+root_size/ss-1))
+        test "$recovery_end" -le "$original_end"
+        part_num=${root##*[^0-9]}
+        test -n "$part_num"
+        rec_num=$(lsblk -nrpo PARTN "$disk" | python3 -c 'import sys;used={int(x) for x in sys.stdin if x.strip().isdigit()};print(next(i for i in range(1,129) if i not in used))')
+        test -n "$rec_num"
+        if [[ $fmt == reuse ]]; then
+            test "$(blkid -s TYPE -o value "$root")" = ext4
+            e2fsck -f -y "$root" || test $? -le 1
+            resize2fs "$root" $(((new_root_bytes-16777216)/1024))K
+        fi
+        sgdisk --delete="$part_num" \
+               --new="$part_num:$root_start:$root_end" \
+               --typecode="$part_num:$root_type" \
+               --change-name="$part_num:SadiqueOS" \
+               --new="$rec_num:$recovery_start:$recovery_end" \
+               --typecode="$rec_num:8300" --change-name="$rec_num:SadiqueRecovery" "$disk"
+        partprobe "$disk"; udevadm settle --timeout=30
+        test "$(lsblk -ndbo START "$root")" = "$root_start"
+        recovery_dev=$(find_recovery)
+        test -b "$recovery_dev"
+        if [[ $fmt == reuse ]]; then resize2fs "$root"; fi
+        mkfs.ext4 -F -L SadiqueRecovery "$recovery_dev"
+    fi
+fi
+test -b "$recovery_dev"
+test "$(lsblk -ndpo PKNAME "$recovery_dev")" = "$disk"
+# Keep-my-files backup happens before the OS partition is formatted.
+# If /home does not fit in recovery free space, stop with root intact.
+if [[ $recovery_mode == recover && $keep_files == 1 ]]; then
+    mount -t ext4 "$recovery_dev" "$recovery_mount"
+    old_dev=$root
+    if [[ $old_luks == 1 ]]; then
+        printf '%s' "$old_pass" | cryptsetup open --key-file - "$root" sadique-old-root
+        unset old_pass; old_dev=/dev/mapper/sadique-old-root
+    fi
+    mount -t ext4 -o ro,noload,nosuid,nodev,noexec "$old_dev" "$old_mount"
+    home_bytes=0
+    if [[ -d $old_mount/home ]]; then home_bytes=$(du -sb "$old_mount/home" | cut -f1); fi
+    avail_bytes=$(df -B1 --output=avail "$recovery_mount" | tail -1)
+    if (( home_bytes + 268435456 > avail_bytes )); then
+        echo 'Your files do not fit in the recovery partition free space. Nothing was erased; use an external backup or factory reset.' >&2
+        exit 1
+    fi
+    backup_dir="$recovery_mount/backups/$(date +%Y%m%d-%H%M%S)"
+    mkdir -p "$backup_dir/home"
+    if [[ -d $old_mount/home ]]; then cp -a "$old_mount/home/." "$backup_dir/home/"; fi
+    sync
+    umount "$old_mount"
+    if [[ $old_luks == 1 ]]; then cryptsetup close sadique-old-root; fi
+    fmt=format
+elif [[ $recovery_mode == recover ]]; then
+    fmt=format
+fi
+# --- Format boot / root ----------------------------------
+if [[ -n $boot_dev ]]; then mkfs.ext4 -F -L SadiqueBoot "$boot_dev"; fi
+luks_uuid=''
 if [[ $fmt == format ]]; then
+    if [[ $encrypt == 1 ]]; then
+        printf '%s' "$luks_pass" | cryptsetup luksFormat --type luks2 \
+            --cipher aes-xts-plain64 --key-size 512 --pbkdf argon2id \
+            --batch-mode --key-file - "$root_part"
+        printf '%s' "$luks_pass" | cryptsetup open --key-file - \
+            "$root_part" sadique-root
+        unset luks_pass
+        luks_uuid=$(cryptsetup luksUUID "$root_part")
+        root=/dev/mapper/sadique-root
+    fi
     mkfs.ext4 -F -L SadiqueOS "$root"
 else
     test "$(blkid -s TYPE -o value "$root")" = ext4
@@ -89,11 +245,49 @@ unsquashfs -no-progress -f -d "$target" "$src/filesystem.squashfs"
 chmod 755 "$target"
 mkdir -p "$target"/{boot/efi,dev,sys,proc,run}
 chmod 1777 "$target/tmp" "$target/var/tmp"
+if [[ -n $boot_dev ]]; then
+    # Separate unencrypted /boot: kernel, initrd and GRUB live here so
+    # the encrypted root can be unlocked by the initramfs.
+    mount -t ext4 "$boot_dev" "$target/boot"
+    mkdir -p "$target/boot/efi" "$target/boot/grub"
+fi
 mount "$esp" "$target/boot/efi"
 uuid=$(blkid -s UUID -o value "$root")
 efi=$(blkid -s UUID -o value "$esp")
+recovery_uuid=$(blkid -s UUID -o value "$recovery_dev")
+mkdir -p "$target/recovery"
 test -n "$uuid" && test -n "$efi"
-printf 'UUID=%s / ext4 defaults 0 1\nUUID=%s /boot/efi vfat umask=0077 0 2\n' "$uuid" "$efi" > "$target/etc/fstab"
+if [[ $encrypt == 1 ]]; then
+    boot_uuid=$(blkid -s UUID -o value "$boot_dev")
+    printf '/dev/mapper/sadique-root / ext4 defaults 0 1\nUUID=%s /boot ext4 defaults 0 2\nUUID=%s /boot/efi vfat umask=0077 0 2\nUUID=%s /recovery ext4 ro,nosuid,nodev,noexec,nofail 0 2\n' \
+        "$boot_uuid" "$efi" "$recovery_uuid" > "$target/etc/fstab"
+    printf 'sadique-root UUID=%s none luks\n' "$luks_uuid" > "$target/etc/crypttab"
+    chmod 600 "$target/etc/crypttab"
+else
+    printf 'UUID=%s / ext4 defaults 0 1\nUUID=%s /boot/efi vfat umask=0077 0 2\nUUID=%s /recovery ext4 ro,nosuid,nodev,noexec,nofail 0 2\n' "$uuid" "$efi" "$recovery_uuid" > "$target/etc/fstab"
+fi
+
+# Populate/refresh recovery with the exact live system.  When booted
+# from recovery itself, never copy onto itself; backups/ is preserved.
+if [[ $recovery_mode == install ]]; then
+    mount -t ext4 "$recovery_dev" "$recovery_mount"
+    mkdir -p "$recovery_mount/casper" "$recovery_mount/backups"
+    for file in filesystem.squashfs vmlinuz initrd filesystem.size filesystem.manifest; do
+        if [[ -f $src/$file ]]; then cp "$src/$file" "$recovery_mount/casper/$file.tmp"; mv "$recovery_mount/casper/$file.tmp" "$recovery_mount/casper/$file"; fi
+    done
+    python3 - "$recovery_mount" <<'PYEOF'
+import hashlib,json,sys
+from pathlib import Path
+root=Path(sys.argv[1]); squash=root/'casper/filesystem.squashfs'
+digest=hashlib.sha256()
+with squash.open('rb') as stream:
+    for chunk in iter(lambda:stream.read(1024*1024),b''):digest.update(chunk)
+(root/'sadique-recovery.json').write_text(json.dumps(
+    {'version':1,'label':'SadiqueRecovery','size_gib':4,
+     'squashfs_sha256':digest.hexdigest()},indent=2)+'\n')
+PYEOF
+    sync; umount "$recovery_mount"
+fi
 echo 'STAGE 4 Configuring account and storage'
 case "$swap" in
     0) ;;
@@ -134,6 +328,35 @@ mkdir -p "$target/boot/grub"
 # the target's /etc/pam.d/lightdm ahead of common-auth.
 printf '%s\n' "$password" | python3 /usr/local/bin/account.py apply "$target" "$SADIQUE_ACCOUNT_PAYLOAD"
 unset password
+if [[ -n $backup_dir && -d $backup_dir/home ]]; then
+    mkdir -p "$target/home"
+    cp -a "$backup_dir/home/." "$target/home/"
+    chosen_user=$(python3 -c 'import json,sys;print(json.load(open(sys.argv[1]))["username"])' "$SADIQUE_ACCOUNT_PAYLOAD")
+    if [[ -d $target/home/$chosen_user ]]; then chroot "$target" chown -R "$chosen_user:$chosen_user" "/home/$chosen_user" || true; fi
+    sync
+fi
+# Firewall on by default: deny incoming, allow outgoing, deny routed.
+# Config files are seeded directly (running ufw in a chroot would try
+# to program the live kernel); the service applies them at boot.
+if [[ -x $target/usr/sbin/ufw ]]; then
+    mkdir -p "$target/etc/ufw"
+    cat > "$target/etc/default/ufw" <<'UFW'
+IPV6=yes
+DEFAULT_INPUT_POLICY="DROP"
+DEFAULT_OUTPUT_POLICY="ACCEPT"
+DEFAULT_FORWARD_POLICY="DROP"
+DEFAULT_APPLICATION_POLICY="SKIP"
+MANAGE_BUILTINS=no
+IPT_SYSCTL=/etc/ufw/sysctl.conf
+IPT_MODULES=""
+UFW
+    printf 'ENABLED=yes\nLOGLEVEL=low\n' > "$target/etc/ufw/ufw.conf"
+    if [[ -f $target/usr/lib/systemd/system/ufw.service ]]; then
+        mkdir -p "$target/etc/systemd/system/multi-user.target.wants"
+        ln -sfn /usr/lib/systemd/system/ufw.service \
+            "$target/etc/systemd/system/multi-user.target.wants/ufw.service"
+    fi
+fi
 test -x "$target/usr/sbin/lightdm-gtk-greeter" || test -x "$target/usr/bin/lightdm-gtk-greeter"
 kernel=$(ls "$target/lib/modules" | sort -V | tail -1)
 test -n "$kernel"
@@ -141,6 +364,12 @@ cp "$src/vmlinuz" "$target/boot/vmlinuz-$kernel"
 echo 'STAGE 5 Installing the boot loader'
 test "$(cat "$src/installed-kernel")" = "$kernel"
 install -m600 "$src/installed-initrd" "$target/boot/initrd.img-$kernel"
+if [[ $encrypt == 1 ]]; then
+    # The prebuilt initrd knows nothing about this LUKS root: rebuild
+    # it in the target so cryptsetup + crypttab unlock at boot.
+    chroot "$target" update-initramfs -u -k "$kernel"
+    chroot "$target" lsinitramfs "/boot/initrd.img-$kernel" | grep -q cryptsetup
+fi
 if [[ $blank == yes || ! -d /sys/firmware/efi ]]; then
     chroot "$target" grub-install --target=i386-pc --no-floppy "$disk"
 fi
@@ -185,14 +414,45 @@ menuentry 'UEFI Firmware Settings' {
 }
 fi
 EOF
+boot_prefix=/boot
+rescue_root="root=UUID=$uuid"
+search_uuid=$uuid
+if [[ $encrypt == 1 ]]; then
+    boot_prefix=''
+    search_uuid=$boot_uuid
+    rescue_root="root=/dev/mapper/sadique-root cryptopts=target=sadique-root,source=UUID=$luks_uuid"
+fi
+cat >> "$target/etc/grub.d/40_custom" <<EOF
+menuentry 'SadiqueOS Rescue (single user)' {
+    insmod part_gpt
+    insmod ext2
+    search --no-floppy --fs-uuid --set=root $search_uuid
+    linux $boot_prefix/vmlinuz-$kernel $rescue_root ro single systemd.unit=rescue.target nomodeset
+    initrd $boot_prefix/initrd.img-$kernel
+}
+EOF
+cat >> "$target/etc/grub.d/40_custom" <<'EOF'
+menuentry 'SadiqueOS Recovery' --hotkey=r {
+    insmod part_gpt
+    insmod ext2
+    search --no-floppy --label --set=root SadiqueRecovery
+    linux /casper/vmlinuz boot=casper noswap systemd.gpt_auto=no systemd.swap=no username=sadique hostname=sadiqueos noprompt ignore_uuid live-media=/dev/disk/by-label/SadiqueRecovery quiet splash sadique.recovery=1
+    initrd /casper/initrd
+}
+EOF
 mkdir -p "$target/etc/default/grub.d"
 theme="$target/boot/grub/themes/midnight"
 mkdir -p "$theme"
 cp -r "$target/usr/local/share/sadique/grub/." "$theme/"
+extra_cmdline=''
+if [[ $encrypt == 1 ]]; then
+    extra_cmdline="cryptopts=target=sadique-root,source=UUID=$luks_uuid root=/dev/mapper/sadique-root"
+fi
 cat > "$target/etc/default/grub.d/sadique.cfg" <<GRUB
 GRUB_DISTRIBUTOR=SadiqueOS
 GRUB_TIMEOUT_STYLE=menu
 GRUB_TIMEOUT=5
+GRUB_CMDLINE_LINUX="$extra_cmdline"
 GRUB_CMDLINE_LINUX_DEFAULT="quiet splash loglevel=3 systemd.show_status=false systemd.gpt_auto=no"
 GRUB_DISABLE_OS_PROBER=$([[ $os_prober == true ]] && echo false || echo true)
 GRUB_GFXMODE=1920x1080,1280x720,1024x768,auto
@@ -200,7 +460,7 @@ GRUB_GFXPAYLOAD_LINUX=keep
 GRUB_THEME=/boot/grub/themes/midnight/theme.txt
 GRUB
 echo 'STAGE 6 Verifying boot entries and saving changes'
-# Only the user-facing title changes. Keep GRUB identifiers and recovery entries.
+# Only the user-facing title changes. Keep GRUB identifiers and rescue entry.
 sed -i 's/[$]{GRUB_DISTRIBUTOR} GNU\/Linux/${GRUB_DISTRIBUTOR}/g' "$target/etc/grub.d/10_linux"
 chroot "$target" update-grub
 if [[ $dual == 1 ]]; then
@@ -208,5 +468,10 @@ if [[ $dual == 1 ]]; then
     test "$(grep -c "menuentry 'Windows" "$target/boot/grub/grub.cfg")" -eq 1
     test "$(sha256sum "$target/boot/efi/EFI/Microsoft/Boot/bootmgfw.efi" | cut -d' ' -f1)" = "$windows_before"
 fi
-grep -q "$uuid" "$target/boot/grub/grub.cfg"
+grep -q "$uuid" "$target/boot/grub/grub.cfg" || grep -q 'sadique-root' "$target/boot/grub/grub.cfg"
+grep -q "SadiqueOS Rescue" "$target/boot/grub/grub.cfg"
+grep -q "SadiqueOS Recovery" "$target/boot/grub/grub.cfg"
+grep -q "sadique.recovery=1" "$target/boot/grub/grub.cfg"
+grep -q "/recovery ext4 ro" "$target/etc/fstab"
+if [[ $encrypt == 1 ]]; then grep -q "cryptopts=target=sadique-root" "$target/boot/grub/grub.cfg"; fi
 sync

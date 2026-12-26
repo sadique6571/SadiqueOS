@@ -886,6 +886,9 @@ class Tab:
 class TerminalApp(Gtk.Window):
     def __init__(self, cwd=None, command=None):
         super().__init__(title="SadiqueOS Terminal")
+        # Apni pehchan: picom presets sirf external apps par
+        # lagen, terminal par genie ke saath double-open na ho.
+        self.set_wmclass("sadique-app", "sadique-app")
         screen = Gdk.Screen.get_default()
         sw, sh = screen.get_width(), screen.get_height()
         self.scale = max(0.72, min(1.35, sw / 1672.0, sh / 941.0 * 1.15))

@@ -17,7 +17,7 @@ wrong PINs -> PIN entry locked, doubling from 5 minutes) and a
 password-verified PIN reset that rewrites the same hash record.
 The plain PIN is never written anywhere.
 """
-import base64, datetime, gi, hashlib, json, os, secrets, subprocess
+import base64, cairo, datetime, gi, hashlib, json, os, secrets, subprocess
 import time as _time  # plain `time` is the clock label below
 from pathlib import Path
 gi.require_version('Gtk','3.0')
@@ -374,10 +374,91 @@ def separator():
     sep=Gtk.Separator(orientation=Gtk.Orientation.VERTICAL,name='toolsep',valign=Gtk.Align.CENTER)
     sep.set_size_request(1,r(30))
     controls.add(sep)
-def enlarge(btn):
-    password.get_style_context().remove_class('large') if password.get_style_context().has_class('large') else password.get_style_context().add_class('large')
+# Accessibility menu: large text, high contrast, on-screen keyboard.
+# Glass is the default; high contrast replaces it only while on.
+access_state={'large':False,'contrast':False,'providers':{}}
+def _access_provider(key,css):
+    screen=Gdk.Screen.get_default()
+    old=access_state['providers'].pop(key,None)
+    if old is not None:
+        Gtk.StyleContext.remove_provider_for_screen(screen,old)
+        return False
+    provider=Gtk.CssProvider();provider.load_from_data(css.encode())
+    Gtk.StyleContext.add_provider_for_screen(screen,provider,795)
+    access_state['providers'][key]=provider
+    return True
+def toggle_large_text(_item):
+    access_state['large']=_access_provider('large',f'''
+#login entry {{font-size:{r(34)}px;min-height:{r(64)}px;}}
+#account {{font-size:{r(48)}px;}}
+#help {{font-size:{max(15,r(21))}px;}}
+#entrylabel {{font-size:{max(15,r(20))}px;}}
+#time {{font-size:{r(88)}px;}}
+#date {{font-size:{r(30)}px;}}
+''')
+    set_hint('Large text on.' if access_state['large'] else 'Large text off.')
     password.grab_focus()
-tool('login-accessibility','Large password text',enlarge)
+def toggle_high_contrast(_item):
+    access_state['contrast']=_access_provider('contrast','''
+#login {background:#000000;background-image:none;color:#ffffff;}
+#loginbox {background:#000000;background-image:none;border:3px solid #ffffff;box-shadow:none;}
+#passrow {background:#000000;background-image:none;border:2px solid #ffffff;}
+#login entry {background:#000000;color:#ffffff;caret-color:#ffe600;}
+#login entry placeholder {color:#e8e8e8;opacity:1;}
+#help,#entrylabel,#account,#brand,#time,#date {color:#ffffff;}
+#tool {background:#000000;background-image:none;border:2px solid #ffffff;color:#ffffff;}
+#login #save {background:#ffe600;color:#000000;border:2px solid #ffffff;box-shadow:none;}
+''')
+    set_hint('High contrast on.' if access_state['contrast']
+             else 'High contrast off.')
+    password.grab_focus()
+def open_keyboard(_item):
+    import shutil
+    if shutil.which('onboard'):
+        subprocess.Popen(['onboard'])
+        set_hint('On-screen keyboard opened.')
+    else:
+        set_hint('On-screen keyboard (onboard) is not in this image yet.')
+    password.grab_focus()
+def accessibility_menu(btn):
+    menu=Gtk.Menu()
+    # Rounded glass menu needs an RGBA visual, else the popup window
+    # paints black square corners around the rounded CSS.
+    visual=menu.get_screen().get_rgba_visual()
+    if visual is not None:menu.set_visual(visual)
+    menu.set_app_paintable(True)
+    def shape_menu(widget):
+        # Cut the square window corners to the rounded CSS radius so no
+        # black corners show even without a compositor.
+        win=widget.get_window()
+        if win is None:return
+        w,h=widget.get_allocated_width(),widget.get_allocated_height()
+        r=28;region=cairo.Region()
+        region.union(cairo.RectangleInt(r,0,w-2*r,h))
+        region.union(cairo.RectangleInt(0,r,w,h-2*r))
+        for cx,cy in ((r,r),(w-r,r),(r,h-r),(w-r,h-r)):
+            for dy in range(-r,r):
+                dx=int((r*r-dy*dy)**0.5)
+                region.union(cairo.RectangleInt(cx-dx,cy+dy,2*dx,1))
+        win.shape_combine_region(region,0,0)
+    menu.connect('realize',shape_menu)
+    menu.connect('map',shape_menu)
+    menu.connect('size-allocate',lambda w,a:shape_menu(w))
+    for label,active,fn in [
+            ('Large text',access_state['large'],toggle_large_text),
+            ('High contrast',access_state['contrast'],toggle_high_contrast)]:
+        item=Gtk.CheckMenuItem(label=label,active=active)
+        item.connect('toggled',fn)
+        menu.append(item)
+    item=Gtk.MenuItem(label='On-screen keyboard')
+    item.connect('activate',open_keyboard)
+    menu.append(item)
+    menu.show_all()
+    menu.popup_at_widget(btn,Gdk.Gravity.NORTH,Gdk.Gravity.SOUTH,None)
+    # GTK may reset the shape while popping up; re-apply once mapped.
+    GLib.timeout_add(60,lambda:(shape_menu(menu),False)[1])
+tool('login-accessibility','Accessibility: large text, high contrast, keyboard',
+     accessibility_menu)
 separator()
 def keyboard(btn):
     layout='pk' if btn.get_label().startswith('EN') else 'us'

@@ -6,6 +6,7 @@ from pathlib import Path
 gi.require_version('Gtk','3.0')
 from gi.repository import Gtk, Gdk, GLib, GdkPixbuf
 import midnight as ui
+import system_tools as tools
 ui.install()
 
 def _alpha(name,fallback):
@@ -488,6 +489,19 @@ def home():
 
 def system():
     card('SadiqueOS PC    •    '+os.uname().machine+'    •    Linux '+os.uname().release,ui.icon('logo',42))
+    idle_label=label('Idle performance: not measured yet')
+    def measure_idle():
+        import threading
+        idle_label.set_text('Measuring idle performance (2 seconds)…')
+        def work():
+            try:summary=tools.idle_summary(tools.idle_performance(2.0))
+            except Exception as exc:summary='Idle measure failed: '+str(exc)
+            GLib.idle_add(idle_label.set_text,summary)
+        threading.Thread(target=work,daemon=True).start()
+    idle_row=box(False);idle_row.set_name('card')
+    idle_row.pack_start(idle_label,True,True,0)
+    idle_row.add(button('Measure',measure_idle))
+    page.add(idle_row)
     card(f'Display    {screen.width} × {screen.height}',button('Configure',lambda:launch('arandr') if shutil.which('arandr') else launch('xterm','-hold','-e','xrandr')))
     card('Sound',button('Mixer',lambda:launch('xterm','-e','alsamixer')))
     card('Processes and memory',button('Task Manager',lambda:launch('sadique-center','Tasks')))
@@ -513,6 +527,64 @@ def updates():
     page.add(check)
     auto=Gtk.Switch(active=True,valign=Gtk.Align.CENTER)
     card2('Automatic updates','Download and install updates automatically',auto,'preferences-system')
+    # Snapshot before updating + rollback plan.  The helper is honest
+    # about ext4 (restore point) vs btrfs (bootable snapshot); full OS
+    # rollback is a live-USB reinstall.
+    snap_label=label('Restore points: checking…')
+    def refresh_snapshots():
+        import threading
+        def work():
+            text='Restore points: helper not installed yet'
+            if shutil.which('sadique-snapshot'):
+                try:
+                    data=json.loads(call('sadique-snapshot','list') or '{}')
+                    cap=data.get('capability',{}).get('label','')
+                    items=data.get('snapshots',[])
+                    text=('Restore points: %d · %s'%(len(items),cap)
+                          +(' · latest '+items[0]['name'] if items else ''))
+                except Exception:
+                    text='Restore points: could not read list'
+            GLib.idle_add(snap_label.set_text,text)
+        threading.Thread(target=work,daemon=True).start()
+    snap_row=box(False);snap_row.set_name('card')
+    snap_row.pack_start(snap_label,True,True,0)
+    snap_row.add(button('Create before update',lambda:launch(
+        'xterm','-hold','-e','sh','-c',
+        'sudo sadique-snapshot create "Before update"')))
+    snap_row.add(button('Rollback…',lambda:launch(
+        'xterm','-hold','-e','sh','-c',
+        'sadique-snapshot list; echo; printf "Restore point name: "; '
+        'read name; sudo sadique-snapshot rollback "$name"')))
+    page.add(snap_row)
+    refresh_snapshots()
+    # Firmware updates via fwupd/LVFS: check first, install only after
+    # the user confirms (some updates stage for next reboot).
+    fw_label=label('Firmware: not checked yet')
+    def check_firmware():
+        import threading
+        if not shutil.which('fwupdmgr'):
+            fw_label.set_text('Firmware: fwupd is not installed yet')
+            return
+        fw_label.set_text('Firmware: checking LVFS…')
+        def work():
+            call('fwupdmgr','refresh')
+            count,names=tools.firmware_updates_from_json(
+                call('fwupdmgr','get-updates','--json'))
+            text=('Firmware: %d update(s) available — %s'
+                  %(count,', '.join(names)) if count else
+                  'Firmware: up to date (or no LVFS devices found)')
+            GLib.idle_add(fw_label.set_text,text)
+        threading.Thread(target=work,daemon=True).start()
+    def install_firmware():
+        if confirm('Download and install firmware updates now? '
+                   'Keep the charger connected; some updates apply '
+                   'at next restart.'):
+            launch('xterm','-hold','-e','sh','-c','sudo fwupdmgr update')
+    fw_row=box(False);fw_row.set_name('card')
+    fw_row.pack_start(fw_label,True,True,0)
+    fw_row.add(button('Check firmware',check_firmware))
+    fw_row.add(button('Install firmware',install_firmware))
+    page.add(fw_row)
     for title,sub,glyph,fn in [
         ('Driver updates','Get the latest drivers for your hardware','computer',lambda:launch('xterm','-hold','-e','sh','-c','ubuntu-drivers devices 2>/dev/null || echo No driver tool found')),
         ('Update history','View installed updates and changes','document-open-recent',lambda:launch('xterm','-hold','-e','tail','-80','/var/log/apt/history.log')),
@@ -756,6 +828,41 @@ def accounts():
         card('Leave this session running',button('Lock',lambda:launch('dm-tool','lock')))
 
 def privacy():
+    # Firewall: on by default at install (deny incoming, allow
+    # outgoing).  Status is read without root when possible; changing
+    # it asks for the administrator password in a terminal.
+    fw_status=label('Firewall: checking…')
+    def refresh_firewall():
+        import threading
+        def work():
+            text=tools.firewall_status_text(call('ufw','status'))
+            if 'unavailable' in text:
+                try:
+                    conf=Path('/etc/ufw/ufw.conf').read_text()
+                    text=('Firewall: ON — incoming blocked by default, '
+                          'outgoing allowed' if 'ENABLED=yes' in conf
+                          else 'Firewall: OFF — turn it on to block '
+                               'incoming connections')
+                except OSError:
+                    pass
+            GLib.idle_add(fw_status.set_text,text)
+        threading.Thread(target=work,daemon=True).start()
+    fw_row=box(False);fw_row.set_name('card')
+    fw_col=box();fw_col.set_spacing(2)
+    fw_col.add(fw_status)
+    fw_col.add(label('Default: block incoming, allow outgoing. '
+                     'No ports are opened automatically.','tag'))
+    fw_row.pack_start(fw_col,True,True,0)
+    fw_row.add(button('Turn on',lambda:launch(
+        'xterm','-hold','-e','sh','-c',
+        'sudo ufw default deny incoming && sudo ufw default allow '
+        'outgoing && sudo ufw --force enable && sudo ufw status verbose')))
+    fw_row.add(button('Turn off',lambda:launch(
+        'xterm','-hold','-e','sh','-c','sudo ufw disable') if confirm(
+            'Turn the firewall off? Incoming connections will no '
+            'longer be blocked.') else None))
+    page.add(fw_row)
+    refresh_firewall()
     mgr=Gtk.RecentManager.get_default()
     def clear():
         if confirm('Remove the recent file list? Files on disk will remain.'):mgr.purge_items()
@@ -1018,6 +1125,7 @@ def tasks():
     GLib.timeout_add(1500,measure)
     model=Gtk.ListStore(int,str,float,float,GdkPixbuf.Pixbuf,str)
     tree=Gtk.TreeView(model=model,name='process')
+    ui.rounded_tree_selection(tree)
     tree.set_grid_lines(Gtk.TreeViewGridLines.HORIZONTAL)
     tree.set_headers_clickable(True)
     for i,title in [(1,'Name'),(2,'CPU'),(3,'Memory')]:

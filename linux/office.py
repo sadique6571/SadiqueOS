@@ -1253,6 +1253,7 @@ if not sheet:
         store=Gtk.ListStore(str,int,int)
         for start,end,word in bad:store.append([word,start,end])
         view=Gtk.TreeView(model=store,headers_visible=False)
+        ui.rounded_tree_selection(view)
         view.append_column(Gtk.TreeViewColumn('Word',Gtk.CellRendererText(),text=0))
         scroll2=Gtk.ScrolledWindow();scroll2.add(view);box.pack_start(scroll2,True,True,0)
         def jump(view2,path,*_):
@@ -2573,8 +2574,9 @@ else:
                 if bin_win is not None:
                     x1=max(x1,bx);y1=max(y1,by)
                     x2=min(x2,bx+bin_win.get_width());y2=min(y2,by+bin_win.get_height())
-                cr.set_source_rgba(.0,.76,.91,.10);cr.rectangle(x1,y1,x2-x1,y2-y1);cr.fill()
-                cr.set_source_rgb(.0,.76,.91);cr.set_line_width(2);cr.rectangle(x1+1,y1+1,x2-x1-2,y2-y1-2);cr.stroke()
+                cr.set_source_rgba(.0,.76,.91,.10)
+                _r=6;cr.new_sub_path();cr.arc(x2-_r,y1+_r,_r,-1.5708,0);cr.arc(x2-_r,y2-_r,_r,0,1.5708);cr.arc(x1+_r,y2-_r,_r,1.5708,3.1416);cr.arc(x1+_r,y1+_r,_r,3.1416,4.7124);cr.close_path();cr.fill_preserve()
+                cr.set_source_rgb(.0,.76,.91);cr.set_line_width(2);cr.stroke()
         for (sr,sc),vals in list(spark_data.items()):
             if len(vals)<2:continue
             box=view.get_background_area(Gtk.TreePath.new_from_indices([sr-1]),view.get_columns()[sc])
@@ -2602,9 +2604,14 @@ else:
             return False
         cr.set_source_rgb(.0,.76,.91)
         cr.set_line_width(2.5)
-        cr.rectangle(x+1,y+1,width-2,height-2)
-        cr.stroke()
-        cr.rectangle(x+width-5,y+height-5,7,7)
+        _r=min(6,height//2)
+        cr.new_sub_path()
+        cr.arc(x+width-1-_r,y+1+_r,_r,-1.5708,0)
+        cr.arc(x+width-1-_r,y+height-1-_r,_r,0,1.5708)
+        cr.arc(x+1+_r,y+height-1-_r,_r,1.5708,3.1416)
+        cr.arc(x+1+_r,y+1+_r,_r,3.1416,4.7124)
+        cr.close_path();cr.stroke()
+        cr.arc(x+width-2,y+height-2,4,0,6.2832)
         cr.fill()
         if bin_win is not None:cr.restore()
         return False

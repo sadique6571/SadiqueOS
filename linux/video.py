@@ -145,6 +145,8 @@ surface=Gtk.DrawingArea()
 stack.add_named(surface,'play')
 queue=Gtk.ListBox()
 side=Gtk.ScrolledWindow()
+side.set_overlay_scrolling(False)
+side.set_policy(Gtk.PolicyType.NEVER,Gtk.PolicyType.AUTOMATIC)
 side.set_size_request(round(bounds.width*(.17 if bounds.width<900 else .245)),-1)
 side.set_min_content_height(0)
 side.set_propagate_natural_height(False)
@@ -153,11 +155,11 @@ playlist=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,name='queue',spacing=px(10
 playlist_style=Gtk.CssProvider()
 playlist_style.load_from_data(b'''
 window#playerWin {border:1px solid rgba(69,200,242,.55);border-top:1px solid rgba(127,244,255,.8);box-shadow:inset 0 1px 8px rgba(69,200,242,.22),0 0 14px rgba(0,174,255,.12);}
-#queue {padding:10px 16px;border-left:1px solid rgba(64,83,135,.8);}
+#queue {padding:14px 14px 10px 16px;border-left:1px solid rgba(64,83,135,.8);}
 #queue list {background:transparent;}
-#queue list row {margin-bottom:18px;border-radius:16px;background:linear-gradient(145deg,rgba(24,44,92,.72),rgba(10,20,50,.78));border:1px solid rgba(80,120,190,.45);box-shadow:inset 0 1px 0 rgba(190,240,255,.28),inset 0 -8px 16px rgba(0,10,40,.35),0 6px 18px rgba(0,8,36,.4);}
-#queue list row:selected {background:linear-gradient(145deg,rgba(14,83,144,.9),rgba(10,40,90,.9));border-color:#45c8f2;}
-#queue #card {padding:10px 14px;background:transparent;border:0;box-shadow:none;}
+#queue list row {margin:0 2px 9px 2px;border-radius:16px;background:linear-gradient(145deg,rgba(24,44,92,.72),rgba(10,20,50,.78));border:1px solid rgba(80,120,190,.45);box-shadow:inset 0 1px 0 rgba(190,240,255,.28),inset 0 -8px 16px rgba(0,10,40,.35),0 6px 18px rgba(0,8,36,.4);}
+#queue list row:selected {background:linear-gradient(145deg,rgba(14,83,144,.9),rgba(10,40,90,.9));border:1px solid #45c8f2;border-radius:16px;box-shadow:0 0 0 1px rgba(69,200,242,.35),inset 0 1px 0 rgba(220,252,255,.35);}
+#queue #card {padding:12px 14px;background:transparent;border:0;box-shadow:none;}
 #cover {padding:0;border-radius:20px;border:1px solid rgba(90,160,220,.6);}
 #movieCaption {background:transparent;border:0;box-shadow:none;}
 #movieBack {min-width:70px;min-height:64px;padding:0;border-radius:16px;background:linear-gradient(145deg,rgba(20,40,84,.85),rgba(8,18,46,.85));border:1px solid rgba(90,150,210,.65);box-shadow:inset 0 1px 0 rgba(190,240,255,.35),inset 0 -8px 16px rgba(0,10,40,.4),0 6px 18px rgba(0,8,36,.45);}
@@ -189,7 +191,7 @@ window#playerWin {{background-image:linear-gradient(128deg,rgba(24,58,118,{OUTER
 #nowPlaying {{background-image:radial-gradient(ellipse at 38% 42%,rgba(16,38,96,{min(1,INNER+.22)}) 0%,rgba(10,24,68,{INNER}) 52%,rgba(10,24,68,0) 78%);border:0;box-shadow:none;padding:{px(18)}px {px(26)}px {px(18)}px {px(18)}px;border-radius:{ref_px(24)}px;}}
 #queue {{background-image:linear-gradient(200deg,rgba(44,90,158,{SIDE_A}),rgba(24,48,110,{SIDE_A}));border:0;border-left:1px solid rgba(120,200,255,.20);border-radius:0;box-shadow:none;}}
 #queue list row {{background-image:linear-gradient(145deg,rgba(24,44,92,{INNER}),rgba(10,20,50,{INNER}));border:1px solid rgba(120,190,255,.17);box-shadow:inset 0 1px 0 rgba(210,245,255,.10);}}
-#queue list row:selected {{background-image:linear-gradient(145deg,rgba(14,83,144,.92),rgba(10,40,90,.92));}}
+#queue list row:selected {{background-image:linear-gradient(145deg,rgba(14,83,144,.92),rgba(10,40,90,.92));border:1px solid #45c8f2;border-radius:{ref_px(16)}px;box-shadow:0 0 0 1px rgba(69,200,242,.35),inset 0 1px 0 rgba(220,252,255,.35);}}
 #transport {{background-image:linear-gradient(160deg,rgba(20,48,110,{INNER}),rgba(6,14,48,{INNER}));border:1px solid rgba(120,200,255,.17);border-radius:{ref_px(18)}px;padding:{px(8)}px {px(12)}px;}}
 #movieCaption {{background-image:radial-gradient(ellipse at 30% 50%,rgba(8,18,56,.66) 0%,rgba(8,18,56,0) 75%);border:0;box-shadow:none;padding:{px(14)}px {px(24)}px;border-radius:{ref_px(24)}px;}}
 #playerWin #muted,#playerWin .dim-label,#playerWin label:disabled {{color:#e6f0ff;}}
