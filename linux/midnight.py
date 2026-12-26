@@ -2407,7 +2407,7 @@ def static_ghost(pixbuf,rect,opacity=0.30):
     popup.show_all();popup.queue_draw()
     return popup
 
-def peek_overlay(bg_pixbuf,ghosts,rect,opacity=0.30):
+def peek_overlay(bg_pixbuf,ghosts,rect,opacity=0.30,click_through=True):
     """Show-desktop peek ka saada overlay (build 144 redesign).
 
     Asal windows ko bilkul haath nahi lagta: na iconify, na
@@ -2418,7 +2418,16 @@ def peek_overlay(bg_pixbuf,ghosts,rect,opacity=0.30):
     restore fail ho hi nahi sakta (build 142/143/144 mein
     iconify+genie-conceal restore teen dafa atka tha).
     ghosts: [(pixbuf,(x,y,w,h)), ...] neeche se oopar ki tartib.
-    Caller destroy karta hai."""
+    Caller destroy karta hai.
+
+    Minimize-all bhi yahi overlay hai (build 146): caller
+    _sadique_set_cover(bg_alpha,ghost_mult) se crossfade chalata
+    hai -- bg_alpha 0->1 desktop snapshot windows ke oopar
+    aata hai, ghost_mult beech mein ubhar kar 0 ho jata hai.
+    Restore usi ka reverse hai, phir destroy.  Windows kabhi
+    iconify/conceal nahi hotin, is liye restore atakta hi nahi.
+    click_through=False par overlay click leta hai (minimize
+    haalat mein desktop click = restore)."""
     x,y,w,h=(int(v) for v in rect)
     popup=Gtk.Window(type=Gtk.WindowType.POPUP,decorated=False,
                      resizable=False,name='sadiquePeek')
@@ -2442,16 +2451,24 @@ def peek_overlay(bg_pixbuf,ghosts,rect,opacity=0.30):
         scaled=bg_pixbuf.scale_simple(w,h,GdkPixbuf.InterpType.BILINEAR) \
             if (bg_pixbuf.get_width(),bg_pixbuf.get_height())!=(w,h) else bg_pixbuf
         bg=Gdk.cairo_surface_create_from_pixbuf(scaled,1,None)
+    cover={'bg':1.0,'ghost':1.0}
     def draw(_widget,cr):
         # Desktop snapshot pehle; na mile to sharp wallpaper aligned.
-        if bg is not None:
-            cr.save();cr.set_operator(cairo.OPERATOR_SOURCE)
-            cr.set_source_surface(bg,0,0);cr.paint();cr.restore()
-        elif not _paint_wallpaper_aligned(cr,x,y,w,h):
-            cr.save();cr.set_operator(cairo.OPERATOR_SOURCE)
-            cr.set_source_rgb(0.03,0.05,0.16);cr.paint();cr.restore()
-        base=max(0.0,min(1.0,opacity))
-        for surface,gx,gy,gw,gh in prepared:
+        # Cover alpha crossfade ke liye hai: bg_alpha<1 par asal
+        # windows neeche se dikhti hain, koi kaala frame nahi.
+        if cover['bg']>0:
+            cr.save();cr.push_group()
+            if bg is not None:
+                cr.set_operator(cairo.OPERATOR_SOURCE)
+                cr.set_source_surface(bg,0,0);cr.paint()
+            elif not _paint_wallpaper_aligned(cr,x,y,w,h):
+                cr.set_operator(cairo.OPERATOR_SOURCE)
+                cr.set_source_rgb(0.03,0.05,0.16);cr.paint()
+            cr.pop_group_to_source()
+            cr.paint_with_alpha(max(0.0,min(1.0,cover['bg'])))
+            cr.restore()
+        base=max(0.0,min(1.0,opacity))*max(0.0,min(1.0,cover['ghost']))
+        for surface,gx,gy,gw,gh in (prepared if base>0 else []):
             radius=min(token_px('radius_window'),gw//2,gh//2)
             cr.save();_rounded_rect_path(cr,gx,gy,gw,gh,radius);cr.clip()
             mask=cairo.LinearGradient(0,gy,0,gy+gh)
@@ -2471,11 +2488,16 @@ def peek_overlay(bg_pixbuf,ghosts,rect,opacity=0.30):
             cr.restore()
         return False
     popup.connect('draw',draw)
+    def _set_cover(bg_alpha,ghost_mult):
+        cover['bg']=bg_alpha;cover['ghost']=ghost_mult
+        popup.queue_draw()
+    popup._sadique_set_cover=_set_cover
     popup.move(x,y);popup.resize(w,h);popup.set_size_request(w,h)
     popup.realize()
     if popup.get_window() is not None:
-        # Click-through: corner click/leave hotspot tak jaye.
-        popup.get_window().input_shape_combine_region(cairo.Region(),0,0)
+        if click_through:
+            # Click-through: corner click/leave hotspot tak jaye.
+            popup.get_window().input_shape_combine_region(cairo.Region(),0,0)
         popup.get_window().set_override_redirect(True)
     popup.show_all();popup.queue_draw()
     return popup
