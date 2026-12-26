@@ -488,6 +488,19 @@ def _white_fraction(frame):
         (int(w*.15),int(h*.25),int(w*.85),int(h*.80))).resize((240,135))
     return sum(min(p)>225 for p in crop.getdata())/len(crop.getdata())
 dock_reference=[None]
+def _desktop_diff(frame):
+    # Content crop desktop reference se: khuli app/popup bara diff,
+    # khaali desktop clock badalne par bhi chhota (run126 Files
+    # pehle se khula tha, dock click ne minimize kiya aur sirf
+    # before->after diff ne usay launch samajh liya).
+    if dock_reference[0] is None:return 999,1.0
+    return _frame_diff(dock_reference[0],frame,(.08,.05,.92,.85))
+def _window_visible(frame):
+    mean,changed=_desktop_diff(frame)
+    return mean>=4 and changed>=.03
+def _desktop_visible(frame):
+    mean,changed=_desktop_diff(frame)
+    return mean<=3.2 and changed<=.025
 def _dock_diff(frame):
     if dock_reference[0] is None:
         return 999,1.0
@@ -922,8 +935,14 @@ def tour_app(shortcut,name,escape=False):
     # hi nahi huwa). Click diff-proof se fail ho to shortcut route.
     dock_centre=_dock_app_centre(before,name) if name in (
         'files','writer','player','settings','store') else None
-    for launch in range(3):
-        if launch==0 and dock_centre:
+    # Pehle se khuli app par dock click launch nahi, minimize hai
+    # (run126 show-desktop ke baad Files khula reh gaya tha).
+    # Aisi haalat mein shortcut se focus/raise karo, dock click nahi.
+    already_open=_window_visible(before)
+    if already_open:
+        print(name,'already open before tour, shortcut focus',flush=True)
+    for launch in range(4):
+        if launch==0 and dock_centre and not already_open:
             x,y=dock_centre
             move(x,.80);record(.3)
             for yy in (.85,.885,y):
@@ -939,20 +958,28 @@ def tour_app(shortcut,name,escape=False):
         # diff measure animation, not stacking (run 102 show-desktop).
         normal=_settled('tour-'+name)
         mean,changed=_frame_diff(before,normal,(.08,.05,.92,.85))
-        print(name,'launch attempt',launch,'diff',round(mean,2),round(changed,3),flush=True)
-        if mean>=2 or changed>=.02:break
+        dmean,dchanged=_desktop_diff(normal)
+        print(name,'launch attempt',launch,'diff',round(mean,2),round(changed,3),
+              'desktop-diff',round(dmean,2),round(dchanged,3),flush=True)
+        # Sirf tabdeeli launch nahi: normal frame mein asal window
+        # desktop ke muqable nazar bhi aani chahiye. Minimize par
+        # diff bara hota hai lekin desktop-diff chhota reh jata hai.
+        if _window_visible(normal) and (already_open or mean>=2 or changed>=.02):break
         record(1.0)
+    else:
+        raise RuntimeError(name+' did not open: desktop-diff '+str(_desktop_diff(normal)))
     if escape:
         closed=None
         for _esc in range(3):
             key('esc');record(.9)
             closed=_settled('tour-'+name+'-closed')
             mean,changed=_frame_diff(normal,closed,(.08,.05,.92,.85))
-            if mean>=2 or changed>=.02:break
+            if _desktop_visible(closed):break
             click(.5,.35);record(.5)
         mean,changed=_frame_diff(normal,closed,(.08,.05,.92,.85))
-        print(name,'escape close diff',round(mean,2),round(changed,3),flush=True)
-        if mean<2 or changed<.02:
+        print(name,'escape close diff',round(mean,2),round(changed,3),
+              'desktop-diff',tuple(round(v,3) for v in _desktop_diff(closed)),flush=True)
+        if not _desktop_visible(closed):
             raise RuntimeError(name+' did not close on Esc: '+str((mean,changed)))
     else:
         # Maximize stacking proof, not just a bigger window:
@@ -1010,16 +1037,21 @@ def tour_app(shortcut,name,escape=False):
         key('alt','f10')  # restore
         record(.9)
         restored=_settled('tour-'+name+'-restored')
+        rmean,rchanged=_frame_diff(maximized,restored)
+        print(name,'restore diff',round(rmean,2),round(rchanged,3),
+              'desktop-diff',tuple(round(v,3) for v in _desktop_diff(restored)),flush=True)
+        if not _window_visible(restored) or rmean<3 or rchanged<.05:
+            raise RuntimeError(name+' restore did not shrink window: '+str((rmean,rchanged)))
         closed=None
-        for _close in range(3):
+        for _close in range(4):
             close();record(.9)
             closed=_settled('tour-'+name+'-closed')
-            mean,changed=_frame_diff(restored,closed,(.08,.05,.92,.85))
-            if mean>=2 or changed>=.02:break
+            if _desktop_visible(closed):break
             click(.5,.083);record(.5)
         mean,changed=_frame_diff(restored,closed,(.08,.05,.92,.85))
-        print(name,'close diff',round(mean,2),round(changed,3),flush=True)
-        if mean<2 or changed<.02:
+        print(name,'close diff',round(mean,2),round(changed,3),
+              'desktop-diff',tuple(round(v,3) for v in _desktop_diff(closed)),flush=True)
+        if not _desktop_visible(closed):
             raise RuntimeError(name+' did not close: '+str((mean,changed)))
     record(.9)
 def show_desktop_tour():
@@ -1085,9 +1117,19 @@ def show_desktop_tour():
     print('show desktop click-restore white',round(_white_fraction(back),3),flush=True)
     if _white_fraction(back)<.5:
         raise RuntimeError('show desktop click did not restore windows')
-    for _close in range(4):
+    # Writer ke peeche Files bhi khula hai: sirf white khatam
+    # honay par rukna Files ko aglay tour ke liye chhor deta tha
+    # (run126). Dono band karke khaali desktop prove karo.
+    closed=None
+    for _close in range(6):
         close();record(.9)
-        if _white_fraction(shot('tour-show-desktop-closed'))<.05:break
+        closed=_settled('tour-show-desktop-closed')
+        if _white_fraction(closed)<.05 and _desktop_visible(closed):break
+        click(.65,.35);record(.5)
+    print('show desktop cleanup desktop-diff',
+          tuple(round(v,3) for v in _desktop_diff(closed)),flush=True)
+    if _white_fraction(closed)>=.05 or not _desktop_visible(closed):
+        raise RuntimeError('show desktop cleanup did not reach empty desktop')
 
 def full_tour():
     dock_reference[0]=shot('tour-desktop-dock-reference')
