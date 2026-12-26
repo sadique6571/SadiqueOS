@@ -403,12 +403,21 @@ if mode=='installer':
     assert data['active']()['disk']['path']=='/dev/vda'
     assert data['part_model'][0][4]=='/' and data['part_model'][0][5]
     assert data['swap'].get_active_id()=='0'
+    data['full_name'].set_text('Ali Raza')
+    data['username'].set_text('ali_raza')
+    # A common/weak password must keep the account (and therefore Start)
+    # blocked even when the disk and both review checkboxes are ready.
     for field in ['password','repeat']:data[field].set_text('testPassword')
-    # No typing: backup + confirm checkboxes enable Review.
+    assert scope['disk_ready'] and not scope['account_ready']
     assert not data['start'].get_sensitive()
     scope['backup_check'].set_active(True)
     assert not data['start'].get_sensitive()
     data['check'].set_active(True)
+    assert not data['start'].get_sensitive()
+    # A strong matching password completes the account; with the disk and
+    # both checkboxes already ready, Review/Start must enable immediately.
+    for field in ['password','repeat']:data[field].set_text('Riverstone-2026!')
+    assert scope['disk_ready'] and scope['account_ready']
     assert data['start'].get_sensitive()
     # Slider drives size; advanced exact-MB entry is optional typing.
     data['use_all'].set_active(False)

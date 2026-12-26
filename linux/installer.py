@@ -643,6 +643,7 @@ body.add(nav)
 busy=False
 page_index=0
 disk_ready=False
+account_ready=False
 cards=[]
 def stage(n):
     global page_index
@@ -720,7 +721,7 @@ def active():
 def target(plan):
     return plan['root'] or plan['disk']['path']
 def validate(*_):
-    global disk_ready
+    global disk_ready,account_ready
     if busy:return
     p=active()
     mb=size.get_text()
@@ -736,6 +737,7 @@ def validate(*_):
     pin_err=pin_error(pin.get_text(),pin_repeat.get_text())
     credentials=bool(not full_err and not name_err and not pin_err and len(pwd)>=10 and score>=2
                      and pwd==repeat.get_text() and not any(c in pwd for c in ':\n\r'))
+    account_ready=credentials
     account_heading.set_text(full_name.get_text().strip() or display_name_for(name))
     username_hint.set_text(full_err or name_err or 'This is your sign-in name.')
     username_hint.set_name('fieldError' if name_err else 'fieldHint')
@@ -763,7 +765,10 @@ def validate(*_):
         elif len(pwd)>=10 and score<2:
             status.set_text('Password is too weak. Mix letters, numbers and symbols, or make it longer.')
         else:status.set_text('Use at least 10 characters without a colon. Enter the same password twice.')
-    if page_index==2 and p:status.set_text('Tick both boxes to continue — nothing to type.')
+    if page_index==2:
+        if not ready:status.set_text('Choose a valid drive and size to continue.')
+        elif not credentials:status.set_text('Complete your account details to continue.')
+        else:status.set_text('Tick both boxes to continue — nothing to type.')
     # Har page ka Next usi page ki shart se: Disk par drive ready,
     # Account par credentials ready.  Pehle Account ready honay par
     # bhi Next disk-ready se bandha tha aur disabled lagta tha.
