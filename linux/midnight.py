@@ -667,6 +667,18 @@ def round_edges(win,radius=None):
         nonlocal last
         window=w.get_window()
         if window is None:return
+        # Opening window concealed hai (empty shape): map/configure
+        # par rounded shape wapas lagana hi run #135 ka full-size
+        # blur-rectangle flash tha.  Genie khatam honay par
+        # _reveal_after_open shape khud wapas lagata hai.
+        tstate=globals().get('_transitions',{}).get(id(w))
+        if tstate is not None and tstate.get('open_anim',True) \
+                and _motion_on() and (tstate.get('opening')
+                or tstate.get('iconified')
+                or not tstate.get('opened')):
+            window.shape_combine_region(cairo.Region(),0,0)
+            last=None
+            return
         width,height=window.get_width(),window.get_height()
         maximized=bool(getattr(w,'is_maximized',lambda:False)())
         try:
@@ -1254,6 +1266,119 @@ def _snapshot(win):
     except (TypeError,ValueError,GLib.Error,AttributeError):
         return None
 
+def _snapshot_has_content(pixbuf):
+    """True when the snapshot holds painted content, not bare glass.
+
+    Run #135 double-open: the first snapshot was often just the
+    outer glass gradient (children not painted yet), which passed
+    pixbuf_is_usable, so the genie animated a wallpaper funnel and
+    only then did the real app pop in full-size -- app do dafa
+    khulti feel hoti thi.  A smooth gradient has ~0 strong edges
+    on a coarse grid; any real app (folders, page, cards, text)
+    has hundreds.  Require a modest edge count before ghosting.
+    """
+    if not pixbuf_is_usable(pixbuf):return False
+    try:
+        width,height=pixbuf.get_width(),pixbuf.get_height()
+        channels=pixbuf.get_n_channels();stride=pixbuf.get_rowstride()
+        data=pixbuf.get_pixels();grid=[]
+        for gy in range(24):
+            row=[]
+            for gx in range(32):
+                x=min(width-1,round((gx+.5)*width/32))
+                y=min(height-1,round((gy+.5)*height/24))
+                i=y*stride+x*channels
+                row.append((data[i],data[i+1],data[i+2]))
+            grid.append(row)
+        edges=0
+        for gy in range(24):
+            for gx in range(32):
+                for dx,dy in ((1,0),(0,1)):
+                    if gx+dx<32 and gy+dy<24:
+                        a=grid[gy][gx];b=grid[gy+dy][gx+dx]
+                        if sum(abs(a[i]-b[i]) for i in range(3))>72:
+                            edges+=1
+        # Bare glass/blurred backdrop = 0 edges measured; sparse
+        # real content (Power/Volume/harness grid) = ~20.  12 sits
+        # safely between, gradient ghost kabhi pass nahi hoga.
+        return edges>=12
+    except (TypeError,ValueError,GLib.Error,AttributeError,IndexError):
+        return False
+
+def _snapshot_draw(win):
+    """Snapshot by drawing the widget tree offscreen.
+
+    The opening window is concealed with an empty X shape (see
+    _conceal_for_open), so pixbuf_get_from_window returns an
+    unpainted backing store.  win.draw() paints the same tree
+    into a cairo surface regardless of shape/opacity, which is
+    exactly the frame the genie should animate -- one open, no
+    full-size flash first.
+    """
+    try:
+        w,h=win.get_size()
+        if w<40 or h<40:return None
+        surface=cairo.ImageSurface(cairo.FORMAT_ARGB32,w,h)
+        win.draw(cairo.Context(surface));surface.flush()
+        pixbuf=Gdk.pixbuf_get_from_surface(surface,0,0,w,h)
+        return pixbuf if _snapshot_has_content(pixbuf) else None
+    except (TypeError,ValueError,GLib.Error,AttributeError):
+        return None
+
+def _conceal_for_open(win):
+    """Hide the real window completely until its genie finishes.
+
+    Opacity 0 alone was the run #135 double-open: picom still
+    blurred/shadowed the mapped full-size window (dark frosted
+    rectangle), the content flashed, then the genie ran, then the
+    app appeared again.  An empty X shape removes the window from
+    the screen entirely -- no blur rect, no shadow, no flash --
+    while _snapshot_draw can still paint it offscreen.
+    """
+    try:win.set_opacity(0)
+    except Exception:pass
+    gdk=win.get_window() if hasattr(win,'get_window') else None
+    if gdk is not None:
+        try:gdk.shape_combine_region(cairo.Region(),0,0)
+        except Exception:pass
+
+def _reveal_after_open(win):
+    """Undo _conceal_for_open: restore shape + opacity.
+
+    Every fallback path must come through here, warna shape-empty
+    window hamesha ke liye ghayb reh jati.
+    """
+    gdk=win.get_window() if hasattr(win,'get_window') else None
+    if gdk is not None:
+        try:
+            if getattr(win,'_sadique_round_edges',False) \
+                    and not _is_transparent_window(win):
+                width,height=gdk.get_width(),gdk.get_height()
+                rim=getattr(win,'_sadique_corner_radius',
+                            token_px('radius_window'))
+                maximized=bool(getattr(win,'is_maximized',lambda:False)())
+                fullscreen=bool(gdk.get_state() &
+                                Gdk.WindowState.FULLSCREEN)
+                if maximized or fullscreen or min(width,height)<rim*2:
+                    gdk.shape_combine_region(cairo.Region(
+                        cairo.RectangleInt(0,0,width,height)),0,0)
+                else:
+                    shape=cairo.Region(cairo.RectangleInt(
+                        0,rim,width,height-2*rim))
+                    for y in range(rim):
+                        inset=round(rim-math.sqrt(
+                            rim**2-(rim-1-y)**2))
+                        for v in (y,height-y-1):
+                            shape.union(cairo.RectangleInt(
+                                inset,v,width-inset*2,1))
+                    gdk.shape_combine_region(shape,0,0)
+            else:
+                gdk.shape_combine_region(None,0,0)
+        except Exception:
+            pass
+    try:win.set_opacity(1)
+    except Exception:pass
+
 def _ease(p,kind):
     p=max(0.0,min(1.0,p))
     if kind=='linear':return p
@@ -1635,7 +1760,8 @@ def transition_closing(win):
 
 def _show_again(win,rect=None):
     if rect:win.move(rect[0],rect[1]);win.resize(rect[2],rect[3])
-    win.set_opacity(1);win.show();win.queue_draw();win.present()
+    _reveal_after_open(win)
+    win.show();win.queue_draw();win.present()
 
 def _popup_offset_rect(rect,direction):
     """Popup first/last frame: scale 0.94, shifted 18px towards the
@@ -1655,19 +1781,31 @@ def _open_transition(win,attempt=0):
     state['_open_started']=True
     if not _motion_on():
         state['opening']=False;state['_open_started']=False
-        win.set_opacity(1);return False
+        _reveal_after_open(win);return False
+    # Asal window poori tarah chhupi rahe jab tak ghost khatam na ho:
+    # sirf opacity 0 par picom blur/shadow ka full-size rectangle
+    # flash karta tha aur app double open feel hoti thi.
+    _conceal_for_open(win)
     final=_win_rect(win)
-    pixbuf=_snapshot(win) if final[2]>=60 and final[3]>=60 else None
+    # Offscreen draw snapshot: shape-empty window ka backing store
+    # paint nahi hota, lekin widget tree draw ho jata hai.  Content
+    # check bare-glass/wallpaper ghost ko rokta hai.
+    pixbuf=_snapshot_draw(win) if final[2]>=60 and final[3]>=60 else None
     if pixbuf is None:
-        # Content has not painted yet (the black Launcher/Control/
-        # Writer snapshot).  The real window stays at opacity 0 --
-        # never shown full-size first -- while we retry; only a
-        # usable snapshot may become the ghost.
+        pixbuf=_snapshot(win) if final[2]>=60 and final[3]>=60 else None
+        if pixbuf is not None and not _snapshot_has_content(pixbuf):
+            pixbuf=None
+    if pixbuf is None:
+        # Content has not painted yet.  The real window stays
+        # shape-empty concealed -- never shown full-size first --
+        # while we retry; only a content snapshot may ghost.
+        # Retry khatam ho to aik hi dafa reveal (hard pop), lekin
+        # wallpaper genie ke baad doosra pop kabhi nahi.
         if attempt<16:
             GLib.timeout_add(40,lambda:_open_transition(win,attempt+1))
         else:
             state['opening']=False;state['_open_started']=False
-            win.set_opacity(1);win.queue_draw()
+            _reveal_after_open(win);win.queue_draw()
         return False
     origin=state['origin'] or origin_rect()
     state['busy']=True
@@ -1703,18 +1841,31 @@ def install_transitions(win,origin=None,open_anim=True):
         state['open_anim']=open_anim
         if open_anim and _motion_on() and not win.get_visible() \
                 and not state['opened']:
-            win.set_opacity(0)
+            _conceal_for_open(win)
+        elif not open_anim and not state['busy'] \
+                and not state['opening']:
+            _reveal_after_open(win)
         return win
     state=_tstate(win);state['origin']=origin;state['open_anim']=open_anim
     if open_anim and _motion_on() and not win.get_visible():
-        # Pre-arm at opacity 0 so the very first mapped frame can
-        # never be the full window before the ghost takes over.
-        win.set_opacity(0)
+        # Pre-arm concealed (opacity 0 + empty shape) so the very
+        # first mapped frame can never be the full window, its
+        # picom blur rectangle or its shadow before the ghost.
+        _conceal_for_open(win)
+    def on_realize(*_):
+        # Shape realize par lagao, map se pehle: pehla mapped frame
+        # hi ghayb ho, flash ka mauqa hi na mile.
+        if state.get('open_anim',True) and _motion_on() \
+                and (not state['opened'] or state['iconified']) \
+                and not state['busy']:
+            _conceal_for_open(win)
+        return False
     def on_map(*_):
         # First map = launch; a map after iconify = restore.  Either
-        # way the real window starts at opacity 0 and only the ghost
+        # way the real window starts concealed and only the ghost
         # is seen until the final frame.
         if state.get('suppress_open'):
+            _conceal_for_open(win)
             return False
         if state.get('open_anim',True) and \
                 (not state['opened'] or state['iconified']) and \
@@ -1722,15 +1873,24 @@ def install_transitions(win,origin=None,open_anim=True):
             state['opened']=True;state['iconified']=False
             state['opening']=True;state['_open_started']=False
             if _motion_on():
-                win.set_opacity(0)
+                _conceal_for_open(win)
                 GLib.timeout_add(30,lambda:_open_transition(win))
             else:
                 state['opening']=False
-                win.set_opacity(1)
+                _reveal_after_open(win)
+        elif not state['busy'] and not state['opening']:
+            # Safety: jo window open-anim mein nahi, woh concealed
+            # shape ke saath kabhi atki na rahe.
+            _reveal_after_open(win)
         return False
     def on_state(_win,event):
         mask=Gdk.WindowState.ICONIFIED
-        if event.new_window_state & mask:state['iconified']=True
+        if event.new_window_state & mask:
+            state['iconified']=True
+            # Restore map se pehle hi concealed: wapas atay hi
+            # full window flash na ho, sirf genie dikhe.
+            if state.get('open_anim',True) and _motion_on():
+                _conceal_for_open(win)
         return False
     def on_configure(*_):
         if not state['busy'] and not win.is_maximized() and win.get_visible():
@@ -1751,9 +1911,9 @@ def install_transitions(win,origin=None,open_anim=True):
         if not state['busy'] and not state['opening'] and not state['closing']:
             state['opened']=False;state['_open_started']=False
             if state.get('open_anim',True) and _motion_on():
-                try:win.set_opacity(0)
-                except Exception:pass
+                _conceal_for_open(win)
         return False
+    win.connect('realize',on_realize)
     win.connect('map',on_map)
     win.connect('unmap',on_unmap)
     win.connect('window-state-event',on_state)
@@ -1768,7 +1928,7 @@ def animate_open(win,duration_ms=450):
     duration argument is kept only for caller compatibility."""
     install_transitions(win)
     if _motion_on() and not win.get_visible():
-        win.set_opacity(0)
+        _conceal_for_open(win)
     return _motion_on()
 
 def animate_minimize(win):
@@ -1791,10 +1951,13 @@ def animate_minimize(win):
         def check():
             if win.get_visible():
                 state['suppress_open']=True
-                win.set_opacity(0);win.show();win.iconify()
+                _conceal_for_open(win);win.show();win.iconify()
                 def restore_opacity():
                     state['suppress_open']=False
-                    win.set_opacity(1)
+                    # Concealed hi rakho: restore par genie chalega
+                    # aur done() reveal karega.  Opacity 1 karne se
+                    # restore map par full window flash hota tha.
+                    if not _motion_on():_reveal_after_open(win)
                     return False
                 GLib.timeout_add(120,restore_opacity)
             return False
@@ -1932,7 +2095,7 @@ def popup_transition(win,origin=None,direction='up'):
     install_transitions(win,origin=origin)
     state=_tstate(win);state['popup']=True;state['popup_direction']=direction
     if _motion_on() and not win.get_visible() and not state['opened']:
-        win.set_opacity(0)
+        _conceal_for_open(win)
     return win
 
 def popup_close(win):
