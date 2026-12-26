@@ -7,8 +7,20 @@ echo "SadiqueOS Desktop amd64" > "$iso/.disk/info"
 touch "$iso/.disk/casper-uuid-generic"
 rm "$iso/.disk/casper-uuid-generic"
 mv "$root"/tmp/installed-{kernel,initrd} "$iso/casper/"
-cp "$root"/boot/vmlinuz-* "$iso/casper/vmlinuz"
-cp "$root"/boot/initrd.img-* "$iso/casper/initrd"
+# Glob ki bajaye installed-kernel wali exact version lo: cache/rootfs
+# mein kabhi do kernel hon to glob cp ghalat ya multiple file utha
+# sakta hai. Missing ho to saaf error do, packing aadhi na rukay.
+kernel=$(cat "$iso/casper/installed-kernel")
+for boot_file in "vmlinuz-$kernel" "initrd.img-$kernel"; do
+  if [[ ! -s $root/boot/$boot_file ]]; then
+    echo "iso: missing $root/boot/$boot_file" >&2
+    ls -la "$root/boot" >&2 || true
+    exit 1
+  fi
+done
+test -s "$iso/casper/installed-initrd" || { echo "iso: missing installed-initrd" >&2; exit 1; }
+cp "$root/boot/vmlinuz-$kernel" "$iso/casper/vmlinuz"
+cp "$root/boot/initrd.img-$kernel" "$iso/casper/initrd"
 cp -r "$root/usr/local/share/sadique/grub/." "$iso/boot/grub/"
 cat > "$iso/boot/grub/grub.cfg" <<'EOF'
 set default=0

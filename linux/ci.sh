@@ -187,7 +187,24 @@ assert all(hasattr(g,f) for f in ('respond','authenticate','get_is_authenticated
 VERIFY
 bash /usr/local/share/sadique/theme-setup.sh
 command -v glib-compile-schemas
-update-initramfs -u -k all
+# Apt ke dauran update-initramfs divert tha, is liye cache MISS par
+# /boot/initrd.img-* bana hi nahi hota aur cache HIT par bhi cache tar
+# mein initrd nahi hota (tar generation se pehle banta hai).
+# update-initramfs -u sirf mojooda initrd update karta hai, nayi nahi
+# banata - yahi build #141 ki wajah thi (iso.sh ko initrd nahi mila).
+# Har kernel ke liye: initrd hai to update, nahi hai to create, phir
+# kernel + initrd dono ka hona lazmi check karo taake packing par
+# ja kar fail na ho.
+for kdir in /lib/modules/*/; do
+    kver=$(basename "$kdir")
+    test -s "/boot/vmlinuz-$kver" || { echo "ci: kernel missing /boot/vmlinuz-$kver" >&2; ls -la /boot >&2; exit 1; }
+    if [[ -s /boot/initrd.img-$kver ]]; then
+        update-initramfs -u -k "$kver"
+    else
+        update-initramfs -c -k "$kver"
+    fi
+    test -s "/boot/initrd.img-$kver" || { echo "ci: initrd missing /boot/initrd.img-$kver" >&2; ls -la /boot >&2; exit 1; }
+done
 echo "ci: live initramfs done, app tests starting"
 export PYTHONPATH=/usr/local/bin
 cd /tmp/test
