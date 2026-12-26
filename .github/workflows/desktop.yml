@@ -46,9 +46,22 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: .cache/chroot-apt
-          key: sadiqueos-apt-chroot-ubuntu-26.04-${{ hashFiles('linux/ci.sh') }}
+          key: sadiqueos-apt-chroot-ubuntu-26.04-${{ hashFiles('linux/packages.txt') }}
           restore-keys: |
             sadiqueos-apt-chroot-ubuntu-26.04-
+      # Rootfs cache: tayyar packages-unpack shuda rootfs (tar.zst).
+      # Key = packages.txt + ci.sh + stage.sh + haftah. App files key mein
+      # nahi, is liye aam app fix par hit; package/config badle to invalid;
+      # haftah badle to security updates ke liye fresh rootfs.
+      - name: Cache week epoch
+        id: epoch
+        run: echo "week=$(date +%Y-%V)" >> "$GITHUB_OUTPUT"
+      - name: Restore rootfs cache
+        id: rootfs-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: .cache/rootfs
+          key: sadiqueos-rootfs-${{ steps.epoch.outputs.week }}-${{ hashFiles('linux/packages.txt', 'linux/ci.sh', 'linux/stage.sh') }}
       - name: Get image tools
         timeout-minutes: 8
         run: |
@@ -70,23 +83,30 @@ jobs:
       - name: Check installer safety
         run: python3 linux/check.py
       - name: Assemble base
+        if: steps.rootfs-cache.outputs.cache-hit != 'true'
         run: |
           echo "Ubuntu base cache hit: ${{ steps.ubuntu-base-cache.outputs.cache-hit }}"
           bash linux/stage.sh
       - name: Save Ubuntu base tarball cache
-        if: steps.ubuntu-base-cache.outputs.cache-hit != 'true'
+        if: steps.rootfs-cache.outputs.cache-hit != 'true' && steps.ubuntu-base-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@v4
         with:
           path: work/ubuntu-base-26.04.1-base-amd64.tar.gz
           key: sadiqueos-ubuntu-base-26.04.1-amd64-${{ hashFiles('linux/stage.sh') }}
       - name: Install lightweight session and test Notepad inside target
         run: sudo bash linux/ci.sh
+      - name: Save rootfs cache
+        if: always() && steps.rootfs-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: .cache/rootfs
+          key: sadiqueos-rootfs-${{ steps.epoch.outputs.week }}-${{ hashFiles('linux/packages.txt', 'linux/ci.sh', 'linux/stage.sh') }}
       - name: Save chroot apt cache
         if: always() && steps.chroot-apt-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@v4
         with:
           path: .cache/chroot-apt
-          key: sadiqueos-apt-chroot-ubuntu-26.04-${{ hashFiles('linux/ci.sh') }}
+          key: sadiqueos-apt-chroot-ubuntu-26.04-${{ hashFiles('linux/packages.txt') }}
       - name: Capture interface tests before booting
         uses: actions/upload-artifact@v4
         with:
