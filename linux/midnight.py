@@ -892,12 +892,17 @@ def apply():
     for token,value in [('__RADIUS_WINDOW__',radius_window),('__RADIUS_PANEL__',radius_panel),
                         ('__RADIUS_CARD__',radius_card),('__RADIUS_CONTROL__',radius_control),
                         ('__PAD_SM__',pad_sm),('__PAD_MD__',pad_md),('__REF_48__',ref_px(48)),('__REF_80__',ref_px(80)),('__REF_58__',ref_px(58)),('__REF_68__',ref_px(68)),('__REF_40__',ref_px(40)),('__REF_11__',ref_px(11)),('__REF_8__',ref_px(8)),
-                        ('__REF_4__',ref_px(4)),('__REF_10__',ref_px(10)),('__REF_13__',ref_px(13)),('__REF_17__',ref_px(17)),('__REF_26__',ref_px(26)),
+                        ('__REF_4__',ref_px(4)),('__REF_10__',ref_px(10)),('__REF_13__',ref_px(13)),('__REF_17__',ref_px(17)),('__REF_26__',ref_px(26)),('__REF_34__',ref_px(34)),
                         ('__A_OUTER__',a_outer),('__A_INNER__',a_inner),('__A_ENTRY__',a_entry),
                         ('__A_SIDE__',a_side),('__A_HEAD__',a_head),('__A_LOGIN__',a_login),
                         ('__A_ACCENT__',a_accent),('__A_DIALOG__',a_dialog),('__A_DLG_BTN__',a_dlg_btn),
                         ('__A_BORDER__',a_border),('__A_GLOW__',a_glow),('__A_HIGHLIGHT__',a_highlight)]:
         css=css.replace(token,str(value))
+    # Safety net: a forgotten __REF_N__ placeholder once reached GTK
+    # verbatim and killed apply() with "not a number" (build 113).
+    # Resolve any remaining one generically instead of trusting the
+    # explicit list above to stay complete.
+    css=re.sub(r'__REF_(\d+)__',lambda m:str(ref_px(int(m.group(1)))),css)
     provider.load_from_data(css.replace('TINT',tint).replace('SURFACE',surface)
                            .replace('SIZE',str(size)).replace('ACCENT',accent).encode())
     glass_provider.load_from_data(glass_css().encode())

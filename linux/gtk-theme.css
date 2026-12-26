@@ -63,7 +63,8 @@ headerbar button.titlebutton, .titlebar button.titlebutton {
   border: 1px solid rgba(90,140,205,.42);
 }
 headerbar button.titlebutton image, .titlebar button.titlebutton image {
-  -gtk-icon-size: 19px;
+  /* GTK3 has no -gtk-icon-size (that is GTK4); icon size comes from
+     the image's pixel-size set in code. */
   color: white;
 }
 headerbar button.titlebutton.close:hover, .titlebar button.titlebutton.close:hover {
