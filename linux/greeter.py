@@ -96,8 +96,8 @@ def _alpha(name,fallback):
     fn=getattr(ui,name,None)
     try:return float(fn()) if callable(fn) else fallback
     except Exception:return fallback
-OUTER=_alpha('glass_alpha',.62);INNER=_alpha('inner_alpha',.34)
-ENTRY=_alpha('entry_alpha',.42);SIDE_A=_alpha('sidebar_alpha',.40);HEAD_A=_alpha('header_alpha',.48);LOGIN_A=_alpha('login_alpha',.58)
+OUTER=_alpha('glass_alpha',.40);INNER=_alpha('inner_alpha',.16)
+ENTRY=_alpha('entry_alpha',.22);SIDE_A=_alpha('sidebar_alpha',.12);HEAD_A=_alpha('header_alpha',.14);LOGIN_A=_alpha('login_alpha',.44)
 def _glass(css):
     provider=Gtk.CssProvider();provider.load_from_data(css.encode())
     Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(),provider,740)
@@ -403,7 +403,7 @@ css.load_from_data(f"""
 #toolsep {{background:rgba(210,230,255,.38);min-width:1px;}}
 """.encode())
 Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(),css,720)
-# Login glass family (740 > midnight 730): card at login_alpha (~0.58),
+# Login glass family (740 > midnight 730): card at login_alpha (~0.44),
 # password row at entry_alpha, tools at inner_alpha.  Forgot password is
 # plain text -- midnight's shared button glass used to paint a pill
 # behind it.  Wallpaper above is wall.jpg (sharp silk); lock.jpg is a

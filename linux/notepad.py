@@ -179,23 +179,23 @@ class Editor(Gtk.Window):
         return True
 
 def theme():
-    # Glass family: outer .62 / header / inner .34 / entry .42 from the
+    # Glass family: outer .40 / header .14 / inner .16 / entry .22 from the
     # midnight API, editor surface ~0.72 so text stays readable over a
     # bright streak while the wallpaper still glows through.  Provider
     # 740 sits above midnight's shared glass layer (730).
     alphas={}
     try:
         import midnight as ui;ui.install()
-        for name,fallback in [('glass_alpha',.62),('inner_alpha',.34),
-                              ('entry_alpha',.42),('header_alpha',.48)]:
+        for name,fallback in [('glass_alpha',.40),('inner_alpha',.16),
+                              ('entry_alpha',.22),('header_alpha',.14)]:
             fn=getattr(ui,name,None)
             alphas[name]=float(fn()) if callable(fn) else fallback
     except Exception:
-        alphas={'glass_alpha':.62,'inner_alpha':.34,'entry_alpha':.42,'header_alpha':.48}
+        alphas={'glass_alpha':.40,'inner_alpha':.16,'entry_alpha':.22,'header_alpha':.14}
     outer,inner,entry,head=(alphas['glass_alpha'],alphas['inner_alpha'],
                             alphas['entry_alpha'],alphas['header_alpha'])
-    # Frosted, not slab: scale down like the other apps (see center.py).
-    outer*=.60;inner*=.55;entry*=.60;head*=.50
+    # midnight.py already returns the approved light levels; no
+    # second scale-down here (see center.py).
     css = Gtk.CssProvider()
     css.load_from_data(CSS + f"""
 window {{background-image:linear-gradient(128deg,rgba(24,58,118,{outer}),rgba(7,14,48,{outer}),rgba(24,34,92,{outer}));border:1px solid rgba(120,220,255,.26);border-radius:24px;}}

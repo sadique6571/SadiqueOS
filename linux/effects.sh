@@ -28,7 +28,7 @@ import json,sys
 try:
     value=int(json.load(open(sys.argv[1])).get('glass_blur',14))
 except Exception:
-    value=12
+    value=14
 print(max(0,min(20,value)))
 EOF
 }
@@ -39,14 +39,15 @@ make_config() {
     strength=$(blur_strength)
     # xrender kernel mapping is one step stronger than the old table:
     # kernel blur looks weaker than dual_kawase at the same number, so
-    # the default strength 12 must land on 9x9box in a VM (xrender),
-    # not 7x7box, or the 0.62 outer glass looks clear instead of frosted.
+    # the default strength 14 must land on 11x11box in a VM (xrender),
+    # not 9x9box, or the 0.40 outer glass looks clear instead of frosted.
     case "$strength" in
         0|1|2) kern="3x3box" ;;
         3|4|5|6) kern="5x5box" ;;
         7|8|9|10) kern="7x7box" ;;
-        11|12|13|14) kern="9x9box" ;;
-        *) kern="11x11box" ;;
+        11|12|13) kern="9x9box" ;;
+        14|15|16|17) kern="11x11box" ;;
+        *) kern="13x13box" ;;
     esac
     out="${XDG_RUNTIME_DIR:-/tmp}/sadique-picom-$1.conf"
     if [ "$1" = xrender ]; then

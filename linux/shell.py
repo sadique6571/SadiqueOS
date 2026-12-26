@@ -31,8 +31,8 @@ glass_a=_alpha('glass_alpha',0.40)    # outer frosted: dock/panel/launcher
 inner_a=_alpha('inner_alpha',0.16)    # tiles/buttons/weather inside it
 entry_a=_alpha('entry_alpha',0.22)    # search/text entries
 sidebar_a=_alpha('sidebar_alpha',inner_a)
-header_a=_alpha('header_alpha',glass_a)
-login_a=_alpha('login_alpha',glass_a)
+header_a=_alpha('header_alpha',0.14)
+login_a=_alpha('login_alpha',0.44)
 def _glass_bg(alpha):
     return (f'linear-gradient(128deg,rgba(24,58,118,{alpha:.3f}),'
             f'rgba(7,14,48,{alpha:.3f}),rgba(24,34,92,{alpha:.3f}))')

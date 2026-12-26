@@ -990,24 +990,24 @@ class TerminalApp(Gtk.Window):
         return rc
 
     def _install_css(self):
-        # Glass family alphas from the midnight API (outer .62, header,
-        # inner .34, search/entry .42); fallbacks match the approved
+        # Glass family alphas from the midnight API (outer .40, header .14,
+        # inner .16, search/entry .22); fallbacks match the approved
         # values if midnight is unavailable.  The terminal body is an
         # inner tint over the outer glass, so shell text keeps contrast
         # over a bright wallpaper streak.
         alphas={}
         try:
             import midnight as _ui
-            for name,fallback in [('glass_alpha',.62),('inner_alpha',.34),
-                                  ('entry_alpha',.42),('header_alpha',.48)]:
+            for name,fallback in [('glass_alpha',.40),('inner_alpha',.16),
+                                  ('entry_alpha',.22),('header_alpha',.14)]:
                 fn=getattr(_ui,name,None)
                 alphas[name]=float(fn()) if callable(fn) else fallback
         except Exception:
-            alphas={'glass_alpha':.62,'inner_alpha':.34,'entry_alpha':.42,'header_alpha':.48}
+            alphas={'glass_alpha':.40,'inner_alpha':.16,'entry_alpha':.22,'header_alpha':.14}
         OUTER,INNER,ENTRY,HEAD_A=(alphas['glass_alpha'],alphas['inner_alpha'],
                                   alphas['entry_alpha'],alphas['header_alpha'])
-        # Frosted, not slab: scale down like the other apps.
-        OUTER*=.60;INNER*=.55;ENTRY*=.60;HEAD_A*=.50
+        # midnight.py already returns the approved light levels; no
+        # second scale-down here.
         s = self.scale
         def px(v):
             return str(round(v * s))

@@ -975,7 +975,7 @@ def apply():
     css += '\n#creative {border:1px solid #4663ac;border-radius:18px;padding:24px;background-image:url("'+(assets/'creative.jpg').as_uri()+'");background-size:cover;background-position:center;}'
     if not options['contrast']:
         # Frosted glass: translucent tint only, NO opaque panel.jpg under
-        # it.  Outer alpha 0.40 by default over picom blur 12; inner
+        # it.  Outer alpha 0.40 by default over picom blur 14; inner
         # layers are split in glass_css() above this base layer.
         # #dock is list mein NAHI: dock window transparent hai, glass
         # sirf #dockGlass par hai, warna magnification headroom poori

@@ -12,15 +12,14 @@ def _alpha(name,fallback):
     fn=getattr(ui,name,None)
     try:return float(fn()) if callable(fn) else fallback
     except Exception:return fallback
-OUTER=_alpha('glass_alpha',.62);INNER=_alpha('inner_alpha',.34)
-ENTRY=_alpha('entry_alpha',.42);SIDE_A=_alpha('sidebar_alpha',.40);HEAD_A=_alpha('header_alpha',.48)
+OUTER=_alpha('glass_alpha',.40);INNER=_alpha('inner_alpha',.16)
+ENTRY=_alpha('entry_alpha',.22);SIDE_A=_alpha('sidebar_alpha',.12);HEAD_A=_alpha('header_alpha',.14)
 # Frosted, not slab (user 2026-12-26: peeche se kuch nazar nahi ata):
-# outer+sidebar+inner stacked at the old alphas composited to ~85%
-# opaque. Scale the shared alphas down (Appearance slider still works
-# proportionally): outer .62->.37, inner .34->.19, entry .42->.25,
-# sidebar/header halved. Picom blur shows the wallpaper streak softly
-# through; text stays white with shadow, secondary text near-white.
-OUTER*=.60;INNER*=.55;ENTRY*=.60;SIDE_A*=.50;HEAD_A*=.50
+# midnight.py already owns the approved light levels (outer .40,
+# inner .16, entry .22, sidebar .12, header .14); do not scale them
+# down again here or the material drifts from the shell. Picom blur
+# 14 shows the wallpaper streak softly through; text stays white
+# with shadow, secondary text near-white.
 def _glass(css):
     provider=Gtk.CssProvider();provider.load_from_data(css.encode())
     Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(),provider,740)
@@ -112,7 +111,7 @@ switch slider {min-width:28px;min-height:28px;}
 #side button image {margin-right:24px;}
 ''')
 Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(),style,661)
-# Approved glass family (outer .62 / inner .34 / search .42 / sidebar /
+# Approved glass family (outer .40 / inner .16 / search .22 / sidebar .12 / header .14
 # header from midnight API).  Priority 740 sits above midnight's shared
 # 730 layer so these app surfaces cannot drift back to opaque tiles;
 # selected/accent states stay saturated.  Sidebars are flush: no inset
