@@ -179,7 +179,7 @@ style.load_from_data(f"""
 #dock.dockGlow #dockGlass {{box-shadow:inset 0 1px 0 rgba(240,255,255,.45),0 10px 30px rgba(0,0,0,.35),0 0 30px rgba(0,225,255,.55);}}
 tooltip {{background:linear-gradient(128deg,rgba(24,58,118,{glass_a:.3f}),rgba(7,14,48,{glass_a:.3f}),rgba(24,34,92,{glass_a:.3f}));border:1px solid rgba(170,248,255,.42);border-radius:{ref_px(14)}px;color:white;box-shadow:0 10px 26px rgba(0,0,0,.40),0 0 16px rgba(0,205,255,.25);}} tooltip label {{color:white;background:transparent;}}
 #dock separator {{background:#527399;min-width:1px;}}
-#dock button {{padding:0;border-radius:{ref_px(16)}px;background:transparent;border:1px solid transparent;box-shadow:none;}} #dock separator {{min-width:1px;}} #dock button image, #dock button label {{margin:0;padding:0;}} #runDot {{color:#19f6ff;font-size:10px;text-shadow:0 0 6px #19f6ff;}} #dock button:hover {{background:radial-gradient(circle at 50% 78%,rgba(255,190,60,.55),rgba(0,220,255,.28) 55%,transparent 78%);border-color:#ffd27a;box-shadow:0 6px 22px rgba(255,170,0,.55),0 0 18px rgba(0,220,255,.45),inset 0 1px 8px rgba(255,255,255,.5);}}
+#dock button {{padding:0;border-radius:{ref_px(16)}px;background:transparent;border:1px solid transparent;box-shadow:none;}} #dock separator {{min-width:1px;}} #dock button image, #dock button label {{margin:0;padding:0;}} #runDot {{color:#19f6ff;font-size:10px;text-shadow:0 0 6px #19f6ff;}} #dock button:hover {{background:transparent;background-image:none;border-color:transparent;box-shadow:none;}}
 #launcher, #panel {{background:linear-gradient(135deg,#112755,#071131,#141747);}}
 #app {{padding:{ref_px(4)}px;background:transparent;border:1px solid transparent;box-shadow:none;}}
 #launcher #app:hover {{background:rgba(37,92,154,.32);border-color:#298fd4;}}
@@ -265,15 +265,19 @@ button:focus, entry:focus {{outline:none;border-color:#19f6ff;box-shadow:0 0 0 1
 Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(),style,690)
 preview_style=Gtk.CssProvider()
 preview_style.load_from_data(f'''
-#dockPreview {{background:linear-gradient(128deg,rgba(24,58,118,{max(glass_a,.68):.3f}),rgba(7,14,48,{max(glass_a,.68):.3f}),rgba(24,34,92,{max(glass_a,.68):.3f}));border:1px solid rgba(170,248,255,.42);border-radius:{ref_px(20)}px;padding:{ref_px(10)}px;box-shadow:0 12px 30px rgba(0,0,0,.42),0 0 18px rgba(0,205,255,.28);}}
+#dockPreview {{background:linear-gradient(128deg,rgba(24,58,118,{max(glass_a,.68):.3f}),rgba(7,14,48,{max(glass_a,.68):.3f}),rgba(24,34,92,{max(glass_a,.68):.3f}));border:1px solid rgba(170,248,255,.42);border-radius:{ref_px(20)}px;padding:{ref_px(10)}px;box-shadow:0 0 18px rgba(0,205,255,.28);}}
 #dockPreview #previewTitle {{font-size:{ref_px(17)}px;font-weight:700;color:white;}}
 #dockPreview #previewText {{font-size:{ref_px(15)}px;color:#e8f1ff;}}
 #dockPreview #previewThumb {{border-radius:{ref_px(14)}px;border:1px solid rgba(127,244,255,.55);padding:0;}}
 #dockPreview #playerDisc {{min-width:{ref_px(40)}px;min-height:{ref_px(40)}px;border-radius:50%;padding:0;background:radial-gradient(circle at 35% 30%,#ffffff,#dff6ff 58%,#9fd4f2);border:1px solid white;color:#08204a;box-shadow:0 0 16px rgba(0,205,255,.45),inset 0 1px 8px rgba(255,255,255,.8);}}
 #dockPreview #playerStep {{min-width:{ref_px(32)}px;min-height:{ref_px(32)}px;border-radius:{ref_px(10)}px;padding:0;}}
-#dock button.running {{box-shadow:inset 0 -3px 0 rgba(25,246,255,.55),0 0 12px rgba(0,205,255,.28);}}
-#dock button.focused {{background:radial-gradient(circle at 50% 82%,rgba(25,246,255,.38),transparent 72%);box-shadow:inset 0 -3px 0 #19f6ff,0 0 18px rgba(0,220,255,.50);}}
-#dock button.dockRing {{box-shadow:0 0 0 2px rgba(127,244,255,.9),0 0 22px rgba(0,220,255,.75),inset 0 0 14px rgba(0,220,255,.45);}}
+/* Icon ke gird koi tile/border/glow/shadow nahi, har state mein:
+   hover/focus/running/focused/press par bhi icon seedha glass par.
+   Running nishani sirf neeche wala dot hai.  Yeh layer (740) shared
+   glass_css (730) ke hover/focus tile se oopar hai. */
+#dock button, #dock button:hover, #dock button:focus,
+#dock button:active, #dock button.running, #dock button.focused,
+#dock button.dockRing {{background:transparent;background-image:none;border:1px solid transparent;box-shadow:none;outline:none;}}
 '''.encode())
 Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(),preview_style,740)
 def wallpaper():
@@ -405,6 +409,14 @@ dock_glass.connect('draw',_dock_glass_draw)
 dock_root=Gtk.Overlay(name='dockRoot')
 dock_root.add(dock_glass)
 dock_icon_layer=Gtk.DrawingArea(name='dockIconLayer')
+# DrawingArea ki apni GdkWindow poori dock par phail kar pointer
+# rok leti thi: set_overlay_pass_through akela kafi nahi nikla,
+# button ko enter-notify milta hi nahi tha, is liye na
+# magnification hoti thi na preview khulta tha (run 122 diff 0).
+# No-window layer parent par draw hoti hai, events button par
+# jate hain, icon phir bhi cell se bahir headroom mein draw hota
+# hai kyunke allocation poori dock window hai.
+dock_icon_layer.set_has_window(False)
 dock_root.add_overlay(dock_icon_layer)
 dock_root.set_overlay_pass_through(dock_icon_layer,True)
 dock.add(dock_root)
@@ -423,23 +435,13 @@ def dock_icon_rect(entry):
             -ref_px(entry.get('lift',0)+entry.get('wave_lift',0)))
     return (cx-size/2,bottom-size,size,size)
 def draw_dock_icons(area,cr):
-    # Magnified icon ke transparent corners ke peeche kaala backing na
-    # dikhay: headroom walay icon rect mein blurred wallpaper backdrop.
-    try:
-        dock_x,dock_y=dock.get_position()
-        for entry in globals().get('dock_anim',[]):
-            rect_icon=dock_icon_rect(entry)
-            if rect_icon is None:continue
-            x,y,size,_h=rect_icon
-            if y<ref_px(DOCK_HEADROOM):
-                cr.save();cr.translate(x,y)
-                # Rounded backdrop: square backdrop ke kaale corners
-                # magnified icon ke gird nazar aate thay.
-                ui.paint_frosted_backdrop(cr,dock_x+x,dock_y+y,size,size,
-                                          round(size*.20))
-                cr.restore()
-    except Exception:
-        pass
+    # Icon ke gird koi backdrop/backing/tile NAHI (user correction
+    # 2026-12-26: "black icon ke ird gird hai").  Pehle magnified icon
+    # ke peeche rounded blurred-wallpaper backdrop paint hota tha,
+    # wahi har icon ke gird gehra kaala tile ban kar nazar ata tha.
+    # Ab icon seedha dock glass par draw hota hai: glass ke andar
+    # transparent corners mein glass, headroom mein X shape icon ke
+    # alpha mask tak hai is liye wahan asal wallpaper dikhta hai.
     # Chhote icon pehle, centre (sab se bara) sab se aakhir mein:
     # parosi kabhi centre ke oopar charh kar usay kaatay nahi.
     for entry in sorted(globals().get('dock_anim',[]),
@@ -448,11 +450,9 @@ def draw_dock_icons(area,cr):
         if rect_icon is None:continue
         x,y,size,_h=rect_icon
         pix=ui.centered_pix(entry['name'],round(size))
-        if (entry['size']>entry['base'] or entry.get('lift',0)>0
-                or entry.get('wave_lift',0)>0):
-            cr.save();cr.set_source_rgba(0,0,0,.35)
-            cr.translate(x+size/2,y+size+ref_px(3));cr.scale(1,.28)
-            cr.arc(0,0,size*.42,0,6.2832);cr.fill();cr.restore()
+        # Icon ke neeche koi kaala ellipse shadow nahi: magnified
+        # icon ke gird sirf glass/wallpaper nazar ana chahiye
+        # (user correction 2026-12-26).
         Gdk.cairo_set_source_pixbuf(cr,pix,x,y);cr.paint()
     return False
 dock_icon_layer.connect('draw',draw_dock_icons)
@@ -481,26 +481,45 @@ def dock_update_shape():
         if rect_icon is None:continue
         x,y,size,_h=rect_icon
         if y<ref_px(DOCK_HEADROOM):
-            # Rounded-corner shape, 4px strips mein circle ke hisab
-            # se: square shape ke corners kaala backing dikhate thay,
-            # aur cross shape icon ke top corners kaat deta tha.
-            import math as _math
-            corner=max(4,round(size*.20))
-            x0,y0=int(x)-2,int(y)-2
-            width_i,height_i=int(size)+4,int(size)+4
-            for strip_y in range(y0,y0+height_i,4):
-                centre=strip_y+2
-                dy=min(centre-y0,y0+height_i-centre)
-                if dy<corner:
-                    inset=round(corner-_math.sqrt(
-                        max(0,corner*corner-(corner-dy)**2)))
-                else:
-                    inset=0
+            # Shape icon ke asal alpha mask jitni hi: rounded-rect
+            # shape ke transparent corners bina compositor kaale
+            # square ban kar icon ke gird nazar aate thay (user
+            # correction 2026-12-26).  Mask se bahir asal wallpaper
+            # dikhta hai, koi backing/shadow/square nahi.
+            for rx,ry,rw,rh in _icon_alpha_runs(entry['name'],round(size)):
                 region.union(_cairo.RectangleInt(
-                    max(0,x0+inset),max(0,strip_y),
-                    max(1,width_i-2*inset),
-                    min(4,y0+height_i-strip_y)))
+                    max(0,int(x)+rx),max(0,int(y)+ry),rw,rh))
     win.shape_combine_region(region,0,0)
+_icon_alpha_cache={}
+def _icon_alpha_runs(name,size):
+    """Icon alpha mask ke 2px-step runs, (name,size) par cached."""
+    key=(name,size)
+    runs=_icon_alpha_cache.get(key)
+    if runs is not None:return runs
+    runs=[]
+    try:
+        pix=ui.centered_pix(name,size)
+        if pix is not None and pix.get_has_alpha():
+            data=pix.get_pixels();stride=pix.get_rowstride()
+            channels=pix.get_n_channels()
+            pw,ph=pix.get_width(),pix.get_height()
+            for row in range(0,ph,2):
+                base=row*stride;start=None
+                for col in range(0,pw,2):
+                    alpha=data[base+col*channels+3]
+                    if alpha>24 and start is None:start=col
+                    elif alpha<=24 and start is not None:
+                        runs.append((start,row,col-start,2));start=None
+                if start is not None:
+                    runs.append((start,row,pw-start,2))
+    except Exception:
+        runs=[]
+    if not runs:
+        # Alpha na mile to poora icon rect (purana behaviour).
+        runs=[(0,0,size,size)]
+    if len(_icon_alpha_cache)>96:_icon_alpha_cache.clear()
+    _icon_alpha_cache[key]=runs
+    return runs
 dock.connect('size-allocate',lambda *_:dock_update_shape())
 dock.connect('map-event',lambda *_:(dock_update_shape(),False)[1])
 _launch_origin=[None]  # dock/launcher icon rect for the genie open anim
@@ -1381,15 +1400,29 @@ def dock_preview(button,title):
         if state.get('signature')!=signature:
             state['signature']=signature
             card.resize(1,1)
+        # Icon size/lift badle to popup gap barqarar rakho.
+        locate(card,card.get_allocation())
         return True
     rise=[ref_px(10) if ui.options.get('motion',True) else 0]
     def locate(window,allocation):
-        y=dock_top()
+        # Popup magnified icon ke TOP se oopar, saaf gap ke saath:
+        # glass top se naapne par 2.0x icon glass se oopar nikalta
+        # hai aur popup usay cover kar leta tha (user correction
+        # 2026-12-26).  Rise animation ke shuru mein bhi gap bacha
+        # rehta hai (16-10=6px), icon kabhi cover nahi hota.
+        anchor=dock_top()
+        entry=next((e for e in globals().get('dock_anim',[])
+                    if e.get('button') is button),None)
+        if entry is not None:
+            rect_icon=dock_icon_rect(entry)
+            if rect_icon is not None:
+                anchor=dock.get_position()[1]+rect_icon[1]
         brect=widget_rect(button)
         centre=brect[0]+brect[2]//2 if brect else rect.x+rect.width//2
         left=centre-allocation.width//2
         left=max(rect.x+ref_px(8),min(left,rect.x+rect.width-allocation.width-ref_px(8)))
-        top=max(rect.y+ref_px(8),y-allocation.height-ref_px(13))+rise[0]
+        top=max(rect.y+ref_px(8),
+                round(anchor)-allocation.height-ref_px(16))+rise[0]
         if window.get_position()!=(left,top):window.move(left,top)
     card.connect('size-allocate',locate)
     preview=card
