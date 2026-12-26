@@ -287,9 +287,9 @@ def dual_plan_visible(frame):
     # Boot Manager' box is ticked cyan. OCR alone failed that build
     # with both plainly on screen. Blank-disk/review frames score ~0.
     w,h=frame.size
-    band=sum(1 for y in range(int(h*.405),int(h*.44)) for x in range(int(w*.39),int(w*.88))
+    band=sum(1 for y in range(int(h*.375),int(h*.41)) for x in range(int(w*.39),int(w*.88))
              if (lambda p:p[0]<90 and p[1]>100 and p[2]>140)(frame.getpixel((x,y))))
-    tick=sum(1 for y in range(int(h*.577),int(h*.599)) for x in range(int(w*.463),int(w*.487))
+    tick=sum(1 for y in range(int(h*.545),int(h*.568)) for x in range(int(w*.455),int(w*.475))
              if (lambda p:p[1]>170 and p[2]>190)(frame.getpixel((x,y))))
     return band>8000 and tick>140
 def root_size_20gb(frame):
@@ -305,7 +305,7 @@ def root_size_20gb(frame):
     return not use_all_ticked(frame) and .625<slider_filled(frame)<.685
 def use_all_bright(frame):
     w,h=frame.size
-    return sum(1 for y in range(int(h*.555),int(h*.576)) for x in range(int(w*.420),int(w*.436))
+    return sum(1 for y in range(int(h*.505),int(h*.560)) for x in range(int(w*.420),int(w*.436))
                if (lambda p:p[1]>170 and p[2]>190)(frame.getpixel((x,y))))
 def use_all_ticked(frame):
     return use_all_bright(frame)>=40
@@ -352,8 +352,8 @@ def slider_filled(frame):
     # a few px with the glass layout and a single row at .565 scored
     # 0 on a plainly visible slider.
     w,h=frame.size
-    filled=[x/w for y in range(int(h*.55),int(h*.585))
-            for x in range(int(w*.53),int(w*.82))
+    filled=[x/w for y in range(int(h*.520),int(h*.548))
+            for x in range(int(w*.52),int(w*.76))
             if (lambda p:p[0]<130 and p[1]>140 and p[2]>170)(frame.getpixel((x,y)))]
     return max(filled) if filled else 0
 def install_complete(frame):
@@ -783,7 +783,7 @@ def _click_installer_forward(name,attempt):
     measure=_installer_measure(frame)
     nav=measure['nav'];sidebar=measure['sidebar']
     print('installer forward attempt',attempt,'nav',nav,flush=True)
-    route=attempt%5
+    route=attempt%6
     if route==0 and nav:
         click(nav[0],nav[1])
     elif route==1:
@@ -796,9 +796,15 @@ def _click_installer_forward(name,attempt):
     elif route==3:
         if sidebar:click(sidebar[0],sidebar[1]);record(.5)
         key('alt','n')
-    elif nav:
+    elif route==4 and nav:
         move(nav[2]+(nav[4]-nav[2])*.75,nav[1]);record(.4)
         mouse(True);record(.45);mouse(False);record(.8)
+    elif nav:
+        # Pehla click sirf window focus kar ke reh jaye to doosra
+        # asal button par parta hai (run 127 dual Disk par atka).
+        # Advance ho bhi jaye to doosra click aglay page ke
+        # insensitive Next/Start par parta hai, nuqsan nahi.
+        click(nav[0],nav[1]);record(.6);click(nav[0],nav[1])
     else:
         click(.48,.175);record(.5);key('alt','n')
 def _dock_icon_centres(frame):
@@ -1255,25 +1261,25 @@ try:
                         shot('drive-selected');return frame,text
                     if attempt==0:
                         band=_cyan_bbox(frame,(.34,.33,.90,.46))
-                        click(band[0],band[1]) if band else click(.55,.383)
+                        click(band[0],band[1]) if band else click(.55,.347)
                     elif attempt==1:
                         key('down')  # installer navigate(): select first plan
                     elif attempt==2:
                         click_text(f'drive-attempt{attempt}-row',['blank','vda'],
-                                   region=(.34,.33,.90,.45),fallback=(.43,.383))
+                                   region=(.34,.30,.90,.42),fallback=(.43,.347))
                     elif attempt==3:
                         band=_cyan_bbox(frame,(.34,.33,.90,.46))
-                        click(band[0],band[1]) if band else click(.43,.383)
+                        click(band[0],band[1]) if band else click(.43,.347)
                     elif attempt==4:
-                        click(.414,.792)  # Refresh drives, then reselect
+                        click(.419,.810)  # Refresh drives, then reselect
                         record(1.5)
                         band=_cyan_bbox(shot('drive-refresh-measure'),(.34,.33,.90,.46))
-                        click(band[0],band[1]) if band else click(.55,.383)
+                        click(band[0],band[1]) if band else click(.55,.347)
                     elif attempt==5:
                         key('tab');key('down')
                     else:
                         band=_cyan_bbox(frame,(.34,.33,.90,.46))
-                        click(band[0],band[1]) if band else click(.55,.383)
+                        click(band[0],band[1]) if band else click(.55,.347)
                     record(.8)
                 raise RuntimeError('Drive plan not selected: '+' | '.join(diag))
             ensure_drive_page()
@@ -1286,8 +1292,10 @@ try:
                     shot('size-selected');break
                 if slider_filled(frame)==0:
                     # Size controls vanished (plan deselected / page
-                    # changed): re-prove the drive page instead of
-                    # clicking coordinates that are not on screen.
+                    # changed / swap dropdown slider ko dhak raha hai,
+                    # run 127 attempt1): dropdown band karo, phir drive
+                    # page re-prove karo, andhay click kabhi nahi.
+                    key('esc');record(.8)
                     ensure_drive_page()
                     frame,result=size_state(f'size-attempt{attempt}-redrive')
                     if size_proven(frame,result):
@@ -1297,20 +1305,20 @@ try:
                     if all_space_on(frame,result):
                         if not click_text(f'size-attempt{attempt}-useall',
                                           ['use all space','use all'],
-                                          dx=-.045,region=(.34,.52,.70,.62),
-                                          fallback=(.428,.575),anchor='left'):
+                                          dx=-.010,region=(.34,.49,.70,.57),
+                                          fallback=(.428,.533),anchor='left'):
                             pass
                         frame,result=size_state(f'size-attempt{attempt}-untick')
                         if all_space_on(frame,result):
                             click_text(f'size-attempt{attempt}-useall-label',
                                        ['use all space','use all'],
-                                       region=(.34,.52,.70,.62),
-                                       fallback=(.462,.575))
+                                       region=(.34,.49,.70,.57),
+                                       fallback=(.462,.533))
                             frame,result=size_state(f'size-attempt{attempt}-label')
                         if all_space_on(frame,result):
                             key('spc')
                             frame,result=size_state(f'size-attempt{attempt}-space')
-                    click(max(.56,min(.80,slider_filled(frame) or .754)),.575)
+                    click(max(.56,min(.72,slider_filled(frame) or .72)),.533)
                     key('home')
                     for _ in range(4):key('right')
                 else:
@@ -1320,17 +1328,22 @@ try:
                     if 'exact root' not in _norm_text(result) and '2oooo' not in _norm_text(result).replace(' ',''):
                         click_text(f'size-attempt{attempt}-advanced-btn',
                                    ['advanced','exact root','exact'],
-                                   region=(.34,.62,.75,.74),fallback=(.405,.688))
+                                   region=(.34,.62,.75,.72),fallback=(.405,.672))
                         frame,result=size_state(f'size-attempt{attempt}-advanced')
                     # Entry exact-root label ke neeche hai; label OCR se
                     # y derive karo, fixed .728 sirf fallback hai.
                     entry_words=[w for w in ocr_words(f'size-attempt{attempt}-entry')
                                  if w[0] in ('exact','root','mb') and .60<w[2]<.80]
                     if entry_words:
-                        ey=max(w[2]+w[4] for w in entry_words)
-                        click(.50,min(.78,ey+.035))
+                        # Placeholder lafz entry ke andar hain (run 127
+                        # centre y=.715); purana ey+.035 click entry ke
+                        # neeche khaali jagah par parta tha, typing
+                        # kahin gayi hi nahi aur Use-all ticked raha.
+                        ey=(min(w[2] for w in entry_words)
+                            +max(w[2]+w[4] for w in entry_words))/2
+                        click(.50,min(.74,max(.69,ey)))
                     else:
-                        click(.50,.728)
+                        click(.50,.715)
                     key('ctrl','a')
                     type_text('20000')
                 record(.8)
