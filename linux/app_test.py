@@ -17,6 +17,25 @@ def settle_selection():
     done=[]
     GLib.idle_add(lambda:done.append(True))
     while not done:Gtk.main_iteration_do(True)
+def wait_shown(win,label,timeout=6):
+    # Popup/launcher open transition asal window ko ghost ke peeche
+    # jaan boojh kar hide karti hai (200ms, pehla frame 17%): click ke
+    # foran baad get_visible() par assert race hai -- CI ki susti mein
+    # settle ke andar hi 30ms wala hide chal jata tha (build 124 wifi).
+    # Sahi proof transition ke BAAD hai: visible + mapped + poori
+    # opacity, bounded wait ke saath.  Yeh instant assert se sakht hai.
+    import time
+    deadline=time.monotonic()+timeout
+    while time.monotonic()<deadline:
+        if win is not None and win.get_visible() and win.get_mapped() \
+                and win.get_opacity()>=.99:
+            return win
+        if Gtk.events_pending():Gtk.main_iteration_do(False)
+        else:time.sleep(.004)
+    assert False,(label,'not shown after open transition',win,
+                  win.get_visible() if win else None,
+                  win.get_mapped() if win else None,
+                  win.get_opacity() if win else None)
 def snapshot(win,name):
     import time
     # Wait for queued layout, deferred centering and the X11 configure event.
@@ -179,7 +198,15 @@ if mode=='shell':
         data['tray_buttons'][asset].clicked()
         settle_selection()
         popup=data['close_popup'].__globals__['popup']
-        assert popup is not None and popup.get_visible(),asset
+        assert popup is not None,asset
+        wait_shown(popup,'popup-'+asset)
+        # Geometry proof: panel screen ke andar, dock glass se oopar
+        # gap ke saath (settled gap 42 ref-px, kam az kam 8 asal px).
+        px,py=popup.get_position();pw,ph=popup.get_size()
+        dock_top=data['close_popup'].__globals__['dock_top']()
+        assert pw>200 and ph>100,(asset,pw,ph)
+        assert px>=0 and py>=0 and px+pw<=Gdk.Screen.width(),(asset,px,py,pw,ph)
+        assert py+ph<=dock_top-8,(asset,'popup dock par overlap',py+ph,dock_top)
         labels={w.get_text() for w in walk(popup) if isinstance(w,Gtk.Label)}
         button_labels={w.get_label() for w in walk(popup) if isinstance(w,Gtk.Button) and w.get_label()}
         assert expected<=labels|button_labels,(asset,labels,button_labels)
@@ -187,6 +214,15 @@ if mode=='shell':
             assert any(isinstance(w,Gtk.Scale) for w in walk(popup))
         snapshot(popup,'popup-'+asset)
         data['close_popup']()
+        # Close bhi 200ms reverse ghost hai: agla tray click us ke
+        # darmiyan na jaye, warna purani window ke focus/dismiss
+        # timer naye popup se takra sakte hain.  Bounded wait.
+        import time as _time
+        _deadline=_time.monotonic()+6
+        while _time.monotonic()<_deadline and popup.get_visible():
+            if Gtk.events_pending():Gtk.main_iteration_do(False)
+            else:_time.sleep(.004)
+        assert not popup.get_visible(),(asset,'popup close nahi huwa')
         settle_selection()
     for doc in ('Expenses.xlsx','Hunza Valley.docx'):
         path=Path('/tmp/test')/doc
@@ -207,7 +243,7 @@ if mode=='shell':
     assert any('Sunrise' in t for t in desk_labels),desk_labels
     data['menu']()
     data['win']=scope['launcher']
-    assert data['win'].get_visible()
+    wait_shown(data['win'],'launcher')
     assert not any(w.get_name()=='weather' for w in walk(data['win']))
     snapshot(data['win'],'shell')
     data['win'].destroy()
