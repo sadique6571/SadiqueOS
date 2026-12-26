@@ -1,9 +1,31 @@
 #!/bin/bash
 set -euo pipefail
+# Build speed: rootfs cache.
+# Packages unpack karna ISO ke liye lazmi hai, lekin har build mein dobara
+# nahi. Pehli dafa packages install karke tayyar rootfs ka tar.zst cache
+# mein rakh dete hain (workflow actions/cache). Agli builds mein sirf
+# cache extract hota hai aur hamari app files oopar lagti hain - apt
+# unpack wala sab se bara hissa skip ho jata hai.
+# Cache key (workflow): packages.txt + ci.sh + stage.sh ka hash + haftah
+# number. Package ya system config badle to key badal jati hai aur cache
+# khud invalid ho jata hai; haftah badalne par security updates ke liye
+# rootfs fresh banta hai. App files (shell.py waghera) key mein NAHI
+# hain, is liye aam app fix par cache hit hota hai.
+t0=$SECONDS
+mark(){ echo "timing: $1 $((SECONDS-t0))s"; }
 root=$(mktemp -d)
-tar -xpf work/sadique-stage1.tar.gz -C "$root"
+cache_tar=.cache/rootfs/rootfs.tar.zst
+mkdir -p work .cache/rootfs .cache/chroot-apt
+if [[ -f $cache_tar ]]; then
+  echo "ci: rootfs cache HIT - packages unpack skip"
+  tar --zstd -xpf "$cache_tar" -C "$root"
+else
+  echo "ci: rootfs cache MISS - packages install honge, phir cache banega"
+  tar -xpf work/sadique-stage1.tar.gz -C "$root"
+fi
 chmod 755 "$root"
-mv "$root/etc/resolv.conf" "$root/etc/resolv.conf.orig"
+mark rootfs-ready
+mv "$root/etc/resolv.conf" "$root/etc/resolv.conf.orig" 2>/dev/null || true
 cp -L /etc/resolv.conf "$root/etc/resolv.conf"
 install -m755 linux/office.py "$root/usr/local/bin/sadique-office"
 install -m755 linux/video.py "$root/usr/local/bin/sadique-player"
@@ -51,51 +73,39 @@ bash linux/surfaces.sh "$share"
 convert "$share/wall.jpg" -fill "#570a97" -colorize 35% "$share/violet.jpg"
 rsvg-convert -w 480 -h 480 "$share/logo.svg" -o "$share/mark.png"
 bash linux/boot-art.sh "$share"
+
+mark overlay-done
 mount --bind /dev "$root/dev"
-trap 'umount "$root/proc" || true; umount "$root/dev"' EXIT
 mount -t proc proc "$root/proc"
 mount --bind /sys "$root/sys"
-trap 'umount "$root/sys"; umount "$root/proc"; umount "$root/dev"' EXIT
-printf '#!/bin/sh\nexit 101\n' > "$root/usr/sbin/policy-rc.d"
-chmod +x "$root/usr/sbin/policy-rc.d"
-# The chroot is a throwaway build tree: skipping dpkg's per-file fsync
-# (force-unsafe-io) cuts a large slice of package install time and
-# changes nothing in the finished image. Removed again before the ISO
-# is packed so the shipped system keeps dpkg's safe default.
-mkdir -p "$root/etc/dpkg/dpkg.cfg.d"
-printf 'force-unsafe-io\n' > "$root/etc/dpkg/dpkg.cfg.d/90-sadique-ci"
-# Seed the chroot apt archive from the workflow cache when present, so
-# unchanged packages are not downloaded again. apt still verifies every
-# .deb hash against the fresh package lists; a stale cached version is
-# simply ignored and the current one downloaded.
-mkdir -p "$root/var/cache/apt/archives/partial" .cache/chroot-apt
-cp .cache/chroot-apt/*.deb "$root/var/cache/apt/archives/" 2>/dev/null || true
-echo "ci: chroot apt cache seeded with $(ls .cache/chroot-apt/*.deb 2>/dev/null | wc -l) debs at ${SECONDS}s"
 mkdir -p "$root/tmp/test/design/linux"
 cp linux/{test_editor,notepad,app_test,test_system_tools,snapshot,system_tools}.py "$root/tmp/test/"
-# Preserve completed app captures for investigating a later failing test,
-# and harvest downloaded .debs into the workflow cache even when a test
-# fails, so the always() cache-save step still saves the new packages.
-trap 'cp "$root"/tmp/test/*-test.png work/ 2>/dev/null || :; mkdir -p .cache/chroot-apt; cp "$root"/var/cache/apt/archives/*.deb .cache/chroot-apt/ 2>/dev/null || :; umount "$root/sys"; umount "$root/proc"; umount "$root/dev"' EXIT
-chroot "$root" /bin/bash -e <<'TARGET'
+trap 'cp "$root"/tmp/test/*-test.png work/ 2>/dev/null || :; mkdir -p .cache/chroot-apt; cp "$root"/var/cache/apt/archives/*.deb .cache/chroot-apt/ 2>/dev/null || :; umount "$root/sys" 2>/dev/null || :; umount "$root/proc" 2>/dev/null || :; umount "$root/dev" 2>/dev/null || :' EXIT
+if [[ ! -f $cache_tar ]]; then
+printf '#!/bin/sh\nexit 101\n' > "$root/usr/sbin/policy-rc.d"
+chmod +x "$root/usr/sbin/policy-rc.d"
+mkdir -p "$root/etc/dpkg/dpkg.cfg.d"
+printf 'force-unsafe-io\n' > "$root/etc/dpkg/dpkg.cfg.d/90-sadique-ci"
+mkdir -p "$root/var/cache/apt/archives/partial"
+cp .cache/chroot-apt/*.deb "$root/var/cache/apt/archives/" 2>/dev/null || true
+echo "ci: chroot apt cache seeded with $(ls .cache/chroot-apt/*.deb 2>/dev/null | wc -l) debs"
+# initramfs generation apt triggers par baar baar hoti hai; asal generation
+# overlay ke baad aik dafa hogi, is liye install ke dauran divert kar do.
+chroot "$root" dpkg-divert --local --rename --add /usr/sbin/update-initramfs >/dev/null
+ln -sf /bin/true "$root/usr/sbin/update-initramfs"
+pkgs=$(grep -v '^#' linux/packages.txt | tr '\n' ' ')
+chroot "$root" /bin/bash -e -c "
 export DEBIAN_FRONTEND=noninteractive
 apt-get -o Acquire::Retries=3 update
-# One install transaction instead of five: one dependency resolution and
-# one download queue for the whole package set.
-# NOTE: ONLYOFFICE DesktopEditors heavy hai (sainkadon MB), image mein nahi dala; AbiWord halka engine hai.
-apt-get install -y --no-install-recommends python3-gi gir1.2-gtk-3.0 fonts-dejavu-core adwaita-icon-theme hicolor-icon-theme appstream openbox picom mesa-utils xserver-xorg-core xserver-xorg-input-libinput xinit xauth dbus-x11 feh xvfb librsvg2-common xterm xinput lightdm lightdm-gtk-greeter libgl1-mesa-dri systemd-sysv dbus-user-session linux-image-generic casper initramfs-tools sudo console-setup keyboard-configuration systemd-resolved ca-certificates tzdata x11-xserver-utils xsettingsd fonts-lato alsa-utils rfkill libglib2.0-bin python3-gi-cairo python3-pil fonts-liberation python3-docx python3-openpyxl mupdf gir1.2-webkit2-4.1 mpv abiword hunspell-en-us zstd grub2-common grub-pc-bin grub-efi-amd64-bin os-prober dosfstools gdisk parted squashfs-tools e2fsprogs util-linux plymouth plymouth-themes network-manager iproute2 procps x11-xkb-utils xkbset bluez accountsservice ntfs-3g efibootmgr exfatprogs btrfs-progs xfsprogs fatresize gir1.2-lightdm-1 gir1.2-poppler-0.18 ffmpeg cups cups-client cups-filters cups-browsed avahi-daemon printer-driver-cups-pdf printer-driver-gutenprint printer-driver-hpcups printer-driver-escpr printer-driver-brlaser printer-driver-foo2zjs printer-driver-splix fonts-noto-core cryptsetup cryptsetup-initramfs ufw fwupd onboard
-echo "ci: packages installed"
-python3 - <<'VERIFY'
-import gi
-gi.require_version('LightDM','1')
-from gi.repository import LightDM
-g=LightDM.Greeter
-assert hasattr(g,'connect_to_daemon_sync') or hasattr(g,'connect_sync')
-assert all(hasattr(g,f) for f in ('respond','authenticate','get_is_authenticated','start_session_sync'))
-VERIFY
-printf '[Desktop Entry]\nName=SadiqueOS\nExec=/usr/local/bin/sadique-greeter\nType=Application\n' > /usr/share/xgreeters/sadique-greeter.desktop
+apt-get install -y --no-install-recommends $pkgs
 if apt-cache show arandr >/dev/null 2>&1; then apt-get install -y --no-install-recommends arandr; fi
-bash /usr/local/share/sadique/theme-setup.sh
+"
+rm "$root/usr/sbin/update-initramfs"
+chroot "$root" dpkg-divert --local --rename --remove /usr/sbin/update-initramfs >/dev/null
+mark packages-installed
+# System config jo app files par depend nahi karti - cache mein jati hai.
+chroot "$root" /bin/bash -e <<'SYS'
+printf '[Desktop Entry]\nName=SadiqueOS\nExec=/usr/local/bin/sadique-greeter\nType=Application\n' > /usr/share/xgreeters/sadique-greeter.desktop
 mkdir -p /etc/fonts/conf.d /etc/cups /var/spool/cups-pdf/ANONYMOUS
 cat > /etc/fonts/conf.d/65-sadique-urdu.conf <<'FONTCONF'
 <?xml version="1.0"?>
@@ -106,30 +116,24 @@ cat > /etc/fonts/conf.d/65-sadique-urdu.conf <<'FONTCONF'
   <alias><family>sans-serif</family><prefer><family>Lato</family><family>Noto Nastaliq Urdu</family></prefer></alias>
 </fontconfig>
 FONTCONF
-# Print as PDF: cups-pdf backend, files land in ~/PDF (see cups-pdf.conf)
 if [ -f /etc/cups/cups-pdf.conf ]; then
   sed -i 's|^#\?Out .*|Out ${HOME}/PDF|; s|^#\?AnonDirName .*|AnonDirName /var/spool/cups-pdf/ANONYMOUS|' /etc/cups/cups-pdf.conf
 fi
 systemctl enable cups cups-browsed avahi-daemon 2>/dev/null || true
 mkdir -p /var/crash /etc/xdg/autostart /etc/systemd/network
 chmod 1777 /var/crash
-# Skip only live hooks for optional services absent in this image.
 hooks=/usr/share/initramfs-tools/scripts/casper-bottom
-# Only installed sessions may activate an explicitly chosen swap area.
-# Keep the live source disk idle for the partitioner and installer.
 for swap_hook in "$hooks"/*swap*; do
     if [ -f "$swap_hook" ]; then mv "$swap_hook" /var/tmp/; fi
 done
-grep -nE 'swap(on|off)|[[:space:]]swap[[:space:]]' "$hooks"/* || :
 for pair in 31disable_update_notifier:update-notifier-common 53disable_unattended_upgrades:unattended-upgrades 52gnome_initial_setup:gnome-initial-setup 59disable_mozc_autosetup:mozc-server; do
     if ! dpkg-query -W "${pair#*:}" >/dev/null 2>&1; then
-        mv "$hooks/${pair%:*}" "/var/tmp/${pair%:*}.unused"
+        mv "$hooks/${pair%:*}" "/var/tmp/${pair%:*}.unused" 2>/dev/null || true
     fi
 done
 if [ ! -f /etc/default/apport ] && [ -f "$hooks/33enable_apport_crashes" ]; then
     mv "$hooks/33enable_apport_crashes" /var/tmp/33enable_apport_crashes.unused
 fi
-command -v glib-compile-schemas
 ln -sf /usr/share/zoneinfo/Asia/Karachi /etc/localtime
 echo Asia/Karachi > /etc/timezone
 systemctl enable NetworkManager systemd-resolved
@@ -142,6 +146,37 @@ chmod 440 /etc/sudoers.d/sadique-live
 visudo -cf /etc/sudoers.d/sadique-live
 echo 'COMPRESS=zstd' > /etc/initramfs-tools/conf.d/sadique
 echo 'COMPRESSLEVEL=2' >> /etc/initramfs-tools/conf.d/sadique
+SYS
+mark system-config-done
+# Cache tar: app files, apt lists/debs, tmp aur test cheezain bahar.
+# zstd -T0 saaray cores use karta hai.
+mkdir -p .cache/rootfs
+tar --zstd -cpf "$cache_tar.tmp" -C "$root" \
+  --exclude=./proc --exclude=./sys --exclude=./dev \
+  --exclude=./tmp --exclude=./var/cache/apt/archives \
+  --exclude=./var/lib/apt/lists --exclude=./etc/resolv.conf \
+  --exclude='./usr/local/bin/sadique-*' --exclude='./usr/local/bin/*.py' \
+  --exclude='./usr/local/sbin/sadique-*' --exclude='./usr/local/share/applications/sadique-*' \
+  --exclude=./usr/local/share/sadique \
+  --exclude=./usr/share/themes/Midnight --exclude=./usr/share/plymouth/themes/midnight \
+  .
+mv "$cache_tar.tmp" "$cache_tar"
+echo "ci: rootfs cache bana $(du -h "$cache_tar" | cut -f1)"
+mark rootfs-cache-saved
+fi
+# Overlay ke baad wali config: theme + initramfs aik dafa.
+chroot "$root" /bin/bash -e <<'TARGET'
+export DEBIAN_FRONTEND=noninteractive
+python3 - <<'VERIFY'
+import gi
+gi.require_version('LightDM','1')
+from gi.repository import LightDM
+g=LightDM.Greeter
+assert hasattr(g,'connect_to_daemon_sync') or hasattr(g,'connect_sync')
+assert all(hasattr(g,f) for f in ('respond','authenticate','get_is_authenticated','start_session_sync'))
+VERIFY
+bash /usr/local/share/sadique/theme-setup.sh
+command -v glib-compile-schemas
 update-initramfs -u -k all
 echo "ci: live initramfs done, app tests starting"
 export PYTHONPATH=/usr/local/bin
@@ -176,10 +211,10 @@ for resolution in 1440x900 1680x1050; do
     GDK_BACKEND=x11 GDK_GL=disable timeout 75 xvfb-run -a -s "-screen 0 ${resolution}x24" python3 app_test.py "$app"
   done
 done
+
 rm -f /tmp/hunza.jpg /tmp/sample.mp4
 echo "ci: app tests done"
-apt-get purge -y xvfb
-# Build the disk initrd once, with the same generic kernel and no live hooks.
+dpkg --purge xvfb 2>/dev/null || apt-get purge -y xvfb
 kernel=$(ls /lib/modules | sort -V | tail -1)
 mkdir -p /tmp/live-hooks
 for component in hooks/casper scripts/casper; do
@@ -196,27 +231,23 @@ for component in hooks/casper scripts/casper; do
         mv "/tmp/live-hooks/${component%/*}" "/usr/share/initramfs-tools/$component"
     fi
 done
-# No apt-get clean here: the downloaded .debs are harvested into the
-# workflow cache below, then removed from the tree before packing.
 echo "ci: chroot done"
 TARGET
-echo "ci: chroot finished at ${SECONDS}s, harvesting apt cache"
+mark tests-done
 mkdir -p .cache/chroot-apt
 mv "$root"/var/cache/apt/archives/*.deb .cache/chroot-apt/ 2>/dev/null || true
 rm -f "$root"/var/cache/apt/archives/*.deb
 rm -rf "$root"/var/cache/apt/archives/partial
 mkdir -p "$root/var/cache/apt/archives/partial"
-echo "ci: apt cache now holds $(ls .cache/chroot-apt/*.deb 2>/dev/null | wc -l) debs"
 cp "$root"/tmp/test/*-test.png work/
 cp "$root/tmp/test/design/linux/notepad.png" work/notepad.png
 chroot "$root" dpkg-query -W > work/packages.txt
-rm "$root/usr/sbin/policy-rc.d" "$root/etc/dpkg/dpkg.cfg.d/90-sadique-ci"
-mv -Tf "$root/etc/resolv.conf.orig" "$root/etc/resolv.conf"
+rm -f "$root/usr/sbin/policy-rc.d" "$root/etc/dpkg/dpkg.cfg.d/90-sadique-ci"
+mv -Tf "$root/etc/resolv.conf.orig" "$root/etc/resolv.conf" 2>/dev/null || ln -sfn /run/systemd/resolve/stub-resolv.conf "$root/etc/resolv.conf"
 ln -sfn /run/systemd/resolve/stub-resolv.conf "$root/etc/resolv.conf"
-umount "$root/sys"
-umount "$root/proc"
-umount "$root/dev"
+umount "$root/sys"; umount "$root/proc"; umount "$root/dev"
 trap - EXIT
-echo "ci: packing ISO at ${SECONDS}s"
+mark packing-iso
 bash linux/iso.sh "$root"
-echo "ci: ISO packed at ${SECONDS}s"
+mark iso-packed
+echo "timing: total $((SECONDS-t0))s"

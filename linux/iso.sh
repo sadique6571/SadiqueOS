@@ -64,7 +64,11 @@ EOF
 grub-script-check "$iso/boot/grub/grub.cfg"
 du -sb "$root" | cut -f1 > "$iso/casper/filesystem.size"
 cp work/packages.txt "$iso/casper/filesystem.manifest"
-mksquashfs "$root" "$iso/casper/filesystem.squashfs" -noappend -comp zstd -b 256K -no-progress -e tmp/test var/lib/apt/lists boot
+# Parallel squashfs: saaray cores + zstd level 4. Default level 15 bohat
+# sust hai; level 4 par ISO thori si bari hoti hai lekin packing kai guna
+# tez aur boot par decompress bhi tez. Block 256K waisa hi.
+echo "iso: mksquashfs $(nproc) cores, zstd level 4"
+time mksquashfs "$root" "$iso/casper/filesystem.squashfs" -noappend -comp zstd -Xcompression-level 4 -b 256K -processors "$(nproc)" -no-progress -e tmp/test var/lib/apt/lists boot
 grub-mkrescue -o work/SadiqueOS.iso -volid SADIQUEOS "$iso"
 cd work
 sha256sum SadiqueOS.iso > SHA256SUMS

@@ -138,8 +138,11 @@ if mode=='shell':
         assert 'blur-kern = "15x15box"' in _txt,_txt
         # Picom presets sirf external windows par; apni genie ghost
         # double-open na ho is liye sadique classes excluded hain.
-        for _preset in ('"appear"','"disappear"','"geometry-change"'):
+        for _preset in ('"appear"','"disappear"'):
             assert _preset in _txt,_preset
+        # geometry-change jaan boojh kar hataya tha (snap/maximize double
+        # animation); wapas na aye.
+        assert '"geometry-change"' not in _txt
         assert "class_g != 'sadique-ghost'" in _txt
         assert "class_g != 'sadique-app'" in _txt
     _ef=Path('/usr/local/bin/sadique-effects')
