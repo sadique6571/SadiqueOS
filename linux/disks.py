@@ -33,9 +33,10 @@ def plans(d,uefi):
     if eligible(d):return [dict(disk=d,root='',efi='',dual=False)]
     if d.get('pttype')!='gpt':return []
     parts=d.get('children',[])
-    # crypto_LUKS roots are listed so an encrypted install can be
-    # SadiqueOS install; the installer forces Format for them and the
-    # deploy backend requires the unlock passphrase for keep-files.
+    # Only our own crypto_LUKS root is listed (partlabel SadiqueOS or
+    # adjacent labelled recovery), so an encrypted install can be
+    # recovered/reinstalled.  A foreign LUKS partition is never
+    # offered as a format target.
     def has_recovery(root):
         # Already split on a previous install/recovery: the adjacent
         # labelled 4 GiB partition is reused, never carved again.
@@ -52,9 +53,13 @@ def plans(d,uefi):
             except (TypeError,ValueError):continue
             if abs(start-root_end)<=2*1024**2:return True
         return False
+    def own_luks(p):
+        return (p.get('fstype')=='crypto_LUKS' and
+                ((p.get('partlabel') or p.get('label') or '')=='SadiqueOS'
+                 or has_recovery(p)))
     roots=[p for p in parts
            if ((kind(p)==LINUX and p['fstype'] in ('ext4',None,''))
-               or p['fstype']=='crypto_LUKS')
+               or own_luks(p))
            and (p['size']>=16_000_000_000+4*GIB
                 or (p['size']>=16_000_000_000 and has_recovery(p)))]
     esps=[p for p in parts if kind(p)==EFI and p['fstype']=='vfat' and p['size']>=95*1024**2]
@@ -68,8 +73,11 @@ def swaps(plan):
             if kind(p)==SWAP and p['fstype']=='swap' and p.get('uuid')]
 
 def valid_size(plan,mb):
+    # Reserve ESP 512 MiB + BIOS 2 MiB + layout slack 64 MiB +
+    # recovery 4 GiB, matching system_tools.layout_reserve_bytes.
+    reserve=(512+2+64)*1024**2+4*GIB
     return type(mb) is int and (mb==0 or (not plan['root'] and
-        16000<=mb<=(plan['disk']['size']-550000000-4*GIB)//1000000))
+        16000<=mb<=(plan['disk']['size']-reserve)//1000000))
 
 def available():
     import os

@@ -15,10 +15,12 @@ class Safety(unittest.TestCase):
         import json
         from unittest.mock import patch
         from disks import available,EFI,LINUX,MS
-        def node(number,kind,fs):
+        def node(number,kind,fs,size):
             return dict(type='part',path='/dev/vda'+str(number),parttype=kind,fstype=fs,
-                        ro=False,size=18*1024**3,mountpoints=[None])
-        layout=dict(disk,pttype='gpt',children=[node(1,EFI,'vfat'),node(2,MS,'ntfs'),node(3,LINUX,'ext4')])
+                        ro=False,size=size,mountpoints=[None])
+        # Root must hold 16 GB OS + 4 GiB recovery carved from it.
+        layout=dict(disk,pttype='gpt',children=[node(1,EFI,'vfat',512*1024**2),
+                    node(2,MS,'ntfs',24*1024**3),node(3,LINUX,'ext4',24*1024**3)])
         def scan(args):
             self.assertIn('--tree',args)
             self.assertIn('NAME',args[-1].split(','))
@@ -48,16 +50,17 @@ class Safety(unittest.TestCase):
     def test_manual_size_and_type(self):
         from disks import plans,valid_size
         empty=plans(disk,False)[0]
-        for size in (0,16000,20000,25219):self.assertTrue(valid_size(empty,size))
-        for size in (True,False,-1,'20000',0.1,15999,25220,26000):self.assertFalse(valid_size(empty,size))
+        # 24 GiB disk: max root leaves ESP/BIOS/slack + 4 GiB recovery.
+        for size in (0,16000,20000,20868):self.assertTrue(valid_size(empty,size))
+        for size in (True,False,-1,'20000',0.1,15999,20869,26000):self.assertFalse(valid_size(empty,size))
         self.assertFalse(valid_size(dict(empty,root='/dev/vda1'),20000))
 
     def test_protect_foreign_filesystems(self):
         from disks import plans,EFI,LINUX,MS,BIOS
-        part=dict(type='part',ro=False,mountpoints=[None],size=18*1024**3)
-        esp=dict(part,path='/dev/nvme0n1p1',parttype=EFI,fstype='vfat')
+        part=dict(type='part',ro=False,mountpoints=[None],size=24*1024**3)
+        esp=dict(part,path='/dev/nvme0n1p1',parttype=EFI,fstype='vfat',size=512*1024**2)
         root=dict(part,path='/dev/nvme0n1p2',parttype=LINUX,fstype='ext4')
-        bios=dict(part,path='/dev/nvme0n1p3',parttype=BIOS,fstype=None)
+        bios=dict(part,path='/dev/nvme0n1p3',parttype=BIOS,fstype=None,size=2*1024**2)
         layout=dict(disk,path='/dev/nvme0n1',children=[esp,root,bios],pttype='gpt')
         for uefi in (True,False):
             self.assertEqual(len(plans(layout,uefi)),1)
@@ -67,6 +70,11 @@ class Safety(unittest.TestCase):
             self.assertFalse(plans(dict(layout,children=[esp,dict(root,**prop)]),True))
         for prop in [dict(fstype='ntfs'),dict(size=2),dict(parttype=MS)]:
             self.assertFalse(plans(dict(layout,children=[dict(esp,**prop),root]),True))
+        # Undersized root cannot hold 16 GB OS + 4 GiB recovery.
+        self.assertFalse(plans(dict(layout,children=[esp,dict(root,size=18*1024**3)]),True))
+        # Our own labelled LUKS root may be recovered; foreign may not.
+        own=dict(root,fstype='crypto_LUKS',partlabel='SadiqueOS')
+        self.assertEqual(len(plans(dict(layout,children=[esp,own]),True)),1)
 
     def test_no_initialization_of_existing_table(self):
         self.assertFalse(eligible(dict(disk,pttype='gpt')))
