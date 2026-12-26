@@ -425,9 +425,10 @@ def wait_text(name,terms,timeout):
             print('result complete by pixel proof',flush=True)
             return
     raise RuntimeError(name+' timed out: '+result[:400])
-def desktop():
+def desktop(max_rounds=None):
     global booted
-    for _ in range(100 if kvm else 320):
+    rounds=max_rounds if max_rounds else (100 if kvm else 320)
+    for _round in range(rounds):
         record(1.5)
         im=shot(mode+'-desktop')
         w,h=im.size
@@ -441,6 +442,13 @@ def desktop():
             mark("desktop visible")
             record(2)
             return
+        # Pixel thresholds halke glass/branding change par miss kar
+        # sakte hain; har 12 round OCR se desktop prove karo.
+        if _round and _round%12==0:
+            text=ocr(mode+'-desktop-ocr')
+            if _phrase_matches(text,'sadiqueos') and any(
+                    _phrase_matches(text,t) for t in ('offline','weather','okara')):
+                booted=True;mark("desktop visible (OCR)");record(2);return
     raise RuntimeError('No desktop detected')
 def _frame_diff(a,b,box=None):
     """Mean absolute difference and changed-pixel fraction (0..255)."""
@@ -566,6 +574,17 @@ def tray_popup_tour():
     # no Install icon, so the tray sits ~.023 left of live.
     points={'wifi':(.711,.917) if live else (.688,.917),
             'volume':(.746,.917) if live else (.720,.917)}
+    # EN indicator ki OCR jagah se tray derive karo: dock chaura/
+    # tang ho to fixed x divider ya parosi icon par par sakta hai.
+    # Measured live frame: EN centre .818, wifi .711, volume .746.
+    try:
+        en=[w for w in ocr_words('tour-tray-en') if w[0]=='en' and w[2]>.85]
+        if en:
+            ex=en[0][1]+en[0][3]/2
+            points={'wifi':(ex-.107,.917),'volume':(ex-.072,.917)}
+            print('tray points from EN',round(ex,3),points,flush=True)
+    except Exception as error:
+        print('tray EN derive failed, fixed points:',error,flush=True)
     checks={
         'wifi':(['wi-fi','connected','available wi-fi','bluetooth','no networks found','not connected'],2),
         'volume':(['volume','mute','unmute'],2),
@@ -624,6 +643,37 @@ def _ocr_popup_variants(name,frame,box):
                 stderr=subprocess.DEVNULL,
                 env=dict(os.environ,OMP_THREAD_LIMIT='1')).lower())
     return ' '.join(texts)
+
+def _dock_files_centre(frame):
+    """Files icon ka asal centre frame se measure karo.
+
+    Fixed x live/install par alag hai (Install icon) aur dock layout
+    badalne se purana coordinate parosi/khali jagah par par sakta hai
+    -- build 119 mein popup diff 0 aya, yani pointer button par tha
+    hi nahi. Folder ka peela rang dock band mein unique hai; us ka
+    centroid hi button centre hai (run 114: live .323, bina Install
+    .294, dono measured values se match).
+    """
+    w,h=frame.size
+    pts=[(x,y) for y in range(int(h*.86),int(h*.97))
+         for x in range(int(w*.12),int(w*.50))
+         if (lambda q:q[0]>205 and 110<q[1]<233 and q[2]<95)(frame.getpixel((x,y)))]
+    if len(pts)<200:return None
+    return (sum(x for x,y in pts)/len(pts)/w,
+            sum(y for x,y in pts)/len(pts)/h)
+def _dock_icon_centres(frame):
+    """Dock icon centres saturated runs se; sweep fixed x par na chale."""
+    w,h=frame.size;runs=[];start=None
+    for x in range(w+1):
+        column=(sum(_saturated(frame.getpixel((x,y)))
+                    for y in range(int(h*.89),int(h*.945)))
+                /max(1,int(h*.945)-int(h*.89))) if x<w else 0
+        if column>.25 and start is None:start=x
+        elif column<=.25 and start is not None:
+            if x-start>=max(12,w//100) and start/w>=.12:
+                runs.append(((start+x)/2/w,.917))
+            start=None
+    return runs
 def dock_closed_hover_tour():
     """Band Files icon par thumbnail nahi, Roman Urdu popup aana chahiye.
 
@@ -637,29 +687,47 @@ def dock_closed_hover_tour():
     wave ke darmiyan enter/leave churn preview schedule cancel na kare.
     """
     mark('dock closed hover popup')
-    x=.323 if mode=='live' else .294
     terms=['files','folders','kholay','sambhalay','yeh files']
-    box=(.13,.68,.42,.89)
-    result='';mean=changed=0.0
-    for dx in (0,-.01,.01):
-        move(.5,.45);record(1.0)
+    result='';mean=changed=0.0;centre=None
+    # Teen mukhtalif approach: seedha centre, parosi se slide, oopar
+    # se neeche. Har attempt se pehle pointer door + baseline, taake
+    # enter-notify har dafa fresh fire ho aur diff asal popup ka ho.
+    # Build 119 diff 0 tha: aik hi fixed-coordinate approach par
+    # bharosa khatam, centre ab frame se measured hai.
+    for attempt in range(3):
+        move(.5,.45);record(1.2)
         baseline=shot('tour-dock-closed-baseline')
-        for y in (.80,.86,.89,.917):
-            move(x+dx,y);record(.3)
-        record(1.4)   # TOOLTIP_MS 267 + fade 267 + settle
+        centre=_dock_files_centre(baseline) or centre or (.323 if mode=='live' else .294,.917)
+        x,y=centre
+        box=(max(0,x-.16),.60,min(1,x+.16),.89)
+        if attempt==0:
+            move(x,y)
+        elif attempt==1:
+            # Dock ke andar slide: parosi cell se Files tak chhotay
+            # steps, enter event boundary cross karte hi fire hota hai.
+            for i in range(13):
+                move(x-.055+.055*i/12,y);record(.12)
+        else:
+            for yy in (.78,.84,.875,y):
+                move(x,yy);record(.35)
+        record(1.6)   # TOOLTIP_MS 267 + fade 267 + settle
         hits=[]
-        for _poll in range(5):
+        for poll in range(6):
             frame=shot('tour-dock-closed-popup')
             mean,changed=_frame_diff(baseline,frame,box)
             result=_ocr_popup_variants('tour-dock-closed-popup',frame,box)
             hits=[t for t in terms if _phrase_matches(result,t)]
-            print('dock closed hover poll diff',round(mean,2),
-                  round(changed,3),'hits',hits,flush=True)
+            print('dock closed hover attempt',attempt,'poll',poll,
+                  'centre',tuple(round(v,3) for v in centre),
+                  'diff',round(mean,2),round(changed,3),'hits',hits,flush=True)
             if mean>6 and changed>.04 and len(hits)>=2:break
-            record(.9)
+            # Halka jiggle: schedule miss huwa ho to motion dobara
+            # enter/hover trigger kare, button se bahir jaye baghair.
+            move(x+(.002 if poll%2 else -.002),y);record(.8)
         if mean>6 and changed>.04 and len(hits)>=2:break
     if not (mean>6 and changed>.04):
-        raise RuntimeError('dock closed hover popup did not appear; diff='
+        raise RuntimeError('dock closed hover popup did not appear; centre='
+                           +str(centre)+' diff='
                            +str((round(mean,2),round(changed,3)))
                            +' OCR='+result[:500])
     _assert_terms('dock closed hover',result,terms,2)
@@ -671,7 +739,18 @@ def cursor_sweep():
     # magnification/glow is unmistakable on video. The old sweep ran at
     # y=.965 along the dock's bottom edge, below the icons.
     mark('dock hover sweep')
-    centres=[.219,.271,.323,.375,.427,.479,.531,.583,.635]
+    # Saturated runs parosi icons ko merge kar dete hain (9 ki jagah
+    # 6 mile); measured Files centre se pitch .052 par saaray centres
+    # derive karo. Live Files index 2 (logo, Install, Files),
+    # installed index 1.
+    files=_dock_files_centre(dock_reference[0]) if dock_reference[0] else None
+    if files:
+        index=2 if mode=='live' else 1
+        count=9 if mode=='live' else 8
+        centres=[files[0]+(i-index)*.052 for i in range(count)]
+    else:
+        centres=[.219,.271,.323,.375,.427,.479,.531,.583,.635]
+    print('dock sweep centres',[round(c,3) for c in centres],flush=True)
     x=.5
     for pause,order in ((.55,centres),(.3,list(reversed(centres)))):
         for target in order:
@@ -685,15 +764,26 @@ def cursor_sweep():
 def tour_app(shortcut,name,escape=False):
     mark('tour '+name)
     move(.5,.42);record(.3)
-    key('ctrl','alt',shortcut)
-    record(2.4)
-    # Settled frame only: a mid-genie normal shot makes the maximize
-    # diff measure animation, not stacking (run 102 show-desktop).
-    normal=_settled('tour-'+name)
+    before=shot('tour-'+name+'-before')
+    normal=None
+    for launch in range(3):
+        key('ctrl','alt',shortcut)
+        record(2.4)
+        # Settled frame only: a mid-genie normal shot makes the maximize
+        # diff measure animation, not stacking (run 102 show-desktop).
+        normal=_settled('tour-'+name)
+        mean,changed=_frame_diff(before,normal,(.08,.05,.92,.85))
+        print(name,'launch attempt',launch,'diff',round(mean,2),round(changed,3),flush=True)
+        if mean>=2 or changed>=.02:break
+        record(1.0)
     if escape:
-        key('esc')
-        record(.9)
-        closed=_settled('tour-'+name+'-closed')
+        closed=None
+        for _esc in range(3):
+            key('esc');record(.9)
+            closed=_settled('tour-'+name+'-closed')
+            mean,changed=_frame_diff(normal,closed,(.08,.05,.92,.85))
+            if mean>=2 or changed>=.02:break
+            click(.5,.35);record(.5)
         mean,changed=_frame_diff(normal,closed,(.08,.05,.92,.85))
         print(name,'escape close diff',round(mean,2),round(changed,3),flush=True)
         if mean<2 or changed<.02:
@@ -754,9 +844,13 @@ def tour_app(shortcut,name,escape=False):
         key('alt','f10')  # restore
         record(.9)
         restored=_settled('tour-'+name+'-restored')
-        close()
-        record(.9)
-        closed=_settled('tour-'+name+'-closed')
+        closed=None
+        for _close in range(3):
+            close();record(.9)
+            closed=_settled('tour-'+name+'-closed')
+            mean,changed=_frame_diff(restored,closed,(.08,.05,.92,.85))
+            if mean>=2 or changed>=.02:break
+            click(.5,.083);record(.5)
         mean,changed=_frame_diff(restored,closed,(.08,.05,.92,.85))
         print(name,'close diff',round(mean,2),round(changed,3),flush=True)
         if mean<2 or changed<.02:
@@ -773,8 +867,12 @@ def show_desktop_tour():
     """
     mark('show desktop corner')
     key('ctrl','alt','f');record(2.2)
-    key('ctrl','alt','w');record(2.4)
-    before=_settled('tour-show-desktop-before')
+    before=None
+    for _launch in range(3):
+        key('ctrl','alt','w');record(2.4)
+        before=_settled('tour-show-desktop-before')
+        if _white_fraction(before)>=.5:break
+        click(.5,.35);record(.6)
     print('show desktop before white',round(_white_fraction(before),3),flush=True)
     if _white_fraction(before)<.5:
         raise RuntimeError('show desktop precondition: Writer page not visible')
@@ -810,7 +908,9 @@ def show_desktop_tour():
     print('show desktop click-restore white',round(_white_fraction(back),3),flush=True)
     if _white_fraction(back)<.5:
         raise RuntimeError('show desktop click did not restore windows')
-    close();record(.9);close();record(.9)
+    for _close in range(4):
+        close();record(.9)
+        if _white_fraction(shot('tour-show-desktop-closed'))<.05:break
 
 def full_tour():
     dock_reference[0]=shot('tour-desktop-dock-reference')
@@ -869,7 +969,18 @@ try:
             if _phrase_matches(result,'no eligible') and not dual_plan_visible(shot('chosen')):
                 raise RuntimeError('No Windows plan: '+result[:450])
             shot('swap-selected')
-            key('alt','n')
+            # Blind Alt+N nahi: account page OCR se prove karo, warna
+            # account-fill disk page par click/type kar deta hai.
+            for attempt in range(4):
+                page=ocr('dual-account-check')
+                if any(_phrase_matches(page,t) for t in ('create your account','full name','optional pin')):
+                    break
+                if attempt%2==0:key('alt','n')
+                elif not click_text('dual-next-btn',['next'],region=(.70,.72,.92,.88),fallback=(.805,.792)):
+                    click(.805,.792)
+                record(1.2)
+            else:
+                raise RuntimeError('Dual Next did not reach account page: '+page[:300])
         else:
             # Manual check expects a 20000 MB root with free space left
             # (check-disk.sh); the slider defaults to Use all space.
@@ -995,7 +1106,7 @@ try:
             # a landed advance is never pressed again.
             for attempt in range(4):
                 frame,text=size_state(f'next-attempt{attempt}')
-                if any(_phrase_matches(text,t) for t in ('set your password','new password')):
+                if any(_phrase_matches(text,t) for t in ('create your account','full name','optional pin','new password')):
                     break
                 if next_button_pixels(frame)<3000:
                     raise RuntimeError(f'Next not sensitive after size proof: '
@@ -1013,40 +1124,88 @@ try:
             record(.7)
         record(.8)
         shot('account')
-        # Type the password only while the account page is proven on
-        # screen, and prove the review page afterwards. Blind typing
-        # into a page that had not focused yet used to surface far
-        # downstream as a checkbox failure on the wrong screen.
-        # Build 117 root cause: purana tour password 'indigovm2026'
-        # naye strength gate par score 1 leta tha (gate 2 hai), account
-        # ready hi nahi hota tha, aur repeat-field Enter ab PIN field
-        # par jata hai Next par nahi -- review page kabhi aaya hi nahi
-        # aur checkbox scan khali screen par ghoomta raha. Ab strong
-        # alphanumeric password (score 4, koi symbol nahi -- build
-        # 118 mein '-' QMP qcode na honay se GenericError aya tha), field click karke saaf karke type, phir
-        # Alt+N (installer ka apna Next shortcut), aur review page ka
-        # OCR proof checkbox se pehle lazmi hai.
+        # Account fill measured OCR labels se, fixed coordinate se nahi.
+        # Build 119 root cause: purana click (.62,.502) naye layout mein
+        # password field par nahi, strength-meter row par parta tha --
+        # typing kahin gayi hi nahi, account ready kabhi huwa nahi aur
+        # review page atka raha. Ab Full name/Username/Picture labels
+        # ki OCR jagah se har field ka y derive hota hai, PIN khali
+        # saaf rakha jata hai, aur advance Alt+N / Next click dono
+        # rotate hote hain, har dafa review proof ke saath.
+        def account_fields():
+            words=ocr_words('account-fields')
+            def label_y(term,lo=.15,hi=.75):
+                hits=[w for w in words if term in w[0] and lo<=w[2]<=hi and w[1]>.30]
+                return (min(hits,key=lambda w:w[2])[2]+min(hits,key=lambda w:w[2])[4]/2) if hits else None
+            full_y=label_y('full');user_y=label_y('username')
+            pic_y=label_y('picture');pin_y=label_y('optional')
+            gap=(user_y-full_y) if full_y and user_y and .03<user_y-full_y<.12 else .070
+            fields={}
+            if full_y:fields['full']=(.62,full_y+gap*.48)
+            if user_y:fields['username']=(.62,user_y+gap*.48)
+            if pic_y:
+                fields['password']=(.62,pic_y+gap*.78)
+                fields['repeat']=(.62,pic_y+gap*2.05)
+                fields['pin']=(.50,pic_y+gap*3.05)
+                fields['pin_repeat']=(.74,pic_y+gap*3.05)
+            if pin_y:
+                fields['pin']=(.50,pin_y-gap*.62)
+                fields['pin_repeat']=(.74,pin_y-gap*.62)
+            print('account fields',{k:tuple(round(v,3) for v in xy) for k,xy in fields.items()},flush=True)
+            return fields
+        def fill_field(point,value):
+            click(*point);record(.4);key('ctrl','a')
+            if value:type_text(value)
+            else:key('backspace')
+            record(.4)
+        def review_visible(text):
+            return any(_phrase_matches(text,t) for t in
+                       ('tick both boxes','backed up important','review installation'))
+        def account_visible(text):
+            return any(_phrase_matches(text,t) for t in
+                       ('create your account','full name','optional pin'))
+        page=''
         for attempt in range(4):
             page=ocr('account')
-            if any(_phrase_matches(page,t) for t in ('tick both boxes','backed up important','review installation')):
-                break
-            # Password field account card ke darmiyan hai; click karke
-            # purana (adhoora) text saaf karo taake retry par password
-            # dohra na ho jaye.
-            click(.62,.502);record(.5)
-            key('ctrl','a')
-            type_text(TOUR_PASSWORD)
-            key('ret');record(.7)          # repeat field par focus
-            key('ctrl','a')
-            type_text(TOUR_PASSWORD)
-            record(.8)
-            page=ocr('account-ready')
-            if _phrase_matches(page,'account ready'):
-                key('alt','n');record(1.5)
+            if review_visible(page):break
+            if not account_visible(page):
+                # Galat page par type bilkul nahi; settle + dobara dekho.
+                print('account page not proven, waiting:',page[:160],flush=True)
+                record(1.5);continue
+            fields=account_fields()
+            if attempt<2 and 'password' in fields:
+                # Measured click route: full/username/password/repeat,
+                # PIN dono khali (purani koshish ke digits saaf).
+                if 'full' in fields:fill_field(fields['full'],'Sadique Sadiq')
+                if 'username' in fields:fill_field(fields['username'],'sadique')
+                fill_field(fields['password'],TOUR_PASSWORD)
+                if 'repeat' in fields:fill_field(fields['repeat'],TOUR_PASSWORD)
+                if 'pin' in fields:fill_field(fields['pin'],'')
+                if 'pin_repeat' in fields:fill_field(fields['pin_repeat'],'')
             else:
-                record(1.0)
+                # Keyboard route: stage(1) password ko focus karta hai;
+                # Enter chain password->repeat->pin. PIN par kuch type
+                # nahi, sirf saaf karke chor do.
+                click(.62,fields.get('password',(.62,.47))[1]);record(.4)
+                key('ctrl','a');type_text(TOUR_PASSWORD);key('ret');record(.5)
+                key('ctrl','a');type_text(TOUR_PASSWORD);key('ret');record(.5)
+                key('ctrl','a');key('backspace');key('tab');record(.3)
+                key('ctrl','a');key('backspace');record(.4)
+            page=ocr('account-ready')
+            print('account attempt',attempt,'ready OCR:',
+                  _phrase_matches(page,'account ready'),page[:200],flush=True)
+            if not _phrase_matches(page,'account ready'):
+                record(1.0);continue
+            # Advance rotate: Alt+N, phir Next button OCR click.
+            if attempt%2==0:
+                key('alt','n')
+            elif not click_text('account-next-btn',['next'],region=(.70,.72,.92,.88),fallback=(.805,.792)):
+                click(.805,.792)
+            record(1.6)
+            page=ocr('account-after-next')
+            if review_visible(page):break
         page=ocr('review-proof')
-        if not any(_phrase_matches(page,t) for t in ('tick both boxes','backed up important','review installation')):
+        if not review_visible(page):
             raise RuntimeError('Review page did not appear after account: '+page[:440])
         shot('review')
         # Measured review frames (1920x1080): live box centre
@@ -1128,15 +1287,39 @@ try:
                 sum(panel.histogram()[160:])>55 and sum(center.histogram()[160:])>100):
                 break
             if attempt in (40,86,136,200):key('ctrl','alt','f7')
+            if attempt and attempt%16==0:
+                text=ocr('login-ocr')
+                if _phrase_matches(text,'sadiqueos') and any(
+                        _phrase_matches(text,t) for t in
+                        ('forgot','use password','pin','password')):
+                    break
         else:raise RuntimeError('Graphical greeter was not visible')
         booted=True
         mark('greeter visible')
         record(2)
         shot('greeter')
-        type_text(TOUR_PASSWORD)
         login=time.monotonic()
-        key('ret')
-        desktop()
+        for attempt in range(3):
+            # PIN mode ho to password mode par jao; field OCR label se
+            # measure karke click karo, focus assumption par nahi.
+            words=ocr_words('greeter-fields')
+            use_pw=[w for w in words if 'password' in w[0] and w[2]>.55]
+            if attempt==0 and any(w[0]=='pin' for w in words) and use_pw:
+                click_text('greeter-use-password',['password'],region=(.3,.55,.7,.85))
+                record(1.0);words=ocr_words('greeter-fields')
+            labels=[w for w in words if w[0] in ('password','pin') and .3<w[2]<.75]
+            if labels:
+                _,lx,ly,lw,lh=min(labels,key=lambda w:w[2])
+                click(.47,min(.85,ly+lh+.045));record(.4)
+            key('ctrl','a')
+            type_text(TOUR_PASSWORD)
+            key('ret')
+            try:
+                desktop(max_rounds=24 if kvm else 60);break
+            except RuntimeError:
+                if attempt==2:raise
+                print('login attempt',attempt,'no desktop, retry',flush=True)
+                record(1.5)
         mark('login to desktop including 2s settle',login)
         full_tour()
         print('Disk-only boot and graphical login passed')
