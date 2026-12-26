@@ -1728,69 +1728,108 @@ try:
         # phir naye PIN se login: reset aur PIN login dono prove.
         # Har stage OCR se prove; na mile to agla fallback (asal PIN,
         # phir password) taake tour kabhi yahin na rukay.
-        def _greeter_text(name):
-            return ' '.join(w[0] for w in ocr_words(name))
-        def _type_secret(value):
-            key('ctrl','a');type_text(value);record(.6)
+        # Run 132: chhoti greeter links (Use password / Forgot PIN)
+        # OCR se miss ho gayin, PIN baghair entry click ke type huwa,
+        # aur password PIN field mein chala gaya (digits-only filter
+        # ne ghalat PIN auto-submit kiya) -- auth 3 dafa fail. Ab
+        # links/entry measured jagah se click hotay hain (run 132
+        # frames: entry .47,.641, Use password .42,.708, Forgot
+        # .54,.708), mode entry-label ki chauraai se prove hota hai
+        # (PIN label .013, Password ~.04, reset labels is se baray),
+        # aur password sirf password mode prove honay par type hota
+        # hai. Har secret se pehle entry click lazmi hai.
+        def _greeter_mode(name):
+            frame=shot(name);w,h=frame.size
+            pts=[x for y in range(int(h*.55),int(h*.605))
+                 for x in range(int(w*.34),int(w*.66))
+                 if sum(frame.getpixel((x,y)))>510]
+            width=(max(pts)-min(pts))/w if pts else 0
+            mode=('pin' if width<.025 else
+                  'password' if width<.075 else 'reset')
+            print('greeter mode',name,mode,'label width',round(width,3),
+                  flush=True)
+            return mode
+        def _type_secret(value,enter=False):
+            click(.47,.641);record(.4)
+            key('ctrl','a');type_text(value)
+            if enter:key('ret')
+            record(.8)
+        def _wait_desktop(rounds=16):
+            global booted
+            for _round in range(rounds):
+                record(1.5)
+                im=shot(mode+'-desktop');w,h=im.size
+                if w<1024:continue
+                region=im.crop((0,0,w//3,h//3)).convert('RGB')
+                r,g,b=im.getpixel((w//8,h//2))
+                dock_band=im.crop((w//5,9*h//10,4*w//5,h))
+                dock_glow=sum(1 for r,g,b in dock_band.getdata()
+                              if b>120 and g>80 and r<120)
+                if (sum(r>205 and g>120 and b<110 for r,g,b in
+                        im.crop((w//4,h*7//8,w*3//4,h)).getdata())>80
+                        and b>r+12 and b>=22
+                        and sum(region.convert('L').histogram()[200:])>600
+                        and sum(im.crop((w//4,h*7//8,w*3//4,h))
+                                .convert('L').histogram()[185:])>400) or \
+                        (dock_glow>2500
+                         and sum(region.convert('L').histogram()[200:])>600):
+                    booted=True;mark('desktop visible');record(2)
+                    return True
+            return False
         pin_proved=False
         try:
-            words=ocr_words('greeter-pin-mode')
-            if any(w[0]=='pin' for w in words):
+            if _greeter_mode('greeter-pin-mode')=='pin':
                 print('greeter PIN mode proven',flush=True)
-                forgot=[w for w in words if 'forgot' in w[0] and w[2]>.5]
-                if forgot:
-                    _,fx,fy,fw,fh=min(forgot,key=lambda w:w[2])
-                    click(fx+fw/2,fy+fh/2);record(1.2)
-                    if 'reset' in _greeter_text('greeter-reset-password'):
-                        _type_secret(TOUR_PASSWORD);key('ret');record(2.0)
-                        if 'new' in _greeter_text('greeter-reset-pin'):
-                            _type_secret(TOUR_PIN_NEW);record(1.2)
-                            _type_secret(TOUR_PIN_NEW);record(1.6)
-                            if 'updated' in _greeter_text('greeter-pin-updated'):
-                                print('PIN reset proven',flush=True)
-                                _type_secret(TOUR_PIN_NEW)
-                                desktop(max_rounds=24 if kvm else 60)
-                                pin_proved=True
-                                print('PIN login proven (new PIN)',flush=True)
+                click(.54,.708);record(1.2)  # Forgot PIN measured
+                if _greeter_mode('greeter-reset-password')=='reset':
+                    _type_secret(TOUR_PASSWORD,enter=True);record(1.5)
+                    # New-PIN label Password jitna chaura hai; reset
+                    # label par rukna matlab password qabool nahi huwa.
+                    if _greeter_mode('greeter-reset-pin')=='password':
+                        _type_secret(TOUR_PIN_NEW);record(1.2)
+                        _type_secret(TOUR_PIN_NEW);record(1.5)
+                        if _greeter_mode('greeter-pin-updated')=='pin':
+                            print('PIN reset proven',flush=True)
+                            _type_secret(TOUR_PIN_NEW)
+                            pin_proved=_wait_desktop()
+                            print('PIN login proven (new PIN)'
+                                  if pin_proved else
+                                  'new PIN login no desktop',flush=True)
             if not pin_proved:
-                # Reset stage kahin ruka: asal PIN se login try karo.
-                words=ocr_words('greeter-pin-fallback')
-                if any(w[0]=='pin' for w in words):
+                # Reset stage kahin ruka: Back to PIN/Cancel measured
+                # click se PIN mode par wapas, phir asal PIN.
+                mode_now=_greeter_mode('greeter-pin-fallback')
+                if mode_now!='pin':
+                    click(.42,.708);record(1.0)
+                    mode_now=_greeter_mode('greeter-pin-fallback')
+                if mode_now=='pin':
                     _type_secret(TOUR_PIN)
-                    desktop(max_rounds=24 if kvm else 60)
-                    pin_proved=True
-                    print('PIN login proven (installer PIN)',flush=True)
+                    pin_proved=_wait_desktop()
+                    print('PIN login proven (installer PIN)'
+                          if pin_proved else
+                          'installer PIN no desktop, password fallback',
+                          flush=True)
         except RuntimeError as error:
             print('PIN proof fallback:',error,flush=True)
         for attempt in range(0 if pin_proved else 3):
-            # PIN mode ho to password mode par jao; field OCR label se
-            # measure karke click karo, focus assumption par nahi.
-            words=ocr_words('greeter-fields')
-            use_pw=[w for w in words if 'password' in w[0] and w[2]>.55]
-            if attempt==0 and any(w[0]=='pin' for w in words) and use_pw:
-                # 'password' ka sab se neeche wala hit 'Forgot PIN?
-                # Reset with password' hai, woh reset flow khol dega.
-                # 'Use password' ke 'use' lafz par click karo.
-                use_hits=[w for w in words if w[0]=='use' and w[2]>.55]
-                if use_hits:
-                    _,ux,uy,uw,uh=min(use_hits,key=lambda w:w[2])
-                    click(ux+uw/2,uy+uh/2)
-                else:
-                    click_text('greeter-use-password',['password'],region=(.3,.55,.7,.70))
-                record(1.0);words=ocr_words('greeter-fields')
-            labels=[w for w in words if w[0] in ('password','pin') and .3<w[2]<.75]
-            if labels:
-                _,lx,ly,lw,lh=min(labels,key=lambda w:w[2])
-                click(min(.65,max(.35,lx+lw/2+.08)),min(.85,ly+lh+.045));record(.4)
-            key('ctrl','a')
-            type_text(TOUR_PASSWORD)
-            key('ret')
-            try:
-                desktop(max_rounds=24 if kvm else 60);break
-            except RuntimeError:
-                if attempt==2:raise
-                print('login attempt',attempt,'no desktop, retry',flush=True)
-                record(1.5)
+            # Har attempt par password mode prove karo; PIN mode mein
+            # password type karna digits-only filter se ghalat PIN
+            # auto-submit karta hai (run 132).
+            mode_now=_greeter_mode('greeter-fields')
+            if mode_now!='password':
+                click(.42,.708);record(1.0)  # Use password measured
+                mode_now=_greeter_mode('greeter-fields')
+            if mode_now!='password':
+                print('login attempt',attempt,
+                      'password mode not proven:',mode_now,flush=True)
+                if attempt==2:
+                    raise RuntimeError('Greeter password mode not proven')
+                record(1.5);continue
+            _type_secret(TOUR_PASSWORD,enter=True)
+            if _wait_desktop():break
+            if attempt==2:raise RuntimeError('No desktop detected')
+            print('login attempt',attempt,'no desktop, retry',flush=True)
+            record(1.5)
         mark('login to desktop including 2s settle',login)
         full_tour()
         print('Disk-only boot and graphical login passed')
