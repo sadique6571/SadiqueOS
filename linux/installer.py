@@ -163,6 +163,10 @@ caption.pack_start(drag,True,True,0)
 body.add(caption)
 stack=Gtk.Stack()
 stack.set_homogeneous(False)
+# Page transition (approved): 450ms slide+fade between pages,
+# direction follows navigation; hard swap khatam.
+stack.set_transition_type(Gtk.StackTransitionType.SLIDE_LEFT_RIGHT)
+stack.set_transition_duration(450 if ui.options.get('motion',True) else 0)
 body.pack_start(stack,True,True,0)
 pages=[]
 for n in range(4):
@@ -1173,7 +1177,12 @@ def finish(ok,reason=''):
     body.set_sensitive(True)
     heading.set_text('Installation complete' if ok else 'Installation failed')
     progress.set_text('Complete' if ok else 'Stopped')
-    if ok:progress.set_fraction(1)
+    if ok:
+        def _finish_tick():
+            current=progress.get_fraction()
+            progress.set_fraction(min(1.0,current+(1.0-current)*0.12+0.002))
+            return progress.get_fraction()<1.0
+        GLib.timeout_add(40,_finish_tick)
     status.set_text('Installation complete. Shut down and remove the live USB before booting.' if ok else
                     'Installation failed. '+reason+' Do not boot the target. Inspect /var/log/sadique-install.log.')
     start.set_label('Restart now' if ok else 'Try again');start.set_sensitive(True)
@@ -1223,8 +1232,20 @@ def install(_):
     GLib.timeout_add_seconds(1,clock)
     progress.show()
     status.set_text('Installing SadiqueOS… Keep power and USB connected.')
+    progress_target=[0.0]
+    def _progress_tick():
+        # Smooth progress (approved): ease toward the stage target,
+        # then creep slowly toward the next stage so the bar never
+        # sits frozen or jumps in 1/6 steps.
+        current=progress.get_fraction()
+        goal=min(1.0,progress_target[0]+0.10)
+        step=(goal-current)*0.06
+        if abs(step)<0.0004:step=0.0004 if goal>current else 0
+        progress.set_fraction(max(0.0,min(1.0,current+step)))
+        return busy
+    GLib.timeout_add(50,_progress_tick)
     def update(n,caption):
-        progress.set_fraction(n/6)
+        progress_target[0]=n/6
         progress.set_text(f'{n} / 6     {caption}')
         return False
     def worker():

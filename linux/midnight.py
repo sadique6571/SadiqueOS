@@ -197,7 +197,7 @@ def glass_css():
     text='#142651' if light else 'white'
     css=f'''
     /* OUTER: windows and free-standing panels. */
-    window, #panel, #launcher, #dock, #commandbar, #switcher,
+    window, #panel, #launcher, #dockGlass, #commandbar, #switcher,
     #shotPreview, #weather, #browserWindow, #filesWindow, #suite,
     #terminalWindow, #installerWindow, #sadiqueDialog {{
       background-image:{outer};
@@ -206,9 +206,12 @@ def glass_css():
         inset 0 -10px 18px rgba(0,8,36,.20),
         0 10px 28px rgba(0,8,36,.34),0 0 12px rgba(0,174,255,{glow});
     }}
-    /* The dock is ONE glass with ONE border; its cells add neither. */
-    #dock {{border:1px solid rgba(69,200,242,{border});}}
-    #dock #dockCell, #dock #trayCell, #dock box, #launcher box {{
+    /* The dock is ONE glass with ONE border; its cells add neither.
+       Glass lives on #dockGlass; the dock window itself is transparent
+       above it (magnification headroom for 2.0x icons). */
+    #dock {{background:transparent;background-image:none;border:0;box-shadow:none;}}
+    #dockGlass {{border:1px solid rgba(69,200,242,{border});border-radius:22px;}}
+    #dock #dockCell, #dock #trayCell, #launcher box {{
       background:transparent;background-image:none;
       border:0;box-shadow:none;
     }}
@@ -750,7 +753,7 @@ def apply():
     #badge {padding:2px 7px;border-radius:999px;color:white;background:linear-gradient(130deg,#008fd2,#20d8f2);font-weight:bold;}
     #tag {font-size:.85em;color:#bdccf0;}
     #card, #drive, #bar {box-shadow:inset 0 1px 0 rgba(190,240,255,__A_HIGHLIGHT__),inset 0 -8px 16px rgba(0,10,40,.20),0 6px 18px rgba(0,8,36,.30),0 0 12px rgba(0,180,255,__A_GLOW__);}
-    #panel, #launcher, #dock {border:1px solid rgba(69,185,232,__A_BORDER__); border-radius:__RADIUS_PANEL__px;box-shadow:inset 0 1px 0 rgba(190,240,255,__A_HIGHLIGHT__),0 0 12px rgba(0,174,255,__A_GLOW__);}
+    #panel, #launcher, #dockGlass {border:1px solid rgba(69,185,232,__A_BORDER__); border-radius:__RADIUS_PANEL__px;box-shadow:inset 0 1px 0 rgba(190,240,255,__A_HIGHLIGHT__),0 0 12px rgba(0,174,255,__A_GLOW__);}
     #dock button, #app {background:transparent; border:1px solid transparent; box-shadow:none;} #dock button {padding:0;} #dock #tile {background:transparent;border:0;box-shadow:none;} button label, button image {margin:0;padding:0;}
     button, #panel button, #drive, #card {
       background:linear-gradient(115deg,rgba(34,59,113,__A_INNER__),rgba(12,23,57,__A_INNER__));
@@ -782,6 +785,23 @@ def apply():
     #side button#selected, #selected, #save, button:checked, switch:checked {
       background:linear-gradient(130deg,rgba(0,119,200,__A_ACCENT__),rgba(0,169,221,__A_ACCENT__),rgba(18,198,238,__A_ACCENT__));box-shadow:inset 0 1px 0 rgba(190,240,255,__A_HIGHLIGHT__),0 0 12px rgba(0,205,255,__A_GLOW__); border:1px solid rgba(98,220,255,__A_BORDER__); color:white;
     }
+    /* Micro-effects: hover glow, press, toggle slide, menu hover.
+       GTK transitions animate background/border/shadow; switch and
+       scale sliders slide/grow via their own state changes. */
+    button, menuitem, popover modelbutton, #app, #card, entry {
+      transition:background-image 160ms ease-out,border-color 160ms ease-out,
+        box-shadow 160ms ease-out,opacity 160ms ease-out;}
+    button:active {box-shadow:inset 0 2px 10px rgba(0,8,36,.45),0 0 18px rgba(0,205,255,.45);}
+    menuitem:hover, popover modelbutton:hover {
+      background-image:linear-gradient(130deg,rgba(0,143,210,.92),rgba(0,200,236,.92));
+      box-shadow:0 0 14px rgba(0,205,255,.40);}
+    switch {transition:background-image 280ms ease-in-out,border-color 280ms ease-in-out;}
+    switch slider {transition:all 280ms ease-in-out;}
+    scale slider {transition:all 160ms ease-out;}
+    scale slider:hover, scale slider:active {
+      min-width:__REF_34__px;min-height:__REF_34__px;
+      box-shadow:0 0 18px rgba(0,216,242,.95);}
+    popover, menu {transition:opacity 180ms ease-out;}
     scale trough, progressbar trough {background:#2b4476;min-height:__REF_13__px;border-radius:999px;border:1px solid rgba(98,160,220,.35);}
     scale highlight, progressbar progress {background:linear-gradient(105deg,#008bff,#00d8f2);min-height:__REF_13__px;border-radius:999px;}
     #diskbar trough, #diskbar progress {min-height:14px;border-radius:9px;}
@@ -1204,13 +1224,12 @@ def ghost_transition(pixbuf,frm,to,duration_ms=450,op_from=1.0,op_to=1.0,
         pass
     if composited:
         popup.set_visual(visual)
-    else:
-        # No compositor/RGBA: a shaped alpha ghost can still expose a
-        # black backing store.  Instant geometry is better than a
-        # black rectangle; the caller has not hidden the real window.
-        popup.destroy()
-        if done:done()
-        return False
+    # No compositor (VM): do NOT bail to an instant full-size window --
+    # that was the build #112 hard pop (genie/popup first frame full).
+    # The shape region clips the popup to the warped strips, so the
+    # funnel/slide itself is visible; semi-transparent paint blends
+    # over the dark backing inside the shape only, which reads as a
+    # fade-in rather than a flash.  Approved effect, degraded alpha.
     # Cache the snapshot as one cairo surface, downscaled once: motion
     # hides the softness, and per-strip paints stop re-uploading /
     # re-scaling a full-resolution pixbuf 40x per frame (the old stall).
@@ -1523,10 +1542,11 @@ def animate_close(win):
                          lambda:win.destroy(),mode='plain',
                          ready=win.hide,hold_ms=0)
         return True
-    w,h=round(rect[2]*.92),round(rect[3]*.92)
-    target=(rect[0]+(rect[2]-w)//2,rect[1]+(rect[3]-h)//2+ref_px(18),w,h)
-    ghost_transition(pixbuf,rect,target,230,1.0,0.0,'in',
-                     lambda:win.destroy(),mode='plain',ready=win.hide,
+    # Close is the exact reverse of the genie open: 450ms funnel
+    # back into the dock icon (approved preview), not a shrink fade.
+    ghost_transition(pixbuf,rect,state['origin'] or origin_rect(),
+                     450,1.0,0.15,'sine-inout',
+                     lambda:win.destroy(),mode='lamp-down',ready=win.hide,
                      hold_ms=0)
     return True
 

@@ -173,9 +173,10 @@ style.load_from_data(f"""
 #installIcon label {{font-size:{ref_px(16)}px;font-weight:600;color:white;}}
 #time {{font-family:Lato;font-weight:300;font-size:{px(67)}px;}}
 #date {{font-size:{px(23)}px;}}
-#dock {{background:linear-gradient(128deg,rgba(24,58,118,{glass_a:.3f}),rgba(7,14,48,{glass_a:.3f}),rgba(24,34,92,{glass_a:.3f}));border:1px solid rgba(170,248,255,.38);border-radius:{px(22)}px;box-shadow:inset 0 1px 0 rgba(240,255,255,.28),0 10px 28px rgba(0,0,0,.35),0 0 14px rgba(0,225,255,.14);}}
-#dock #dockCell, #dock #trayCell, #dock row, #dock box {{background:transparent;background-image:none;border:0;box-shadow:none;}}
-#dock.dockGlow {{box-shadow:inset 0 1px 0 rgba(240,255,255,.45),0 10px 30px rgba(0,0,0,.35),0 0 30px rgba(0,225,255,.55);}}
+#dock {{background:transparent;background-image:none;border:0;box-shadow:none;}}
+#dockGlass {{background:linear-gradient(128deg,rgba(24,58,118,{glass_a:.3f}),rgba(7,14,48,{glass_a:.3f}),rgba(24,34,92,{glass_a:.3f}));border:1px solid rgba(170,248,255,.38);border-radius:{px(22)}px;box-shadow:inset 0 1px 0 rgba(240,255,255,.28),0 10px 28px rgba(0,0,0,.35),0 0 14px rgba(0,225,255,.14);}}
+#dock #dockCell, #dock #trayCell {{background:transparent;background-image:none;border:0;box-shadow:none;}}
+#dock.dockGlow #dockGlass {{box-shadow:inset 0 1px 0 rgba(240,255,255,.45),0 10px 30px rgba(0,0,0,.35),0 0 30px rgba(0,225,255,.55);}}
 tooltip {{background:linear-gradient(128deg,rgba(24,58,118,{glass_a:.3f}),rgba(7,14,48,{glass_a:.3f}),rgba(24,34,92,{glass_a:.3f}));border:1px solid rgba(170,248,255,.42);border-radius:{ref_px(14)}px;color:white;box-shadow:0 10px 26px rgba(0,0,0,.40),0 0 16px rgba(0,205,255,.25);}} tooltip label {{color:white;background:transparent;}}
 #dock separator {{background:#527399;min-width:1px;}}
 #dock button {{padding:0;border-radius:{ref_px(16)}px;background:transparent;border:1px solid transparent;box-shadow:none;}} #dock separator {{min-width:1px;}} #dock button image, #dock button label {{margin:0;padding:0;}} #runDot {{color:#19f6ff;font-size:10px;text-shadow:0 0 6px #19f6ff;}} #dock button:hover {{background:radial-gradient(circle at 50% 78%,rgba(255,190,60,.55),rgba(0,220,255,.28) 55%,transparent 78%);border-color:#ffd27a;box-shadow:0 6px 22px rgba(255,170,0,.55),0 0 18px rgba(0,220,255,.45),inset 0 1px 8px rgba(255,255,255,.5);}}
@@ -290,11 +291,18 @@ dock.set_skip_pager_hint(True)
 dock.stick()
 dock_overlay=False  # True while auto-hidden/revealed over a fullscreen/maximized app
 dock_bottom_margin=31  # ref px under the dock; position() must use the same value
+# Magnification headroom: the dock WINDOW is taller than the glass box
+# by this much transparent space, so a 2.0x icon can rise above the
+# glass.  The glass box itself never grows (user correction).
+DOCK_HEADROOM=64  # ref px
 
 def dock_top():
+    # Top of the GLASS box, not the window (window includes the
+    # transparent magnification headroom above the glass).
     height=dock.get_size()[1] if dock.get_visible() else 0
-    if height<10:height=ref_px(94)
-    return rect.y+rect.height-ref_px(dock_bottom_margin)-height
+    if height<10:height=ref_px(94+DOCK_HEADROOM)
+    return (rect.y+rect.height-ref_px(dock_bottom_margin)-height
+            +ref_px(DOCK_HEADROOM))
 def place_panel(win,width,height,x,y,max_bottom=None):
     # Demo-measured panel geometry (1672x941 refs): set size+position
     # before show with static gravity.  Moving only inside size-allocate
@@ -342,7 +350,7 @@ def dock_strut(*_):
     x=max(0,rect.x+(rect.width-width)//2)
     # In overlay (auto-hide) mode reserve nothing, so the maximized app can
     # use the full height and revealing the dock on hover never resizes it.
-    bottom=0 if dock_overlay else min(rect.height,height+ref_px(dock_bottom_margin))
+    bottom=0 if dock_overlay else min(rect.height,height-ref_px(DOCK_HEADROOM)+ref_px(dock_bottom_margin))
     # _NET_WM_STRUT_PARTIAL: left,right,top,bottom, then start/end pairs;
     # the bottom strip spans only the dock's own x range.
     values=[0,0,0,bottom,0,0,0,0,0,0,x,x+width-1]
@@ -360,7 +368,12 @@ dock.connect('map-event',dock_strut)
 # icon 58 (62% of dock height), tray centres 58 apart, glyph 34.
 row=Gtk.Box(spacing=ref_px(18),border_width=0,valign=Gtk.Align.CENTER)
 row.set_margin_start(ref_px(32));row.set_margin_end(ref_px(23));row.set_margin_top(ref_px(9));row.set_margin_bottom(ref_px(9))
-dock.add(row)
+# Glass box wraps the row; transparent headroom above it is window
+# space only, so magnified icons rise over the wallpaper, not glass.
+dock_glass=Gtk.Box(name='dockGlass')
+dock_glass.set_margin_top(ref_px(DOCK_HEADROOM))
+dock_glass.add(row)
+dock.add(dock_glass)
 _launch_origin=[None]  # dock/launcher icon rect for the genie open anim
 def widget_rect(widget):
     try:
@@ -1205,9 +1218,10 @@ def dock_preview(button,title):
         return True
     rise=[ref_px(10) if ui.options.get('motion',True) else 0]
     def locate(window,allocation):
-        x,y=dock.get_position()
-        btn=button.get_allocation()
-        left=x+btn.x+(btn.width-allocation.width)//2
+        y=dock_top()
+        brect=widget_rect(button)
+        centre=brect[0]+brect[2]//2 if brect else rect.x+rect.width//2
+        left=centre-allocation.width//2
         left=max(rect.x+ref_px(8),min(left,rect.x+rect.width-allocation.width-ref_px(8)))
         top=max(rect.y+ref_px(8),y-allocation.height-ref_px(13))+rise[0]
         if window.get_position()!=(left,top):window.move(left,top)
@@ -1265,7 +1279,7 @@ dock_buttons={}
 dock_anim=[]
 def dock_set_size(entry,size):
     entry['size']=size
-    entry['icon'].set_from_pixbuf(ui.centered_pix(entry['name'],ref_px(size)))
+    entry['icon'].queue_draw()
 def dock_animate_sizes(targets,duration=140):
     if not ui.options.get('motion',True):
         for entry,size in zip(dock_anim,targets):dock_set_size(entry,size)
@@ -1285,16 +1299,16 @@ def dock_animate_sizes(targets,duration=140):
     src=GLib.timeout_add(16,tick)
     for entry in dock_anim:entry['src']=src
 def dock_magnify(index):
-    # Hover wave: hovered icon +8, neighbours +4, fixed cells so the
-    # dock width and every icon centre stay exactly where they were.
+    # macOS wave (approved v2): centre 2.0x, neighbours 1.55x, next
+    # 1.25x, then 1.08x.  Only icons grow and lift above the glass;
+    # the dock box and every cell centre stay exactly where they were.
+    wave={0:2.0,1:1.55,2:1.25,3:1.08}
     targets=[]
     for i,entry in enumerate(dock_anim):
         base=entry['base']
         if index is None:targets.append(base)
-        elif i==index:targets.append(base+8)
-        elif abs(i-index)==1:targets.append(base+4)
-        else:targets.append(base)
-    dock_animate_sizes(targets)
+        else:targets.append(round(base*wave.get(abs(i-index),1.0)))
+    dock_animate_sizes(targets,180)
 def dock_press(index,button):
     # Click: dip, bounce back, glow ring.  Reduce Motion: no movement.
     if not ui.options.get('motion',True):
@@ -1312,16 +1326,32 @@ def dock_press(index,button):
     GLib.timeout_add(360,lambda:(button.get_style_context().remove_class('dockRing'),False)[1])
 for name,title,action in apps:
     button=Gtk.Button(tooltip_text=title,name='dockBtn')
-    pix=ui.centered_pix(name,ref_px(54 if name=='logo' else 58))
     button.set_size_request(ref_px(76),ref_px(76));button.set_halign(Gtk.Align.CENTER);button.set_valign(Gtk.Align.CENTER)
-    icon=Gtk.Image.new_from_pixbuf(pix)
-    # Fixed cell: magnifying never changes layout, so no jitter/shift.
-    icon.set_size_request(ref_px(58),ref_px(58));icon.set_margin_start(0);icon.set_margin_end(0);icon.set_margin_top(0);icon.set_margin_bottom(0)
+    # Fixed 76px cell; the icon is DRAWN at entry['size'] centred and
+    # bottom-anchored with entry['lift'], overflowing into the dock
+    # window's transparent headroom.  Layout never changes: no jitter,
+    # dock box fixed, only the icon grows (approved v2).
+    icon=Gtk.DrawingArea()
+    icon.set_size_request(ref_px(76),ref_px(76))
     icon.set_halign(Gtk.Align.CENTER);icon.set_valign(Gtk.Align.CENTER)
     dock_icons.append((name,icon))
     entry={'name':name,'icon':icon,'base':54 if name=='logo' else 58,
-           'size':54 if name=='logo' else 58,'src':None}
+           'size':54 if name=='logo' else 58,'src':None,'lift':0}
     dock_anim.append(entry)
+    def draw_icon(area,cr,e=entry):
+        size=ref_px(e['size'])
+        pix=ui.centered_pix(e['name'],size)
+        w=area.get_allocated_width();h=area.get_allocated_height()
+        x=(w-pix.get_width())/2
+        y=h-ref_px(9)-pix.get_height()-ref_px(e.get('lift',0))
+        # soft shadow under a lifted/magnified icon
+        if e['size']>e['base'] or e.get('lift',0)>0:
+            cr.save();cr.set_source_rgba(0,0,0,.35)
+            cr.translate(w/2,h-ref_px(6));cr.scale(1,.28)
+            cr.arc(0,0,pix.get_width()*.42,0,6.2832);cr.fill();cr.restore()
+        Gdk.cairo_set_source_pixbuf(cr,pix,x,y);cr.paint()
+        return False
+    icon.connect('draw',draw_icon)
     index=len(dock_anim)-1
     def hover(btn,event,i=index):
         if event.detail==Gdk.NotifyType.INFERIOR:return False
@@ -1926,6 +1956,16 @@ def open_switcher(kind,direction=1):
     w.connect('destroy',lambda *_:close_switcher() if switcher_win is w else None)
     w.connect('size-allocate',lambda win,a:win.move(rect.x+(rect.width-a.width)//2,
                                                      rect.y+(rect.height-a.height)//2))
+    # Fade+scale-in feel: 180ms opacity ease (cards already glow on
+    # selection via #card.selected + transition in CSS).
+    if ui.options.get('motion',True):
+        w.set_opacity(0)
+        _started=time.monotonic()
+        def _fade_in():
+            t=min(1.0,(time.monotonic()-_started)*1000/180)
+            w.set_opacity(1-(1-t)**3)
+            return t<1 and switcher_win is w
+        GLib.timeout_add(16,_fade_in)
     w.show_all()
     w.present()
     w.grab_focus()
@@ -1962,6 +2002,25 @@ dock_patterns={
     'Player':('sadique player','player'),
     'Settings':('settings','sadique-center','center'),
 }
+def dock_launch_bounce(title):
+    # Launch bounce (approved): icon hops 3 times, decaying, while
+    # the app starts; stops by itself after ~1.2s.
+    if not ui.options.get('motion',True):return
+    titles=[t for _,t,_ in apps]
+    if title not in titles:return
+    entry=dock_anim[titles.index(title)]
+    import time as _time,math as _math
+    started=_time.monotonic()
+    def tick():
+        t=(_time.monotonic()-started)*1000
+        if t>=1200:
+            entry['lift']=0;entry['icon'].queue_draw();return False
+        hop=t%400/400
+        height=(52,42,32)[min(2,int(t//400))]
+        entry['lift']=round(height*_math.sin(_math.pi*hop))
+        entry['icon'].queue_draw()
+        return True
+    GLib.timeout_add(16,tick)
 def dock_click(title,action,button=None):
     origin=widget_rect(button) if button is not None else None
     _launch_origin[0]=origin
@@ -1983,6 +2042,7 @@ def dock_click(title,action,button=None):
             if score>best_score:
                 best,best_score=info,score
     if best is None:
+        dock_launch_bounce(title)
         action()
     elif best['active'] and not best['minimized']:
         minimize_window(best,origin)
@@ -2050,7 +2110,7 @@ def dock_autohide():
     dock_w,dock_h=dock.get_size()
     over_dock=(pointer_x is not None and dock.get_visible() and
                dock_x-px(8)<=pointer_x<=dock_x+dock_w+px(8) and
-               pointer_y>=dock_y-px(12))
+               pointer_y>=dock_top()-px(12))
     if near_bottom or popup_open or over_dock:
         # Bottom-edge reveal: 320ms slide+fade se float over the app
         # until the pointer leaves.
@@ -2417,13 +2477,13 @@ def run_text(*argv):
     try:return subprocess.run(argv,timeout=4,capture_output=True,text=True).stdout.strip()
     except (OSError,subprocess.SubprocessError):return ''
 def volume_popup(button):
-    made=make_popup(button,'Volume',320)
+    made=make_popup(button,'Volume',520)
     if not made:return
     w,box=made
     line=Gtk.Box(spacing=px(12));box.add(line)
     line.add(ui.symbol('audio-volume-high',px(27)))
     slider=Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL,0,100,1)
-    slider.set_draw_value(False);label=Gtk.Label(label='…')
+    slider.set_draw_value(False);slider.set_size_request(ref_px(300),-1);label=Gtk.Label(label='…')
     match=re.search(r'\[(\d+)%\]',run_text('amixer','sget','Master'))
     slider.set_value(int(match[1]) if match else 50);label.set_text(str(int(slider.get_value()))+'%')
     def adjust(s):
@@ -2432,6 +2492,7 @@ def volume_popup(button):
     slider.connect('value-changed',adjust)
     line.pack_start(slider,True,True,0);line.add(label)
     mute=Gtk.Button(label='Mute / Unmute')
+    mute.set_size_request(ref_px(300),ref_px(44));mute.set_halign(Gtk.Align.CENTER)
     mute.connect('clicked',lambda _:launch('amixer','-q','sset','Master','toggle'))
     box.add(mute);w.show_all();w.present()
 def wifi_popup(button):
@@ -2607,7 +2668,8 @@ def position(*_):
               rect.y+rect.height-height-ref_px(dock_bottom_margin)
               +entry_dock_offset[0])
     dock_strut()
-ui.round_edges(dock,px(22))
+# No round_edges(dock): it paints the window background, which would
+# fill the transparent magnification headroom with glass.
 dock.connect('size-allocate',position)
 def refresh_theme(force=False):
     before=ui.options['wallpaper']
@@ -2618,12 +2680,12 @@ def refresh_theme(force=False):
         if ui.daylight():dock.get_style_context().add_class('light')
         else:dock.get_style_context().remove_class('light')
         for name,img in dock_icons:
-            img.set_from_pixbuf(ui.centered_pix(name,ref_px(54 if name=='logo' else 58)))
+            img.queue_draw()
         # Dock single glass, aik border: dock/launcher/Control/popups
         # sab outer glass_alpha (default 0.62), peechay black backing nahi.
         alpha=_alpha('glass_alpha',0.62)
         inner=_alpha('inner_alpha',0.34);entry=_alpha('entry_alpha',0.42)
-        glass.load_from_data(('#dock, #panel, #launcher, #commandbar, '
+        glass.load_from_data(('#dockGlass, #panel, #launcher, #commandbar, '
           '#dockPreview {background:'+ui.glass_gradient(ui.daylight())+
           ';border:1px solid rgba(170,248,255,.38);} '
           '#desktop, #desktopFixed, #brand, #time, #date '
@@ -2864,7 +2926,7 @@ def show_desktop_peek_start():
     show_desktop_peeking=True
     show_desktop_peek_saved=infos
     if _compositor_running():
-        _fade_windows(infos,0.30,POPUP_MS)
+        _fade_windows(infos,0.30,400)
     else:
         # Compositor nahi (VM/effects off): opacity property ka koi
         # visual asar nahi hota, is liye peek par windows iconify
@@ -2886,7 +2948,13 @@ def show_desktop_peek_end(restore=True):
     if _show_desktop_fade['src']:
         GLib.source_remove(_show_desktop_fade['src'])
         _show_desktop_fade['src']=None
-    if restore:
+    if restore and _compositor_running():
+        # Release: 300ms fade back to full, then clear the property.
+        for info in infos:info['_fade_from']=0.30
+        def _done(infos=infos):
+            for info in infos:_restore_window_opacity(info)
+        _fade_windows(infos,_old_opacity_fraction,300,_done)
+    elif restore:
         for info in infos:_restore_window_opacity(info)
         # Iconified peek fallback: purani stacking ke hisaab se
         # oldest pehle, active (MRU first) sab se aakhir mein.
@@ -3023,6 +3091,177 @@ def _hotspot_raise():
     if win:win.raise_()
     return True
 GLib.timeout_add_seconds(1,_hotspot_raise)
+
+# --- Window snap (drag to edge) -------------------------------------------
+# Poll pointer + active window geometry: while a window is being
+# dragged and the pointer touches a screen edge, show the glass snap
+# outline; when the drag settles at the edge, animate the window to
+# the snap rect in 280ms.  Dragging a snapped window away restores
+# its old size.  Folder/icon size never changes -- apps reflow.
+_snap={'outline':None,'xid':0,'edge':None,'geom':None,'stable':0,
+       'saved':{},'animating':False}
+def _snap_rect(edge):
+    gap=ref_px(12)
+    area=(rect.x+gap,rect.y+gap,rect.width-2*gap,
+          dock_top()-rect.y-gap-ref_px(12))
+    x,y,w,h=area
+    if edge=='left':return (x,y,(w-gap)//2,h)
+    if edge=='right':return (x+(w+gap)//2,y,w-(w+gap)//2,h)
+    return area  # top = full workarea, dock stays below
+def _snap_outline(edge):
+    win=_snap['outline']
+    if edge is None:
+        if win is not None:win.hide()
+        _snap['edge']=None;return
+    if win is None:
+        win=Gtk.Window(type=Gtk.WindowType.POPUP,decorated=False,
+                       resizable=False,name='snapOutline')
+        win.set_accept_focus(False);win.set_keep_above(True)
+        win.set_skip_taskbar_hint(True);win.set_skip_pager_hint(True)
+        css=Gtk.CssProvider()
+        css.load_from_data(b'#snapOutline{background:rgba(0,160,230,.16);'
+                           b'border:2px solid rgba(25,246,255,.85);'
+                           b'border-radius:18px;}')
+        win.get_style_context().add_provider(css,800)
+        _snap['outline']=win
+    target=_snap_rect(edge)
+    win.move(target[0],target[1]);win.resize(target[2],target[3])
+    win.set_opacity(0.9 if ui.options.get('motion',True) else 1)
+    win.show_all();_snap['edge']=edge
+def _snap_animate(xid,frm,to,duration=280):
+    _snap['animating']=True
+    started=time.monotonic()
+    def tick():
+        t=min(1.0,(time.monotonic()-started)*1000/duration)
+        e=4*t**3 if t<.5 else 1-((-2*t+2)**3)/2
+        cur=tuple(round(frm[i]+(to[i]-frm[i])*e) for i in range(4))
+        move_resize_window(xid,cur)
+        if t<1:return True
+        _snap['animating']=False
+        return False
+    if ui.options.get('motion',True):
+        GLib.timeout_add(16,tick)
+    else:
+        move_resize_window(xid,to);_snap['animating']=False
+def _snap_poll():
+    try:
+        if _snap['animating'] or not ui.options.get('tiling',True):
+            return True
+        xid=active_xid()
+        if not xid or xid in own_xids():
+            _snap_outline(None);return True
+        win=foreign_window(xid)
+        if win is None:return True
+        x,y=win.get_origin();w,h=win.get_width(),win.get_height()
+        geom=(x,y,w,h)
+        seat=Gdk.Display.get_default().get_default_seat()
+        pointer=seat.get_pointer() if seat else None
+        if pointer is None:return True
+        _,px_,py_=pointer.get_position()
+        edge=None
+        if px_<=rect.x+ref_px(6):edge='left'
+        elif px_>=rect.x+rect.width-ref_px(6):edge='right'
+        elif py_<=rect.y+ref_px(6):edge='top'
+        moved=geom!=_snap['geom']
+        if xid!=_snap['xid']:
+            _snap['xid']=xid;_snap['stable']=0
+        if moved:
+            _snap['geom']=geom;_snap['stable']=0
+            # Unsnap: snapped window dragged away from its edge.
+            if xid in _snap['saved'] and edge is None and \
+                    abs(w-_snap_rect('left')[2])>ref_px(40) and \
+                    abs(w-_snap_rect('top')[2])>ref_px(40):
+                pass  # WM already restored size during drag
+            if edge:_snap_outline(edge)
+            else:_snap_outline(None)
+        else:
+            _snap['stable']+=1
+            if edge and _snap['edge']==edge and _snap['stable']>=4:
+                target=_snap_rect(edge)
+                if geom!=target:
+                    if xid not in _snap['saved']:
+                        _snap['saved'][xid]=geom
+                    _snap_outline(None)
+                    _snap_animate(xid,geom,target)
+                _snap['stable']=0
+    except Exception:
+        pass
+    return True
+GLib.timeout_add(60,_snap_poll)
+
+# --- Notifications ---------------------------------------------------------
+_notifications=[]
+def show_notification(title,body=''):
+    # Slide-in from top-right (350ms), stack, fade-out (400ms).
+    win=Gtk.Window(type=Gtk.WindowType.POPUP,decorated=False,
+                   resizable=False,name='panel')
+    win.set_accept_focus(False);win.set_keep_above(True)
+    win.set_skip_taskbar_hint(True);win.set_skip_pager_hint(True)
+    box=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=ref_px(4),
+                border_width=ref_px(16))
+    box.add(Gtk.Label(label=title,name='heading',xalign=0))
+    if body:box.add(Gtk.Label(label=body,name='muted',xalign=0,wrap=True))
+    win.add(box);win.set_default_size(ref_px(380),-1)
+    _notifications.append(win)
+    def place(offset=0):
+        top=rect.y+ref_px(170)
+        for other in _notifications:
+            if other is win:break
+            top+=other.get_size()[1]+ref_px(12)
+        win.move(rect.x+rect.width-ref_px(404)+offset,top)
+    win.show_all();place(ref_px(420))
+    started=time.monotonic()
+    def slide():
+        t=min(1.0,(time.monotonic()-started)*1000/350)
+        e=1-(1-t)**3
+        place(round(ref_px(420)*(1-e)));win.set_opacity(e)
+        return t<1
+    if ui.options.get('motion',True):
+        win.set_opacity(0);GLib.timeout_add(16,slide)
+    else:
+        place(0)
+    def expire():
+        fade_started=time.monotonic()
+        def fade():
+            t=min(1.0,(time.monotonic()-fade_started)*1000/400)
+            win.set_opacity(1-t)
+            if t<1:return True
+            if win in _notifications:_notifications.remove(win)
+            win.destroy()
+            for other in _notifications:
+                pass
+            return False
+        if ui.options.get('motion',True):
+            GLib.timeout_add(16,fade)
+        else:
+            if win in _notifications:_notifications.remove(win)
+            win.destroy()
+        return False
+    GLib.timeout_add_seconds(5,expire)
+    return win
+
+# --- Desktop context menu --------------------------------------------------
+def _desktop_context_menu(event):
+    menu=Gtk.Menu(name='desktopMenu')
+    items=[('New Folder',lambda:launch('sadique-files')),
+           ('Open Terminal',lambda:launch('sadique-terminal')),
+           ('Change Wallpaper',lambda:launch('sadique-center','Appearance')),
+           ('Display Settings',lambda:launch('sadique-center','Home')),
+           ('About SadiqueOS',lambda:launch('sadique-center','Home'))]
+    for label,action in items:
+        item=Gtk.MenuItem(label=label)
+        item.connect('activate',lambda _i,a=action:a())
+        menu.append(item)
+    menu.show_all()
+    menu.popup_at_pointer(event)
+    return True
+def _desk_button(_widget,event):
+    if event.button==3:
+        return _desktop_context_menu(event)
+    return False
+desk.add_events(Gdk.EventMask.BUTTON_PRESS_MASK)
+desk.connect('button-press-event',_desk_button)
+
 
 Gtk.main()
 

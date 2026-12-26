@@ -154,7 +154,7 @@ openbox &
 if command -v sadique-effects >/dev/null 2>&1; then
     # No sleep: blur/fade must be live for the first desktop frame,
     # not pop in a second later over an uncomposited black-backed shell.
-    sadique-effects start &
+    sadique-effects start
 fi
 if grep -qw sadique.install=1 /proc/cmdline; then
     (sleep 2; sadique-installer) &
