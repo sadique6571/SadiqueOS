@@ -24,6 +24,16 @@ else
   tar -xpf work/sadique-stage1.tar.gz -C "$root"
 fi
 chmod 755 "$root"
+# Cache tar kuch directories ko bilkul exclude karta hai (tmp, proc, sys,
+# dev, apt archives/lists aur app/theme dirs), is liye cache HIT par woh
+# rootfs mein hoti hi nahi. Overlay ka pehla cp "$root/tmp/hunza.jpg" aur
+# baad ke mounts in par depend karte hain, is liye extract ke foran baad
+# saari excluded directories sahi mode ke saath dobara bana do. Cache MISS
+# par yeh pehle se hoti hain; install -d sirf mode durust karta hai.
+install -d -m755 "$root"/{proc,sys,dev,var/cache/apt/archives,var/lib/apt/lists,usr/local/bin,usr/local/sbin,usr/local/share/applications,usr/local/share/sadique,usr/share/themes/Midnight,usr/share/plymouth/themes/midnight}
+install -d -m1777 "$root/tmp"
+install -d -m700 "$root/var/cache/apt/archives/partial" "$root/var/lib/apt/lists/partial"
+chown _apt:root "$root/var/cache/apt/archives/partial" "$root/var/lib/apt/lists/partial" 2>/dev/null || true
 mark rootfs-ready
 mv "$root/etc/resolv.conf" "$root/etc/resolv.conf.orig" 2>/dev/null || true
 cp -L /etc/resolv.conf "$root/etc/resolv.conf"
