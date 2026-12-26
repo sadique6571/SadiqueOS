@@ -1491,7 +1491,14 @@ def ghost_transition(pixbuf,frm,to,duration_ms=450,op_from=1.0,op_to=1.0,
     popup.connect('draw',draw)
     popup.move(ux,uy);popup.resize(uw,uh);popup.set_size_request(uw,uh)
     state['strips']=_lamp_strips(frm,to,0.0,mode)
-    popup.realize();apply_shape(state['strips'])
+    popup.realize()
+    # Ghost sirf tasveer hai, input kabhi nahi: union-sized keep-above
+    # popup bina input-shape ke asal window ke oopar click rok leta tha
+    # (run 123 dual installer Next/sidebar click kahin nahi gaya).
+    # Input shape khali = click seedha neeche wali window par.
+    if popup.get_window() is not None:
+        popup.get_window().input_shape_combine_region(cairo.Region(),0,0)
+    apply_shape(state['strips'])
     # Stay invisible until the first ghost frame has actually painted.
     # Callers hide the real window from ready(), never before this, so
     # there is no frame where neither window nor ghost is on screen.
@@ -1958,6 +1965,10 @@ def static_ghost(pixbuf,rect,opacity=0.30):
     popup.connect('draw',draw)
     popup.move(x,y);popup.resize(w,h);popup.set_size_request(w,h)
     popup.realize()
+    # Peek ghost bhi click-through: corner click hotspot tak jana
+    # chahiye, ghost par nahi rukna chahiye.
+    if popup.get_window() is not None:
+        popup.get_window().input_shape_combine_region(cairo.Region(),0,0)
     gdk=popup.get_window()
     if gdk is not None and not (visual is not None and screen.is_composited()):
         shape=cairo.Region(cairo.RectangleInt(0,radius,w,h-2*radius))

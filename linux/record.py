@@ -769,17 +769,25 @@ def _click_installer_forward(name,attempt):
     frame=shot(name+'-measure')
     measure=_installer_measure(frame)
     nav=measure['nav'];sidebar=measure['sidebar']
-    route=attempt%3
+    print('installer forward attempt',attempt,'nav',nav,flush=True)
+    route=attempt%5
     if route==0 and nav:
         click(nav[0],nav[1])
     elif route==1:
+        # Installer ko pehle focus do (heading par click, koi control
+        # nahi dabta), phir Alt+N: focus shell par ho to mnemonic
+        # installer tak jata hi nahi (run 123 dual).
+        click(.48,.175);record(.5);key('alt','n')
+    elif route==2 and nav:
+        click(nav[2]+(nav[4]-nav[2])*.25,nav[1])
+    elif route==3:
         if sidebar:click(sidebar[0],sidebar[1]);record(.5)
         key('alt','n')
     elif nav:
-        move(nav[0],nav[1]);record(.4);mouse(True);record(.45)
-        mouse(False);record(.8)
+        move(nav[2]+(nav[4]-nav[2])*.75,nav[1]);record(.4)
+        mouse(True);record(.45);mouse(False);record(.8)
     else:
-        key('alt','n')
+        click(.48,.175);record(.5);key('alt','n')
 def _dock_icon_centres(frame):
     """Dock icon centres saturated runs se; sweep fixed x par na chale."""
     w,h=frame.size;runs=[];start=None
@@ -855,6 +863,19 @@ def dock_closed_hover_tour():
                            +str((round(mean,2),round(changed,3)))
                            +' OCR='+result[:500])
     _assert_terms('dock closed hover',result,terms,2)
+    # Right-left neighbour icons ke gird kala backing nahi hona
+    # chahiye (user correction): headroom band mein near-black
+    # pixels gin kar print karo, run 123 frame par left 0 right 6.
+    frame=shot('tour-dock-closed-popup')
+    w,h=frame.size;cx=int(centre[0]*w)
+    for label,box in (('left',(cx-190,int(h*.815),cx-70,int(h*.865))),
+                      ('right',(cx+70,int(h*.815),cx+190,int(h*.865)))):
+        crop=frame.crop(box)
+        black=sum(1 for q in crop.getdata() if max(q)<18)
+        print('dock neighbour black',label,black,'/',crop.width*crop.height,
+              flush=True)
+        if black>crop.width*crop.height*.02:
+            raise RuntimeError('dock neighbour icon black backing '+label)
     move(.5,.45);record(.8)
 
 def cursor_sweep():
@@ -1021,12 +1042,21 @@ def show_desktop_tour():
     print('show desktop before white',round(_white_fraction(before),3),flush=True)
     if _white_fraction(before)<.5:
         raise RuntimeError('show desktop precondition: Writer page not visible')
-    move(.998,.998)
     peek=None
-    for _ in range(6):
-        record(1.0)
-        peek=_settled('tour-show-desktop-peek')
+    for _try in range(3):
+        # Corner mein ahista diagonal ghuso, teleport nahi: enter
+        # boundary asal mouse ki tarah cross ho.  Peek na aye to
+        # bahir nikal kar dobara enter karo (suppress/leave reset).
+        move(.92,.92);record(.3)
+        for xx,yy in ((.96,.96),(.985,.985),(.995,.995),(.998,.998)):
+            move(xx,yy);record(.3)
+        for _ in range(4):
+            record(1.0)
+            peek=_settled('tour-show-desktop-peek')
+            if _white_fraction(peek)<.05:break
+            move(.994,.994);record(.4);move(.998,.998);record(.6)
         if _white_fraction(peek)<.05:break
+        move(.5,.4);record(1.2)
     print('show desktop peek white',round(_white_fraction(peek),3),flush=True)
     if _white_fraction(peek)>=.05:
         raise RuntimeError('show desktop peek did not reveal desktop')
@@ -1039,6 +1069,7 @@ def show_desktop_tour():
     print('show desktop restored white',round(_white_fraction(restored),3),flush=True)
     if _white_fraction(restored)<.5:
         raise RuntimeError('show desktop peek did not restore windows')
+    move(.985,.985);record(.3);move(.998,.998);record(.5)
     click(.998,.998);record(1.2)
     minimized=_settled('tour-show-desktop-minimized')
     dock_icons,dock_total=_dock_icon_score(minimized)
@@ -1048,6 +1079,7 @@ def show_desktop_tour():
         raise RuntimeError('show desktop click did not minimize windows')
     if not dock_total or dock_icons<dock_total-1:
         raise RuntimeError('dock not visible after show desktop click')
+    move(.985,.985);record(.3);move(.998,.998);record(.5)
     click(.998,.998);record(1.4)
     back=_settled('tour-show-desktop-restored')
     print('show desktop click-restore white',round(_white_fraction(back),3),flush=True)

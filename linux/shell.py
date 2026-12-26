@@ -3386,13 +3386,14 @@ make_transparent(show_desktop_hotspot)
 show_desktop_hotspot.show_all()
 if show_desktop_hotspot.get_window():
     show_desktop_hotspot.get_window().set_override_redirect(True)
-    # Hotspot bilkul invisible: visual shape khali, input shape poora,
-    # warna bottom-right corner mein kaala dot nazar ata tha.
-    import cairo as _cairo_hs
-    _hs=show_desktop_hotspot.get_window()
-    _hs.shape_combine_region(_cairo_hs.Region(),0,0)
-    _hs.input_shape_combine_region(_cairo_hs.Region(_cairo_hs.RectangleInt(0,0,hotspot_size,hotspot_size)),0,0)
-    _hs.raise_()
+    # Hotspot bilkul invisible lekin input zinda: opacity 0 rakho,
+    # visual shape khali NA karo.  Run 123 + local Xvfb proof: khali
+    # shape ke saath input_shape poora denay par bhi enter-notify
+    # kabhi nahi aya (window-at-pointer root tha), peek white .889
+    # unchanged raha.  Transparent background + opacity 0 par corner
+    # mein kaala dot bhi nahi banta aur enter/click bhi milta hai.
+    show_desktop_hotspot.set_opacity(0)
+    show_desktop_hotspot.get_window().raise_()
 def _hotspot_raise():
     win=show_desktop_hotspot.get_window()
     if win:win.raise_()
