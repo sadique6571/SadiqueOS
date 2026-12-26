@@ -336,8 +336,16 @@ def root_size_20gb(frame):
     # against .735 for All space; .625 still excludes 19 GB (~.619).
     return not use_all_ticked(frame) and .625<slider_filled(frame)<.685
 def use_all_bright(frame):
+    # Sirf indicator ka interior (run 133 measured x 802-821,
+    # y 567-586 at 1920x1080). Purani band x .420-.436 label ke
+    # 'U' ko bhi gin leti thi: unticked frame bright=40 aya,
+    # threshold >=40 par ticked samjha gaya, halanke 20 GB set
+    # tha; phir checkbox route ne use ON toggle kar diya aur
+    # label/Space har dafa ulta toggle kartay rahay (oscillation
+    # slider .645<->.619, bright 40/80<->257). Interior mein
+    # ticked 126, unticked/focus-outline 0 hai.
     w,h=frame.size
-    return sum(1 for y in range(int(h*.505),int(h*.560)) for x in range(int(w*.420),int(w*.436))
+    return sum(1 for y in range(int(h*.528),int(h*.541)) for x in range(int(w*.419),int(w*.427))
                if (lambda p:p[1]>170 and p[2]>190)(frame.getpixel((x,y))))
 def use_all_ticked(frame):
     return use_all_bright(frame)>=40
@@ -1412,25 +1420,29 @@ try:
                         shot('size-selected');break
                 if attempt%3==1:
                     # Checkbox route: indicator, label+focus, Space.
-                    if all_space_on(frame,result):
+                    # Har gesture se pehle size_proven bhi check hai:
+                    # 20 GB prove ho jaye to koi toggle/slider click
+                    # nahi hoga (run 133 oscillation isi se huwi thi).
+                    if all_space_on(frame,result) and not size_proven(frame,result):
                         if not click_text(f'size-attempt{attempt}-useall',
                                           ['use all space','use all'],
                                           dx=-.010,region=(.34,.49,.70,.57),
                                           fallback=(.428,.533),anchor='left'):
                             pass
                         frame,result=size_state(f'size-attempt{attempt}-untick')
-                        if all_space_on(frame,result):
+                        if all_space_on(frame,result) and not size_proven(frame,result):
                             click_text(f'size-attempt{attempt}-useall-label',
                                        ['use all space','use all'],
                                        region=(.34,.49,.70,.57),
                                        fallback=(.462,.533))
                             frame,result=size_state(f'size-attempt{attempt}-label')
-                        if all_space_on(frame,result):
+                        if all_space_on(frame,result) and not size_proven(frame,result):
                             key('spc')
                             frame,result=size_state(f'size-attempt{attempt}-space')
-                    click(max(.56,min(.72,slider_filled(frame) or .72)),.533)
-                    key('home')
-                    for _ in range(4):key('right')
+                    if not size_proven(frame,result):
+                        click(max(.56,min(.72,slider_filled(frame) or .72)),.533)
+                        key('home')
+                        for _ in range(4):key('right')
                 else:
                     # Advanced exact-MB route. Only click the expander
                     # while the entry is not already on screen, so a
