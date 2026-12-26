@@ -21,15 +21,15 @@ POPUP_MS=200
 SHOW_DESKTOP_MS=420
 def _alpha(name,default):
     # midnight.py owns the glass levels; defaults are the agreed values
-    # (outer .62, inner .34, entry .42) if a build predates a helper.
+    # (outer .40, inner .16, entry .22) if a build predates a helper.
     fn=getattr(ui,name,None)
     try:
         return max(0.0,min(1.0,float(fn()))) if callable(fn) else default
     except Exception:
         return default
-glass_a=_alpha('glass_alpha',0.62)    # outer surface: dock/panel/launcher
-inner_a=_alpha('inner_alpha',0.34)    # tiles/buttons/weather inside it
-entry_a=_alpha('entry_alpha',0.42)    # search/text entries
+glass_a=_alpha('glass_alpha',0.40)    # outer frosted: dock/panel/launcher
+inner_a=_alpha('inner_alpha',0.16)    # tiles/buttons/weather inside it
+entry_a=_alpha('entry_alpha',0.22)    # search/text entries
 sidebar_a=_alpha('sidebar_alpha',inner_a)
 header_a=_alpha('header_alpha',glass_a)
 login_a=_alpha('login_alpha',glass_a)
@@ -125,14 +125,14 @@ fixed=Gtk.Fixed(name='desktopFixed')
 desk.add(fixed)
 wallpaper_image=Gtk.Image()
 fixed.put(wallpaper_image,0,0)
-brand=Gtk.Box(spacing=px(6))
-brand.add(ui.icon('logo',px(48)))
+brand=Gtk.Box(spacing=ref_px(6))
+brand.add(ui.icon('logo',ref_px(48)))
 brand.add(Gtk.Label(label='SadiqueOS',name='brand'))
-fixed.put(brand,px(27),px(25))
+fixed.put(brand,ref_px(27),ref_px(25))
 clock=Gtk.Label(name='time')
 today=Gtk.Label(name='date')
-fixed.put(clock,px(34),px(87))
-fixed.put(today,px(38),px(163))
+fixed.put(clock,ref_px(34),ref_px(87))
+fixed.put(today,ref_px(38),ref_px(163))
 # Live session only: Ubuntu-style Install icon on the desktop (and dock
 # below).  Installed systems never show it.  SADIQUE_LIVE=1 is the
 # preview/test override.
@@ -167,12 +167,12 @@ style.load_from_data(f"""
 #desktop.light, #desktop.light label, #dock.light button {{color:#08162f;}}
 #dock.light #tile {{background:linear-gradient(145deg,#effaff,#bdd8ff);border-color:white;}}
 #dock.light separator {{background:#aac8ed;}}
-#brand {{font-size:{px(30)}px;font-weight:600;}}
+#brand {{font-size:{ref_px(30)}px;font-weight:600;}}
 #installIcon {{padding:{ref_px(10)}px;border-radius:{ref_px(20)}px;color:white;background:linear-gradient(165deg,rgba(86,138,215,.55),rgba(28,52,118,.62) 46%,rgba(12,24,68,.78));border:1px solid rgba(155,222,255,.62);box-shadow:inset 0 2px 0 rgba(230,250,255,.62),inset 0 -12px 20px rgba(0,5,35,.58),0 8px 22px rgba(0,0,0,.48),0 0 18px rgba(0,200,255,.30);}}
 #installIcon:hover {{border-color:rgba(190,242,255,.95);box-shadow:inset 0 2px 0 rgba(245,253,255,.8),inset 0 -12px 20px rgba(0,5,35,.5),0 10px 26px rgba(0,0,0,.5),0 0 28px rgba(0,220,255,.55);}}
 #installIcon label {{font-size:{ref_px(16)}px;font-weight:600;color:white;}}
-#time {{font-family:Lato;font-weight:300;font-size:{px(67)}px;}}
-#date {{font-size:{px(23)}px;}}
+#time {{font-family:Lato;font-weight:300;font-size:{ref_px(67)}px;}}
+#date {{font-size:{ref_px(23)}px;}}
 #dock {{background:transparent;background-image:none;border:0;box-shadow:none;}}
 #dockGlass {{background:linear-gradient(128deg,rgba(24,58,118,{glass_a:.3f}),rgba(7,14,48,{glass_a:.3f}),rgba(24,34,92,{glass_a:.3f}));border:1px solid rgba(170,248,255,.38);border-radius:{px(22)}px;box-shadow:inset 0 1px 0 rgba(240,255,255,.28),0 10px 28px rgba(0,0,0,.35),0 0 14px rgba(0,225,255,.14);}}
 #dock #dockCell, #dock #trayCell {{background:transparent;background-image:none;border:0;box-shadow:none;}}
@@ -190,11 +190,14 @@ tooltip {{background:linear-gradient(128deg,rgba(24,58,118,{glass_a:.3f}),rgba(7
 #launcher #app label {{font-size:{ref_px(17)}px;}}
 #launcher separator {{background:#354b76;}}
 #launcher #selected {{background:linear-gradient(130deg,#005baf,#00acc7,#077bbb);}}
-#panel #weather, #desktop #weather {{background:linear-gradient(160deg,rgba(18,58,125,{inner_a:.3f}),rgba(21,68,121,{inner_a:.3f}) 45%,rgba(10,35,87,{inner_a:.3f}));color:white;border:1px solid rgba(140,220,255,.55);border-radius:{ref_px(24)}px;padding:{ref_px(10)}px;box-shadow:inset 0 2px 0 rgba(220,250,255,.55),inset 0 14px 24px rgba(120,200,255,.16),inset 0 -14px 24px rgba(0,5,35,.55),inset 2px 0 0 rgba(180,235,255,.20),inset -2px 0 0 rgba(0,5,35,.35),0 8px 20px rgba(0,0,0,.45),0 0 16px rgba(0,190,255,.20);}}
-#panel #weather label, #desktop #weather label {{color:white;}}
+/* Frosted weather glass: inner alpha wahi (wallpaper streak peechay se
+   nazar aye, solid slab nahi), oopar halki diagonal sheen streak, aur
+   label par soft shadow taake bright streak par bhi text saaf parha jaye. */
+#panel #weather, #desktop #weather {{background:linear-gradient(115deg,rgba(190,240,255,.16),rgba(190,240,255,0) 42%,rgba(120,200,255,.08) 68%,rgba(120,200,255,0)),linear-gradient(160deg,rgba(18,58,125,{inner_a:.3f}),rgba(21,68,121,{inner_a:.3f}) 45%,rgba(10,35,87,{inner_a:.3f}));color:white;border:1px solid rgba(140,220,255,.55);border-radius:{ref_px(24)}px;padding:{ref_px(10)}px {ref_px(12)}px;box-shadow:inset 0 2px 0 rgba(220,250,255,.55),inset 0 14px 24px rgba(120,200,255,.16),inset 0 -14px 24px rgba(0,5,35,.55),inset 2px 0 0 rgba(180,235,255,.20),inset -2px 0 0 rgba(0,5,35,.35),0 8px 20px rgba(0,0,0,.45),0 0 16px rgba(0,190,255,.20);}}
+#panel #weather label, #desktop #weather label {{color:white;text-shadow:0 1px 8px rgba(0,5,35,.65);}}
 #weatherDetail {{font-size:{ref_px(16)}px;color:#dceaff;}}
 #weatherHour {{font-size:{ref_px(16)}px;font-weight:600;}}
-#weatherHourBox {{background:rgba(10,40,100,{inner_a:.3f});border:1px solid rgba(140,220,255,.35);border-radius:{ref_px(12)}px;padding:{ref_px(6)}px;}}
+#weatherHourBox {{background:rgba(10,40,100,{inner_a:.3f});border:1px solid rgba(140,220,255,.35);border-radius:{ref_px(12)}px;padding:{ref_px(5)}px;}}
 #panel.light {{background:linear-gradient(135deg,#cae5ff,#ddecff,#becff7);color:#081935;border-color:white;}}
 #panel.light #heading {{color:#091737;}}
 #panel.light button, #panel.light #bar {{background:linear-gradient(135deg,#e4f4ff,#b6d4ff);color:#12244d;border-color:#effbff;}}
@@ -209,7 +212,9 @@ tooltip {{background:linear-gradient(128deg,rgba(24,58,118,{glass_a:.3f}),rgba(7
 #panel #plainPower {{background:transparent;background-image:none;border:1px solid transparent;box-shadow:none;padding:0;}} #panel #plainPower:hover {{background:rgba(0,190,255,.16);border-color:rgba(127,244,255,.45);}} #panel #plainPower image {{margin:0;padding:0;}}
 #panel.light #bar label {{color:#112451;}}
 /* Visible keyboard focus ring everywhere (dock, launcher, panel, popups). */
-button:focus, entry:focus, scale:focus, #launcher #app:focus, #dock button:focus, #panel button:focus {{outline:2px solid #19f6ff;outline-offset:2px;border-color:#19f6ff;box-shadow:0 0 0 3px rgba(25,246,255,.35),0 0 14px rgba(25,246,255,.45);}}
+button:focus, entry:focus {{outline:none;border-color:#19f6ff;box-shadow:0 0 0 1px rgba(25,246,255,.45),0 0 14px rgba(25,246,255,.35);}}
+/* Volume/launcher/dock focus rectangle nahi, sirf halka glow. */
+#panel scale:focus, #panel button:focus, #launcher #app:focus, #dock button:focus {{outline:none;outline-offset:0;border-color:rgba(127,244,255,.55);box-shadow:0 0 12px rgba(0,205,255,.30);}}
 #launcher entry:focus {{outline:none;border-color:#19c8e8;box-shadow:inset 0 1px 8px rgba(25,200,232,.25);}}
 #commandbar {{background:linear-gradient(125deg,rgba(5,47,98,.70),rgba(8,13,46,.82),rgba(42,23,104,.70));border:1px solid rgba(170,248,255,0.38);border-radius:{px(22)}px;color:white;box-shadow:inset 0 2px 0 rgba(240,255,255,0.28),0 18px 48px rgba(0,0,0,.48),0 0 16px rgba(0,225,255,0.18);}}
 #commandbar entry {{background:linear-gradient(165deg,rgba(86,138,215,{entry_a:.3f}),rgba(28,52,118,{entry_a:.3f}) 46%,rgba(12,24,68,{entry_a:.3f}));color:white;border:1px solid #385784;border-radius:{ref_px(16)}px;padding:{ref_px(12)}px {ref_px(16)}px;font-size:{ref_px(20)}px;min-height:{ref_px(34)}px;}}
@@ -283,6 +288,9 @@ wallpaper()
 desk.show_all()
 dock=Gtk.Window(name="dock",decorated=False,resizable=False)
 dock.set_type_hint(Gdk.WindowTypeHint.DOCK)
+# Dock window transparent: magnification headroom kaali patti na banay.
+# Glass sirf #dockGlass box par hai (single glass, aik border).
+make_transparent(dock)
 # No keep-above: dock lives on the desktop layer. A bottom strut reserves
 # its strip so maximized apps stop above it instead of sliding underneath.
 dock.set_keep_above(False)
@@ -291,6 +299,8 @@ dock.set_skip_pager_hint(True)
 dock.stick()
 dock_overlay=False  # True while auto-hidden/revealed over a fullscreen/maximized app
 dock_bottom_margin=31  # ref px under the dock; position() must use the same value
+# Maximize target dock ke oopar rukay, strip na banay, dock neeche rahay.
+ui.dock_bottom_reserve=ref_px(94+dock_bottom_margin)
 # Magnification headroom: the dock WINDOW is taller than the glass box
 # by this much transparent space, so a 2.0x icon can rise above the
 # glass.  The glass box itself never grows (user correction).
@@ -373,7 +383,126 @@ row.set_margin_start(ref_px(32));row.set_margin_end(ref_px(23));row.set_margin_t
 dock_glass=Gtk.Box(name='dockGlass')
 dock_glass.set_margin_top(ref_px(DOCK_HEADROOM))
 dock_glass.add(row)
-dock.add(dock_glass)
+def _dock_glass_draw(widget,cr):
+    # Bina compositor frosted backdrop: blurred wallpaper glass ke
+    # peeche, streak halki nazar aye, solid navy slab nahi.  Compositor
+    # ho to midnight ka helper no-op hai (asal picom blur chalega).
+    try:
+        top=widget.get_toplevel();tx,ty=top.get_position()
+        dx,dy=widget.translate_coordinates(top,0,0)
+        a=widget.get_allocation()
+        ui.paint_frosted_backdrop(cr,tx+dx,ty+dy,a.width,a.height,px(22))
+    except Exception:
+        pass
+    return False
+dock_glass.connect('draw',_dock_glass_draw)
+# Icon layer: poori dock window (glass + headroom) par overlay, taake
+# 2.0x icon cell se bahir oopar bhi poora draw ho, clip na ho.  Pehle
+# har icon apni 76px DrawingArea mein draw hota tha aur GTK usay cell
+# par flat clip kar deta tha.  Box/cell centres bilkul fixed rehte
+# hain, sirf icon barta hai.  Events pass-through: click/hover button
+# par hi jata hai.
+dock_root=Gtk.Overlay(name='dockRoot')
+dock_root.add(dock_glass)
+dock_icon_layer=Gtk.DrawingArea(name='dockIconLayer')
+dock_root.add_overlay(dock_icon_layer)
+dock_root.set_overlay_pass_through(dock_icon_layer,True)
+dock.add(dock_root)
+def dock_icon_rect(entry):
+    # Icon ka rect dock window ke andar: cell centre, bottom-anchored.
+    button=entry.get('button')
+    if button is None:return None
+    try:
+        dx,dy=button.translate_coordinates(dock,0,0)
+    except Exception:
+        return None
+    a=button.get_allocation()
+    size=ref_px(entry['size'])
+    cx=dx+a.width/2+ref_px(entry.get('offset',0))
+    bottom=(dy+a.height-ref_px(9)
+            -ref_px(entry.get('lift',0)+entry.get('wave_lift',0)))
+    return (cx-size/2,bottom-size,size,size)
+def draw_dock_icons(area,cr):
+    # Magnified icon ke transparent corners ke peeche kaala backing na
+    # dikhay: headroom walay icon rect mein blurred wallpaper backdrop.
+    try:
+        dock_x,dock_y=dock.get_position()
+        for entry in globals().get('dock_anim',[]):
+            rect_icon=dock_icon_rect(entry)
+            if rect_icon is None:continue
+            x,y,size,_h=rect_icon
+            if y<ref_px(DOCK_HEADROOM):
+                cr.save();cr.translate(x,y)
+                # Rounded backdrop: square backdrop ke kaale corners
+                # magnified icon ke gird nazar aate thay.
+                ui.paint_frosted_backdrop(cr,dock_x+x,dock_y+y,size,size,
+                                          round(size*.20))
+                cr.restore()
+    except Exception:
+        pass
+    # Chhote icon pehle, centre (sab se bara) sab se aakhir mein:
+    # parosi kabhi centre ke oopar charh kar usay kaatay nahi.
+    for entry in sorted(globals().get('dock_anim',[]),
+                        key=lambda e:e['size']):
+        rect_icon=dock_icon_rect(entry)
+        if rect_icon is None:continue
+        x,y,size,_h=rect_icon
+        pix=ui.centered_pix(entry['name'],round(size))
+        if (entry['size']>entry['base'] or entry.get('lift',0)>0
+                or entry.get('wave_lift',0)>0):
+            cr.save();cr.set_source_rgba(0,0,0,.35)
+            cr.translate(x+size/2,y+size+ref_px(3));cr.scale(1,.28)
+            cr.arc(0,0,size*.42,0,6.2832);cr.fill();cr.restore()
+        Gdk.cairo_set_source_pixbuf(cr,pix,x,y);cr.paint()
+    return False
+dock_icon_layer.connect('draw',draw_dock_icons)
+def dock_update_shape():
+    # Bina compositor transparent headroom kaale backing se bhar jata
+    # tha (kaali patti).  X shape glass box + magnified icons tak
+    # rakho: baqi headroom asal mein khali, click bhi paar jata hai.
+    # Compositor ho tab bhi shape click-through ke liye sahi hai.
+    win=dock.get_window()
+    if win is None:return
+    width,height=dock.get_size()
+    if width<10 or height<10:return
+    import cairo as _cairo
+    # Glass box rounded hai: shape bhi rounded, warna right/left
+    # corners par kaala backing square nazar ata tha.  2px strips.
+    import math as _math2
+    gy=ref_px(DOCK_HEADROOM);gh=height-gy;radius=px(22)
+    region=_cairo.Region()
+    for strip_y in range(gy,gy+gh,2):
+        centre=strip_y+1
+        dy=min(centre-gy,gy+gh-centre)
+        inset=round(radius-_math2.sqrt(max(0,radius*radius-(radius-dy)**2))) if dy<radius else 0
+        region.union(_cairo.RectangleInt(inset,strip_y,max(1,width-2*inset),min(2,gy+gh-strip_y)))
+    for entry in globals().get('dock_anim',[]):
+        rect_icon=dock_icon_rect(entry)
+        if rect_icon is None:continue
+        x,y,size,_h=rect_icon
+        if y<ref_px(DOCK_HEADROOM):
+            # Rounded-corner shape, 4px strips mein circle ke hisab
+            # se: square shape ke corners kaala backing dikhate thay,
+            # aur cross shape icon ke top corners kaat deta tha.
+            import math as _math
+            corner=max(4,round(size*.20))
+            x0,y0=int(x)-2,int(y)-2
+            width_i,height_i=int(size)+4,int(size)+4
+            for strip_y in range(y0,y0+height_i,4):
+                centre=strip_y+2
+                dy=min(centre-y0,y0+height_i-centre)
+                if dy<corner:
+                    inset=round(corner-_math.sqrt(
+                        max(0,corner*corner-(corner-dy)**2)))
+                else:
+                    inset=0
+                region.union(_cairo.RectangleInt(
+                    max(0,x0+inset),max(0,strip_y),
+                    max(1,width_i-2*inset),
+                    min(4,y0+height_i-strip_y)))
+    win.shape_combine_region(region,0,0)
+dock.connect('size-allocate',lambda *_:dock_update_shape())
+dock.connect('map-event',lambda *_:(dock_update_shape(),False)[1])
 _launch_origin=[None]  # dock/launcher icon rect for the genie open anim
 def widget_rect(widget):
     try:
@@ -481,7 +610,7 @@ def dismiss_when_unfocused(w):
         return False
     GLib.timeout_add(360,armed)
 forecast=None
-def weather_card(compact=False):
+def weather_card(compact=True):
     """Detailed NASA weather card for the desktop and Control Center.
 
     Day artwork is the spotless NASA SDO/HMI Quick-Look Continuum
@@ -489,9 +618,11 @@ def weather_card(compact=False):
     assets/nasa/sun.jpg; night keeps the real moon-phase artwork.
     No vector/brown-coin substitute is ever drawn.
     """
+    # Compact height content ke hisab se: koi fixed 224 nahi, warna
+    # Offline (sirf top row) mein card aadha khali reh jata tha.
+    # Desktop aur Control Center dono yehi compact card use karte hain.
     card=Gtk.Box(name='weather',orientation=Gtk.Orientation.VERTICAL,
-                 spacing=ref_px(6))
-    card.set_size_request(-1,ref_px(224))
+                 spacing=ref_px(4))
     state={'key':None,'frame':0}
     def build():
         current=forecast and forecast.get('current')
@@ -544,8 +675,8 @@ def weather_card(compact=False):
         source=source.new_subpixbuf((source.get_width()-crop)//2,
                                     (source.get_height()-crop)//2,crop,crop)
         weathericon=Gtk.DrawingArea()
-        weathericon.set_size_request(ref_px(92 if compact else 110),
-                                    ref_px(80 if compact else 96))
+        weathericon.set_size_request(ref_px(84 if compact else 110),
+                                    ref_px(72 if compact else 96))
         weathericon.get_accessible().set_name(
             'NASA sun' if daytime else 'Moon phase')
         def paint_sky(widget,cr):
@@ -649,6 +780,12 @@ def weather_card(compact=False):
             report.add(label)
         top.pack_start(report,True,True,0)
         card.add(top)
+        if not current:
+            # Offline saaf layout: koi fake data nahi, sirf wajah wali
+            # aik line; card phir bhi content jitna hi uncha rehta hai.
+            card.add(Gtk.Label(
+                label='Weather will appear when you are back online.',
+                name='weatherDetail',xalign=0))
         # Detail grid: only fields the API actually returned, no fakes.
         details=[]
         times=hourly.get('time') or []
@@ -745,8 +882,16 @@ def weather_card(compact=False):
     return card
 
 desktop_weather=weather_card(compact=True)
-desktop_weather.set_size_request(ref_px(445),ref_px(224))
-fixed.put(desktop_weather,px(37),px(205))
+def fit_desktop_weather_width():
+    # Offline sirf top row + aik line hai: card width bhi compact,
+    # warna right side aadha khaali lagta hai.  Online detail grid
+    # aur hour chips ke liye demo wali poori 445 width wapas.
+    online=bool(forecast and forecast.get('current'))
+    desktop_weather.set_size_request(ref_px(445 if online else 380),-1)
+# Height bhi content ke hisab se (Offline chhota, online poora) —
+# branding/time ki jagah waisi ki waisi rehti hai.
+fit_desktop_weather_width()
+fixed.put(desktop_weather,ref_px(37),ref_px(205))
 desktop_weather.show_all()
 launcher=None
 def menu(origin=None):
@@ -883,7 +1028,18 @@ def menu(origin=None):
     # desktop under the clock now): 689x605 ref, horizontally centred,
     # bottom edge 44 ref above the dock top.
     pw,ph=ref_px(689),ref_px(605)
-    place_panel(w,pw,ph,rect.x+(rect.width-pw)//2,dock_top()-ref_px(44)-ph,max_bottom=dock_top()-ref_px(44))
+    # Weather card se overlap nahi (offline compact 380, online 445):
+    # centred jagah agar card ke andar jaye to launcher utna right
+    # shift, lekin screen ke andar hi rahay.
+    lx=rect.x+(rect.width-pw)//2
+    weather_width=desktop_weather.get_allocated_width()
+    if weather_width<10:
+        weather_width=ref_px(445 if forecast and forecast.get('current')
+                             else 380)
+    weather_right=rect.x+ref_px(37)+weather_width+ref_px(10)
+    if desktop_weather.get_visible() and lx<weather_right:
+        lx=min(weather_right,rect.x+rect.width-pw-ref_px(8))
+    place_panel(w,pw,ph,lx,dock_top()-ref_px(44)-ph,max_bottom=dock_top()-ref_px(44))
     w.show_all()
     w.present()
     search.grab_focus()
@@ -1277,22 +1433,43 @@ dock_icons=[]
 dock_dots={}
 dock_buttons={}
 dock_anim=[]
-def dock_set_size(entry,size):
+def dock_set_size(entry,size,offset=None,wave_lift=None):
     entry['size']=size
-    entry['icon'].queue_draw()
-def dock_animate_sizes(targets,duration=140):
+    if offset is not None:entry['offset']=offset
+    if wave_lift is not None:entry['wave_lift']=wave_lift
+    dock_icon_layer.queue_draw()
+    dock_update_shape()
+def dock_animate_sizes(targets,duration=140,offsets=None,lifts=None):
+    # Size ke saath icon ki visual x-offset aur wave-lift bhi animate
+    # hoti hai; button/cell aur glass box bilkul fixed rehte hain.
+    if offsets is None:offsets=[e.get('offset',0) for e in dock_anim]
+    if lifts is None:lifts=[e.get('wave_lift',0) for e in dock_anim]
     if not ui.options.get('motion',True):
-        for entry,size in zip(dock_anim,targets):dock_set_size(entry,size)
+        for entry,size,offset,lift in zip(dock_anim,targets,offsets,lifts):
+            dock_set_size(entry,size,offset,lift)
         return
-    starts=[entry['size'] for entry in dock_anim]
+    starts=[(entry['size'],entry.get('offset',0),
+             entry.get('wave_lift',0)) for entry in dock_anim]
+    removed=set()
     for entry in dock_anim:
-        if entry.get('src'):GLib.source_remove(entry['src']);entry['src']=None
-    steps=max(1,round(duration/16));step=[0]
+        if entry.get('src') and entry['src'] not in removed:
+            removed.add(entry['src']);GLib.source_remove(entry['src'])
+        entry['src']=None
+    # Time-based progress: tick slow ho to bhi duration utna hi rahay,
+    # aur har frame sirf aik redraw + aik shape update (pehle har icon
+    # alag queue/shape karta tha, animation sust par jati thi).
+    import time as _time
+    started=_time.monotonic()
     def tick():
-        step[0]+=1;t=step[0]/steps;t=1-(1-t)**3
-        for entry,start,target in zip(dock_anim,starts,targets):
-            dock_set_size(entry,round(start+(target-start)*t))
-        if step[0]>=steps:
+        raw=min(1.0,(_time.monotonic()-started)*1000/max(1,duration))
+        t=1-(1-raw)**3
+        for entry,start,size,offset,lift in zip(
+                dock_anim,starts,targets,offsets,lifts):
+            entry['size']=round(start[0]+(size-start[0])*t)
+            entry['offset']=round(start[1]+(offset-start[1])*t)
+            entry['wave_lift']=round(start[2]+(lift-start[2])*t)
+        dock_icon_layer.queue_draw();dock_update_shape()
+        if raw>=1:
             for entry in dock_anim:entry['src']=None
             return False
         return True
@@ -1300,15 +1477,47 @@ def dock_animate_sizes(targets,duration=140):
     for entry in dock_anim:entry['src']=src
 def dock_magnify(index):
     # macOS wave (approved v2): centre 2.0x, neighbours 1.55x, next
-    # 1.25x, then 1.08x.  Only icons grow and lift above the glass;
-    # the dock box and every cell centre stay exactly where they were.
+    # 1.25x, then 1.08x.  Glass box fixed hai; sirf icons barte,
+    # uthte aur halka sa phailte hain taake aik doosre ke oopar na
+    # charhen.  Cell centres 94 ref-px apart hain lekin centre+parosi
+    # ki half-widths 103 banti hain, is liye parosi ko bahir ki taraf
+    # offset dena lazmi hai (warna 9px overlap hota tha).
     wave={0:2.0,1:1.55,2:1.25,3:1.08}
-    targets=[]
+    lift_wave={0:10,1:6,2:3,3:1}
+    targets=[];lifts=[]
     for i,entry in enumerate(dock_anim):
         base=entry['base']
-        if index is None:targets.append(base)
-        else:targets.append(round(base*wave.get(abs(i-index),1.0)))
-    dock_animate_sizes(targets,180)
+        if index is None:
+            targets.append(base);lifts.append(0)
+        else:
+            distance=abs(i-index)
+            targets.append(round(base*wave.get(distance,1.0)))
+            lifts.append(lift_wave.get(distance,0))
+    offsets=[0]*len(dock_anim)
+    if index is not None:
+        pitch=94  # 76px cell + 18px row spacing, ref px
+        gap=6     # do baray icons ke darmiyan saaf faasla
+        positions=[i*pitch for i in range(len(dock_anim))]
+        # Centre se bahir ki taraf har joray ka faasla pakka karo.
+        for i in range(index+1,len(dock_anim)):
+            need=(targets[i-1]+targets[i])/2+gap
+            positions[i]=max(positions[i],positions[i-1]+need)
+        for i in range(index-1,-1,-1):
+            need=(targets[i]+targets[i+1])/2+gap
+            positions[i]=min(positions[i],positions[i+1]-need)
+        # Kinare wali wave glass ke andar rakho: right icon tray/
+        # divider par, left icon glass se bahir na jaye.  Poori wave
+        # aik saath shift hoti hai, gaps waisay ke waisay rehte hain.
+        left_edge=positions[0]-targets[0]/2
+        right_edge=positions[-1]+targets[-1]/2
+        shift=0
+        if right_edge>(len(dock_anim)-1)*pitch+50:
+            shift=(len(dock_anim)-1)*pitch+50-right_edge
+        if left_edge+shift<-62:
+            shift=-62-left_edge
+        offsets=[round(positions[i]+shift-i*pitch)
+                 for i in range(len(dock_anim))]
+    dock_animate_sizes(targets,180,offsets,lifts)
 def dock_press(index,button):
     # Click: dip, bounce back, glow ring.  Reduce Motion: no movement.
     if not ui.options.get('motion',True):
@@ -1327,31 +1536,16 @@ def dock_press(index,button):
 for name,title,action in apps:
     button=Gtk.Button(tooltip_text=title,name='dockBtn')
     button.set_size_request(ref_px(76),ref_px(76));button.set_halign(Gtk.Align.CENTER);button.set_valign(Gtk.Align.CENTER)
-    # Fixed 76px cell; the icon is DRAWN at entry['size'] centred and
-    # bottom-anchored with entry['lift'], overflowing into the dock
-    # window's transparent headroom.  Layout never changes: no jitter,
-    # dock box fixed, only the icon grows (approved v2).
-    icon=Gtk.DrawingArea()
-    icon.set_size_request(ref_px(76),ref_px(76))
-    icon.set_halign(Gtk.Align.CENTER);icon.set_valign(Gtk.Align.CENTER)
-    dock_icons.append((name,icon))
-    entry={'name':name,'icon':icon,'base':54 if name=='logo' else 58,
-           'size':54 if name=='logo' else 58,'src':None,'lift':0}
+    # Fixed 76px cell; icon dock_icon_layer par DRAW hota hai (poori
+    # window, headroom समेत) centred/bottom-anchored, is liye 2.0x par
+    # oopar clip nahi hota.  Layout kabhi nahi badalta: dock box fixed,
+    # sirf icon barta hai, parosi wave ke saath (approved v2).
+    dock_icons.append((name,dock_icon_layer))
+    entry={'name':name,'icon':dock_icon_layer,'button':button,
+           'base':54 if name=='logo' else 58,
+           'size':54 if name=='logo' else 58,'src':None,'lift':0,
+           'offset':0,'wave_lift':0}
     dock_anim.append(entry)
-    def draw_icon(area,cr,e=entry):
-        size=ref_px(e['size'])
-        pix=ui.centered_pix(e['name'],size)
-        w=area.get_allocated_width();h=area.get_allocated_height()
-        x=(w-pix.get_width())/2
-        y=h-ref_px(9)-pix.get_height()-ref_px(e.get('lift',0))
-        # soft shadow under a lifted/magnified icon
-        if e['size']>e['base'] or e.get('lift',0)>0:
-            cr.save();cr.set_source_rgba(0,0,0,.35)
-            cr.translate(w/2,h-ref_px(6));cr.scale(1,.28)
-            cr.arc(0,0,pix.get_width()*.42,0,6.2832);cr.fill();cr.restore()
-        Gdk.cairo_set_source_pixbuf(cr,pix,x,y);cr.paint()
-        return False
-    icon.connect('draw',draw_icon)
     index=len(dock_anim)-1
     def hover(btn,event,i=index):
         if event.detail==Gdk.NotifyType.INFERIOR:return False
@@ -1370,7 +1564,7 @@ for name,title,action in apps:
     # edge instead of pushing the icon above center.
     cell=Gtk.Overlay(name='dockCell',halign=Gtk.Align.CENTER,valign=Gtk.Align.CENTER)
     cell.set_size_request(ref_px(76),ref_px(76))
-    cell.add(icon)
+    cell.add(Gtk.Box(name='dockCell'))  # icon overlay layer par hai
     dot=Gtk.Label(label='●',name='runDot')
     dot.set_halign(Gtk.Align.CENTER);dot.set_valign(Gtk.Align.END);dot.set_margin_bottom(ref_px(1));dot.set_opacity(0)
     cell.add_overlay(dot)
@@ -1648,7 +1842,7 @@ def minimize_window(info,origin=None):
         # Genie shrink into the dock icon, then iconify for real.
         try:
             w,h=win.get_width(),win.get_height()
-            x,y=win.get_origin()
+            x,y=win.get_origin()[-2:]
             pix=Gdk.pixbuf_get_from_window(win,0,0,w,h)
         except Exception:
             pix=None
@@ -2014,11 +2208,11 @@ def dock_launch_bounce(title):
     def tick():
         t=(_time.monotonic()-started)*1000
         if t>=1200:
-            entry['lift']=0;entry['icon'].queue_draw();return False
+            entry['lift']=0;dock_icon_layer.queue_draw();dock_update_shape();return False
         hop=t%400/400
         height=(52,42,32)[min(2,int(t//400))]
         entry['lift']=round(height*_math.sin(_math.pi*hop))
-        entry['icon'].queue_draw()
+        dock_icon_layer.queue_draw();dock_update_shape()
         return True
     GLib.timeout_add(16,tick)
 def dock_click(title,action,button=None):
@@ -2301,7 +2495,11 @@ def control(button=None):
     # Control Center dock se gap: settled bottom dock top se 42px oopar,
     # slide frame mein kam az kam 24px (max_bottom oopar transition mein),
     # dock par overlap kabhi nahi.
-    pw,ph=ref_px(503),ref_px(657)
+    # Weather compact hai to panel bhi content jitna: offline card
+    # chhota, panel ke neeche khaali slab nahi.  Online detail anay
+    # par fit_control() height wapas barha deta hai.
+    pw=ref_px(503)
+    ph=ref_px(657 if forecast and forecast.get('current') else 548)
     place_panel(w,pw,ph,rect.x+rect.width-pw-ref_px(12),dock_top()-ref_px(42)-ph,
                 max_bottom=dock_top()-ref_px(42))
     b.set_border_width(ref_px(20))
@@ -2322,7 +2520,7 @@ def control(button=None):
     if forecast is None:
         try:weather()
         except Exception:pass
-    b.add(weather_card(compact=False))
+    b.add(weather_card(compact=True))
     radios=pair()
     def background_job(fn,complete):
         def work():
@@ -2415,6 +2613,19 @@ def control(button=None):
         for item in line.get_children():item.set_size_request(-1,ref_px(82))
     make_slider('light','sunlight',brightness)
     make_slider('audio','volume',audio)
+    def fit_control():
+        # Forecast panel khulay mein aye to weather card barhta hai;
+        # panel bottom dock-gap par fixed rakh kar height fit karo.
+        if not w.get_visible():
+            return False
+        preferred=b.get_preferred_height_for_width(pw)[1]
+        target=max(ref_px(520),min(ref_px(657),preferred))
+        if abs(w.get_size()[1]-target)>2:
+            w.resize(pw,target)
+            w.move(rect.x+rect.width-pw-ref_px(12),
+                   dock_top()-ref_px(42)-target)
+        return True
+    GLib.timeout_add(300,fit_control)
     w.show_all()
     w.present()
     w.set_focus(None)
@@ -2480,10 +2691,19 @@ def volume_popup(button):
     made=make_popup(button,'Volume',520)
     if not made:return
     w,box=made
-    line=Gtk.Box(spacing=px(12));box.add(line)
-    line.add(ui.symbol('audio-volume-high',px(27)))
+    # Row panel ke andar aik inner bar mein: icon + 300px slider +
+    # % label sab usi row ke andar, bahir latka hua nahi.
+    line=Gtk.Box(spacing=ref_px(12),name='bar');box.add(line)
+    line.set_size_request(-1,ref_px(64))
+    glyph=ui.symbol('audio-volume-high',ref_px(27))
+    glyph.set_halign(Gtk.Align.CENTER);glyph.set_valign(Gtk.Align.CENTER)
+    line.add(glyph)
     slider=Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL,0,100,1)
-    slider.set_draw_value(False);slider.set_size_request(ref_px(300),-1);label=Gtk.Label(label='…')
+    slider.set_draw_value(False);slider.set_size_request(ref_px(300),-1)
+    slider.set_valign(Gtk.Align.CENTER)
+    slider.set_can_focus(False)  # focus rectangle nahi
+    label=Gtk.Label(label='…',valign=Gtk.Align.CENTER)
+    label.set_size_request(ref_px(48),-1)
     match=re.search(r'\[(\d+)%\]',run_text('amixer','sget','Master'))
     slider.set_value(int(match[1]) if match else 50);label.set_text(str(int(slider.get_value()))+'%')
     def adjust(s):
@@ -2493,8 +2713,9 @@ def volume_popup(button):
     line.pack_start(slider,True,True,0);line.add(label)
     mute=Gtk.Button(label='Mute / Unmute')
     mute.set_size_request(ref_px(300),ref_px(44));mute.set_halign(Gtk.Align.CENTER)
+    mute.set_can_focus(False)  # focus rectangle nahi
     mute.connect('clicked',lambda _:launch('amixer','-q','sset','Master','toggle'))
-    box.add(mute);w.show_all();w.present()
+    box.add(mute);w.show_all();w.present();w.set_focus(None)
 def wifi_popup(button):
     made=make_popup(button,'Wi-Fi & Bluetooth',380)
     if not made:return
@@ -2581,7 +2802,8 @@ def weather():
             except (OSError,ValueError,KeyError,TypeError):
                 data['air']={}
             forecast=data
-            GLib.idle_add(lambda:(desktop_weather.refresh_weather(),False)[1])
+            GLib.idle_add(lambda:(desktop_weather.refresh_weather(),
+                                  fit_desktop_weather_width(),False)[2])
 
         except (OSError,ValueError,KeyError,TypeError):
             GLib.timeout_add_seconds(60, retry)
@@ -2629,7 +2851,8 @@ def dock_slide_to(show,done=None):
     # Halka scale: icons 94% se 100% (reveal) / 100% se 94% (hide).
     try:
         dock_animate_sizes([round(e['base']*(1.0 if show else 0.94))
-                            for e in dock_anim],DOCK_SLIDE_MS)
+                            for e in dock_anim],DOCK_SLIDE_MS,
+                           [0]*len(dock_anim),[0]*len(dock_anim))
     except Exception:
         pass
     dock.get_style_context().add_class('dockGlow')
@@ -2682,15 +2905,17 @@ def refresh_theme(force=False):
         for name,img in dock_icons:
             img.queue_draw()
         # Dock single glass, aik border: dock/launcher/Control/popups
-        # sab outer glass_alpha (default 0.62), peechay black backing nahi.
-        alpha=_alpha('glass_alpha',0.62)
-        inner=_alpha('inner_alpha',0.34);entry=_alpha('entry_alpha',0.42)
-        glass.load_from_data(('#dockGlass, #panel, #launcher, #commandbar, '
+        # sab outer glass_alpha (default 0.40), peechay black backing nahi.
+        alpha=_alpha('glass_alpha',0.40)
+        inner=_alpha('inner_alpha',0.16);entry=_alpha('entry_alpha',0.22)
+        glass.load_from_data(('#dock {background:transparent;'
+          'background-image:none;border:0;box-shadow:none;} '
+          '#dockGlass, #panel, #launcher, #commandbar, '
           '#dockPreview {background:'+ui.glass_gradient(ui.daylight())+
           ';border:1px solid rgba(170,248,255,.38);} '
           '#desktop, #desktopFixed, #brand, #time, #date '
           '{background:transparent;background-image:none;border:0;box-shadow:none;} '
-          f'#panel #weather, #desktop #weather {{background:linear-gradient(160deg,rgba(18,58,125,{inner:.3f}),rgba(21,68,121,{inner:.3f}) 45%,rgba(10,35,87,{inner:.3f}));}} '
+          f'#panel #weather, #desktop #weather {{background:linear-gradient(115deg,rgba(190,240,255,.16),rgba(190,240,255,0) 42%,rgba(120,200,255,.08) 68%,rgba(120,200,255,0)),linear-gradient(160deg,rgba(18,58,125,{inner:.3f}),rgba(21,68,121,{inner:.3f}) 45%,rgba(10,35,87,{inner:.3f}));}} '
           f'#panel button, #panel #bar, #launcher #filter {{background:linear-gradient(165deg,rgba(86,138,215,{inner:.3f}),rgba(28,52,118,{inner:.3f}) 46%,rgba(12,24,68,{inner:.3f}));}} '
           f'#launcher entry, #commandbar entry {{background:linear-gradient(165deg,rgba(86,138,215,{entry:.3f}),rgba(28,52,118,{entry:.3f}) 46%,rgba(12,24,68,{entry:.3f}));}}'
           ).encode())
@@ -2709,8 +2934,8 @@ def entry_animation():
         return
     entry_running[0]=True
     import time as _time
-    homes=[(brand,px(27),px(25)),(clock,px(34),px(87)),
-           (today,px(38),px(163)),(desktop_weather,px(37),px(205))]
+    homes=[(brand,ref_px(27),ref_px(25)),(clock,ref_px(34),ref_px(87)),
+           (today,ref_px(38),ref_px(163)),(desktop_weather,ref_px(37),ref_px(205))]
     # Wallpaper: slightly oversized, drifting to rest = gentle zoom-out.
     zoom=None
     current=wallpaper_image.get_pixbuf()
@@ -2726,6 +2951,7 @@ def entry_animation():
     icons=list(dock_buttons.values())
     tray=[c for c in tray_row.get_children()]
     for widget in icons+tray:widget.set_opacity(0)
+    dock_icon_layer.set_opacity(0)
     dock.set_opacity(0)
     entry_dock_offset[0]=ref_px(90);position()
     started=_time.monotonic()
@@ -2748,6 +2974,7 @@ def entry_animation():
         d=phase(elapsed,250,700)
         dock.set_opacity(d)
         entry_dock_offset[0]=round(ref_px(90)*(1-d));position()
+        dock_icon_layer.set_opacity(phase(elapsed,450,700))
         for i,widget in enumerate(icons):
             widget.set_opacity(phase(elapsed,450+i*45,400))
         for i,widget in enumerate(tray):
@@ -2763,9 +2990,11 @@ def entry_animation():
         for widget,x,y in homes:
             fixed.move(widget,x,y);widget.set_opacity(1)
         entry_dock_offset[0]=0;position();dock.set_opacity(1)
+        dock_icon_layer.set_opacity(1)
         for widget in icons+tray:widget.set_opacity(1)
         if install_icon is not None:install_icon.set_opacity(1)
-        dock_animate_sizes([e['base'] for e in dock_anim],1)
+        dock_animate_sizes([e['base'] for e in dock_anim],1,
+                           [0]*len(dock_anim),[0]*len(dock_anim))
         entry_running[0]=False
         return False
     GLib.timeout_add(16,tick)
@@ -2787,11 +3016,14 @@ def sync_desktop():
         working=all(not w or active!=w.get_window() for w in own)
     else:
         working=any(w.get_visible() and w not in own and w.get_window_type()==Gtk.WindowType.TOPLEVEL for w in Gtk.Window.list_toplevels())
-    # Visibility sirf state change par badlo (har 240ms set_visible nahi).
-    set_visible_if_changed(brand,not working)
+    # Branding/time/weather hamesha fixed: app active honay par hide
+    # band (user correction).  Desktop keep-below hai, app window apni
+    # jagah un ke oopar ati hai, lekin woh ghayb nahi hotay.  Sirf
+    # Focus mode (user ka apna toggle) clock/date/weather chupata hai.
+    set_visible_if_changed(brand,True)
     for item in (clock,today):
-        set_visible_if_changed(item,not working and not active_modes[1])
-    set_visible_if_changed(desktop_weather,not working and not active_modes[1]
+        set_visible_if_changed(item,not active_modes[1])
+    set_visible_if_changed(desktop_weather,not active_modes[1]
                            and ui.options.get('desktop_weather',True))
     return True
 GLib.timeout_add(240,sync_desktop)
@@ -2929,12 +3161,26 @@ def show_desktop_peek_start():
         _fade_windows(infos,0.30,400)
     else:
         # Compositor nahi (VM/effects off): opacity property ka koi
-        # visual asar nahi hota, is liye peek par windows iconify
-        # karke desktop reveal karo; leave par wapas restore hongi.
+        # visual asar nahi hota.  Ghost fallback: har window ka
+        # snapshot 30% ghost bana kar, asal window iconify karo, taake
+        # desktop ke oopar halka ghost nazar aye (kaala rectangle
+        # nahi); leave par ghost destroy + windows restore.
         for info in infos:
             win=foreign_window(info['xid'])
+            ghost=None
+            if win is not None:
+                try:
+                    gw,gh=win.get_width(),win.get_height()
+                    gx,gy=win.get_origin()[-2:]
+                    pix=_capture_window_pixbuf(info)
+                    if pix is not None:
+                        ghost=ui.static_ghost(pix,(gx,gy,gw,gh),0.30)
+                except Exception:
+                    ghost=None
+            info['_peek_ghost']=ghost
             if win is not None and hasattr(win,'iconify'):
                 win.iconify();info['_peek_iconified']=True
+            if ghost is not None:ghost.show_all();ghost.queue_draw()
     if not dock.get_visible():dock_slide_to(True)
     if show_desktop_hotspot.get_window():show_desktop_hotspot.get_window().raise_()
     return False
@@ -2945,6 +3191,11 @@ def show_desktop_peek_end(restore=True):
     if not show_desktop_peeking:return []
     show_desktop_peeking=False
     infos=show_desktop_peek_saved;show_desktop_peek_saved=[]
+    for info in infos:
+        ghost=info.pop('_peek_ghost',None)
+        if ghost is not None:
+            try:ghost.destroy()
+            except Exception:pass
     if _show_desktop_fade['src']:
         GLib.source_remove(_show_desktop_fade['src'])
         _show_desktop_fade['src']=None
@@ -3082,10 +3333,17 @@ show_desktop_hotspot.connect('leave-notify-event',_hotspot_leave)
 show_desktop_hotspot.connect('button-press-event',show_desktop_click)
 show_desktop_hotspot.move(rect.x+rect.width-hotspot_size,
                           rect.y+rect.height-hotspot_size)
+make_transparent(show_desktop_hotspot)
 show_desktop_hotspot.show_all()
 if show_desktop_hotspot.get_window():
     show_desktop_hotspot.get_window().set_override_redirect(True)
-    show_desktop_hotspot.get_window().raise_()
+    # Hotspot bilkul invisible: visual shape khali, input shape poora,
+    # warna bottom-right corner mein kaala dot nazar ata tha.
+    import cairo as _cairo_hs
+    _hs=show_desktop_hotspot.get_window()
+    _hs.shape_combine_region(_cairo_hs.Region(),0,0)
+    _hs.input_shape_combine_region(_cairo_hs.Region(_cairo_hs.RectangleInt(0,0,hotspot_size,hotspot_size)),0,0)
+    _hs.raise_()
 def _hotspot_raise():
     win=show_desktop_hotspot.get_window()
     if win:win.raise_()
@@ -3152,7 +3410,7 @@ def _snap_poll():
             _snap_outline(None);return True
         win=foreign_window(xid)
         if win is None:return True
-        x,y=win.get_origin();w,h=win.get_width(),win.get_height()
+        x,y=win.get_origin()[-2:];w,h=win.get_width(),win.get_height()
         geom=(x,y,w,h)
         seat=Gdk.Display.get_default().get_default_seat()
         pointer=seat.get_pointer() if seat else None

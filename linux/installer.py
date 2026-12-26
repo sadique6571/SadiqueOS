@@ -1,5 +1,6 @@
 #!/usr/bin/python3
-import gi, subprocess, threading, json, os, time
+import gi, subprocess, threading, json, os, time, base64, hashlib, io, re, secrets
+import cairo
 from pathlib import Path
 gi.require_version('Gtk','3.0')
 from gi.repository import Gtk,Gdk,GLib,GdkPixbuf
@@ -62,6 +63,15 @@ scale trough {background:rgba(20,40,92,.85);border:1px solid rgba(92,140,205,.55
 scale highlight {background:linear-gradient(90deg,rgba(0,169,221,.95),rgba(18,220,245,.95));border-radius:8px;}
 scale slider {background:linear-gradient(145deg,rgba(220,252,255,.95),rgba(0,190,230,.95));border:1px solid rgba(127,244,255,.9);border-radius:50%;min-width:22px;min-height:22px;box-shadow:0 0 10px rgba(0,205,255,.45);}
 expander title {color:#c7d6f2;}
+/* Account page: avatar picker, strength meter, optional PIN. */
+#avatarBtn, #presetBtn {background:transparent;background-image:none;border:0;box-shadow:none;padding:0;}
+#avatarBtn:hover, #presetBtn:hover {background:rgba(90,170,255,.12);border-radius:50%;}
+#choosePic {padding:6px 14px;border-radius:12px;color:white;background:linear-gradient(145deg,rgba(38,66,124,.85),rgba(14,28,72,.90));border:1px solid rgba(92,140,205,.55);}
+#choosePic:hover {border-color:rgba(38,234,255,.85);}
+#fieldHint {color:#a9c2e8;}
+#fieldError {color:#ff8fa8;}
+#strengthLabel {color:#c7d6f2;font-weight:600;}
+entry.error {border:1px solid #ff5a7a;box-shadow:0 0 10px rgba(255,60,100,.45);}
 ''').replace(b'__WARN_W__',str(ref_px(742)).encode()))
 Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(),style,677)
 # Glass family override.  Sidebar flush with the outer rounded corner
@@ -86,6 +96,8 @@ entry {{background-image:linear-gradient(160deg,rgba(52,88,160,{ENTRY}),rgba(8,1
 #warning,#warningCompact {{background-image:linear-gradient(100deg,rgba(92,58,14,.58),rgba(40,30,20,.58) 60%,rgba(24,22,40,.58));}}
 #pmWindow {{background-image:linear-gradient(128deg,rgba(24,58,118,{OUTER}),rgba(7,14,48,{OUTER}),rgba(24,34,92,{OUTER}));}}
 #sadiqueDialog {{background-image:linear-gradient(140deg,rgba(22,52,112,.97),rgba(7,14,48,.97) 55%,rgba(20,32,92,.97));border:1px solid rgba(140,225,255,.55);border-radius:{ref_px(24)}px;box-shadow:inset 0 1px 0 rgba(220,250,255,.35),0 18px 48px rgba(0,0,0,.55);}}
+#avatarBtn,#avatarBtn:hover,#presetBtn,#presetBtn:hover {{background:transparent;background-image:none;border:0;box-shadow:none;padding:0;}}
+#acctEntry {{min-height:{ref_px(36)}px;padding-top:{ref_px(3)}px;padding-bottom:{ref_px(3)}px;}}
 ''')
 frame=Gtk.Box(spacing=0,border_width=0)
 win.add(frame)
@@ -149,7 +161,7 @@ frame.add(rail)
 body=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,border_width=px(12),spacing=px(12))
 frame.pack_start(body,True,True,0)
 heading=Gtk.Label(name='hero',xalign=0)
-caption=Gtk.Box(spacing=px(7),margin_top=ref_px(18),margin_bottom=ref_px(16))
+caption=Gtk.Box(spacing=px(7),margin_top=ref_px(12),margin_bottom=ref_px(10))
 drag=Gtk.EventBox(visible_window=False)
 drag.add(heading)
 def move(_,event):
@@ -303,14 +315,290 @@ tools.add(rescan)
 tools.set_no_show_all(True)
 edit.show_all()
 rescan.show_all()
-account.add(ui.icon('logo',88))
-account.add(Gtk.Label(label='Sadique',name='heading'))
-account.add(Gtk.Label(label='English (US)   ·   Asia/Karachi   ·   64-bit',name='muted'))
+# ---- Account page: picture, username, password strength, optional PIN ----
+# The chosen account travels to the privileged deploy helper as a 0600
+# JSON payload (see write_account_payload); the install request itself
+# keeps its original shape so the current backend keeps working.  The
+# PIN never leaves this process in plain form: only a salted scrypt
+# record is written to the payload.
+RESERVED_USERNAMES={'root','daemon','bin','sys','sync','games','man','lp',
+    'mail','news','uucp','proxy','www-data','backup','list','irc','gnats',
+    'nobody','systemd-network','systemd-resolve','systemd-timesync',
+    'messagebus','lightdm','sshd','casper','ubuntu','admin','administrator'}
+USERNAME_RE=re.compile(r'^[a-z_][a-z0-9_-]{0,31}$')
+COMMON_PASSWORDS={'password','password123','1234567890','qwerty123','letmein123',
+    'sadiqueos','pakistan','iloveyou','admin1234','welcome123'}
+WEAK_PINS={'0000','1111','2222','3333','4444','5555','6666','7777','8888','9999',
+    '1234','4321','0123','3210','1212','2121','1122','2580','0852','6969','1004','2000'}
+AVATAR_PRESETS=[((0.05,0.35,0.85),(0.10,0.75,0.95)),   # indigo -> cyan
+                ((0.35,0.15,0.75),(0.75,0.30,0.95)),   # violet
+                ((0.02,0.45,0.45),(0.10,0.85,0.65)),   # teal
+                ((0.85,0.45,0.05),(0.98,0.75,0.15)),   # amber
+                ((0.75,0.12,0.35),(0.98,0.40,0.55)),   # rose
+                ((0.16,0.22,0.42),(0.38,0.52,0.85))]   # slate blue
+avatar_state={'preset':0,'pixbuf':None}
+account_payload_path=None
+def display_name_for(name):
+    words=[w for w in re.split(r'[_\-]+',name) if w]
+    return ' '.join(w.capitalize() for w in words) or 'Sadique'
+def full_name_error(name):
+    if not name:return 'Enter your full name.'
+    if len(name)>64:return 'Full name must be 64 characters or fewer.'
+    if not re.match(r"^[A-Za-z][A-Za-z ._'’-]*$",name):
+        return 'Full name: letters, spaces, . \' or - only.'
+    return ''
+def suggest_username(full):
+    slug=re.sub(r'[^a-z0-9]+','_',full.strip().lower()).strip('_')
+    slug=re.sub(r'_+','_',slug)[:32].strip('_-')
+    if slug and not slug[0].isalpha():slug='u_'+slug
+    return slug or 'sadique'
+def username_error(name):
+    if not name:return 'Choose a username.'
+    if len(name)>32:return 'Username must be 32 characters or fewer.'
+    if not USERNAME_RE.match(name):
+        return 'Use lowercase letters, digits, - or _, starting with a letter or _.'
+    if name in RESERVED_USERNAMES:return 'That username is reserved by the system.'
+    return ''
+def password_score(pwd,username=''):
+    """0 (very weak) .. 4 (excellent); advisory meter + minimum gate."""
+    if not pwd:return 0
+    classes=sum(bool(re.search(p,pwd)) for p in (r'[a-z]',r'[A-Z]',r'[0-9]',r'[^A-Za-z0-9]'))
+    points=(len(pwd)>=10)+(len(pwd)>=14)+(classes>=2)+(classes>=3)+\
+           (classes==4 or len(pwd)>=18)
+    lowered=pwd.lower()
+    if lowered in COMMON_PASSWORDS or 'password' in lowered:points-=2
+    if username and len(username)>=3 and username.lower() in lowered:points-=1
+    if len(set(pwd))<=3:points-=2
+    if re.search(r'(.)\1\1',pwd):points-=1
+    return max(0,min(4,points-1)) if len(pwd)>=10 else min(1,max(0,points-2))
+STRENGTH_WORDS=['Very weak','Weak','Fair','Good','Excellent']
+def pin_error(pin,pin_repeat):
+    if not pin and not pin_repeat:return ''   # PIN is optional
+    if not (len(pin)==4 and pin.isdigit()):return 'PIN must be exactly 4 digits, or leave it empty.'
+    if pin in WEAK_PINS:return 'That PIN is too easy to guess. Choose another.'
+    if pin!=pin_repeat:return 'PINs do not match. Enter the same PIN twice.'
+    return ''
+def _draw_avatar(widget,cr,size,preset,pixbuf,initial,selected=False):
+    cx=cy=size/2;radius=size/2-2
+    cr.arc(cx,cy,radius,0,6.2832);cr.clip()
+    if pixbuf is not None:
+        scale=max(size/pixbuf.get_width(),size/pixbuf.get_height())
+        cr.save();cr.translate(cx-pixbuf.get_width()*scale/2,cy-pixbuf.get_height()*scale/2)
+        cr.scale(scale,scale);Gdk.cairo_set_source_pixbuf(cr,pixbuf,0,0);cr.paint();cr.restore()
+    else:
+        (r1,g1,b1),(r2,g2,b2)=AVATAR_PRESETS[preset%len(AVATAR_PRESETS)]
+        grad=cairo.LinearGradient(0,0,size,size)
+        grad.add_color_stop_rgb(0,r1,g1,b1);grad.add_color_stop_rgb(1,r2,g2,b2)
+        cr.set_source(grad);cr.paint()
+        cr.set_source_rgba(1,1,1,.92)
+        cr.select_font_face('Lato',cairo.FONT_SLANT_NORMAL,cairo.FONT_WEIGHT_BOLD)
+        cr.set_font_size(size*0.44)
+        ext=cr.text_extents(initial)
+        cr.move_to(cx-ext.width/2-ext.x_bearing,cy-ext.height/2-ext.y_bearing)
+        cr.show_text(initial)
+    cr.reset_clip();cr.new_path()
+    cr.set_line_width(3 if selected else 1.5)
+    cr.set_source_rgba(0,.88,.98,.95) if selected else cr.set_source_rgba(.45,.75,1,.55)
+    cr.arc(cx,cy,radius-1,0,6.2832);cr.stroke()
+    return False
+def _initial():
+    name=full_name.get_text().strip() or username.get_text().strip()
+    return name[0].upper() if name and name[0].isalpha() else 'S'
+account.set_spacing(ref_px(4))
+account_top=Gtk.Box(spacing=ref_px(24))
+account.add(account_top)
+avatar_btn=Gtk.Button(name='avatarBtn',tooltip_text='Choose a picture')
+avatar_btn.set_size_request(ref_px(72),ref_px(72))
+avatar_btn.get_accessible().set_name('Choose a picture')
+avatar_draw=Gtk.DrawingArea()
+avatar_draw.set_size_request(ref_px(66),ref_px(66))
+avatar_draw.connect('draw',lambda w,cr:_draw_avatar(
+    w,cr,min(w.get_allocated_width(),w.get_allocated_height()),
+    avatar_state['preset'],avatar_state['pixbuf'],_initial()))
+avatar_btn.add(avatar_draw)
+account_top.add(avatar_btn)
+account_side=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=ref_px(4))
+account_top.pack_start(account_side,True,True,0)
+account_heading=Gtk.Label(label='Sadique',name='heading',xalign=0)
+account_heading.set_no_show_all(True)
+account_side.add(Gtk.Label(label='Full name',name='muted',xalign=0))
+full_name=Gtk.Entry(placeholder_text='Full name (e.g. Sadique Sadiq)',max_length=64)
+full_name.set_text('Sadique')
+account_side.add(full_name)
+account_side.add(Gtk.Label(label='Username',name='muted',xalign=0))
+username=Gtk.Entry(placeholder_text='Username (e.g. sadique)',max_length=32)
+username.set_text('sadique')
+username.set_input_purpose(Gtk.InputPurpose.ALPHA)
+account_side.add(username)
+username_hint=Gtk.Label(name='fieldHint',xalign=0,wrap=True)
+account_side.add(username_hint)
+_username_state={'touched':False,'syncing':False}
+def _username_edited(*_):
+    if not _username_state['syncing']:_username_state['touched']=True
+username.connect('changed',_username_edited)
+def _full_name_edited(*_):
+    # Full name se username suggestion auto, lekin user ne username
+    # khud edit kar diya ho to usay kabhi overwrite nahi karte.
+    if not _username_state['touched']:
+        _username_state['syncing']=True
+        username.set_text(suggest_username(full_name.get_text()))
+        _username_state['syncing']=False
+full_name.connect('changed',_full_name_edited)
+preset_row=Gtk.Box(spacing=ref_px(12))
+account.add(preset_row)
+preset_row.add(Gtk.Label(label='Picture',name='muted',valign=Gtk.Align.CENTER))
+preset_buttons=[]
+for index in range(len(AVATAR_PRESETS)):
+    btn=Gtk.Button(name='presetBtn',tooltip_text='Picture preset %d'%(index+1),
+                   valign=Gtk.Align.CENTER)
+    btn.set_size_request(ref_px(42),ref_px(42))
+    btn.get_accessible().set_name('Picture preset %d'%(index+1))
+    draw=Gtk.DrawingArea()
+    draw.set_size_request(ref_px(38),ref_px(38))
+    draw.connect('draw',lambda w,cr,i=index:_draw_avatar(
+        w,cr,min(w.get_allocated_width(),w.get_allocated_height()),i,None,_initial(),
+        selected=avatar_state['pixbuf'] is None and avatar_state['preset']==i))
+    btn.add(draw)
+    def pick_preset(_btn,i=index):
+        avatar_state['preset']=i;avatar_state['pixbuf']=None
+        avatar_draw.queue_draw()
+        for b in preset_buttons:b.get_child().queue_draw()
+    btn.connect('clicked',pick_preset)
+    preset_buttons.append(btn)
+    preset_row.add(btn)
+choose_pic=Gtk.Button(name='choosePic',label='Choose file…',valign=Gtk.Align.CENTER)
+preset_row.add(choose_pic)
+def choose_picture(_btn):
+    dialog=Gtk.FileChooserDialog(title='Choose a picture',transient_for=win,
+                                 action=Gtk.FileChooserAction.OPEN)
+    dialog.add_buttons('_Cancel',Gtk.ResponseType.CANCEL,
+                       '_Choose',Gtk.ResponseType.ACCEPT)
+    images=Gtk.FileFilter();images.set_name('Images')
+    images.add_mime_type('image/png');images.add_mime_type('image/jpeg')
+    dialog.add_filter(images)
+    if dialog.run()==Gtk.ResponseType.ACCEPT and dialog.get_filename():
+        try:
+            pixbuf=GdkPixbuf.Pixbuf.new_from_file(dialog.get_filename())
+            side=min(pixbuf.get_width(),pixbuf.get_height())
+            cropped=pixbuf.new_subpixbuf((pixbuf.get_width()-side)//2,
+                                         (pixbuf.get_height()-side)//2,side,side)
+            avatar_state['pixbuf']=cropped.scale_simple(256,256,GdkPixbuf.InterpType.HYPER)
+            avatar_draw.queue_draw()
+            for b in preset_buttons:b.get_child().queue_draw()
+            status.set_text('Picture chosen.')
+        except GLib.Error:
+            status.set_text('That file could not be read as a picture.')
+    dialog.destroy()
+choose_pic.connect('clicked',choose_picture)
+avatar_btn.connect('clicked',choose_picture)
 password=Gtk.Entry(visibility=False,placeholder_text='New password (at least 10 characters)')
 repeat=Gtk.Entry(visibility=False,placeholder_text='Confirm password')
 for field in (password,repeat):
     field.set_input_purpose(Gtk.InputPurpose.PASSWORD)
-    account.add(field)
+account.add(password)
+strength_row=Gtk.Box(spacing=ref_px(14))
+account.add(strength_row)
+strength_draw=Gtk.DrawingArea()
+strength_draw.set_size_request(-1,ref_px(10))
+strength_draw.set_valign(Gtk.Align.CENTER)
+def draw_strength(widget,cr):
+    width,height=widget.get_allocated_width(),widget.get_allocated_height()
+    score=password_score(password.get_text(),username.get_text().strip())
+    colors=[(.95,.35,.45),(.98,.55,.25),(.98,.80,.20),(.35,.85,.45),(.15,.90,.85)]
+    seg_w=(width-3*ref_px(8))/4
+    for i in range(4):
+        x=i*(seg_w+ref_px(8));radius=height/2
+        cr.new_sub_path()
+        cr.arc(x+radius,height/2,radius,3.1416,4.7124)
+        cr.arc(x+seg_w-radius,height/2,radius,4.7124,6.2832)
+        cr.arc(x+seg_w-radius,height/2,radius,0,1.5708)
+        cr.arc(x+radius,height/2,radius,1.5708,3.1416)
+        cr.close_path()
+        if i<score:cr.set_source_rgb(*colors[score])
+        else:cr.set_source_rgba(.45,.60,.90,.28)
+        cr.fill()
+    return False
+strength_draw.connect('draw',draw_strength)
+strength_row.pack_start(strength_draw,True,True,0)
+strength_label=Gtk.Label(name='strengthLabel',label='')
+strength_row.add(strength_label)
+account.add(repeat)
+pin_row=Gtk.Box(spacing=ref_px(14))
+account.add(pin_row)
+pin=Gtk.Entry(visibility=False,placeholder_text='4-digit PIN (optional)',max_length=4)
+pin_repeat=Gtk.Entry(visibility=False,placeholder_text='Confirm PIN',max_length=4)
+for field in (pin,pin_repeat):
+    field.set_input_purpose(Gtk.InputPurpose.PIN if hasattr(Gtk.InputPurpose,'PIN')
+                            else Gtk.InputPurpose.DIGITS)
+    field.set_invisible_char('•')
+    pin_row.pack_start(field,True,True,0)
+pin_hint=Gtk.Label(name='fieldHint',xalign=0,yalign=.5,wrap=True,
+                   label='Optional PIN sign-in. Reset it later with your password.')
+# Hint ko poori line-height ki jagah pakki do: account page scroll
+# viewport ke kinare par text kata hua nazar aata tha.
+pin_hint.set_size_request(-1,ref_px(26))
+pin_hint.set_margin_top(ref_px(2))
+account.add(pin_hint)
+for _field in (full_name,username,password,repeat,pin,pin_repeat):_field.set_name('acctEntry')
+def _digits_only(field):
+    text=field.get_text();clean=''.join(c for c in text if c.isdigit())[:4]
+    if clean!=text:
+        pos=field.get_position();field.set_text(clean)
+        field.set_position(min(pos,len(clean)))
+pin.connect('changed',lambda f:_digits_only(f))
+pin_repeat.connect('changed',lambda f:_digits_only(f))
+def avatar_png_bytes():
+    if avatar_state['pixbuf'] is not None:
+        ok,data=avatar_state['pixbuf'].save_to_bufferv('png',[],[])
+        return bytes(data) if ok else b''
+    surface=cairo.ImageSurface(cairo.FORMAT_ARGB32,256,256)
+    cr=cairo.Context(surface)
+    (r1,g1,b1),(r2,g2,b2)=AVATAR_PRESETS[avatar_state['preset']%len(AVATAR_PRESETS)]
+    grad=cairo.LinearGradient(0,0,256,256)
+    grad.add_color_stop_rgb(0,r1,g1,b1);grad.add_color_stop_rgb(1,r2,g2,b2)
+    cr.set_source(grad);cr.paint()
+    cr.set_source_rgba(1,1,1,.92)
+    cr.select_font_face('Lato',cairo.FONT_SLANT_NORMAL,cairo.FONT_WEIGHT_BOLD)
+    cr.set_font_size(112)
+    ext=cr.text_extents(_initial())
+    cr.move_to(128-ext.width/2-ext.x_bearing,128-ext.height/2-ext.y_bearing)
+    cr.show_text(_initial())
+    buffer=io.BytesIO();surface.write_to_png(buffer)
+    return buffer.getvalue()
+def pin_record(pin_text):
+    salt=secrets.token_bytes(16)
+    digest=hashlib.scrypt(pin_text.encode(),salt=salt,n=32768,r=8,p=1,
+                          dklen=32,maxmem=64*1024*1024)
+    return {'kdf':'scrypt','n':32768,'r':8,'p':1,
+            'salt':base64.b64encode(salt).decode(),
+            'hash':base64.b64encode(digest).decode()}
+def write_account_payload():
+    """Hand the account choices to the privileged deploy helper.
+
+    Written 0600 in the live session runtime dir (fallback /tmp) just
+    before the install starts and removed when it finishes.  Contains
+    the username, display name, avatar PNG and the salted PIN hash
+    record -- never the plain PIN or password.  The deploy/copy
+    backend must consume this file to create the chosen user, install
+    the avatar (AccountsService icon + ~/.face) and store the PIN
+    record at /var/lib/sadique/pin/<username>.json (root:lightdm 0660,
+    directory 0770) for the greeter/PAM PIN check.
+    """
+    global account_payload_path
+    name=username.get_text().strip()
+    payload={'version':1,'username':name,'display_name':full_name.get_text().strip(),
+             'avatar_png_base64':base64.b64encode(avatar_png_bytes()).decode(),
+             'pin':pin_record(pin.get_text()) if pin.get_text() else None}
+    runtime=os.environ.get('XDG_RUNTIME_DIR') or '/tmp'
+    path=os.path.join(runtime,'sadique-account.json')
+    fd=os.open(path,os.O_WRONLY|os.O_CREAT|os.O_TRUNC|os.O_NOFOLLOW,0o600)
+    try:
+        os.fchmod(fd,0o600)
+        os.write(fd,json.dumps(payload).encode())
+    finally:
+        os.close(fd)
+    account_payload_path=path
+    return path
 details=Gtk.Label(name='detailsCard',xalign=0,wrap=True,max_width_chars=72)
 review.add(details)
 review.add(Gtk.Label(label='Back up important files. Check the drive above is the one you mean.',xalign=0,name='warning',wrap=True))
@@ -354,6 +642,7 @@ for b in (start,forward,back):
 body.add(nav)
 busy=False
 page_index=0
+disk_ready=False
 cards=[]
 def stage(n):
     global page_index
@@ -375,7 +664,7 @@ def stage(n):
         forward.set_sensitive(True)
         forward.grab_focus()
         return
-    heading.set_text(['Choose a drive.','Set your password','Review installation','Installing SadiqueOS'][n])
+    heading.set_text(['Choose a drive.','Create your account','Review installation','Installing SadiqueOS'][n])
     stack.set_visible_child_name(str(n))
     tools.set_visible(n==0)
     back.set_visible(-2<n<3)
@@ -383,7 +672,7 @@ def stage(n):
     forward.set_visible(n<2)
     if n<3:
         validate()
-        if n==1:password.grab_focus()
+        if n==1:(username if not username.get_text().strip() else password).grab_focus()
         if n==2:
             p=active()
             boot='Preserve EFI  '+p['efi'] if p['root'] else 'Create GPT, BIOS and EFI partitions'
@@ -392,7 +681,8 @@ def stage(n):
             model=(drive.get('model') or 'Unknown model').strip()
             details.set_text('Drive    '+model+'    ·    '+drive_size(drive['size'])+'    ('+drive['path']+')'+'\nTarget    '+target(p)+'    ·    mount point /\n\n'+boot+('\nAdd Windows Boot Manager' if p['dual'] else '')+
                 '\nLinux root    '+root+'\n'+('Format as ext4 and erase the target' if fmt.get_active() else 'Reuse empty ext4 without formatting')+
-                '\nSwap    '+swap.get_active_text()+'\nAccount    sadique   ·   Asia/Karachi')
+                '\nSwap    '+swap.get_active_text()+'\nAccount    '+username.get_text().strip()+
+                '   ·   Asia/Karachi'+('\nPIN sign-in    On' if pin.get_text() else '\nPIN sign-in    Off'))
             confirm_label.set_label('_Confirm: install on '+model+' ('+target(p)+'). '
                             'Target will be '+('formatted and erased.' if fmt.get_active() else 'changed.'))
             backup_check.grab_focus()
@@ -400,7 +690,7 @@ def advance(*_):
     if busy or not forward.get_sensitive():return
     if page_index<0:stage(page_index+1)
     elif page_index==0:stage(1)
-    elif page_index==1:stage(2)
+    elif page_index==1:stage(2 if disk_ready else 0)
 def previous(*_):
     if busy or page_index not in (-1,0,1,2):return
     check.set_active(False)
@@ -430,14 +720,33 @@ def active():
 def target(plan):
     return plan['root'] or plan['disk']['path']
 def validate(*_):
+    global disk_ready
     if busy:return
     p=active()
     mb=size.get_text()
     size_ok=not mb or (mb.isascii() and mb.isdigit() and len(mb)<10 and
         p and int(mb)>0 and valid_size(p,int(mb)))
     ready=bool(p and size_ok and swap.get_active_id())
+    disk_ready=ready
     pwd=password.get_text()
-    credentials=bool(len(pwd)>=10 and pwd==repeat.get_text() and not any(c in pwd for c in ':\n\r'))
+    name=username.get_text().strip()
+    full_err=full_name_error(full_name.get_text().strip())
+    name_err=username_error(name)
+    score=password_score(pwd,name)
+    pin_err=pin_error(pin.get_text(),pin_repeat.get_text())
+    credentials=bool(not full_err and not name_err and not pin_err and len(pwd)>=10 and score>=2
+                     and pwd==repeat.get_text() and not any(c in pwd for c in ':\n\r'))
+    account_heading.set_text(full_name.get_text().strip() or display_name_for(name))
+    username_hint.set_text(full_err or name_err or 'This is your sign-in name.')
+    username_hint.set_name('fieldError' if name_err else 'fieldHint')
+    username.get_style_context().add_class('error') if name_err else \
+        username.get_style_context().remove_class('error')
+    strength_label.set_text(STRENGTH_WORDS[score] if pwd else '')
+    strength_draw.queue_draw()
+    avatar_draw.queue_draw()
+    for b in preset_buttons:b.get_child().queue_draw()
+    pin_hint.set_text(pin_err or 'Optional PIN sign-in. Reset it later with your password.')
+    pin_hint.set_name('fieldError' if pin_err else 'fieldHint')
     if page_index==0:
         # Only a real error breaks the demo spacing on the disk page.
         status.set_visible(bool(p and not size_ok))
@@ -447,9 +756,19 @@ def validate(*_):
         elif p['dual']:status.set_text('Windows dual boot   ·   Keep '+p['efi']+'   ·   Linux root '+p['root'])
         else:status.set_text('Only empty ext4 can be reused. Formatting erases the selected Linux partition.')
     if page_index==1:
-        status.set_text('Passwords match.' if credentials else 'Use at least 10 characters without a colon. Enter the same password twice.')
+        if credentials:status.set_text('Account ready.'+(' PIN sign-in is on.' if pin.get_text() else ''))
+        elif full_err:status.set_text(full_err)
+        elif name_err:status.set_text(name_err)
+        elif pin_err:status.set_text(pin_err)
+        elif len(pwd)>=10 and score<2:
+            status.set_text('Password is too weak. Mix letters, numbers and symbols, or make it longer.')
+        else:status.set_text('Use at least 10 characters without a colon. Enter the same password twice.')
     if page_index==2 and p:status.set_text('Tick both boxes to continue — nothing to type.')
-    forward.set_sensitive(ready and (page_index==0 or credentials))
+    # Har page ka Next usi page ki shart se: Disk par drive ready,
+    # Account par credentials ready.  Pehle Account ready honay par
+    # bhi Next disk-ready se bandha tha aur disabled lagta tha.
+    forward.set_sensitive(bool((page_index==0 and ready)
+                               or (page_index==1 and credentials)))
     start.set_sensitive(bool(ready and credentials and backup_check.get_active() and check.get_active()))
 def drive_size(n):
     # Demo units: 256 GB, 1 TB (whole numbers, no decimal noise).
@@ -1172,8 +1491,14 @@ def open_partition_manager(source=None):
 def editor(_):
     open_partition_manager()
 def finish(ok,reason=''):
-    global busy
+    global busy,account_payload_path
     busy=False
+    # The account payload (avatar + PIN hash) must not linger in the
+    # live session after the backend has consumed it.
+    if account_payload_path:
+        try:os.unlink(account_payload_path)
+        except OSError:pass
+        account_payload_path=None
     body.set_sensitive(True)
     heading.set_text('Installation complete' if ok else 'Installation failed')
     progress.set_text('Complete' if ok else 'Stopped')
@@ -1187,6 +1512,7 @@ def finish(ok,reason=''):
                     'Installation failed. '+reason+' Do not boot the target. Inspect /var/log/sadique-install.log.')
     start.set_label('Restart now' if ok else 'Try again');start.set_sensitive(True)
     for widget in (select,size,swap,fmt,check,backup_check,edit,password,repeat,
+                   username,pin,pin_repeat,avatar_btn,choose_pic,*preset_buttons,
                    part_view,use_all,size_scale,win_check):widget.set_sensitive(False)
 def install(_):
     global busy
@@ -1218,11 +1544,18 @@ def install(_):
          ('_Install on '+drive['path'],Gtk.ResponseType.YES,'primary')],
         default=Gtk.ResponseType.CANCEL,warning=True)==Gtk.ResponseType.YES
     if not ok:return
+    try:
+        write_account_payload()
+    except (OSError,ValueError) as exc:
+        status.set_text('Could not save the account choices: '+str(exc))
+        return
     busy=True
     req=[plan,password.get_text(),swap.get_active_id(),'format' if fmt.get_active() else 'reuse',int(size.get_text() or 0)]
     request=json.dumps(req).encode()
     password.set_text('')
     repeat.set_text('')
+    pin.set_text('')
+    pin_repeat.set_text('')
     stage(3)
     started=time.monotonic()
     def clock():
@@ -1264,7 +1597,7 @@ def install(_):
         GLib.idle_add(finish,ok,reason)
     threading.Thread(target=worker,daemon=True).start()
 select.connect('changed',choose)
-for w in (password,repeat,size,swap):w.connect('changed',validate)
+for w in (full_name,username,password,repeat,pin,pin_repeat,size,swap):w.connect('changed',validate)
 backup_check.connect('toggled',validate)
 check.connect('toggled',validate)
 def row_clicked(selection):
@@ -1354,6 +1687,10 @@ ui.install_transitions(win)
 win.show_all()
 refresh()
 size.connect('activate',advance)
+full_name.connect('activate',lambda *_:username.grab_focus())
+username.connect('activate',lambda *_:password.grab_focus())
 password.connect('activate',lambda *_:repeat.grab_focus())
-repeat.connect('activate',advance)
+repeat.connect('activate',lambda *_:pin.grab_focus())
+pin.connect('activate',lambda *_:pin_repeat.grab_focus())
+pin_repeat.connect('activate',advance)
 Gtk.main()

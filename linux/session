@@ -1,17 +1,34 @@
 #!/bin/sh
 export XDG_CURRENT_DESKTOP=SadiqueOS
 export GTK_THEME=Midnight
-out=$(xrandr --query | awk '$2=="connected"{print $1;exit}')
-if [ -n "$out" ]; then
-    xrandr --output "$out" --auto
-fi
 # No black gap: paint the sharp silk wallpaper (same image the shell
-# uses) on the X root before anything else starts, so the frame after
-# Plymouth/login is already the desktop background, never black.
-if [ -f /usr/local/share/sadique/wall.jpg ] && command -v feh >/dev/null 2>&1; then
-    feh --bg-fill /usr/local/share/sadique/wall.jpg 2>/dev/null || xsetroot -solid '#060d2b' 2>/dev/null
-else
+# uses) on the X root FIRST, before anything else, so the frame after
+# Plymouth/login is already the desktop background, never black.  The
+# indigo solid colour underneath matches the splash/login base.
+paint_root() {
     xsetroot -solid '#060d2b' 2>/dev/null
+    if [ -f /usr/local/share/sadique/wall.jpg ] && command -v feh >/dev/null 2>&1; then
+        feh --bg-fill /usr/local/share/sadique/wall.jpg 2>/dev/null
+    fi
+}
+paint_root
+# Release Plymouth now (autologin path), retaining its splash frame;
+# the root wallpaper above is already painted, so there is no black
+# frame between splash and desktop.  No-op when Plymouth already quit
+# (normal login path).  Doing this at the end, after the setup below,
+# kept the splash up for seconds and then cut to the desktop.
+if command -v plymouth >/dev/null 2>&1; then
+    plymouth quit --retain-splash 2>/dev/null &
+fi
+# Only set a mode when no connected output is already driving one:
+# an unconditional xrandr --auto blanks the screen for a mode-set on
+# every login even when the greeter already chose the right mode.
+if ! xrandr --query 2>/dev/null | grep -q '\*'; then
+    out=$(xrandr --query | awk '$2=="connected"{print $1;exit}')
+    if [ -n "$out" ]; then
+        xrandr --output "$out" --auto
+        paint_root
+    fi
 fi
 mkdir -p "$HOME"/Documents "$HOME"/Downloads "$HOME"/Music "$HOME"/Pictures "$HOME"/Videos
 mkdir -p "$HOME"/PDF "$HOME"/Games "$HOME"/.local/share/Trash/files
@@ -159,6 +176,10 @@ fi
 if grep -qw sadique.install=1 /proc/cmdline; then
     (sleep 2; sadique-installer) &
 fi
+# Keyboard layout + printer setup can take seconds (lpadmin); they run
+# in the background so the shell appears immediately after login
+# instead of sitting on the retained splash/root frame.
+(
 python3 - <<'PYEOF'
 import json,subprocess,shutil
 from pathlib import Path
@@ -188,11 +209,5 @@ if shutil.which('lpadmin') and shutil.which('lpstat'):
                                 '-o','page-top=36','-o','page-bottom=36'],timeout=6)
     except Exception: pass
 PYEOF
-# If Plymouth is somehow still holding the splash at session start
-# (autologin path), release it retaining the splash frame; the root
-# wallpaper above is already painted, so there is no black frame
-# between splash and desktop.  No-op when Plymouth already quit.
-if command -v plymouth >/dev/null 2>&1; then
-    plymouth quit --retain-splash 2>/dev/null &
-fi
+) &
 exec /usr/local/bin/sadique-shell

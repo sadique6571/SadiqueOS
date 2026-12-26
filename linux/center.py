@@ -14,6 +14,13 @@ def _alpha(name,fallback):
     except Exception:return fallback
 OUTER=_alpha('glass_alpha',.62);INNER=_alpha('inner_alpha',.34)
 ENTRY=_alpha('entry_alpha',.42);SIDE_A=_alpha('sidebar_alpha',.40);HEAD_A=_alpha('header_alpha',.48)
+# Frosted, not slab (user 2026-12-26: peeche se kuch nazar nahi ata):
+# outer+sidebar+inner stacked at the old alphas composited to ~85%
+# opaque. Scale the shared alphas down (Appearance slider still works
+# proportionally): outer .62->.37, inner .34->.19, entry .42->.25,
+# sidebar/header halved. Picom blur shows the wallpaper streak softly
+# through; text stays white with shadow, secondary text near-white.
+OUTER*=.60;INNER*=.55;ENTRY*=.60;SIDE_A*=.50;HEAD_A*=.50
 def _glass(css):
     provider=Gtk.CssProvider();provider.load_from_data(css.encode())
     Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(),provider,740)
@@ -118,16 +125,21 @@ label {{text-shadow:0 1px 3px rgba(0,4,24,.55);}}
 #side {{background-image:linear-gradient(160deg,rgba(20,48,110,{SIDE_A}),rgba(6,14,48,{SIDE_A}));border:0;border-right:1px solid rgba(120,200,255,.20);border-radius:0 0 0 {ref_px(24)}px;box-shadow:none;padding:{px(14)}px {px(12)}px;}}
 #side.tasks {{padding:{px(14)}px {px(12)}px;}}
 #side button {{background-image:none;background:transparent;border:1px solid transparent;box-shadow:none;}}
-#side button:hover {{background-image:linear-gradient(155deg,rgba(43,74,143,{INNER}),rgba(13,25,65,{INNER}));border-color:rgba(120,200,255,.28);}}
+#side button:hover {{background-image:linear-gradient(155deg,rgba(43,74,143,{INNER}),rgba(13,25,65,{INNER}));border-color:rgba(120,200,255,.18);}}
 #side button#selected {{background-image:linear-gradient(130deg,#0098d8,#00c8ec 55%,#18dcf2);border-color:#7ff4ff;color:white;}}
-#side entry, headerbar entry {{background-image:linear-gradient(160deg,rgba(43,74,143,{ENTRY}),rgba(10,20,56,{ENTRY}));border:1px solid rgba(120,200,255,.34);box-shadow:inset 0 1px 0 rgba(210,245,255,.22);}}
-#card,#homeCard,#tasktable,#market,#segmented,#pointerPreview {{background-image:linear-gradient(155deg,rgba(43,74,143,{INNER}),rgba(13,25,65,{INNER}) 55%,rgba(20,32,84,{INNER}));border:1px solid rgba(120,200,255,.30);box-shadow:inset 0 1px 0 rgba(210,245,255,.20);}}
-#action,#cancel {{background-image:linear-gradient(160deg,rgba(56,96,172,{INNER}),rgba(17,36,88,{INNER}) 55%,rgba(10,21,62,{INNER}));border:1px solid rgba(140,215,255,.40);}}
+#side entry, headerbar entry {{background-image:linear-gradient(160deg,rgba(43,74,143,{ENTRY}),rgba(10,20,56,{ENTRY}));border:1px solid rgba(120,200,255,.22);box-shadow:inset 0 1px 0 rgba(210,245,255,.12);}}
+#card,#homeCard,#tasktable,#market,#segmented,#pointerPreview {{background-image:linear-gradient(155deg,rgba(43,74,143,{INNER}),rgba(13,25,65,{INNER}) 55%,rgba(20,32,84,{INNER}));border:1px solid rgba(120,200,255,.17);box-shadow:inset 0 1px 0 rgba(210,245,255,.10);}}
+#action,#cancel {{background-image:linear-gradient(160deg,rgba(56,96,172,{INNER}),rgba(17,36,88,{INNER}) 55%,rgba(10,21,62,{INNER}));border:1px solid rgba(140,215,255,.24);}}
 #action:hover,#cancel:hover {{background-image:linear-gradient(160deg,rgba(76,122,205,{ENTRY}),rgba(24,52,118,{ENTRY}));border-color:#7fe9ff;}}
 #powerWin {{border:1px solid rgba(120,220,255,.45);box-shadow:inset 0 1px 0 rgba(210,245,255,.30),0 0 22px rgba(0,190,255,.22);}}
 #process,#process.view {{background:transparent;background-image:none;}}
 #process header button {{background:transparent;background-image:none;color:white;}}
 #creative {{background-image:linear-gradient(100deg,rgba(8,16,56,.72),rgba(8,16,56,.34) 55%,rgba(8,16,56,.10)),url("{(ui.assets/'creative.jpg').as_uri()}");background-size:cover;background-position:center;}}
+#muted,.dim-label,label:disabled {{color:#e6f0ff;}}
+entry placeholder {{color:#dbe9ff;opacity:1;}}
+/* Maximized: solid backing, square corners, no glass strip. */
+window.maximized,window.fullscreen {{background-color:rgba(7,14,48,.94);border:0;border-radius:0;box-shadow:none;}}
+window.maximized headerbar,window.fullscreen headerbar,window.maximized #side,window.fullscreen #side {{border-radius:0;}}
 ''')
 win.add(root)
 ui.integrate_header(win,head)
@@ -1051,7 +1063,9 @@ def tasks():
             (('sadique-center tasks','center.py tasks'),'Task Manager','logo'),
             (('sadique-center store','center.py store'),'App Store','store'),
             (('sadique-center','center.py'),'Settings','dock_control'),
-            (('sadique-shell','shell.py','openbox'),'Desktop','task-desktop'),
+            (('sadique-shell','shell.py'),'Desktop','task-desktop'),
+            (('openbox',),'Window Manager','task-desktop'),
+            (('picom',),'Compositor','task-desktop'),
             (('sadique-installer','installer.py'),'Installer','drive'),
             (('sadique-greeter','greeter.py'),'Sign in','logo'),
             (('xvfb','xorg','xwayland'),'Display','task-desktop'),
@@ -1069,6 +1083,12 @@ def tasks():
         clean=comm.strip('()[]').replace('-',' ').replace('_',' ')
         return (clean[:1].upper()+clean[1:] if clean else comm),'page'
     icon_cache={}
+    cpu_prev={}  # pid -> (utime+stime ticks, monotonic time)
+    def cpu_ticks(pid):
+        try:
+            f=Path('/proc',str(pid),'stat').read_text().rsplit(')',1)[1].split()
+            return int(f[11])+int(f[12])
+        except (IndexError,OSError,ValueError):return None
     def update():
         # Was: `if not tree.get_mapped(): return True` -- the first call
         # runs before win.show_all(), so the list stayed empty until the
@@ -1079,14 +1099,39 @@ def tasks():
         # returns nothing (e.g. procps absent in a minimal image).
         def collect():
             data=[]
-            rows=call('ps','-u',str(os.getuid()),'-o','pid=,pcpu=,rss=,comm=','--sort=-pcpu').splitlines()
+            # ps %CPU is a lifetime average (Task Manager showed 96%
+            # while the meter read 30%). Measure the interval since
+            # the last sample from /proc ticks instead, as a share of
+            # total capacity so rows sum near the CPU meter.
+            rows=call('ps','-u',str(os.getuid()),'-o','pid=,rss=,comm=','--sort=-rss').splitlines()
+            raw=[]
             for row in rows:
-                fields=row.split(None,3)
-                if len(fields)!=4:continue
-                try:pid,cpu,rss=int(fields[0]),float(fields[1]),float(fields[2])/1024
+                fields=row.split(None,2)
+                if len(fields)!=3:continue
+                try:pid,rss=int(fields[0]),float(fields[1])/1024
                 except ValueError:continue
-                name,icon=friendly(pid,fields[3])
+                raw.append((pid,rss,fields[2],cpu_ticks(pid)))
+            if raw and not cpu_prev:
+                # First sample: seed, wait briefly, measure a real
+                # interval instead of showing 0% or a lifetime average.
+                seed=time.monotonic()
+                for pid,rss,comm,ticks in raw:
+                    if ticks is not None:cpu_prev[pid]=(ticks,seed)
+                time.sleep(.35)
+                raw=[(pid,rss,comm,cpu_ticks(pid)) for pid,rss,comm,ticks in raw]
+            now=time.monotonic();seen=set()
+            clk=os.sysconf('SC_CLK_TCK');ncpu=os.cpu_count() or 1
+            for pid,rss,comm,ticks in raw:
+                seen.add(pid);cpu=0.0
+                prev=cpu_prev.get(pid)
+                if ticks is not None and prev and now>prev[1]:
+                    cpu=max(0.0,100*(ticks-prev[0])/clk/(now-prev[1])/ncpu)
+                if ticks is not None:cpu_prev[pid]=(ticks,now)
+                name,icon=friendly(pid,comm)
                 data.append((pid,name,cpu,rss,icon,marker(pid)))
+            for pid in list(cpu_prev):
+                if pid not in seen:del cpu_prev[pid]
+            data.sort(key=lambda item:-item[2])
             if not data:
                 uid=os.getuid()
                 for entry in Path('/proc').iterdir():

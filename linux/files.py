@@ -14,6 +14,13 @@ def _alpha(name,fallback):
     except Exception:return fallback
 OUTER=_alpha('glass_alpha',.62);INNER=_alpha('inner_alpha',.34)
 ENTRY=_alpha('entry_alpha',.42);SIDE_A=_alpha('sidebar_alpha',.40);HEAD_A=_alpha('header_alpha',.48)
+# Frosted, not slab (user 2026-12-26: peeche se kuch nazar nahi ata):
+# outer+sidebar+inner stacked at the old alphas composited to ~85%
+# opaque. Scale the shared alphas down (Appearance slider still works
+# proportionally): outer .62->.37, inner .34->.19, entry .42->.25,
+# sidebar/header halved. Picom blur shows the wallpaper streak softly
+# through; text stays white with shadow, secondary text near-white.
+OUTER*=.60;INNER*=.55;ENTRY*=.60;SIDE_A*=.50;HEAD_A*=.50
 def _glass(css):
     provider=Gtk.CssProvider();provider.load_from_data(css.encode())
     Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(),provider,740)
@@ -64,18 +71,21 @@ Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(),style,675)
 # search alphas from the midnight API; sidebar flush with only a right
 # divider and the outer bottom-left corner, no inset double frame.
 _glass(f'''
-#filesWindow {{background-image:linear-gradient(128deg,rgba(24,58,118,{OUTER}),rgba(7,14,48,{OUTER}),rgba(24,34,92,{OUTER}));border:1px solid rgba(120,220,255,.42);border-radius:{ref_px(24)}px;box-shadow:inset 0 1px 0 rgba(210,245,255,.28),0 0 14px rgba(0,190,255,.14);}}
+#filesWindow {{background-image:linear-gradient(128deg,rgba(24,58,118,{OUTER}),rgba(7,14,48,{OUTER}),rgba(24,34,92,{OUTER}));border:1px solid rgba(120,220,255,.26);border-radius:{ref_px(24)}px;box-shadow:inset 0 1px 0 rgba(210,245,255,.14),0 0 14px rgba(0,190,255,.10);}}
 #filesWindow headerbar {{background-image:linear-gradient(128deg,rgba(28,64,124,{HEAD_A}),rgba(8,18,58,{HEAD_A}));border:0;border-bottom:1px solid rgba(120,200,255,.14);border-radius:{ref_px(24)}px {ref_px(24)}px 0 0;box-shadow:none;}}
 #filesWindow label {{text-shadow:0 1px 3px rgba(0,4,24,.55);}}
 #side {{background-image:linear-gradient(160deg,rgba(20,48,110,{SIDE_A}),rgba(6,14,48,{SIDE_A}));border:0;border-right:1px solid rgba(120,200,255,.20);border-radius:0 0 0 {ref_px(24)}px;box-shadow:none;padding:{px(14)}px {px(12)}px;}}
 #side button {{background:transparent;background-image:none;border:1px solid transparent;box-shadow:none;}}
-#side button:hover {{background-image:linear-gradient(160deg,rgba(86,138,215,{INNER}),rgba(20,45,110,{INNER}));border-color:rgba(155,222,255,.40);box-shadow:none;}}
+#side button:hover {{background-image:linear-gradient(160deg,rgba(86,138,215,{INNER}),rgba(20,45,110,{INNER}));border-color:rgba(155,222,255,.22);box-shadow:none;}}
 #side button#selected {{background-image:linear-gradient(160deg,#35c4ff,#0098ff 44%,#0a72e8);border-color:rgba(200,250,255,.82);color:white;}}
-#drive {{background-image:linear-gradient(160deg,rgba(62,102,178,{INNER}),rgba(16,34,92,{INNER}) 50%,rgba(10,24,72,{INNER}));border:1px solid rgba(155,222,255,.34);box-shadow:inset 0 1px 0 rgba(210,245,255,.22);}}
-#path,#filesWindow entry {{background-image:linear-gradient(160deg,rgba(52,88,160,{ENTRY}),rgba(8,18,58,{ENTRY}) 52%,rgba(10,24,72,{ENTRY}));border:1px solid rgba(155,222,255,.38);box-shadow:inset 0 1px 0 rgba(210,245,255,.24);}}
-#navbtn,#filesWindow headerbar button.titlebutton {{background-image:linear-gradient(160deg,rgba(86,138,215,{INNER}),rgba(30,56,125,{INNER}) 48%,rgba(13,26,72,{INNER}));border:1px solid rgba(155,222,255,.42);box-shadow:inset 0 1px 0 rgba(210,245,255,.28);}}
+#drive {{background-image:linear-gradient(160deg,rgba(62,102,178,{INNER}),rgba(16,34,92,{INNER}) 50%,rgba(10,24,72,{INNER}));border:1px solid rgba(155,222,255,.20);box-shadow:inset 0 1px 0 rgba(210,245,255,.12);}}
+#path,#filesWindow entry {{background-image:linear-gradient(160deg,rgba(52,88,160,{ENTRY}),rgba(8,18,58,{ENTRY}) 52%,rgba(10,24,72,{ENTRY}));border:1px solid rgba(155,222,255,.22);box-shadow:inset 0 1px 0 rgba(210,245,255,.12);}}
+#navbtn,#filesWindow headerbar button.titlebutton {{background-image:linear-gradient(160deg,rgba(86,138,215,{INNER}),rgba(30,56,125,{INNER}) 48%,rgba(13,26,72,{INNER}));border:1px solid rgba(155,222,255,.24);box-shadow:inset 0 1px 0 rgba(210,245,255,.14);}}
 #navbtn:hover {{background-image:linear-gradient(160deg,rgba(110,165,240,{ENTRY}),rgba(40,75,160,{ENTRY}));}}
 #shortcutTile:hover {{background-image:linear-gradient(160deg,rgba(86,138,215,{INNER}),rgba(20,45,110,{INNER}));}}
+#muted,.dim-label,label:disabled {{color:#e6f0ff;}}
+#filesWindow.maximized,#filesWindow.fullscreen {{background-color:rgba(7,14,48,.94);border:0;border-radius:0;box-shadow:none;}}
+#filesWindow.maximized headerbar,#filesWindow.fullscreen headerbar,#filesWindow.maximized #side,#filesWindow.fullscreen #side {{border-radius:0;}}
 ''')
 header=Gtk.HeaderBar(show_close_button=True)
 header.set_size_request(-1,px(52))

@@ -1006,6 +1006,8 @@ class TerminalApp(Gtk.Window):
             alphas={'glass_alpha':.62,'inner_alpha':.34,'entry_alpha':.42,'header_alpha':.48}
         OUTER,INNER,ENTRY,HEAD_A=(alphas['glass_alpha'],alphas['inner_alpha'],
                                   alphas['entry_alpha'],alphas['header_alpha'])
+        # Frosted, not slab: scale down like the other apps.
+        OUTER*=.60;INNER*=.55;ENTRY*=.60;HEAD_A*=.50
         s = self.scale
         def px(v):
             return str(round(v * s))
@@ -1075,8 +1077,8 @@ class TerminalApp(Gtk.Window):
           border-radius:{px(11)}px; padding:{px(7)}px {px(12)}px; }}
         #searchbar entry:focus {{ border-color:#00def8; }}
         #status {{ padding:0 {px(24)}px; }}
-        #statusText, #statusKeys {{ color:#c3d6f9; font-size:{px(19)}px; }}
-        #statusKeys {{ color:#96b2e1; }}
+        #statusText, #statusKeys {{ color:#e6f0ff; font-size:{px(19)}px; }}
+        #statusKeys {{ color:#c9dcff; }}
         #statusDot {{ color:#50f0aa; font-size:{px(13)}px; }}
         #zoomLabel {{ color:#eBf8ff; font-weight:bold; font-size:{px(19)}px; }}
         menu {{ background:linear-gradient(135deg,#10275e,#060d2b); color:white;
@@ -1085,21 +1087,23 @@ class TerminalApp(Gtk.Window):
         menuitem:hover {{ background:linear-gradient(130deg,#008fd2,#00c8ec); }}
         /* Glass family (see _install_css): outer/header/inner/entry. */
         window {{ background-image:linear-gradient(128deg,rgba(24,58,118,{OUTER}),rgba(7,14,48,{OUTER}) 55%,rgba(24,34,92,{OUTER}));
-          border:1px solid rgba(120,220,255,.42); }}
+          border:1px solid rgba(120,220,255,.26); }}
         #header {{ background-image:linear-gradient(128deg,rgba(28,64,124,{HEAD_A}),rgba(8,18,58,{HEAD_A}));
           border-radius:{px(24)}px {px(24)}px 0 0; }}
         label {{ text-shadow:0 1px 3px rgba(0,4,24,.55); }}
         #chip, #tab {{ background-image:linear-gradient(145deg,rgba(44,74,140,{INNER}),rgba(18,32,78,{INNER}));
-          border:1px solid rgba(120,200,255,.38); box-shadow:inset 0 1px 0 rgba(210,245,255,.24); }}
+          border:1px solid rgba(120,200,255,.22); box-shadow:inset 0 1px 0 rgba(210,245,255,.12); }}
         button.sqbtn {{ background-image:linear-gradient(145deg,rgba(52,82,146,{INNER}),rgba(20,32,76,{INNER}));
-          border:1px solid rgba(120,200,255,.38); }}
+          border:1px solid rgba(120,200,255,.22); }}
         button.sqbtn:hover {{ background-image:linear-gradient(145deg,rgba(70,140,230,{ENTRY}),rgba(20,50,130,{ENTRY})); }}
         #bodyWrap {{ background-image:linear-gradient(160deg,rgba(10,20,58,{INNER}),rgba(4,8,34,{INNER}) 70%);
-          border:1px solid rgba(120,200,255,.30); }}
+          border:1px solid rgba(120,200,255,.17); }}
         #searchbar {{ background-image:linear-gradient(145deg,rgba(36,62,122,{INNER}),rgba(14,26,66,{INNER})); }}
         #searchbar entry {{ background-image:linear-gradient(160deg,rgba(52,88,160,{ENTRY}),rgba(8,18,58,{ENTRY}));
-          border:1px solid rgba(120,200,255,.38); color:white; }}
+          border:1px solid rgba(120,200,255,.22); color:white; }}
         menu {{ background-image:linear-gradient(135deg,rgba(16,39,94,.96),rgba(6,13,43,.96)); }}
+        window.maximized, window.fullscreen {{ background-color:rgba(7,14,48,.94);border:0;border-radius:0;box-shadow:none; }}
+        window.maximized #header, window.fullscreen #header {{ border-radius:0; }}
         """
         provider = Gtk.CssProvider()
         provider.load_from_data(css.encode())

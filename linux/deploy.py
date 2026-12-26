@@ -4,6 +4,7 @@ from pathlib import Path
 sys.path.insert(0,'/usr/local/bin')
 from disks import available, swaps, disks, valid_size
 import partitions
+import account
 
 def deploy():
     if os.getuid()!=0 or 'boot=casper' not in Path('/proc/cmdline').read_text().split():
@@ -41,17 +42,43 @@ def deploy():
             raise SystemExit('Invalid options')
         if not plan['root'] and fmt!='format':raise SystemExit('Blank disk requires format')
         if not valid_size(plan,mb):raise SystemExit("Invalid partition size")
-        args=[plan['disk']['path'],plan['root'],plan['efi'],str(int(plan['dual'])),swap,fmt,str(mb)]
-        with open('/var/log/sadique-install.log','w') as log:
-            with subprocess.Popen(['/usr/local/sbin/sadique-copy',*args],stdin=subprocess.PIPE,
-                                  stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,errors='replace') as proc:
-                proc.stdin.write(password+'\n')
-                proc.stdin.close()
-                for line in proc.stdout:
-                    log.write(line)
-                    if line.startswith('Installer failed at line '):print('FAIL '+line.strip(),flush=True)
-                    if line.startswith('STAGE '):
-                        log.flush()
-                        print(line.strip(),flush=True)
-                if proc.wait():raise SystemExit('Copy failed')
+        # Account payload (chosen username/display/avatar/PIN record,
+        # never the plain PIN or password): locate and fully validate
+        # it before the disk is touched, hand its path to the copy
+        # engine, and delete it whatever happens next.  The installer
+        # rewrites it on a retry.
+        payload_path=account.find_payload()
+        if not payload_path:
+            raise SystemExit('Account payload missing; reopen the installer account page')
+        consumed=False
+        try:
+            sudo_uid=os.environ.get('SUDO_UID','')
+            try:
+                payload=account.load_payload(
+                    payload_path,
+                    expect_uid=int(sudo_uid) if sudo_uid.isdigit() else None)
+                account.check_username_available(payload['username'])
+            except (account.AccountError,OSError) as exc:
+                raise SystemExit('Invalid account choices: '+str(exc))
+            consumed=True
+            args=[plan['disk']['path'],plan['root'],plan['efi'],str(int(plan['dual'])),swap,fmt,str(mb)]
+            env=dict(os.environ,SADIQUE_ACCOUNT_PAYLOAD=payload_path)
+            with open('/var/log/sadique-install.log','w') as log:
+                with subprocess.Popen(['/usr/local/sbin/sadique-copy',*args],stdin=subprocess.PIPE,
+                                      stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,errors='replace',env=env) as proc:
+                    proc.stdin.write(password+'\n')
+                    proc.stdin.close()
+                    for line in proc.stdout:
+                        log.write(line)
+                        if line.startswith('Installer failed at line '):print('FAIL '+line.strip(),flush=True)
+                        if line.startswith('STAGE '):
+                            log.flush()
+                            print(line.strip(),flush=True)
+                    if proc.wait():raise SystemExit('Copy failed')
+        finally:
+            # Only delete a payload we actually validated and consumed;
+            # a rejected file is the installer's to clean up.
+            if consumed:
+                try:os.unlink(payload_path)
+                except OSError:pass
 deploy()

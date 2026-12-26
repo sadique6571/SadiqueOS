@@ -11,7 +11,7 @@ window, headerbar, #tools {background: #101431; color: #eef5ff;}
 headerbar {background: linear-gradient(132deg,rgba(28,64,124,.58),rgba(8,18,58,.52));
  border-bottom: 1px solid rgba(69,200,242,.10); box-shadow: inset 0 2px 0 rgba(120,240,255,.85); padding: 8px 14px;}
 headerbar label.title, #status {color: #72edff;}
-headerbar label.subtitle {color: #d2d9ff;}
+headerbar label.subtitle {color: #e6f0ff;}
 button {background: linear-gradient(115deg,rgba(34,59,113,.77),rgba(12,23,57,.78)); color: white; border: 1px solid #40588a;
  border-radius: 12px; box-shadow: inset 0 1px 0 rgba(190,240,255,.28),0 4px 12px rgba(0,8,36,.35); text-shadow: none; padding: 6px 13px;}
 headerbar button {background: transparent; border: none; padding: 4px;}
@@ -194,19 +194,24 @@ def theme():
         alphas={'glass_alpha':.62,'inner_alpha':.34,'entry_alpha':.42,'header_alpha':.48}
     outer,inner,entry,head=(alphas['glass_alpha'],alphas['inner_alpha'],
                             alphas['entry_alpha'],alphas['header_alpha'])
+    # Frosted, not slab: scale down like the other apps (see center.py).
+    outer*=.60;inner*=.55;entry*=.60;head*=.50
     css = Gtk.CssProvider()
     css.load_from_data(CSS + f"""
-window {{background-image:linear-gradient(128deg,rgba(24,58,118,{outer}),rgba(7,14,48,{outer}),rgba(24,34,92,{outer}));border:1px solid rgba(120,220,255,.42);border-radius:24px;}}
+window {{background-image:linear-gradient(128deg,rgba(24,58,118,{outer}),rgba(7,14,48,{outer}),rgba(24,34,92,{outer}));border:1px solid rgba(120,220,255,.26);border-radius:24px;}}
 headerbar {{background-image:linear-gradient(128deg,rgba(28,64,124,{head}),rgba(8,18,58,{head}));border:0;border-bottom:1px solid rgba(120,200,255,.14);border-radius:24px 24px 0 0;box-shadow:none;}}
 #tools {{background:transparent;background-image:none;}}
-button {{background-image:linear-gradient(115deg,rgba(34,59,113,{inner}),rgba(12,23,57,{inner}));border:1px solid rgba(120,200,255,.38);}}
+button {{background-image:linear-gradient(115deg,rgba(34,59,113,{inner}),rgba(12,23,57,{inner}));border:1px solid rgba(120,200,255,.22);}}
 button:hover {{background-image:linear-gradient(135deg,rgba(70,140,230,{entry}),rgba(20,50,130,{entry}));}}
 headerbar button {{background:transparent;background-image:none;border:0;box-shadow:none;}}
 #tools button#save {{background-image:linear-gradient(110deg,#385ce2,#7933d4);color:white;}}
-textview, textview text {{background-image:linear-gradient(125deg,rgba(33,26,76,.72),rgba(19,30,67,.72),rgba(16,38,72,.72));color:#eef5ff;text-shadow:none;}}
-#paper {{border:1px solid rgba(120,200,255,.30);border-radius:12px;background:transparent;}}
-entry, combobox button {{background-image:linear-gradient(160deg,rgba(52,88,160,{entry}),rgba(8,18,58,{entry}));border:1px solid rgba(120,200,255,.38);color:white;}}
+textview, textview text {{background-image:linear-gradient(125deg,rgba(33,26,76,.58),rgba(19,30,67,.58),rgba(16,38,72,.58));color:#eef5ff;text-shadow:none;}}
+#paper {{border:1px solid rgba(120,200,255,.17);border-radius:12px;background:transparent;}}
+entry, combobox button {{background-image:linear-gradient(160deg,rgba(52,88,160,{entry}),rgba(8,18,58,{entry}));border:1px solid rgba(120,200,255,.22);color:white;}}
 label {{text-shadow:0 1px 3px rgba(0,4,24,.55);}}
+.dim-label,label:disabled {{color:#e6f0ff;}}
+window.maximized,window.fullscreen {{background-color:rgba(7,14,48,.94);border:0;border-radius:0;box-shadow:none;}}
+window.maximized headerbar,window.fullscreen headerbar {{border-radius:0;}}
 """.encode())
     Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(), css, 740)
 

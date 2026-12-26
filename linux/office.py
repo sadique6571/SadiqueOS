@@ -14,6 +14,13 @@ def _alpha(name,fallback):
     except Exception:return fallback
 OUTER=_alpha('glass_alpha',.62);INNER=_alpha('inner_alpha',.34)
 ENTRY=_alpha('entry_alpha',.42);SIDE_A=_alpha('sidebar_alpha',.40);HEAD_A=_alpha('header_alpha',.48)
+# Frosted, not slab (user 2026-12-26: peeche se kuch nazar nahi ata):
+# outer+sidebar+inner stacked at the old alphas composited to ~85%
+# opaque. Scale the shared alphas down (Appearance slider still works
+# proportionally): outer .62->.37, inner .34->.19, entry .42->.25,
+# sidebar/header halved. Picom blur shows the wallpaper streak softly
+# through; text stays white with shadow, secondary text near-white.
+OUTER*=.60;INNER*=.55;ENTRY*=.60;SIDE_A*=.50;HEAD_A*=.50
 def _glass(css):
     provider=Gtk.CssProvider();provider.load_from_data(css.encode())
     Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(),provider,740)
@@ -136,17 +143,17 @@ _glass(f'''
 #suite {{background-image:linear-gradient(128deg,rgba(24,58,118,{OUTER}),rgba(7,14,48,{OUTER}),rgba(24,34,92,{OUTER}));}}
 #suite headerbar {{background-image:linear-gradient(128deg,rgba(28,64,124,{HEAD_A}),rgba(8,18,58,{HEAD_A}));border:0;border-bottom:1px solid rgba(120,200,255,.14);box-shadow:none;}}
 #suite label {{text-shadow:0 1px 3px rgba(0,4,24,.55);}}
-#suite #ribbon {{background-image:linear-gradient(120deg,rgba(27,53,98,{INNER}),rgba(7,17,48,{INNER}),rgba(20,38,83,{INNER}));border:1px solid rgba(120,200,255,.30);box-shadow:inset 0 1px 0 rgba(210,245,255,.20);}}
+#suite #ribbon {{background-image:linear-gradient(120deg,rgba(27,53,98,{INNER}),rgba(7,17,48,{INNER}),rgba(20,38,83,{INNER}));border:1px solid rgba(120,200,255,.17);box-shadow:inset 0 1px 0 rgba(210,245,255,.10);}}
 #suite #ribbon button,#suite #tabs button,#suite #foot button,#suite headerbar button {{background:transparent;background-image:none;border:1px solid transparent;box-shadow:none;}}
 #suite #ribbon button:hover,#suite #tabs button:hover,#suite #foot button:hover,#suite headerbar button:hover {{background-image:linear-gradient(145deg,rgba(58,108,180,{ENTRY}),rgba(16,38,92,{ENTRY}));border-color:rgba(120,215,255,.55);}}
 #suite #tabs #selected,#suite #foot #selected,#suite #ribbon #aligned {{background-image:linear-gradient(140deg,#0a4a6e,#072f52);border-color:#2eedfc;color:white;}}
-#suite #ribbon combobox button,#suite #ribbon #style {{background-image:linear-gradient(120deg,rgba(22,44,85,{INNER}),rgba(16,31,69,{INNER}));border:1px solid rgba(120,200,255,.34);color:white;}}
+#suite #ribbon combobox button,#suite #ribbon #style {{background-image:linear-gradient(120deg,rgba(22,44,85,{INNER}),rgba(16,31,69,{INNER}));border:1px solid rgba(120,200,255,.20);color:white;}}
 #suite #ribbon #styleactive {{background-image:linear-gradient(140deg,#103a5e,#0a1c44);border-color:#16eeff;}}
 #suite #formula {{background-image:linear-gradient(120deg,rgba(27,53,98,{INNER}),rgba(7,17,48,{INNER}));border-radius:{12}px;padding:4px 8px;}}
-#suite #formula entry {{background-image:linear-gradient(160deg,rgba(52,88,160,{ENTRY}),rgba(8,18,58,{ENTRY}));border:1px solid rgba(120,200,255,.38);color:white;box-shadow:none;}}
-#suite #formula #cellpill,#suite #formula #seg {{background-image:linear-gradient(160deg,rgba(52,88,160,{ENTRY}),rgba(8,18,58,{ENTRY}));border:1px solid rgba(120,200,255,.38);}}
+#suite #formula entry {{background-image:linear-gradient(160deg,rgba(52,88,160,{ENTRY}),rgba(8,18,58,{ENTRY}));border:1px solid rgba(120,200,255,.22);color:white;box-shadow:none;}}
+#suite #formula #cellpill,#suite #formula #seg {{background-image:linear-gradient(160deg,rgba(52,88,160,{ENTRY}),rgba(8,18,58,{ENTRY}));border:1px solid rgba(120,200,255,.22);}}
 #suite #formula #cellpill entry {{background:transparent;background-image:none;border:0;}}
-#suite #formula button {{background-image:linear-gradient(145deg,rgba(42,78,140,{INNER}),rgba(10,24,64,{INNER}));border:1px solid rgba(120,200,255,.34);}}
+#suite #formula button {{background-image:linear-gradient(145deg,rgba(42,78,140,{INNER}),rgba(10,24,64,{INNER}));border:1px solid rgba(120,200,255,.20);}}
 #suite #foot {{background-image:linear-gradient(160deg,rgba(20,48,110,{INNER}),rgba(6,14,48,{INNER}));border:0;border-top:1px solid rgba(120,200,255,.20);border-radius:0 0 24px 24px;}}
 #suite treeview.view {{background:white;background-image:none;color:#131d44;}}
 #suite treeview header button,#suite treeview header button#colhead {{background:#eef1fc;background-image:none;color:#1a2450;border:1px solid #d2d8eb;border-radius:0;box-shadow:none;text-shadow:none;font-weight:600;}}
@@ -154,6 +161,9 @@ _glass(f'''
 #suite treeview header button#colsel {{background:#c9ecf7;background-image:none;color:#0b2a4a;border-bottom:2px solid #0bbcd8;}}
 #suite treeview header button#colsel label {{color:#0b2a4a;text-shadow:none;}}
 #suite textview text {{text-shadow:none;}}
+#suite #muted,#suite .dim-label,#suite label:disabled {{color:#e6f0ff;}}
+#suite.maximized,#suite.fullscreen {{background-color:rgba(7,14,48,.94);border:0;border-radius:0;box-shadow:none;}}
+#suite.maximized headerbar,#suite.fullscreen headerbar,#suite.maximized #foot,#suite.fullscreen #foot {{border-radius:0;}}
 ''')
 win=Gtk.Window(title='Sadique '+kind)
 bounds=Gdk.Display.get_default().get_monitor(0).get_geometry()
@@ -257,7 +267,7 @@ ribbon.set_hhomogeneous(False)
 ribbon.set_vhomogeneous(False)
 ribbon_scroll=Gtk.ScrolledWindow()
 ribbon_scroll.set_policy(Gtk.PolicyType.AUTOMATIC,Gtk.PolicyType.NEVER)
-ribbon_scroll.set_overlay_scrolling(True)
+ribbon_scroll.set_overlay_scrolling(False)
 ribbon_scroll.set_margin_start(ref_px(6 if sheet else 10))
 ribbon_scroll.set_margin_end(ref_px(6 if sheet else 10))
 if not sheet:ribbon_scroll.set_margin_top(ref_px(3))
@@ -510,7 +520,7 @@ if not sheet:
         icon=glyph_icon(kind,w,h);box.pack_start(icon,False,False,0);box.reorder_child(icon,0)
         icon.show()
     paste=button('',lambda _:text.emit('paste-clipboard'),home)
-    paste.set_size_request(ref_px(64),ref_px(86));paste.set_margin_start(ref_px(4));paste.set_margin_end(ref_px(7))
+    paste.set_size_request(ref_px(58),ref_px(86));paste.set_margin_start(ref_px(2));paste.set_margin_end(ref_px(4))
     paste.remove(paste.get_child())
     paste_box=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=ref_px(2),halign=Gtk.Align.CENTER,valign=Gtk.Align.CENTER)
     paste_icon=glyph_icon('paste',30,32)
@@ -531,7 +541,7 @@ if not sheet:
                        ('Format Painter','color-select',paint_format)]:
         row=button(op,fn,clipboard,icon,icon_size=ref_px(19))
         swap_icon(row,{'Cut':'cut','Copy':'copy','Format Painter':'painter'}[op],20,20)
-        row.set_size_request(ref_px(140),ref_px(27))
+        row.set_size_request(ref_px(128),ref_px(27))
         row.set_halign(Gtk.Align.START)
         box=row.get_child()
         if isinstance(box,Gtk.Alignment):
@@ -558,7 +568,7 @@ if not sheet:
         if sel:buf.remove_all_tags(*sel);changed()
     for glyph,effect in [('S','strike'),('x₂','subscript'),('x²','superscript'),('A ⌄','ink'),('✎ ⌄','highlight')]:
         b=button(glyph,lambda w,k=effect:apply_effect(w,k),emphasis)
-        if effect in ('ink','highlight'):b.set_size_request(ref_px(60),ref_px(40))
+        if effect in ('ink','highlight'):b.set_size_request(ref_px(52),ref_px(40))
         b.set_tooltip_text(effect.title())
         b.set_name(effect)
         if effect=='strike':b.get_child().set_markup('<s>S</s>')
@@ -679,10 +689,10 @@ if not sheet:
             except (OSError,ValueError,GLib.Error) as exc:dialog(str(exc))
     button('Picture',choose_image,groups['Insert'],'insert-image')
     divider(home)
-    paragraph=pair();paragraph.set_margin_start(ref_px(23))
+    paragraph=pair();paragraph.set_margin_start(ref_px(10))
     alignbar=Gtk.Box(spacing=ref_px(3),halign=Gtk.Align.START,valign=Gtk.Align.CENTER)
     paragraph.add(alignbar)
-    listbar=Gtk.Box(spacing=ref_px(17),halign=Gtk.Align.START,valign=Gtk.Align.CENTER)
+    listbar=Gtk.Box(spacing=ref_px(10),halign=Gtk.Align.START,valign=Gtk.Align.CENTER)
     paragraph.add(listbar)
     def prefix_lines(marker):
         selection=buf.get_selection_bounds()
@@ -725,7 +735,7 @@ if not sheet:
         b.get_child().set_markup(('<span size="x-large"><b>AaBbCc</b></span>\n'+name) if name=='Title'
                                  else '<span size="large">AaBbCc</span>\n'+name)
         b.set_name('style')
-        b.set_size_request(ref_px(105),ref_px(80));b.set_margin_start(ref_px(4))
+        b.set_size_request(ref_px(94),ref_px(80));b.set_margin_start(ref_px(2))
         b.set_no_show_all(bounds.width<1100)
         b.set_visible(bounds.width>=1100)
         style_buttons[name]=b
@@ -738,7 +748,7 @@ if not sheet:
         menu.show_all()
         menu.popup_at_widget(tool,Gdk.Gravity.SOUTH_WEST,Gdk.Gravity.NORTH_WEST,None)
     chevron=button('⌄',style_menu,home)
-    chevron.set_size_request(ref_px(13),ref_px(80))
+    chevron.set_size_request(ref_px(20),ref_px(80));chevron.set_margin_end(ref_px(6))
     chevron.set_tooltip_text('More styles')
     button('Subtitle',lambda _:format_paragraph('Subtitle'),groups['Layout'])
     def show_style(*_):
@@ -774,7 +784,7 @@ if not sheet:
     for lookup,initial in [(family_tags,0),(size_tags,2)]:
         combo=Gtk.ComboBoxText()
         for val in lookup:combo.append_text(str(val))
-        combo.set_active(initial);combo.set_size_request(ref_px(186 if lookup is family_tags else 68),ref_px(33));combo.set_valign(Gtk.Align.CENTER)
+        combo.set_active(initial);combo.set_size_request(ref_px(168 if lookup is family_tags else 64),ref_px(33));combo.set_valign(Gtk.Align.CENTER)
         combo.connect('changed',apply_choice,lookup)
         formats.add(combo)
     def step_size(delta):
@@ -796,12 +806,13 @@ if not sheet:
     for i,code in enumerate(['left','center','right','fill']):
         justification[i]=buf.create_tag('align-'+code,justification=getattr(Gtk.Justification,code.upper()))
         tool=Gtk.Button(tooltip_text=code.title())
-        tool.set_size_request(ref_px(46),ref_px(40));tool.set_halign(Gtk.Align.CENTER);tool.set_valign(Gtk.Align.CENTER);tool.add(glyph_icon('align'+str(i),24,22))
+        tool.set_size_request(ref_px(42),ref_px(40));tool.set_halign(Gtk.Align.CENTER);tool.set_valign(Gtk.Align.CENTER);tool.add(glyph_icon('align'+str(i),24,22))
         tool.connect('clicked',align,i)
         writer_align.append(tool)
         alignbar.pack_start(tool,False,False,0)
     def rim_glow(widget,cr):
         import cairo,math
+        if win.is_maximized() or win.get_window() and win.get_window().get_state() & Gdk.WindowState.FULLSCREEN:return False
         w,h=widget.get_allocated_width(),widget.get_allocated_height()
         for inset,alpha in [(1,.5),(2.5,.26),(4.5,.13),(7,.06)]:
             r=max(4,ref_px(24)-inset);x,y=inset,inset;rw,rh=w-2*inset,h-2*inset

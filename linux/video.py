@@ -14,6 +14,13 @@ def _alpha(name,fallback):
     except Exception:return fallback
 OUTER=_alpha('glass_alpha',.62);INNER=_alpha('inner_alpha',.34)
 ENTRY=_alpha('entry_alpha',.42);SIDE_A=_alpha('sidebar_alpha',.40);HEAD_A=_alpha('header_alpha',.48)
+# Frosted, not slab (user 2026-12-26: peeche se kuch nazar nahi ata):
+# outer+sidebar+inner stacked at the old alphas composited to ~85%
+# opaque. Scale the shared alphas down (Appearance slider still works
+# proportionally): outer .62->.37, inner .34->.19, entry .42->.25,
+# sidebar/header halved. Picom blur shows the wallpaper streak softly
+# through; text stays white with shadow, secondary text near-white.
+OUTER*=.60;INNER*=.55;ENTRY*=.60;SIDE_A*=.50;HEAD_A*=.50
 def _glass(css):
     provider=Gtk.CssProvider();provider.load_from_data(css.encode())
     Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(),provider,740)
@@ -177,17 +184,32 @@ Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(),playlist_style
 # wallpaper streak can never cut through the title/details text, and
 # there is no hard-edged panel either.  Queue sidebar is flush right.
 _glass(f'''
-window#playerWin {{background-image:linear-gradient(128deg,rgba(24,58,118,{OUTER}),rgba(7,14,48,{OUTER}),rgba(24,34,92,{OUTER}));border:1px solid rgba(120,220,255,.42);box-shadow:inset 0 1px 0 rgba(210,245,255,.28),0 0 14px rgba(0,190,255,.14);}}
+window#playerWin {{background-image:linear-gradient(128deg,rgba(24,58,118,{OUTER}),rgba(7,14,48,{OUTER}),rgba(24,34,92,{OUTER}));border:1px solid rgba(120,220,255,.26);box-shadow:inset 0 1px 0 rgba(210,245,255,.14),0 0 14px rgba(0,190,255,.10);}}
 #playerWin headerbar {{background-image:linear-gradient(128deg,rgba(28,64,124,{HEAD_A}),rgba(8,18,58,{HEAD_A}));border:0;border-bottom:1px solid rgba(120,200,255,.14);box-shadow:none;}}
 #playerWin label {{text-shadow:0 1px 3px rgba(0,4,24,.60);}}
 #nowPlaying {{background-image:radial-gradient(ellipse at 38% 42%,rgba(16,38,96,{min(1,INNER+.22)}) 0%,rgba(10,24,68,{INNER}) 52%,rgba(10,24,68,0) 78%);border:0;box-shadow:none;padding:{px(18)}px {px(26)}px {px(18)}px {px(18)}px;border-radius:{ref_px(24)}px;}}
 #queue {{background-image:linear-gradient(200deg,rgba(20,48,110,{SIDE_A}),rgba(6,14,48,{SIDE_A}));border:0;border-left:1px solid rgba(120,200,255,.20);border-radius:0;box-shadow:none;}}
-#queue list row {{background-image:linear-gradient(145deg,rgba(24,44,92,{INNER}),rgba(10,20,50,{INNER}));border:1px solid rgba(120,190,255,.30);box-shadow:inset 0 1px 0 rgba(210,245,255,.20);}}
+#queue list row {{background-image:linear-gradient(145deg,rgba(24,44,92,{INNER}),rgba(10,20,50,{INNER}));border:1px solid rgba(120,190,255,.17);box-shadow:inset 0 1px 0 rgba(210,245,255,.10);}}
 #queue list row:selected {{background-image:linear-gradient(145deg,rgba(14,83,144,.92),rgba(10,40,90,.92));}}
-#transport {{background-image:linear-gradient(160deg,rgba(20,48,110,{INNER}),rgba(6,14,48,{INNER}));border:1px solid rgba(120,200,255,.26);border-radius:{ref_px(18)}px;padding:{px(8)}px {px(12)}px;}}
+#transport {{background-image:linear-gradient(160deg,rgba(20,48,110,{INNER}),rgba(6,14,48,{INNER}));border:1px solid rgba(120,200,255,.17);border-radius:{ref_px(18)}px;padding:{px(8)}px {px(12)}px;}}
 #movieCaption {{background-image:radial-gradient(ellipse at 30% 50%,rgba(8,18,56,.66) 0%,rgba(8,18,56,0) 75%);border:0;box-shadow:none;padding:{px(14)}px {px(24)}px;border-radius:{ref_px(24)}px;}}
+#playerWin #muted,#playerWin .dim-label,#playerWin label:disabled {{color:#e6f0ff;}}
+#queueEmpty {{background-image:linear-gradient(145deg,rgba(24,44,92,{INNER}),rgba(10,20,50,{INNER}));border:1px solid rgba(120,190,255,.17);border-radius:{ref_px(16)}px;padding:{px(18)}px {px(14)}px;}}
+window#playerWin.maximized,window#playerWin.fullscreen {{background-color:rgba(7,14,48,.94);border:0;border-radius:0;box-shadow:none;}}
+window#playerWin.maximized headerbar,window#playerWin.fullscreen headerbar {{border-radius:0;}}
 ''')
 playlist.add(Gtk.Label(label='Up Next',name='heading',xalign=0))
+# Empty queue state: Up Next must not be a blank slab before any file
+# is opened. Separate box (not a ListBox row) so queue indices stay
+# aligned with tracks; hidden on first enqueue.
+queue_empty=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,name='queueEmpty',
+                    spacing=px(8),valign=Gtk.Align.START)
+queue_empty.add(ui.icon('video',px(40)))
+queue_empty.set_size_request(round(bounds.width*(.17 if bounds.width<900 else .245))-px(32),-1)
+queue_empty.add(Gtk.Label(label='Nothing queued yet',name='heading',xalign=0,wrap=True,max_width_chars=24))
+queue_empty.add(Gtk.Label(label='Open audio or video files and they will appear here.',name='muted',xalign=0,wrap=True,max_width_chars=30))
+for _w in queue_empty.get_children():_w.set_halign(Gtk.Align.START)
+playlist.add(queue_empty)
 playlist.pack_start(side,True,True,0)
 body.add(playlist)
 timeline=Gtk.Box(spacing=px(12))
@@ -380,6 +402,7 @@ def play(i):
     transport(True)
 
 def enqueue(paths):
+    queue_empty.hide();queue_empty.set_no_show_all(True)
     first=len(tracks)
     for path in paths:
         tracks.append(path)

@@ -15,6 +15,13 @@ def _alpha(name,fallback):
     except Exception:return fallback
 OUTER=_alpha('glass_alpha',.62);INNER=_alpha('inner_alpha',.34)
 ENTRY=_alpha('entry_alpha',.42);SIDE_A=_alpha('sidebar_alpha',.40);HEAD_A=_alpha('header_alpha',.48)
+# Frosted, not slab (user 2026-12-26: peeche se kuch nazar nahi ata):
+# outer+sidebar+inner stacked at the old alphas composited to ~85%
+# opaque. Scale the shared alphas down (Appearance slider still works
+# proportionally): outer .62->.37, inner .34->.19, entry .42->.25,
+# sidebar/header halved. Picom blur shows the wallpaper streak softly
+# through; text stays white with shadow, secondary text near-white.
+OUTER*=.60;INNER*=.55;ENTRY*=.60;SIDE_A*=.50;HEAD_A*=.50
 def _glass(css):
     provider=Gtk.CssProvider();provider.load_from_data(css.encode())
     Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(),provider,740)
@@ -72,15 +79,18 @@ style.load_from_data(f"""
 Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(),style,675)
 # Glass family override: outer/header/inner/search from midnight API.
 _glass(f'''
-#browserWindow {{background-image:linear-gradient(128deg,rgba(24,58,118,{OUTER}),rgba(7,14,48,{OUTER}),rgba(24,34,92,{OUTER}));border:1px solid rgba(120,220,255,.42);border-radius:{ref_px(24)}px;box-shadow:inset 0 1px 0 rgba(210,245,255,.28),0 0 14px rgba(0,190,255,.14);}}
+#browserWindow {{background-image:linear-gradient(128deg,rgba(24,58,118,{OUTER}),rgba(7,14,48,{OUTER}),rgba(24,34,92,{OUTER}));border:1px solid rgba(120,220,255,.26);border-radius:{ref_px(24)}px;box-shadow:inset 0 1px 0 rgba(210,245,255,.14),0 0 14px rgba(0,190,255,.10);}}
 #browserWindow headerbar {{background-image:linear-gradient(128deg,rgba(28,64,124,{HEAD_A}),rgba(8,18,58,{HEAD_A}));border:0;border-bottom:1px solid rgba(120,200,255,.14);border-radius:{ref_px(24)}px {ref_px(24)}px 0 0;box-shadow:none;}}
 #browserWindow label {{text-shadow:0 1px 3px rgba(0,4,24,.55);}}
-#navbtn,#tab,#bookmark,#shortcut,#browserWindow headerbar button.titlebutton {{background-image:linear-gradient(160deg,rgba(86,138,215,{INNER}),rgba(30,56,125,{INNER}) 48%,rgba(13,26,72,{INNER}));border:1px solid rgba(155,222,255,.42);box-shadow:inset 0 1px 0 rgba(210,245,255,.28);}}
+#navbtn,#tab,#bookmark,#shortcut,#browserWindow headerbar button.titlebutton {{background-image:linear-gradient(160deg,rgba(86,138,215,{INNER}),rgba(30,56,125,{INNER}) 48%,rgba(13,26,72,{INNER}));border:1px solid rgba(155,222,255,.24);box-shadow:inset 0 1px 0 rgba(210,245,255,.14);}}
 #navbtn:hover,#tab:hover,#bookmark:hover,#shortcut:hover {{background-image:linear-gradient(160deg,rgba(110,165,240,{ENTRY}),rgba(40,75,160,{ENTRY}));}}
 #tabActive {{background-image:linear-gradient(160deg,#35c4ff,#0098ff 44%,#0a72e8);color:white;}}
-#address,#ntpSearch {{background-image:linear-gradient(160deg,rgba(52,88,160,{ENTRY}),rgba(8,18,58,{ENTRY}) 52%,rgba(10,24,72,{ENTRY}));border:1px solid rgba(155,222,255,.40);box-shadow:inset 0 1px 0 rgba(210,245,255,.24);}}
+#address,#ntpSearch {{background-image:linear-gradient(160deg,rgba(52,88,160,{ENTRY}),rgba(8,18,58,{ENTRY}) 52%,rgba(10,24,72,{ENTRY}));border:1px solid rgba(155,222,255,.22);box-shadow:inset 0 1px 0 rgba(210,245,255,.12);}}
 #address entry,#ntpSearch entry {{background:transparent;background-image:none;border:0;box-shadow:none;}}
 #tabClose {{background:transparent;background-image:none;border:1px solid transparent;box-shadow:none;}}
+#muted,.dim-label,label:disabled,#ntpSub {{color:#e6f0ff;}}
+#browserWindow.maximized,#browserWindow.fullscreen {{background-color:rgba(7,14,48,.94);border:0;border-radius:0;box-shadow:none;}}
+#browserWindow.maximized headerbar,#browserWindow.fullscreen headerbar {{border-radius:0;}}
 ''')
 header=Gtk.HeaderBar(show_close_button=True)
 header.set_size_request(-1,px(52))

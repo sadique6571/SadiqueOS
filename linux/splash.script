@@ -1,5 +1,9 @@
-Window.SetBackgroundTopColor(0.008, 0.010, 0.071);
-Window.SetBackgroundBottomColor(0.012, 0.016, 0.098);
+// Base colours match the login/session indigo (#060d2b family) so the
+// retained splash frame, the greeter wallpaper edges and the desktop
+// root are the same colour family -- no black or near-black gap frame
+// at any handover.
+Window.SetBackgroundTopColor(0.031, 0.071, 0.220);
+Window.SetBackgroundBottomColor(0.024, 0.051, 0.169);
 cx = Window.GetWidth()/2;
 cy = Window.GetHeight()/2;
 size = Math.Int(cy*0.72);

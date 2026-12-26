@@ -33,26 +33,28 @@ TOKENS = {
     'surface_tint': '#10275e',
     'text_primary': '#ffffff',
     'text_muted': '#c3d6f9',
-    # Approved layered glass (2026-12-25): one OUTER level that the
+    # Frosted glass (user correction 2026-12-26: peeche se kuch nazar
+    # nahi ata tha, solid navy slab khatam): one OUTER level that the
     # Appearance slider moves, with fixed-ratio inner/entry/sidebar/
-    # header/login layers derived from it (see inner_alpha() etc.), so
-    # every surface keeps the same relationship at any slider value.
-    # Default slider 70 -> outer 0.62, inner 0.34, entry 0.42,
-    # sidebar 0.26, header 0.30, login card 0.58.  Selected/accent and
-    # third-party dialog/menu stay near-opaque for readability.
-    'glass_alpha': 0.62,
-    'glass_inner_alpha': 0.34,
-    'glass_entry_alpha': 0.42,
-    'glass_sidebar_alpha': 0.26,
-    'glass_header_alpha': 0.30,
-    'glass_login_alpha': 0.58,
+    # header/login layers derived from it.  Default slider 70 -> outer
+    # 0.40, inner 0.16, entry 0.22, sidebar 0.12, header 0.14, login
+    # card 0.44, so the wallpaper streak stays halki blurred visible
+    # through the glass while white text (with a soft shadow) stays
+    # saaf.  Selected/accent and third-party dialog/menu stay
+    # near-opaque for readability.
+    'glass_alpha': 0.40,
+    'glass_inner_alpha': 0.16,
+    'glass_entry_alpha': 0.22,
+    'glass_sidebar_alpha': 0.12,
+    'glass_header_alpha': 0.14,
+    'glass_login_alpha': 0.44,
     'glass_accent_alpha': 0.92,
     'glass_dialog_alpha': 0.92,
     'glass_dialog_button_alpha': 0.85,
-    'glass_blur': 12,
-    'glass_border_alpha': 0.42,
-    'glass_glow_alpha': 0.10,
-    'glass_highlight_alpha': 0.18,
+    'glass_blur': 14,
+    'glass_border_alpha': 0.30,
+    'glass_glow_alpha': 0.08,
+    'glass_highlight_alpha': 0.22,
 }
 
 def _screen_size(width=None, height=None):
@@ -93,38 +95,39 @@ def _glass_slider():
 def glass_alpha():
     """OUTER glass alpha: windows, panels, dock, launcher, popups.
 
-    Appearance slider 30-95 maps piecewise so the approved points all
-    hold exactly: 30 -> 0.48, default 70 -> 0.62, 95 -> 0.78.
+    Appearance slider 30-95 maps piecewise so the frosted points all
+    hold exactly: 30 -> 0.30, default 70 -> 0.40, 95 -> 0.58.  Even
+    the top of the slider stays translucent, never a solid slab.
     """
     value=_glass_slider()
     if value<=70:
-        return round(0.48+(value-30)*0.14/40,3)
-    return round(0.62+(value-70)*0.16/25,3)
+        return round(0.30+(value-30)*0.10/40,3)
+    return round(0.40+(value-70)*0.18/25,3)
 
 def _layer_alpha(token):
     """Inner-layer alpha at the token's approved ratio to the outer
     level, so the slider moves the whole material together while the
-    default (outer 0.62) reproduces the token value exactly."""
+    default (outer 0.40) reproduces the token value exactly."""
     return round(min(0.97,glass_alpha()*TOKENS[token]/TOKENS['glass_alpha']),3)
 
 def inner_alpha():
-    """Cards/tiles resting inside an outer panel (default 0.34)."""
+    """Cards/tiles resting inside an outer panel (default 0.16)."""
     return _layer_alpha('glass_inner_alpha')
 
 def entry_alpha():
-    """Search/entry fields (default 0.42)."""
+    """Search/entry fields (default 0.22)."""
     return _layer_alpha('glass_entry_alpha')
 
 def sidebar_alpha():
-    """Flush sidebar wash, lighter than a card (default 0.26)."""
+    """Flush sidebar wash, lighter than a card (default 0.12)."""
     return _layer_alpha('glass_sidebar_alpha')
 
 def header_alpha():
-    """Window/dialog header wash, lighter than a card (default 0.30)."""
+    """Window/dialog header wash, lighter than a card (default 0.14)."""
     return _layer_alpha('glass_header_alpha')
 
 def login_alpha():
-    """Login/greeter card (default 0.58, just under the outer level)."""
+    """Login/greeter card (default 0.44, just over the outer level)."""
     return _layer_alpha('glass_login_alpha')
 
 def accent_alpha():
@@ -147,8 +150,8 @@ def glass_gradient(light=False,alpha=None):
         return ('linear-gradient(128deg,rgba(233,243,255,%.3f),'
                 'rgba(215,227,255,%.3f),rgba(202,218,250,%.3f))'
                 % (alpha,alpha,alpha))
-    return ('linear-gradient(128deg,rgba(24,58,118,%.3f),'
-            'rgba(7,14,48,%.3f),rgba(24,34,92,%.3f))'
+    return ('linear-gradient(128deg,rgba(52,104,178,%.3f),'
+            'rgba(22,44,104,%.3f),rgba(52,62,148,%.3f))'
             % (alpha,alpha,alpha))
 
 def inner_gradient(light=False):
@@ -198,7 +201,7 @@ def glass_css():
     css=f'''
     /* OUTER: windows and free-standing panels. */
     window, #panel, #launcher, #dockGlass, #commandbar, #switcher,
-    #shotPreview, #weather, #browserWindow, #filesWindow, #suite,
+    #shotPreview, #browserWindow, #filesWindow, #suite,
     #terminalWindow, #installerWindow, #sadiqueDialog {{
       background-image:{outer};
       border-color:rgba(69,200,242,{border});
@@ -230,13 +233,13 @@ def glass_css():
     }}
     /* INNER: cards and tiles resting on the outer glass. */
     #card, #bar, #drive, #transport, #office, #switcher #card,
-    #panel button, #suite #ribbon, #suite #formula, #suite #tabs,
-    #suite #foot, button {{
+    #weather, #panel button, #suite #ribbon, #suite #formula,
+    #suite #tabs, #suite #foot, button {{
       background-image:{inner_s};
-      border-color:rgba(92,140,205,{border});
-      box-shadow:inset 0 1px 0 rgba(190,240,255,{highlight}),
-        inset 0 -8px 14px rgba(0,8,36,.18),
-        0 5px 14px rgba(0,8,36,.28),0 0 9px rgba(0,174,255,{glow});
+      /* Inner double border kam: halki border, koi bhari drop shadow
+         nahi, warna har tile doosra frame lagta tha. */
+      border-color:rgba(140,205,255,.20);
+      box-shadow:inset 0 1px 0 rgba(210,245,255,{highlight});
     }}
     /* ENTRY/SEARCH: a step stronger than a card so text sits well. */
     entry, searchentry, spinbutton, #launcher entry, #commandbar entry,
@@ -301,6 +304,16 @@ def glass_css():
     #dialogBtnDanger, button.destructive-action {{
       background-image:linear-gradient(130deg,rgba(165,31,77,{accent}),rgba(232,62,107,{accent}));
     }}
+    /* Frosted glass par text saaf: halka gehra shadow, rang safed. */
+    #panel label, #launcher label, #dockGlass label, #weather label {{
+      text-shadow:0 1px 6px rgba(0,4,28,.65);
+    }}
+    /* Focus rectangle nahi (volume/launcher/dock): sirf halka glow. */
+    #dock button:focus, #launcher #app:focus, #panel scale:focus,
+    #panel button:focus {{
+      outline:none;outline-offset:0;
+      box-shadow:0 0 0 1px rgba(127,244,255,.45),0 0 12px rgba(0,205,255,.30);
+    }}
     #sadiqueGhost {{background:transparent;background-image:none;border:0;box-shadow:none;}}
     #showDesktopHotspot {{background:transparent;background-image:none;border:0;box-shadow:none;}}
     #showDesktopHotspot:hover {{background:rgba(0,220,255,.35);}}
@@ -316,7 +329,7 @@ def glass_css():
         '''
     return css
 colors = ['#00def8','#588bff','#7262ff','#aa7aff','#ff76cf','#ff687e','#ff8a3d','#ffd23d','#8fe33d','#2ee66b','#12d8c8']
-defaults = dict(accent=0, glass=70, glass_blur=12, size=16, motion=True, contrast=False,
+defaults = dict(accent=0, glass=70, glass_blur=14, size=16, motion=True, contrast=False,
                 pointer=24, wallpaper=0, dock=44, theme=0, sticky=False, effects=True,
                 tiling=True, keyboard='us', paper='oficio', margins='narrow',
                 desktop_weather=True)
@@ -450,6 +463,89 @@ def _rounded_rect_path(cr,x,y,width,height,radius):
     cr.arc(x+radius,y+radius,radius,math.pi,3*math.pi/2)
     cr.close_path()
 
+_backdrop_cache={}
+_backdrop_surface_cache={}
+def _is_composited(widget=None):
+    try:
+        screen=widget.get_screen() if widget is not None else Gdk.Screen.get_default()
+        return bool(screen is not None and screen.is_composited())
+    except Exception:
+        return False
+
+def _wallpaper_file():
+    mode=options.get('wallpaper',0)
+    names=[]
+    if daylight():names.append('crystal.jpg')
+    elif mode==2:names.append('violet.jpg')
+    names += ['wall.jpg','midnight.jpg','hunza.jpg','crystal.jpg']
+    for name in names:
+        path=assets/name
+        try:
+            if path.is_file():return path
+        except OSError:
+            pass
+    return None
+
+def _blurred_wallpaper(width,height):
+    """Wallpaper at screen size, blurred by down/up scaling.
+
+    Frosted backdrop fallback: compositor (picom) ho to asal blur
+    peeche se aata hai aur alpha glass streak dikhata hai.  Compositor
+    na ho (VM/Xvfb) to translucent window kaale backing par blend hokar
+    solid navy slab ban jata tha aur peeche kuch nazar nahi ata tha.
+    Us surat mein window ke peeche wali wallpaper ka blurred hissa
+    khud paint karte hain, screen position se aligned, taake streak
+    halki blurred nazar aye.  Cache: aik blurred pixbuf per size/file.
+    """
+    path=_wallpaper_file()
+    if path is None or width<8 or height<8:return None
+    flip=options.get('wallpaper',0)==1 and not daylight()
+    try:
+        key=(str(path),path.stat().st_mtime_ns,width,height,flip)
+    except OSError:
+        return None
+    if key in _backdrop_cache:return _backdrop_cache[key]
+    try:
+        full=GdkPixbuf.Pixbuf.new_from_file_at_scale(str(path),width,height,False)
+        if flip:full=full.flip(True)
+        small_w=max(8,width//18);small_h=max(8,height//18)
+        blurred=full.scale_simple(small_w,small_h,GdkPixbuf.InterpType.BILINEAR)\
+                    .scale_simple(width,height,GdkPixbuf.InterpType.BILINEAR)
+    except (GLib.Error,OSError,ValueError):
+        return None
+    _backdrop_cache.clear();_backdrop_cache[key]=blurred
+    return blurred
+
+def paint_frosted_backdrop(cr,origin_x,origin_y,width,height,radius):
+    """Paint blurred wallpaper aligned to the screen, clipped to the
+    rounded rect at (0,0,width,height).  origin is the widget's screen
+    position.  Returns True if painted.  Caller paints the translucent
+    gradient over it.  No-op with a compositor: picom blur + alpha do
+    the real thing there, and a painted backdrop would hide windows
+    behind this one."""
+    if _is_composited():return False
+    rect=Gdk.Display.get_default().get_monitor(0).get_geometry()
+    blurred=_blurred_wallpaper(rect.width,rect.height)
+    if blurred is None:return False
+    # Cache the cairo surface/pattern: cairo_set_source_pixbuf rebuilt
+    # a full-screen surface on every ghost frame (transition stutter).
+    key=id(blurred)
+    pattern=_backdrop_surface_cache.get(key)
+    if pattern is None:
+        surface=Gdk.cairo_surface_create_from_pixbuf(blurred,1,None)
+        pattern=cairo.SurfacePattern(surface)
+        pattern.set_filter(cairo.FILTER_BILINEAR)
+        pattern.set_extend(cairo.EXTEND_PAD)
+        _backdrop_surface_cache.clear();_backdrop_surface_cache[key]=pattern
+    cr.save()
+    _rounded_rect_path(cr,0,0,width,height,radius)
+    cr.clip()
+    cr.translate(rect.x-origin_x,rect.y-origin_y)
+    cr.set_source(pattern)
+    cr.paint()
+    cr.restore()
+    return True
+
 def _paint_outer_glass(widget,cr,radius):
     """Paint the rounded OUTER glass gradient as the window backing.
 
@@ -489,19 +585,26 @@ def _paint_outer_glass(widget,cr,radius):
         stops=((0.0,(233,243,255,alpha)),(0.58,(215,227,255,alpha)),
                (1.0,(202,218,250,alpha)))
     else:
-        stops=((0.0,(24,58,118,alpha)),(0.58,(7,14,48,alpha)),
-               (1.0,(24,34,92,alpha)))
+        stops=((0.0,(52,104,178,alpha)),(0.58,(22,44,104,alpha)),
+               (1.0,(52,62,148,alpha)))
     # 128deg-ish diagonal, matching the CSS gradient direction.
     gradient=cairo.LinearGradient(0,0,width*0.78,height)
     for offset,(r,g,b,a) in stops:
         gradient.add_color_stop_rgba(offset,r/255,g/255,b/255,a)
+    # Bina compositor blurred wallpaper backdrop pehle, phir halka
+    # gradient us par: streak halki blurred nazar ati hai, slab nahi.
+    try:
+        origin_x,origin_y=widget.get_position()
+    except Exception:
+        origin_x,origin_y=0,0
+    paint_frosted_backdrop(cr,origin_x,origin_y,width,height,rim)
     cr.save()
     _rounded_rect_path(cr,0.5,0.5,width-1,height-1,rim)
     cr.set_source(gradient)
     cr.fill_preserve()
     # One rim border at the approved border alpha; the CSS layer adds
     # the inset highlight/glow, so do not stack a second glow here.
-    cr.set_source_rgba(69/255,200/255,242/255,
+    cr.set_source_rgba(140/255,220/255,255/255,
                        TOKENS['glass_border_alpha'])
     cr.set_line_width(1.0)
     cr.stroke()
@@ -526,12 +629,15 @@ def round_edges(win,radius=None):
     visual=screen.get_rgba_visual() if screen else None
     if visual is not None and screen.is_composited():
         win.set_visual(visual)
-        win.set_app_paintable(True)
-        def paint_backing(widget,cr):
-            _paint_outer_glass(widget,cr,
-                               getattr(widget,'_sadique_corner_radius',radius))
-            return False
-        win.connect('draw',paint_backing)
+    # Paint handler hamesha: bina compositor bhi frosted backdrop +
+    # halka gradient paint hoga, warna CSS alpha kaale backing par
+    # solid navy slab ban jata tha aur streak nazar nahi ati thi.
+    win.set_app_paintable(True)
+    def paint_backing(widget,cr):
+        _paint_outer_glass(widget,cr,
+                           getattr(widget,'_sadique_corner_radius',radius))
+        return False
+    win.connect('draw',paint_backing)
     last=None
     def allocated(w,*_):
         nonlocal last
@@ -566,6 +672,10 @@ def round_edges(win,radius=None):
         window.shape_combine_region(shape,0,0)
     win.connect('size-allocate',allocated)
     win.connect('map',allocated)
+    if not _is_composited(win):
+        # Frosted backdrop screen-aligned hai; window move ho to
+        # backdrop dobara align karne ke liye repaint.
+        win.connect('configure-event',lambda w,*_:(w.queue_draw(),False)[1])
     win.connect('window-state-event',lambda *_:(allocated(win),False)[1])
     win.connect('configure-event',lambda *_:(allocated(win),False)[1])
 
@@ -710,7 +820,7 @@ def apply():
     a_highlight='%.3f'%TOKENS['glass_highlight_alpha']
     css = """
     window, #panel, #launcher {
-      background:linear-gradient(128deg,rgba(24,58,118,__A_OUTER__),rgba(7,14,48,__A_OUTER__),rgba(24,34,92,__A_OUTER__));
+      background:linear-gradient(128deg,rgba(52,104,178,__A_OUTER__),rgba(22,44,104,__A_OUTER__),rgba(52,62,148,__A_OUTER__));
       color:white; font-family:Lato; font-size:SIZEpx;
     }
     window {border:1px solid rgba(69,200,242,__A_BORDER__);border-radius:__RADIUS_WINDOW__px;box-shadow:inset 0 1px 0 rgba(190,240,255,__A_HIGHLIGHT__),0 0 12px rgba(0,174,255,__A_GLOW__);}
@@ -766,7 +876,7 @@ def apply():
       padding:__REF_10__px __REF_17__px; box-shadow:inset 0 1px 0 rgba(190,240,255,__A_HIGHLIGHT__);
     }
     #greeterCard, #loginCard {
-      background:linear-gradient(128deg,rgba(24,58,118,__A_LOGIN__),rgba(7,14,48,__A_LOGIN__),rgba(24,34,92,__A_LOGIN__));
+      background:linear-gradient(128deg,rgba(52,104,178,__A_LOGIN__),rgba(22,44,104,__A_LOGIN__),rgba(52,62,148,__A_LOGIN__));
       border:1px solid rgba(69,200,242,__A_BORDER__);border-radius:__RADIUS_PANEL__px;
     }
     #card {padding:__PAD_MD__px;border-radius:__RADIUS_CARD__px;} #side button image {margin-right:10px;}
@@ -865,10 +975,15 @@ def apply():
     css += '\n#creative {border:1px solid #4663ac;border-radius:18px;padding:24px;background-image:url("'+(assets/'creative.jpg').as_uri()+'");background-size:cover;background-position:center;}'
     if not options['contrast']:
         # Frosted glass: translucent tint only, NO opaque panel.jpg under
-        # it.  Outer alpha 0.62 by default over picom blur 12; inner
+        # it.  Outer alpha 0.40 by default over picom blur 12; inner
         # layers are split in glass_css() above this base layer.
-        css += ('\nwindow, #panel, #launcher, #commandbar, #dock { background-image:'
-                +glass_gradient(daylight())+'; }')
+        # #dock is list mein NAHI: dock window transparent hai, glass
+        # sirf #dockGlass par hai, warna magnification headroom poori
+        # kaali/glass patti ban jata tha.
+        css += ('\nwindow, #panel, #launcher, #commandbar { background-image:'
+                +glass_gradient(daylight())+'; }'
+                '\n#dock {background:transparent;background-image:none;'
+                'border:0;box-shadow:none;}')
     if not options['contrast']:
         css += """
         headerbar {background:linear-gradient(118deg,rgba(30,68,132,__A_HEAD__),rgba(9,20,62,__A_HEAD__),rgba(30,44,108,__A_HEAD__));border:0;border-bottom:1px solid rgba(69,200,242,.14);border-radius:__RADIUS_WINDOW__px __RADIUS_WINDOW__px 0 0;}
@@ -1087,7 +1202,7 @@ def pixbuf_is_usable(pixbuf):
                 if a<24:transparent+=1
                 if r<9 and g<9 and b<9:black+=1
                 # Quantize at >>3, not >>4: the approved outer glass
-                # (alpha 0.62 over a dark backing) is a smooth navy
+                # (alpha 0.40 over a dark backing) is a smooth navy
                 # gradient whose sampled colours collapse to ~6 coarse
                 # (>>4) buckets, so a perfectly painted empty window
                 # was rejected as "not usable" and dock thumbnails /
@@ -1148,14 +1263,20 @@ def _lamp_strips(frm,to,e,mode):
     """
     fx,fy,fw,fh=frm;tx,ty,tw,th=to
     if mode=='plain':
-        return [(0.0,1.0,fx,fy,max(1.0,fw),max(1.0,fh))]
+        # Plain = poora rect frm se to tak lerp (maximize/restore/
+        # popup).  Pehle frm hi wapas ata tha, ghost static khara
+        # rehta aur aakhir mein jump lagta tha -- transition gayab.
+        return [(0.0,1.0,_lerp(fx,tx,e),_lerp(fy,ty,e),
+                 max(1.0,_lerp(fw,tw,e)),max(1.0,_lerp(fh,th,e)))]
     # Window rect vs icon rect, whichever direction we are travelling.
     if mode=='lamp-down':
         wx,wy,ww,wh=fx,fy,fw,fh;ix,iy,iw,ih=tx,ty,tw,th;q=e
     else:  # lamp-up
         wx,wy,ww,wh=tx,ty,tw,th;ix,iy,iw,ih=fx,fy,fw,fh;q=1.0-e
     q=max(0.0,min(1.0,q))
-    rows=max(36,min(48,round(max(wh,ih)/20)))
+    # 48-72 strips + smooth clip path: kinara curve rehta hai aur
+    # har frame 120 strip paints ka bojh bhi nahi parta (stutter).
+    rows=max(84,min(120,round(max(wh,ih)/6)))
     # Stage 1 bump on minimize only: lift a little before the funnel
     # takes hold (KWin MaxBumpDistance), fading out as q grows.
     bump=0.0
@@ -1195,7 +1316,7 @@ def _lamp_strips(frm,to,e,mode):
         ec=warp(q,t,0.45,0.55,2.0)
         cx=_lerp(wx+ww/2,ix+iw/2,ec)
         y0,y1=edges[i],edges[i+1]
-        out.append((t0,t1,cx-w/2,y0,w,max(1.0,y1-y0+1)))
+        out.append((t0,t1,cx-w/2,y0,w,max(1.0,y1-y0+0.75)))
     return out
 
 def ghost_transition(pixbuf,frm,to,duration_ms=450,op_from=1.0,op_to=1.0,
@@ -1239,7 +1360,7 @@ def ghost_transition(pixbuf,frm,to,duration_ms=450,op_from=1.0,op_to=1.0,
     # hides the softness, and per-strip paints stop re-uploading /
     # re-scaling a full-resolution pixbuf 40x per frame (the old stall).
     pw0,ph0=pixbuf.get_width(),pixbuf.get_height()
-    scale=min(1.0,1024.0/max(pw0,ph0))
+    scale=min(1.0,900.0/max(pw0,ph0))
     if scale<1.0:
         pixbuf=pixbuf.scale_simple(max(1,round(pw0*scale)),max(1,round(ph0*scale)),
                                    GdkPixbuf.InterpType.BILINEAR)
@@ -1247,27 +1368,111 @@ def ghost_transition(pixbuf,frm,to,duration_ms=450,op_from=1.0,op_to=1.0,
     pattern=cairo.SurfacePattern(surface)
     pattern.set_filter(cairo.FILTER_BILINEAR)
     pattern.set_extend(cairo.EXTEND_PAD)
-    state={'e':0.0,'opacity':op_from,'painted':False,'ready':False}
+    state={'e':0.0,'opacity':op_from,'painted':False,'ready':False,
+           'strips':None,'last_step':0.0,'step_times':[],'draw_times':[]}
     pw,ph=pixbuf.get_width(),pixbuf.get_height()
-    def apply_shape(e):
-        # Clip the union-sized popup to the warped strips themselves.
+    def _corner_radius(strip_w):
+        # Snapshot ke square corners mein kaala backing hota hai; ghost
+        # ko window ke rounded rim par clip karna lazmi hai warna har
+        # transition par black square corners dikhte hain.
+        base=to[2] if mode=='lamp-up' else frm[2]
+        r=token_px('radius_window')*1.3*strip_w/max(1.0,base)+2
+        return max(0.0,min(r,strip_w/2))
+    def _inset_for(y,edge,radius):
+        d=abs(y-edge)
+        if radius<=0 or d>=radius:return 0.0
+        return radius-math.sqrt(max(0.0,radius*radius-(radius-d)**2))
+    def apply_shape(strips):
+        # Clip the union-sized popup to the warped strips themselves,
+        # with the top/bottom corners rounded like the real window.
         # Without this the transparent corners still showed as a dark
         # rectangle (themed window background / no-compositor backing
         # store), flashing on every open/close.
+        if composited:
+            return  # alpha + rounded clip in draw() is enough; X shape
+            # updates every frame only cost server round-trips.
         region=cairo.Region()
-        for _t0,_t1,x,y,w,h in _lamp_strips(frm,to,e,mode):
+        if mode=='plain':
+            # Aik hi strip hai: us ke centre se inset hamesha 0 banta
+            # tha, shape rectangle rehta aur rounded clip ke bahar
+            # kaale wedges paint hotay thay.  Poora rounded region banao.
+            _t0,_t1,x,y,w,h=strips[0]
+            r=int(round(_corner_radius(w)))
+            x,y,w,h=int(math.floor(x-ux)),int(math.floor(y-uy)),int(math.ceil(w)),int(math.ceil(h))
+            if r<=0 or h<=2*r:
+                region.union(cairo.RectangleInt(x,y,w,h))
+            else:
+                region.union(cairo.RectangleInt(x,y+r,w,h-2*r))
+                for yy in range(r):
+                    inset=round(r-math.sqrt(max(0,r*r-(r-1-yy)**2)))
+                    for v in (y+yy,y+h-yy-1):
+                        region.union(cairo.RectangleInt(x+inset,v,w-inset*2,1))
+            gdk=popup.get_window()
+            if gdk is not None:
+                gdk.shape_combine_region(region,0,0)
+            return
+        top=strips[0];bottom=strips[-1]
+        r_top=_corner_radius(top[4]);r_bot=_corner_radius(bottom[4])
+        for _t0,_t1,x,y,w,h in strips:
+            inset=max(_inset_for(y+h/2,top[3],r_top),
+                      _inset_for(y+h/2,bottom[3]+bottom[5],r_bot))
             region.union(cairo.RectangleInt(
-                max(0,math.floor(x-ux)),max(0,math.floor(y-uy)),
-                max(1,math.ceil(w)+1),max(1,math.ceil(h)+1)))
+                max(0,math.floor(x+inset-ux)+3),max(0,math.floor(y-uy)+1),
+                max(1,math.ceil(w-2*inset)-5),max(1,math.ceil(h)-1)))
         gdk=popup.get_window()
         if gdk is not None:
             gdk.shape_combine_region(region,0,0)
     def draw(_widget,cr):
+        _t_draw=time.monotonic()
         state['painted']=True
         cr.save();cr.set_operator(cairo.OPERATOR_SOURCE)
         cr.set_source_rgba(0,0,0,0);cr.paint();cr.restore()
         e=state['e'];op=max(0.0,min(1.0,state['opacity']))
-        for t0,t1,x,y,w,h in _lamp_strips(frm,to,e,mode):
+        strips=state['strips']
+        if strips is None:
+            strips=_lamp_strips(frm,to,e,mode);state['strips']=strips
+        if not composited and strips:
+            # Bina compositor snapshot ke translucent hisse (glass,
+            # rounded corners) kaale backing par blend hokar maximize/
+            # restore/minimize ke peeche kaala box banate thay.  Pehle
+            # screen-aligned blurred wallpaper paint karo sirf current
+            # rect par: peeche wallpaper nazar aye, kaala frame nahi.
+            bx=min(st[2] for st in strips);by=min(st[3] for st in strips)
+            bw=max(st[2]+st[4] for st in strips)-bx
+            bh=max(st[3]+st[5] for st in strips)-by
+            cr.save();cr.translate(bx-ux,by-uy)
+            paint_frosted_backdrop(cr,bx,by,bw,bh,0)
+            cr.restore()
+        cr.save()
+        if mode=='plain':
+            st=strips[0]
+            _rounded_rect_path(cr,st[2]-ux,st[3]-uy,st[4],st[5],
+                               _corner_radius(st[4]));cr.clip()
+        elif len(strips)>2:
+            # Aik hi funnel path rounded top/bottom corners ke saath.
+            # Alag alag clip() intersect hotay hain (union nahi), is
+            # liye top+bottom rounded clip lagane se poora ghost khali
+            # reh jata tha aur shape ka kaala funnel dikhta tha.
+            top,bottom=strips[0],strips[-1]
+            r_top=min(_corner_radius(top[4]),top[4]/2)
+            r_bot=min(_corner_radius(bottom[4]),bottom[4]/2)
+            tx,ty,tw=top[2]-ux,top[3]-uy,top[4]
+            bx,by,bw,bh=(bottom[2]-ux,bottom[3]-uy,bottom[4],bottom[5])
+            cr.move_to(tx+r_top,ty)
+            cr.line_to(tx+tw-r_top,ty)
+            cr.arc(tx+tw-r_top,ty+r_top,r_top,-math.pi/2,0)
+            for _t0,_t1,x,y,w,h in strips[1:]:
+                cr.line_to(x+w-ux,y-uy)
+            cr.line_to(bx+bw,by+bh-r_bot)
+            cr.arc(bx+bw-r_bot,by+bh-r_bot,r_bot,0,math.pi/2)
+            cr.line_to(bx+r_bot,by+bh)
+            cr.arc(bx+r_bot,by+bh-r_bot,r_bot,math.pi/2,math.pi)
+            for _t0,_t1,x,y,w,h in reversed(strips[:-1]):
+                cr.line_to(x-ux,y-uy)
+            cr.line_to(tx,ty+r_top)
+            cr.arc(tx+r_top,ty+r_top,r_top,math.pi,3*math.pi/2)
+            cr.close_path();cr.clip()
+        for t0,t1,x,y,w,h in strips:
             cr.save()
             cr.rectangle(x-ux,y-uy,w,h);cr.clip()
             # Map this source row-band onto the warped destination band.
@@ -1277,13 +1482,16 @@ def ghost_transition(pixbuf,frm,to,duration_ms=450,op_from=1.0,op_to=1.0,
             cr.set_source(pattern)
             cr.paint_with_alpha(op)
             cr.restore()
+        cr.restore()
+        state['draw_times'].append(time.monotonic()-_t_draw)
         return False
     # Draw on the popup itself, not a child DrawingArea: a double-buffered
     # child composites its transparent clear OVER the window background,
     # so the dark themed background survived as a black rectangle.
     popup.connect('draw',draw)
     popup.move(ux,uy);popup.resize(uw,uh);popup.set_size_request(uw,uh)
-    popup.realize();apply_shape(0.0)
+    state['strips']=_lamp_strips(frm,to,0.0,mode)
+    popup.realize();apply_shape(state['strips'])
     # Stay invisible until the first ghost frame has actually painted.
     # Callers hide the real window from ready(), never before this, so
     # there is no frame where neither window nor ghost is on screen.
@@ -1293,6 +1501,16 @@ def ghost_transition(pixbuf,frm,to,duration_ms=450,op_from=1.0,op_to=1.0,
     def finish():
         if finished['v']:return False
         finished['v']=True
+        if os.environ.get('SADIQUE_TRANSITION_STATS'):
+            ts=state['step_times'];ds=sorted(state['draw_times'])
+            iv=sorted(b-a for a,b in zip(ts,ts[1:]))
+            def q(v,f):return v[min(len(v)-1,int(f*len(v)))]*1000 if v else 0
+            span=(ts[-1]-ts[0]) if len(ts)>1 else 0
+            print(f"TRANSITION mode={mode} dur={duration_ms} frames={len(ts)} "
+                  f"span_ms={span*1000:.0f} fps={(len(ts)-1)/span if span else 0:.1f} "
+                  f"interval_med_ms={q(iv,.5):.1f} interval_p95_ms={q(iv,.95):.1f} "
+                  f"interval_max_ms={q(iv,1):.1f} draw_med_ms={q(ds,.5):.1f} "
+                  f"draw_p95_ms={q(ds,.95):.1f}",flush=True)
         # Show/apply the real final state underneath the last ghost
         # frame, then hold that frame briefly while GTK/Openbox paints
         # the resized window.  Destroying the ghost first exposed the
@@ -1330,14 +1548,40 @@ def ghost_transition(pixbuf,frm,to,duration_ms=450,op_from=1.0,op_to=1.0,
         p=min(1.0,(now-started['v'])/1000.0/duration_ms)
         state['e']=_ease(p,ease)
         state['opacity']=op_from+(op_to-op_from)*_ease(p,'out')
-        apply_shape(state['e'])
-        popup.queue_draw()
+        # Strips aik dafa per frame: pehle apply_shape aur draw dono
+        # alag compute karte thay.
+        strips=_lamp_strips(frm,to,state['e'],mode)
+        state['strips']=strips
+        apply_shape(strips)
+        bx=int(min(st[2] for st in strips))-ux-2
+        by=int(min(st[3] for st in strips))-uy-2
+        bw=int(max(st[2]+st[4] for st in strips))-ux-bx+4
+        bh=int(max(st[3]+st[5] for st in strips))-uy-by+4
+        popup.queue_draw_area(max(0,bx),max(0,by),bw,bh)
+        state['last_step']=time.monotonic()
+        state['step_times'].append(state['last_step'])
         if p<1:return True
         return finish()
-    try:
-        popup.add_tick_callback(step)
-    except (AttributeError,TypeError):
-        GLib.timeout_add(8,lambda:step(popup,None))
+    # Timeout driver bhi: shell ke mahol mein frame-clock tick kabhi
+    # nahi chalta (Xvfb/openbox, ghost opacity 0 par atka, asal window
+    # chhupa reh gaya -- genie open ghayb).  Dono driver aik hi step
+    # chalate hain, progress waqt se banta hai is liye double call se
+    # animation tez nahi hoti.  Watchdog: kuch bhi ho, asal window
+    # hamesha wapas aye ga.
+    # Frame clock primary driver hai (vsync-aligned, drift nahi).
+    # Sirf timeout_add(16) har callback ke baad dobara arm hota tha,
+    # is liye asal period 16ms + draw time ban jata tha (stutter).
+    # Timeout ab sirf fallback hai jab tick ruk jaye (Xvfb/shell mein
+    # kabhi tick nahi chalta tha); tick chal raha ho to woh step
+    # skip kar deta hai, double draw nahi hota.
+    popup.add_tick_callback(step)
+    def _fallback():
+        if finished['v']:return False
+        if time.monotonic()-state['last_step']>0.024:
+            return step(popup,None)
+        return True
+    GLib.timeout_add(16,_fallback)
+    GLib.timeout_add(duration_ms+1200,finish)
     return True
 
 def _tstate(win):
@@ -1396,19 +1640,23 @@ def _open_transition(win,attempt=0):
         state['busy']=False;state['opening']=False
         state['_open_started']=False
         _show_again(win,final)
+    # Snapshot mil gaya: asal window foran hide karo.  Pehle woh ghost
+    # ready honay tak mapped rehti thi aur picom us transparent window
+    # ke peeche blur karke poora frosted rectangle flash karta tha
+    # (popup/open flash).  Ghost ka pehla frame chota/halka hai; agar
+    # ghost na chal sakay to done() asal window wapas dikha deta hai.
+    win.hide()
     if state.get('popup'):
         # Popup open: 200ms fade+slide+scale, first ghost frame at
         # 17% opacity, scale 0.94, +18px; close is the exact reverse.
         frm=_popup_offset_rect(final,state.get('popup_direction','up'))
         ghost_transition(pixbuf,frm,final,200,0.17,1.0,'out',done,
-                         mode='plain',ready=win.hide,hold_ms=60)
+                         mode='plain',ready=None,hold_ms=60)
     else:
         # Genie open: 450ms funnel out of the dock icon, first frame
-        # small at the icon (never a full-size flash: the real window
-        # has been opacity 0 since map, and hides for real only when
-        # the ghost's first frame is ready).
+        # small at the icon, never a full-size flash.
         ghost_transition(pixbuf,origin,final,450,0.15,1.0,'sine-inout',
-                         done,mode='lamp-up',ready=win.hide,hold_ms=60)
+                         done,mode='lamp-up',ready=None,hold_ms=60)
     return False
 
 def install_transitions(win,origin=None,open_anim=True):
@@ -1555,6 +1803,11 @@ def animate_close(win):
                      hold_ms=0)
     return True
 
+# Shell dock ki jagah yahan batata hai (glass height + bottom margin,
+# px): maximized window dock ke oopar rukti hai, dock neeche rehta hai,
+# beech mein wallpaper strip nahi banti.  0 = sirf WM workarea.
+dock_bottom_reserve=0
+
 def animate_toggle_maximize(win):
     state=_tstate(win)
     if state['busy'] or state['opening']:return
@@ -1568,7 +1821,26 @@ def animate_toggle_maximize(win):
     # maximized window above the dock, and the ghost target must be
     # that same rect or a strip of repainting window shows beside it.
     work=monitor.get_workarea() if hasattr(monitor,'get_workarea') else monitor.get_geometry()
-    if win.is_maximized():
+    geom=monitor.get_geometry()
+    if dock_bottom_reserve:
+        # Workarea kabhi strut se pehle ka hota hai (dock autohide par
+        # strut utar jata hai): ghost target aur asal maximized rect
+        # dono dock ke oopar bandho, warna ghost ke baad strip dikhti
+        # thi.  Dock reveal par window ke neeche wali jagah par aata hai.
+        bottom=min(work.y+work.height,geom.y+geom.height-dock_bottom_reserve)
+        try:
+            reserved=Gdk.Rectangle()
+            reserved.x,reserved.y=geom.x,geom.y
+            reserved.width=geom.width
+            reserved.height=max(80,bottom-geom.y)
+            work=reserved
+        except Exception:
+            pass
+    # is_maximized() WM se lag karta hai: maximize ke foran baad
+    # restore dabao to False milta tha aur restore dobara maximize
+    # ban jata tha.  Apni flag hi sach hai.
+    if state.get('maximized',win.is_maximized()):
+        state['maximized']=False
         target=state['normal']
         if not target:
             w,h=round(work.width*.8),round(work.height*.8)
@@ -1578,16 +1850,38 @@ def animate_toggle_maximize(win):
         target=(max(work.x,min(target[0],work.x+work.width-tw)),
                 max(work.y,min(target[1],work.y+work.height-th)),tw,th)
         def done():
-            state['busy']=False;win.unmaximize();_show_again(win,target)
+            # busy restore settle honay tak rakho: warna configure
+            # events normal rect ko maximized/target se overwrite kar
+            # dete thay aur restore 0,0 par chala jata tha.
+            # Pehle show, phir unmaximize: hidden window par
+            # unmaximize WM ignore kar deta tha aur restore hota
+            # hi nahi tha (maximize se chota transition gayab).
+            _show_again(win,target);win.unmaximize()
+            win.move(target[0],target[1]);win.resize(target[2],target[3])
             win.queue_draw()
-            GLib.timeout_add(60,lambda:(win.queue_draw(),False)[1])
+            # WM unmaximize apni yaad wali geometry async lagata hai
+            # aur hamari move ko overwrite kar deta tha (restore 0,0).
+            # Settle par target dobara lagao.
+            def reapply():
+                if not state.get('maximized'):
+                    win.move(target[0],target[1])
+                    win.resize(target[2],target[3])
+                win.queue_draw();return False
+            GLib.timeout_add(80,reapply)
+            GLib.timeout_add(200,reapply)
+            def settle():
+                reapply();state['busy']=False;return False
+            GLib.timeout_add(320,settle)
     else:
+        state['maximized']=True
         state['normal']=rect
         target=(work.x,work.y,work.width,work.height)
         def done():
-            state['busy']=False;win.maximize();_show_again(win)
+            _show_again(win,target);win.maximize()
             win.queue_draw()
-            GLib.timeout_add(60,lambda:(win.queue_draw(),False)[1])
+            def settle():
+                state['busy']=False;win.queue_draw();return False
+            GLib.timeout_add(240,settle)
     state['busy']=True
     # 320ms ease-in-out both ways (restore is the reverse), final
     # ghost frame held 180ms while the real window repaints under it
@@ -1621,6 +1915,59 @@ def popup_close(win):
     ghost_transition(pixbuf,rect,target,200,1.0,0.17,'in',
                      lambda:win.destroy(),mode='plain',ready=win.hide,
                      hold_ms=0)
+
+def static_ghost(pixbuf,rect,opacity=0.30):
+    """Show-desktop peek ka ghost fallback (compositor na ho to).
+
+    _NET_WM_WINDOW_OPACITY bina compositor ke kuch nahi karta, is liye
+    peek par asal window iconify karke us ka snapshot ghost 30% par
+    blurred wallpaper backdrop ke oopar dikhaya jata hai: window ka
+    halka ghost nazar ata hai, kaala rectangle nahi.  Caller destroy
+    karta hai jab peek khatam ho.
+    """
+    if pixbuf is None:return None
+    x,y,w,h=(int(v) for v in rect)
+    popup=Gtk.Window(type=Gtk.WindowType.POPUP,decorated=False,
+                     resizable=False,name='sadiqueGhost')
+    popup.set_accept_focus(False);popup.set_keep_above(True)
+    popup.set_wmclass('sadique-ghost','sadique-ghost')
+    popup.set_skip_taskbar_hint(True);popup.set_skip_pager_hint(True)
+    popup.set_app_paintable(True)
+    try:
+        popup.override_background_color(Gtk.StateFlags.NORMAL,Gdk.RGBA(0,0,0,0))
+    except (AttributeError,TypeError):
+        pass
+    screen=popup.get_screen()
+    visual=screen.get_rgba_visual() if screen else None
+    if visual is not None and screen.is_composited():
+        popup.set_visual(visual)
+    radius=min(token_px('radius_window'),w//2,h//2)
+    scaled=pixbuf.scale_simple(w,h,GdkPixbuf.InterpType.BILINEAR) \
+        if (pixbuf.get_width(),pixbuf.get_height())!=(w,h) else pixbuf
+    surface=Gdk.cairo_surface_create_from_pixbuf(scaled,1,None)
+    def draw(_widget,cr):
+        cr.save();cr.set_operator(cairo.OPERATOR_SOURCE)
+        cr.set_source_rgba(0,0,0,0);cr.paint();cr.restore()
+        # Rounded rim clip: snapshot ke kaale square corners na ayen.
+        cr.save();_rounded_rect_path(cr,0,0,w,h,radius);cr.clip()
+        paint_frosted_backdrop(cr,x,y,w,h,radius)
+        cr.set_source_surface(surface,0,0)
+        cr.paint_with_alpha(max(0.0,min(1.0,opacity)))
+        cr.restore()
+        return False
+    popup.connect('draw',draw)
+    popup.move(x,y);popup.resize(w,h);popup.set_size_request(w,h)
+    popup.realize()
+    gdk=popup.get_window()
+    if gdk is not None and not (visual is not None and screen.is_composited()):
+        shape=cairo.Region(cairo.RectangleInt(0,radius,w,h-2*radius))
+        for yy in range(radius):
+            inset=round(radius-math.sqrt(max(0,radius**2-(radius-1-yy)**2)))
+            for v in (yy,h-yy-1):
+                shape.union(cairo.RectangleInt(inset,v,w-inset*2,1))
+        gdk.shape_combine_region(shape,0,0)
+    popup.show_all();popup.queue_draw()
+    return popup
 
 def drive_image(width,name='drive'):
     # drive.svg is an 80x80 glyph whose SSD occupies y=14..63; crop the

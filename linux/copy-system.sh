@@ -11,7 +11,13 @@ echo 'STAGE 1 Checking disk and boot files'
 test -b "$disk"
 test -x /usr/sbin/grub-install
 test "$(blockdev --getsize64 "$disk")" -ge 17179869184
-for tool in grub-install sgdisk mkfs.vfat mkfs.ext4 unsquashfs chpasswd; do command -v "$tool"; done
+for tool in grub-install sgdisk mkfs.vfat mkfs.ext4 unsquashfs chpasswd python3; do command -v "$tool"; done
+# Chosen account payload, located and validated by sadique-deploy
+# before this engine starts; fail here, before any disk change, if
+# it is not handed over.
+test -n "${SADIQUE_ACCOUNT_PAYLOAD:-}"
+test -f "$SADIQUE_ACCOUNT_PAYLOAD"
+test -f /usr/local/bin/account.py
 IFS= read -r password
 test "${#password}" -ge 10
 if lsblk -nrpo MOUNTPOINTS "$disk" | grep -q '[^[:space:]]'; then exit 1; fi
@@ -121,13 +127,13 @@ printf '127.0.0.1 localhost\n127.0.1.1 sadiqueos\n::1 localhost\n' > "$target/et
 rm -f "$target/usr/share/initramfs-tools/hooks/casper"
 rm -f "$target/usr/share/initramfs-tools/scripts/casper"
 mkdir -p "$target/boot/grub"
-chroot "$target" useradd -c Sadique -m -s /bin/bash -G sudo,audio,video sadique
-printf 'sadique:%s\n' "$password" | chroot "$target" chpasswd
+# Create the account chosen in the installer (username, display
+# name, avatar, optional PIN record) instead of a hardcoded user.
+# The password goes on stdin only; the payload carries no plain PIN
+# or password.  account.py also wires the pam_exec PIN helper into
+# the target's /etc/pam.d/lightdm ahead of common-auth.
+printf '%s\n' "$password" | python3 /usr/local/bin/account.py apply "$target" "$SADIQUE_ACCOUNT_PAYLOAD"
 unset password
-mkdir -p "$target/var/lib/AccountsService/users"
-printf '[User]\nSession=sadique\nXSession=sadique\nSystemAccount=false\n' > "$target/var/lib/AccountsService/users/sadique"
-chmod 600 "$target/var/lib/AccountsService/users/sadique"
-chroot "$target" runuser -u sadique -- test -x /usr/local/bin/sadique-session
 test -x "$target/usr/sbin/lightdm-gtk-greeter" || test -x "$target/usr/bin/lightdm-gtk-greeter"
 kernel=$(ls "$target/lib/modules" | sort -V | tail -1)
 test -n "$kernel"

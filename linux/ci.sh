@@ -31,6 +31,8 @@ install -m755 linux/greeter.py "$root/usr/local/bin/sadique-greeter"
 install -m755 linux/installer.py "$root/usr/local/bin/sadique-installer"
 install -Dm755 linux/deploy.py "$root/usr/local/sbin/sadique-deploy"
 install -Dm700 linux/copy-system.sh "$root/usr/local/sbin/sadique-copy"
+install -m644 linux/account.py "$root/usr/local/bin/account.py"
+install -Dm755 linux/pam-pin.py "$root/usr/local/sbin/sadique-pam-pin"
 install -Dm644 linux/greeter.conf "$root/etc/lightdm/lightdm-gtk-greeter.conf.d/90-midnight.conf"
 install -Dm644 linux/gtk-theme.css "$root/usr/share/themes/Midnight/gtk-3.0/gtk.css"
 install -Dm644 linux/gtk-theme.css "$share/gtk-theme.css"
@@ -142,7 +144,7 @@ update-initramfs -u -k all
 echo "ci: live initramfs done, app tests starting"
 export PYTHONPATH=/usr/local/bin
 cd /tmp/test
-python3 -m py_compile /usr/local/bin/sadique-office /usr/local/bin/sadique-player /usr/local/bin/sadique-shell /usr/local/bin/sadique-files /usr/local/bin/sadique-browser /usr/local/bin/sadique-terminal
+python3 -m py_compile /usr/local/bin/sadique-office /usr/local/bin/sadique-player /usr/local/bin/sadique-shell /usr/local/bin/sadique-files /usr/local/bin/sadique-browser /usr/local/bin/sadique-terminal /usr/local/bin/account.py /usr/local/sbin/sadique-deploy /usr/local/sbin/sadique-pam-pin
 GDK_BACKEND=x11 GDK_GL=disable xvfb-run -a python3 test_editor.py
 for app in writer sheets shell files installer center viewer player browser; do
     GDK_BACKEND=x11 GDK_GL=disable timeout 75 xvfb-run -a -s '-screen 0 1920x1080x24' python3 app_test.py "$app"

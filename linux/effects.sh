@@ -26,7 +26,7 @@ blur_strength() {
     python3 - "$prefs" <<'EOF' 2>/dev/null
 import json,sys
 try:
-    value=int(json.load(open(sys.argv[1])).get('glass_blur',12))
+    value=int(json.load(open(sys.argv[1])).get('glass_blur',14))
 except Exception:
     value=12
 print(max(0,min(20,value)))
