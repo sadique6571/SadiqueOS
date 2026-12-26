@@ -195,25 +195,28 @@ def checkbox_ticked(y):
     frame=shot('review-backed-up');w,h=frame.size
     cy=int(y*h)
     rows=[]
-    # Halka glass/layout shift par box purani column se hat sakta hai:
-    # scan band chaura rakho, cluster ki shakal (19px uncha, >140
-    # cyan) hi asal proof hai, fixed column nahi.
+    # Halka glass/layout shift par box purani column se hat sakta hai,
+    # lekin scan sidebar pill (x<=.332) se shuru nahi hona chahiye:
+    # run 114 review frames mein pill ka kinara ticked cluster mein
+    # mil kar centre .318 par le jata tha, asal box .362/.394 par hai.
+    # x>=.34 par ticked box 20 rows/278 cyan, unticked sirf 1 row/12.
     for yy in range(max(0,cy-64),min(h,cy+64)):
-        count=0;total_x=0
-        for xx in range(int(w*.30),int(w*.44)):
-            r,g,b=frame.getpixel((xx,yy))
-            if r<170 and g>170 and b>190:
-                count+=1;total_x+=xx
-        rows.append((yy,count,total_x))
+        pts=[xx for xx in range(int(w*.34),int(w*.44))
+             if (lambda p:p[0]<170 and p[1]>170 and p[2]>190)
+             (frame.getpixel((xx,yy)))]
+        rows.append((yy,len(pts),sum(pts),
+                     min(pts) if pts else 0,max(pts) if pts else 0))
     cluster=[]
-    for yy,count,total_x in rows+[(None,0,0)]:
+    for yy,count,total_x,lo,hi in rows+[(None,0,0,0,0)]:
         if count>=5:
-            cluster.append((yy,count,total_x))
+            cluster.append((yy,count,total_x,lo,hi))
         elif cluster:
-            total=sum(c for _,c,_ in cluster)
-            centre_y=sum(yy*c for yy,c,_ in cluster)/total
-            centre_x=sum(tx for _,_,tx in cluster)/total
-            if total>140 and abs(centre_y-cy)<=40:
+            total=sum(c for _,c,_,_,_ in cluster)
+            centre_y=sum(yy*c for yy,c,_,_,_ in cluster)/total
+            centre_x=sum(tx for _,_,tx,_,_ in cluster)/total
+            width=max(hi for _,_,_,_,hi in cluster)-min(lo for _,_,_,lo,_ in cluster)+1
+            if (total>140 and 12<=len(cluster)<=28 and width<=32
+                    and abs(centre_y-cy)<=40):
                 return (centre_x/w,centre_y/h)
             cluster=[]
     return False
@@ -767,8 +770,18 @@ def _installer_measure(frame):
     if clusters:
         rows=max(clusters,key=len)
         sidebar=_cyan_bbox(frame,(.15,rows[0]/h-.01,.35,rows[-1]/h+.01))
-    print('installer measure nav',nav,'sidebar',sidebar,flush=True)
-    return {'nav':nav,'sidebar':sidebar}
+    # Sidebar current pill ka centre hi page ka pixel proof hai
+    # (run 128: Disk .440, Account .516; baqi rows .077 ke faslay par).
+    # OCR heading miss kar de to bhi page pehchana jata hai, aur
+    # account page ko Disk samajh kar dobara Next nahi dabta.
+    stage=None
+    if sidebar:
+        for name,centre in [('welcome',.286),('language',.363),
+                            ('disk',.440),('account',.516),
+                            ('review',.594),('install',.671)]:
+            if abs(sidebar[1]-centre)<=.025:stage=name
+    print('installer measure nav',nav,'sidebar',sidebar,'stage',stage,flush=True)
+    return {'nav':nav,'sidebar':sidebar,'stage':stage}
 def _click_installer_forward(name,attempt):
     """Advance ke teen independent tareeqay rotate karo.
 
@@ -1200,7 +1213,10 @@ try:
             # account-fill disk page par click/type kar deta hai.
             for attempt in range(6):
                 page=ocr('dual-account-check')
-                if any(_phrase_matches(page,t) for t in ('create your account','full name','optional pin')):
+                stage=_installer_measure(shot('dual-account-stage'))['stage']
+                if stage in ('account','review') or any(
+                        _phrase_matches(page,t) for t in
+                        ('create your account','full name','optional pin')):
                     break
                 _click_installer_forward('dual-next',attempt)
                 record(1.2)
@@ -1360,7 +1376,11 @@ try:
             # a landed advance is never pressed again.
             for attempt in range(6):
                 frame,text=size_state(f'next-attempt{attempt}')
-                if any(_phrase_matches(text,t) for t in ('create your account','full name','optional pin','new password')):
+                # Run 128 attempt1 asal account page tha (Next grey,
+                # cyan 0); sidebar stage OCR se zyada pakka proof hai.
+                if (_installer_measure(frame)['stage'] in ('account','review')
+                        or any(_phrase_matches(text,t) for t in
+                               ('create your account','full name','optional pin','new password'))):
                     break
                 if next_button_pixels(frame)<3000:
                     raise RuntimeError(f'Next not sensitive after size proof: '
@@ -1426,23 +1446,44 @@ try:
             return any(_phrase_matches(text,t) for t in
                        ('create your account','full name','optional pin'))
         def picture_dialog_visible(text):
-            return any(_phrase_matches(text,t) for t in
-                       ('choose a picture','no results found','other locations'))
-        page=''
-        for attempt in range(5):
-            page=ocr('account')
-            if review_visible(page):break
-            if picture_dialog_visible(page):
-                # Galti se dialog khul bhi jaye to band karke account
-                # par wapas aao, typing dialog mein kabhi na jaye.
-                print('choose-picture dialog open, closing it',flush=True)
+            # Run 128 asal root cause: _phrase_matches multi-word ko
+            # kisi bhi order mein dhoondta hai, account page par
+            # 'Picture' label aur 'Choose file...' button dono hain,
+            # is liye 'choose a picture' false-positive huwa, Escape
+            # dabaa aur installer navigate() Disk par wapas le gaya.
+            # Dialog ka proof exact title ya file-chooser ke do
+            # khaas jumlay ikathay hain; account page dono nahi deta.
+            norm=_norm_text(text);compact=norm.replace(' ','')
+            return ('choose a picture' in norm
+                    or 'chooseapicture' in compact
+                    or ('no results found' in norm
+                        and 'other locations' in norm))
+        def close_picture_dialog():
+            # Escape pehle kabhi nahi: dialog na ho to wahi Escape
+            # account se Disk par le jata hai (run 128). Pehle Cancel
+            # click, phir bhi dialog proven ho to Escape modal par hai.
+            click_text('picture-cancel',['cancel'],
+                       region=(.45,.65,.95,.90),fallback=(.687,.797))
+            record(1.2)
+            if picture_dialog_visible(ocr('account')):
                 key('esc');record(1.2)
-                page=ocr('account')
-                if picture_dialog_visible(page):
-                    click_text('picture-cancel',['cancel'],region=(.45,.65,.95,.90),fallback=(.687,.797))
-                    record(1.2)
+        page=''
+        for attempt in range(7):
+            page=ocr('account')
+            stage=_installer_measure(shot('account-stage'))['stage']
+            if stage=='review' or review_visible(page):break
+            if picture_dialog_visible(page):
+                print('choose-picture dialog open, closing it',flush=True)
+                close_picture_dialog()
                 continue
-            if not account_visible(page):
+            if stage=='disk':
+                # Kisi wajah se Disk par wapas aa gaye hon to wahin
+                # atke rehne ki bajaye measured Next se account par
+                # dobara jao; size/plan pehle se set hai.
+                print('account loop back on disk, advancing again',flush=True)
+                _click_installer_forward('account-redisk',attempt)
+                record(1.2);continue
+            if stage!='account' and not account_visible(page):
                 # Galat page par type bilkul nahi; settle + dobara dekho.
                 print('account page not proven, waiting:',page[:160],flush=True)
                 record(1.5);continue
@@ -1459,19 +1500,31 @@ try:
             key('ctrl','a');key('backspace');key('ret');record(.5)
             key('ctrl','a');key('backspace');record(.5)
             page=ocr('account-ready')
-            print('account attempt',attempt,'ready OCR:',
-                  _phrase_matches(page,'account ready'),page[:200],flush=True)
+            # Ready ka pixel proof: account page par Next sirf
+            # credentials ready honay par cyan/sensitive hota hai
+            # (khali account par cyan 0, run 128 attempt1). OCR
+            # 'account ready' miss kar de to bhi advance rukta nahi.
+            ready_measure=_installer_measure(shot('account-ready-stage'))
+            ready=(_phrase_matches(page,'account ready')
+                   or (ready_measure['stage']=='account'
+                       and ready_measure['nav']
+                       and ready_measure['nav'][6]>3000))
+            print('account attempt',attempt,'ready',ready,
+                  ready_measure['stage'],page[:200],flush=True)
             if picture_dialog_visible(page):
-                key('esc');record(1.2);continue
-            if not _phrase_matches(page,'account ready'):
+                close_picture_dialog();continue
+            if ready_measure['stage']=='review':break
+            if not ready:
                 record(1.0);continue
             # Advance measured nav pill / sidebar-focus+Alt+N rotate.
             _click_installer_forward('account-next',attempt)
             record(1.6)
             page=ocr('account-after-next')
-            if review_visible(page):break
+            if (_installer_measure(shot('account-after-stage'))['stage']=='review'
+                    or review_visible(page)):break
         page=ocr('review-proof')
-        if not review_visible(page):
+        if (_installer_measure(shot('review-stage'))['stage']!='review'
+                and not review_visible(page)):
             raise RuntimeError('Review page did not appear after account: '+page[:440])
         shot('review')
         # Measured review frames (1920x1080): live box centre
@@ -1486,7 +1539,11 @@ try:
         # fallback in dual mode.
         words=ocr_words('review')
         backup_y=671/1080 if dual else .594
-        column=(673.5 if dual else 704.5)/1920
+        # Run 128 dual installer window manual se 62px right hai
+        # (Next bbox x1452 vs 1390), is liye dual box centre bhi
+        # puranay 673.5 se 62px right ~735.5 hai; OCR label waisay
+        # bhi asal column derive karta hai, yeh sirf fallback hai.
+        column=(735.5 if dual else 704.5)/1920
         backup_point=tick_checkbox('Backup',words,'backed',.050,(column,backup_y),'b',(.2,.5,.7,.75))
         tick_checkbox('Confirm',words,'confirm',.012,(column,backup_y+48/1080),'c',(.2,.5,.7,.85),min_y=backup_point[1],expected_y=backup_point[1]+48/1080,tab_first=True)
         # Review button is bottom-right; region excludes heading/entry/status.
