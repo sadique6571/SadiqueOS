@@ -1370,7 +1370,17 @@ def dock_preview(button,title):
             set_player_state(player_command('state'))
         else:
             transport.hide()
-        card.resize(1,1)
+        # Har 250ms refresh par resize(1,1) popup ko flicker/shrink
+        # karta tha; OCR frame usi darmiyan aye to text garbled parhta
+        # tha (build 118). Content signature na badle to resize nahi.
+        pix=thumb_image.get_pixbuf()
+        signature=(mode,title_label.get_text(),status_label.get_text(),
+                   info_label.get_text(),info_label.get_visible(),
+                   thumb_button.get_visible(),transport.get_visible(),
+                   (pix.get_width(),pix.get_height()) if pix else None)
+        if state.get('signature')!=signature:
+            state['signature']=signature
+            card.resize(1,1)
         return True
     rise=[ref_px(10) if ui.options.get('motion',True) else 0]
     def locate(window,allocation):

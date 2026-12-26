@@ -48,10 +48,33 @@ encoder=None if dual else subprocess.Popen(['ffmpeg','-loglevel','error','-y','-
 def key(*names):
     cmd('send-key',keys=[dict(type='qcode',data=n) for n in names],**{'hold-time':55})
     record(.16)
-def type_text(value):
+# QMP send-key sirf QCode naam leta hai, character nahi: '-' bhejne
+# par build 118 GenericError se gira ('minus' sahi naam hai), '!' bhi
+# qcode nahi (shift+1 hai). Poora printable ASCII map rakho aur pehle
+# saari string validate karo taake adhoora password type karke darmiyan
+# mein error na aye.
+_QCODE_PLAIN={' ':'spc','-':'minus','=':'equal','[':'bracket_left',
+    ']':'bracket_right',';':'semicolon',"'":'apostrophe',',':'comma',
+    '.':'dot','/':'slash','\\':'backslash','`':'grave_accent'}
+_QCODE_SHIFT={'!':'1','@':'2','#':'3','$':'4','%':'5','^':'6','&':'7',
+    '*':'8','(':'9',')':'0','_':'minus','+':'equal','{':'bracket_left',
+    '}':'bracket_right',':':'semicolon','"':'apostrophe','<':'comma',
+    '>':'dot','?':'slash','|':'backslash','~':'grave_accent'}
+def _qcode_keys(value):
+    keys=[]
     for ch in value:
-        if ch.isupper():key('shift',ch.lower())
-        else:key({' ':'spc','/':'slash'}.get(ch,ch))
+        if ch.islower() or ch.isdigit():keys.append((ch,))
+        elif ch.isupper():keys.append(('shift',ch.lower()))
+        elif ch in _QCODE_PLAIN:keys.append((_QCODE_PLAIN[ch],))
+        elif ch in _QCODE_SHIFT:keys.append(('shift',_QCODE_SHIFT[ch]))
+        else:raise ValueError('type_text: no QCode mapping for '+repr(ch))
+    return keys
+def type_text(value):
+    for names in _qcode_keys(value):key(*names)
+# Tour password: sirf letters+digits (keyboard layout par symbol ki
+# jagah badal sakti hai), lekin lamba + 3 classes = strength score 4,
+# gate 2 se oopar. Account aur login dono yehi istemal karte hain.
+TOUR_PASSWORD='IndigoRiverStone2026'
 capture='/dev/shm/sadique-'+str(os.getpid())+'.ppm' if os.path.isdir('/dev/shm') else 'frame.ppm'
 def shot(name=None):
     # During a VT/mode switch (Plymouth -> greeter -> session) QEMU briefly
@@ -581,36 +604,64 @@ def tray_popup_tour():
         if name=='volume' and 'mute' in remaining:
             raise RuntimeError('Volume popup did not close: '+closed[:400])
         print(name,'popup opened, content verified, closed',flush=True)
+def _ocr_popup_variants(name,frame,box):
+    # Aik hi frame se teen OCR variants: asal crop, threshold aur
+    # autocontrast-invert, psm 6 (block) aur 11 (sparse) dono. Bara
+    # crop wallpaper streak/weather bhi andar le ata tha aur chhota
+    # popup text us mein ghul jata tha (build 118 garbled OCR).
+    w,h=frame.size
+    crop=frame.crop((int(w*box[0]),int(h*box[1]),int(w*box[2]),int(h*box[3])))
+    variants=[crop,
+              crop.convert('L').point(lambda v:0 if v>165 else 255),
+              ImageOps.autocontrast(crop.convert('L'),cutoff=1).point(lambda v:255-v)]
+    texts=[]
+    for i,variant in enumerate(variants):
+        variant=variant.resize((variant.width*3,variant.height*3))
+        path=f'{name}-ocr-v{i}.png';variant.save(path)
+        for psm in ('6','11'):
+            texts.append(subprocess.check_output(
+                ['tesseract',path,'stdout','--psm',psm],text=True,
+                stderr=subprocess.DEVNULL,
+                env=dict(os.environ,OMP_THREAD_LIMIT='1')).lower())
+    return ' '.join(texts)
 def dock_closed_hover_tour():
     """Band Files icon par thumbnail nahi, Roman Urdu popup aana chahiye.
 
-    Build 117: halka glass popup ka text streak ke oopar OCR ko nahi
-    mila. Ab pointer ahista icon par aata hai (magnification wave ke
-    darmiyan enter/leave churn nahi), popup ko settle honay ka waqt
-    milta hai, aur aam OCR ke saath threshold OCR bhi parha jata hai.
-    Proof pehle se sakht hai: title + body dono ke lafz chahiye.
+    Proof do hisso mein hai aur pehle se sakht hai:
+    1) Pixel: hover se pehle ke baseline frame se popup wale hisse ka
+       diff -- popup asal mein appear huwa (run 114 frame par
+       mean 17.7 / changed 0.119, bina popup 0/0).
+    2) Content: targeted crop par teen OCR variants, title + body
+       dono ke lafz chahiye (kam az kam 2 terms).
+    Pointer oopar se ahista icon par aata hai taake magnification
+    wave ke darmiyan enter/leave churn preview schedule cancel na kare.
     """
     mark('dock closed hover popup')
     x=.323 if mode=='live' else .294
     terms=['files','folders','kholay','sambhalay','yeh files']
-    result=''
+    box=(.13,.68,.42,.89)
+    result='';mean=changed=0.0
     for dx in (0,-.01,.01):
-        # Neeche se ahista approach: seedha jump magnification wave
-        # shuru kar ke preview schedule cancel kar sakta hai.
-        move(x+dx,.965);record(.5)
-        move(x+dx,.917);record(1.6)
-        for _poll in range(4):
-            box=(.05,.55,.62,.94)
-            result=_ocr_crop('tour-dock-closed-popup',box)
+        move(.5,.45);record(1.0)
+        baseline=shot('tour-dock-closed-baseline')
+        for y in (.80,.86,.89,.917):
+            move(x+dx,y);record(.3)
+        record(1.4)   # TOOLTIP_MS 267 + fade 267 + settle
+        hits=[]
+        for _poll in range(5):
+            frame=shot('tour-dock-closed-popup')
+            mean,changed=_frame_diff(baseline,frame,box)
+            result=_ocr_popup_variants('tour-dock-closed-popup',frame,box)
             hits=[t for t in terms if _phrase_matches(result,t)]
-            if len(hits)<2:
-                strong=_ocr_crop_strong('tour-dock-closed-popup',box)
-                result=result+' '+strong
-                hits=[t for t in terms if _phrase_matches(result,t)]
-            if len(hits)>=2:break
+            print('dock closed hover poll diff',round(mean,2),
+                  round(changed,3),'hits',hits,flush=True)
+            if mean>6 and changed>.04 and len(hits)>=2:break
             record(.9)
-        if len(hits)>=2:break
-        move(.5,.45);record(.8)
+        if mean>6 and changed>.04 and len(hits)>=2:break
+    if not (mean>6 and changed>.04):
+        raise RuntimeError('dock closed hover popup did not appear; diff='
+                           +str((round(mean,2),round(changed,3)))
+                           +' OCR='+result[:500])
     _assert_terms('dock closed hover',result,terms,2)
     move(.5,.45);record(.8)
 
@@ -971,7 +1022,8 @@ try:
         # ready hi nahi hota tha, aur repeat-field Enter ab PIN field
         # par jata hai Next par nahi -- review page kabhi aaya hi nahi
         # aur checkbox scan khali screen par ghoomta raha. Ab strong
-        # password (score 4), field click karke saaf karke type, phir
+        # alphanumeric password (score 4, koi symbol nahi -- build
+        # 118 mein '-' QMP qcode na honay se GenericError aya tha), field click karke saaf karke type, phir
         # Alt+N (installer ka apna Next shortcut), aur review page ka
         # OCR proof checkbox se pehle lazmi hai.
         for attempt in range(4):
@@ -983,10 +1035,10 @@ try:
             # dohra na ho jaye.
             click(.62,.502);record(.5)
             key('ctrl','a')
-            type_text('Indigo-VM-2026!')
+            type_text(TOUR_PASSWORD)
             key('ret');record(.7)          # repeat field par focus
             key('ctrl','a')
-            type_text('Indigo-VM-2026!')
+            type_text(TOUR_PASSWORD)
             record(.8)
             page=ocr('account-ready')
             if _phrase_matches(page,'account ready'):
@@ -1081,7 +1133,7 @@ try:
         mark('greeter visible')
         record(2)
         shot('greeter')
-        type_text('Indigo-VM-2026!')
+        type_text(TOUR_PASSWORD)
         login=time.monotonic()
         key('ret')
         desktop()
