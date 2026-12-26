@@ -3751,6 +3751,48 @@ def show_desktop_peek_start():
     if not dock.get_visible():dock_slide_to(True)
     if show_desktop_hotspot.get_window():show_desktop_hotspot.get_window().raise_()
     return False
+def _ensure_window_restored(info,attempt=0):
+    """Peek/minimize restore ka watchdog.
+
+    Build 142: peek ghost ke baad desktop khaali reh gaya, windows
+    wapas nahi ayeen.  Sirf _NET_ACTIVE_WINDOW bhej kar maan lena
+    ke window aa gayi, kafi nahi: iconified window kabhi activate
+    ignore kar deti hai, aur apni apps restore genie ke liye
+    concealed (opacity 0 + khaali shape) bhi hoti hain -- genie
+    kahin atak jaye to window mapped hokar bhi ghayb rehti hai.
+    Har attempt par asal state dekho: hidden ho to dobara
+    activate + foreign show/deiconify, aur aakhri attempt par
+    opacity property saaf karke window ko zabardasti dikhao.
+    Window pehle hi visible + opacity theek ho to kuch na karo,
+    taake chalta genie disturb na ho."""
+    xid=info['xid'] if isinstance(info,dict) else info
+    hidden=atom_id('_NET_WM_STATE_HIDDEN') in window_states(xid)
+    opacity=prop_ints(xid,'_NET_WM_WINDOW_OPACITY')
+    stuck_opacity=bool(opacity) and opacity[0]==0
+    if not hidden and not stuck_opacity:
+        return False
+    if attempt>=3:
+        # Aakhri koshish: jo bhi atka hai, saaf karke dikhao.
+        if isinstance(info,dict):_restore_window_opacity(info)
+        else:_clear_window_opacity(xid)
+        win=foreign_window(xid)
+        if win is not None:
+            try:
+                if hasattr(win,'deiconify'):win.deiconify()
+                win.show();win.focus(0)
+            except Exception:pass
+        activate_window(info)
+        return False
+    if hidden:
+        activate_window(info)
+        win=foreign_window(xid)
+        if win is not None:
+            try:
+                if hasattr(win,'deiconify'):win.deiconify()
+                else:win.show()
+            except Exception:pass
+    GLib.timeout_add(350,lambda:_ensure_window_restored(info,attempt+1))
+    return False
 def show_desktop_peek_end(restore=True):
     global show_desktop_peeking,show_desktop_timer,show_desktop_peek_saved
     if show_desktop_timer:
@@ -3779,6 +3821,15 @@ def show_desktop_peek_end(restore=True):
         for info in reversed(infos):
             if info.get('_peek_iconified'):
                 activate_window(info);info['_peek_iconified']=False
+                # Build 142: activate ke bawajood windows wapas nahi
+                # ayeen.  Thori dair baad asal state check karke
+                # zaroorat paray to dobara restore karo.
+                GLib.timeout_add(400,lambda info=info:
+                                 _ensure_window_restored(info))
+    if restore and _compositor_running():
+        for info in infos:
+            GLib.timeout_add(700,lambda info=info:
+                             _ensure_window_restored(info))
     return infos
 def show_desktop_click(*_):
     global show_desktop_saved,show_desktop_active,show_desktop_busy
@@ -3837,6 +3888,9 @@ def show_desktop_click(*_):
             for info in restore:_restore_window_opacity(info)
             show_desktop_busy=False
         _fade_windows(restore,_old_opacity_fraction,SHOW_DESKTOP_MS,restored)
+        for info in restore:
+            GLib.timeout_add(800,lambda info=info:
+                             _ensure_window_restored(info))
         if show_desktop_hotspot.get_window():show_desktop_hotspot.get_window().raise_()
         return True
     if not visible:

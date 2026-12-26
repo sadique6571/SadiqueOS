@@ -1921,7 +1921,19 @@ def _open_transition(win,attempt=0):
     # Double-start guard: on_map, animate_open and a restore map can
     # all fire for one launch; only the first may start the ghost,
     # retries of that same start carry attempt>0.
-    if state['busy'] or not win.get_visible():return False
+    if state['busy']:return False
+    if not win.get_visible():
+        # Window retry ke darmiyan hide/iconify ho gayi (peek
+        # restore ke baad foran dobara minimize): opening atka na
+        # rahe, warna agli restore par window concealed ghayb
+        # reh jati hai (build 142 peek-restore khaali desktop).
+        if attempt>0 or state.get('opening'):
+            # Conceal barqarar rakho (restore map par flash na ho),
+            # sirf atke huway flags saaf karo taake agli map par
+            # genie dobara chal sakay.
+            state['opening']=False;state['_open_started']=False
+            state['iconified']=True
+        return False
     if attempt==0 and state.get('_open_started'):return False
     state['_open_started']=True
     if not _motion_on():
@@ -2020,6 +2032,19 @@ def install_transitions(win,origin=None,open_anim=True):
             if _motion_on():
                 _conceal_for_open(win)
                 GLib.timeout_add(30,lambda:_open_transition(win))
+                # Watchdog: genie/retry kahin bhi atak jaye to window
+                # concealed ghayb na rahe.  Retry zyada se zyada
+                # 640ms + genie 450ms + hold 60ms hai, 1600ms us se
+                # oopar hai, chalta genie disturb nahi hoga.
+                def _open_watchdog():
+                    if state.get('opening') and not state.get('busy') \
+                            and win.get_visible():
+                        state['opening']=False
+                        state['_open_started']=False
+                        _reveal_after_open(win)
+                        win.queue_draw();win.present()
+                    return False
+                GLib.timeout_add(1600,_open_watchdog)
             else:
                 state['opening']=False
                 _reveal_after_open(win)

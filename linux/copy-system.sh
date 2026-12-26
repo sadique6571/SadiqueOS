@@ -129,18 +129,32 @@ umount "$target"
 # --- Recovery partition: 4 GiB from the selected OS partition only ---
 find_recovery() {
     # Adjacent labelled partition immediately after selected root.
-    local root_start root_size ss root_end path partlabel label start size lss
+    # Pairs output lazmi hai: nayi recovery partition ka filesystem
+    # LABEL khaali hota hai, aur plain columns mein khaali field
+    # ghayb hokar START/SIZE/LOG-SEC aik column peechay shift ho
+    # jatay thay (build 142 dual install line 185 par yahin ruka:
+    # size ki jagah LOG-SEC 512 parha gaya, recovery kabhi mili hi
+    # nahi).  -P har field ko naam ke saath deta hai, khaali bhi.
+    local root_start root_size ss root_end
     root_start=$(lsblk -ndbo START "$root"); root_size=$(lsblk -ndbo SIZE "$root")
     ss=$(lsblk -ndbo LOG-SEC "$root"); root_end=$((root_start*ss+root_size))
-    while read -r path partlabel label start size lss; do
-        [[ $path == "$root" ]] && continue
-        if [[ $partlabel == SadiqueRecovery || $label == SadiqueRecovery ]] && (( size >= 3800000000 )); then
-            local start_bytes=$((start*lss)) diff=$((start*lss-root_end))
-            (( diff < 0 )) && diff=$((-diff))
-            if (( diff <= 2097152 )); then echo "$path"; return 0; fi
-        fi
-    done < <(lsblk -nrpo PATH,PARTLABEL,LABEL,START,SIZE,LOG-SEC "$disk")
-    return 1
+    lsblk -Pnrpo PATH,PARTLABEL,LABEL,START,SIZE,LOG-SEC "$disk" \
+        | ROOT="$root" ROOT_END="$root_end" python3 -c '
+import os,shlex,sys
+root=os.environ["ROOT"]; root_end=int(os.environ["ROOT_END"])
+for line in sys.stdin:
+    row=dict(part.split("=",1) for part in shlex.split(line))
+    path=row.get("PATH","")
+    if not path or path==root: continue
+    if row.get("PARTLABEL")!="SadiqueRecovery" and \
+       row.get("LABEL")!="SadiqueRecovery": continue
+    try:
+        start=int(row["START"])*int(row["LOG-SEC"]); size=int(row["SIZE"])
+    except (KeyError,ValueError):
+        continue
+    if size>=3800000000 and abs(start-root_end)<=2097152:
+        print(path); sys.exit(0)
+sys.exit(1)'
 }
 if [[ $blank == no ]]; then
     recovery_dev=$(find_recovery || true)
@@ -182,8 +196,24 @@ if [[ $blank == no ]]; then
                --typecode="$rec_num:8300" --change-name="$rec_num:SadiqueRecovery" "$disk"
         partprobe "$disk"; udevadm settle --timeout=30
         test "$(lsblk -ndbo START "$root")" = "$root_start"
-        recovery_dev=$(find_recovery)
+        # Recovery partition hum ne abhi khud banayi hai, us ka number
+        # maloom hai: device seedha wahi hai.  Node anay tak thora
+        # intezaar karo, phir naam/start/size verify karo; sirf tab
+        # scan par jao jab seedha device na mile.
+        prefix=$disk
+        if [[ $disk =~ [0-9]$ ]]; then prefix=${disk}p; fi
+        recovery_dev=${prefix}${rec_num}
+        for _try in $(seq 1 50); do
+            [[ -b $recovery_dev ]] && break
+            sleep 0.2; udevadm settle --timeout=5 || true
+        done
+        if [[ ! -b $recovery_dev ]] || \
+           [[ $(lsblk -ndro PARTLABEL "$recovery_dev" 2>/dev/null) != SadiqueRecovery ]]; then
+            recovery_dev=$(find_recovery)
+        fi
         test -b "$recovery_dev"
+        test "$(lsblk -ndbo START "$recovery_dev")" = "$recovery_start"
+        test "$(lsblk -ndbo SIZE "$recovery_dev")" -ge 3800000000
         if [[ $fmt == reuse ]]; then resize2fs "$root"; fi
         mkfs.ext4 -F -L SadiqueRecovery "$recovery_dev"
     fi
