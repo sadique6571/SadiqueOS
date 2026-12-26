@@ -749,11 +749,35 @@ def _guid_for(fs, flags):
     return GUID_LINUX
 
 
+_PART_RE = re.compile(
+    r'/dev/(?:(?:sd|vd|xvd|hd)[a-z]+[0-9]+'
+    r'|nvme[0-9]+n[0-9]+p[0-9]+|mmcblk[0-9]+p[0-9]+)\Z')
+
+
+def _check_mkfs_args(path, fs, label):
+    """Refuse anything that is not exactly one partition device.
+
+    Build 147 died with "mkfs.ext4: invalid blocks '/dev/vda3' on
+    device '4G'": a size string in the device position makes mke2fs
+    read the real device as its blocks-count argument.  The queue
+    validation already checks labels; re-check here, at the last
+    moment before a destructive command, so no caller can hand mkfs
+    a size, a label or a whole disk as the device.
+    """
+    if not isinstance(path, str) or not _PART_RE.match(path):
+        raise ValueError('refusing to format unexpected device %r' % (path,))
+    problem = _check_label(fs, label or '')
+    if problem:
+        raise ValueError(problem)
+
+
 def _mkfs(path, fs, label, log):
     if fs == 'unformatted':
         return
+    _check_mkfs_args(path, fs, label)
     commands = {
-        'ext4': ['mkfs.ext4', '-F'] + (['-L', label] if label else []),
+        'ext4': ['mkfs.ext4', '-F'] + (['-L', label] if label else [])
+                + ['--'],
         'btrfs': ['mkfs.btrfs', '-f'] + (['-L', label] if label else []),
         'xfs': ['mkfs.xfs', '-f'] + (['-L', label] if label else []),
         'fat32': ['mkfs.vfat', '-F32'] + (['-n', label] if label else []),
@@ -832,6 +856,7 @@ def _fs_grow(part, new_size, log):
 
 
 def _remake_swap(part, log):
+    _check_mkfs_args(part['path'], 'swap', part.get('label') or '')
     args = ['mkswap']
     if part.get('_uuid'):
         args += ['-U', part['_uuid']]

@@ -53,6 +53,30 @@ cleanup() {
     rmdir "$target" "$recovery_mount" "$old_mount" || true
 }
 trap cleanup EXIT
+# Every mkfs call goes through these helpers.  Build 147 died with
+# "mkfs.ext4: invalid blocks '/dev/vda3' on device '4G'" -- a size
+# string reached mkfs where the device belongs, and mke2fs read the
+# real device as its blocks-count argument.  Validate label, device
+# shape, block-device-ness, minimum size and mount state here, and
+# pass exactly one positional argument after --, so a size or label
+# can never again be mistaken for the device (or vice versa).
+format_ext4() {
+    local label=$1 dev=$2 min_bytes=${3:-0}
+    [[ $label =~ ^[A-Za-z0-9_-]{1,16}$ ]] || return 1
+    [[ $dev =~ ^/dev/[A-Za-z0-9._/-]+$ ]] || return 1
+    test -b "$dev" || return 1
+    test "$(blockdev --getsize64 "$dev")" -ge "$min_bytes" || return 1
+    test -z "$(lsblk -nrpo MOUNTPOINTS "$dev" | tr -d '[:space:]')" || return 1
+    mkfs.ext4 -F -L "$label" -- "$dev"
+}
+format_vfat() {
+    local dev=$1 min_bytes=${2:-0}
+    [[ $dev =~ ^/dev/[A-Za-z0-9._/-]+$ ]] || return 1
+    test -b "$dev" || return 1
+    test "$(blockdev --getsize64 "$dev")" -ge "$min_bytes" || return 1
+    test -z "$(lsblk -nrpo MOUNTPOINTS "$dev" | tr -d '[:space:]')" || return 1
+    mkfs.vfat -F32 "$dev"
+}
 root=$2
 esp=$3
 dual=$4
@@ -104,13 +128,24 @@ if [[ -z $root ]]; then
     root_part=$root
 fi
 if [[ $encrypt == 1 ]]; then test "$blank" == yes; test "$fmt" == format; fi
-for dev in "$esp" "$root" $boot_dev; do
+devs=("$esp" "$root")
+if [[ -n $boot_dev ]]; then devs+=("$boot_dev"); fi
+if [[ $blank == yes ]]; then devs+=("$recovery_dev"); fi
+for dev in "${devs[@]}"; do
     test -b "$dev"
     test "$(lsblk -ndpo PKNAME "$dev")" = "$disk"
     test -z "$(lsblk -nrpo MOUNTPOINTS "$dev" | tr -d '[:space:]')"
 done
 test "$esp" != "$root"
-if [[ $blank == yes ]]; then mkfs.vfat -F32 "$esp"; mkfs.ext4 -F -L SadiqueRecovery "$recovery_dev"; fi
+if [[ $blank == yes ]]; then
+    # Verify the recovery node the kernel actually created (number,
+    # label and 4 GiB size) before formatting it, exactly like the
+    # split path below; never format on trust from the layout math.
+    test "$(lsblk -ndro PARTLABEL "$recovery_dev")" = SadiqueRecovery
+    test "$(lsblk -ndbo SIZE "$recovery_dev")" -ge 3800000000
+    format_vfat "$esp" 99614720
+    format_ext4 SadiqueRecovery "$recovery_dev" 3800000000
+fi
 mount -t vfat -o ro,nosuid,nodev,noexec "$esp" "$target"
 if [[ $dual == 1 ]]; then
     test -d /sys/firmware/efi/efivars
@@ -215,7 +250,7 @@ if [[ $blank == no ]]; then
         test "$(lsblk -ndbo START "$recovery_dev")" = "$recovery_start"
         test "$(lsblk -ndbo SIZE "$recovery_dev")" -ge 3800000000
         if [[ $fmt == reuse ]]; then resize2fs "$root"; fi
-        mkfs.ext4 -F -L SadiqueRecovery "$recovery_dev"
+        format_ext4 SadiqueRecovery "$recovery_dev" 3800000000
     fi
 fi
 test -b "$recovery_dev"
@@ -248,7 +283,7 @@ elif [[ $recovery_mode == recover ]]; then
     fmt=format
 fi
 # --- Format boot / root ----------------------------------
-if [[ -n $boot_dev ]]; then mkfs.ext4 -F -L SadiqueBoot "$boot_dev"; fi
+if [[ -n $boot_dev ]]; then format_ext4 SadiqueBoot "$boot_dev" 536870912; fi
 luks_uuid=''
 if [[ $fmt == format ]]; then
     if [[ $encrypt == 1 ]]; then
@@ -261,7 +296,7 @@ if [[ $fmt == format ]]; then
         luks_uuid=$(cryptsetup luksUUID "$root_part")
         root=/dev/mapper/sadique-root
     fi
-    mkfs.ext4 -F -L SadiqueOS "$root"
+    format_ext4 SadiqueOS "$root" 15000000000
 else
     test "$(blkid -s TYPE -o value "$root")" = ext4
     mount -t ext4 -o ro,noload,nosuid,nodev,noexec "$root" "$target"
@@ -324,7 +359,9 @@ case "$swap" in
     2|4|8)
         test "$(df --output=avail -k "$target" | tail -1)" -gt $(((swap+3)*1048576))
         (umask 077; fallocate -l "${swap}G" "$target/swapfile")
-        mkswap "$target/swapfile"
+        test -f "$target/swapfile"
+        test "$(stat -c%s "$target/swapfile")" -ge $((swap*1000000000))
+        mkswap -- "$target/swapfile"
         echo '/swapfile none swap sw 0 0' >> "$target/etc/fstab" ;;
     /dev/*)
         test "$(blkid -s TYPE -o value "$swap")" = swap

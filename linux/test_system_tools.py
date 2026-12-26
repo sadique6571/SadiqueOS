@@ -137,5 +137,66 @@ class SnapshotPerfTests(unittest.TestCase):
             self.assertNotEqual(bad.returncode, 0)
 
 
+class MkfsAuditTests(unittest.TestCase):
+    """Build 147: a size string ('4G') reached mkfs as the device and
+    mke2fs read '/dev/vda3' as its blocks-count argument.  Every mkfs
+    call must carry exactly one validated partition device, last."""
+
+    def _capture(self):
+        import partitions
+        calls = []
+        original = partitions._run
+        partitions._run = lambda args, log, **kw: calls.append(list(args))
+        self.addCleanup(setattr, partitions, '_run', original)
+        return partitions, calls
+
+    def test_ext4_device_is_last_after_dashdash(self):
+        partitions, calls = self._capture()
+        partitions._mkfs('/dev/vda3', 'ext4', 'SadiqueRecovery', print)
+        self.assertEqual(calls, [['mkfs.ext4', '-F', '-L',
+                                  'SadiqueRecovery', '--', '/dev/vda3']])
+
+    def test_size_string_as_device_refused(self):
+        partitions, calls = self._capture()
+        for bad in ('4G', '4G /dev/vda3', '/dev/vda', '', '-F',
+                    '/dev/vda3 4G'):
+            with self.assertRaises(ValueError):
+                partitions._mkfs(bad, 'ext4', 'SadiqueRecovery', print)
+        self.assertEqual(calls, [])
+
+    def test_other_filesystems_single_device(self):
+        partitions, calls = self._capture()
+        for fs, label in (('btrfs', 'Data'), ('xfs', 'Data'),
+                          ('fat32', 'EFI'), ('ntfs', 'Windows'),
+                          ('swap', 'swap')):
+            partitions._mkfs('/dev/nvme0n1p3', fs, label, print)
+        for args in calls:
+            self.assertEqual(args[-1], '/dev/nvme0n1p3')
+            self.assertNotIn('4G', args)
+
+    def test_label_limits_refused_before_mkfs(self):
+        partitions, calls = self._capture()
+        with self.assertRaises(ValueError):
+            partitions._mkfs('/dev/vda3', 'ext4', 'X' * 17, print)
+        with self.assertRaises(ValueError):
+            partitions._mkfs('/dev/vda3', 'xfs', 'X' * 13, print)
+        self.assertEqual(calls, [])
+
+    def test_copy_system_mkfs_only_in_helpers(self):
+        here = Path(__file__).resolve().parent
+        script = here / 'copy-system.sh'
+        if not script.exists():
+            self.skipTest('copy-system.sh not beside the test')
+        lines = [line.strip() for line in script.read_text().splitlines()
+                 if 'mkfs.' in line and not line.strip().startswith('#')]
+        # Tool check + the two helper bodies; every format site must
+        # go through format_ext4/format_vfat, never a bare mkfs call.
+        bare = [line for line in lines
+                if line.startswith(('mkfs.ext4', 'mkfs.vfat'))]
+        self.assertEqual(len(bare), 2, bare)
+        self.assertIn('mkfs.ext4 -F -L "$label" -- "$dev"', bare)
+        self.assertIn('mkfs.vfat -F32 "$dev"', bare)
+
+
 if __name__ == '__main__':
     unittest.main(verbosity=2)
