@@ -1234,8 +1234,8 @@ def show_desktop_tour():
     back=None
     for _click_try in range(3):
         move(.985,.985);record(.3);move(.998,.998);record(.5)
-        click(.998,.998);record(1.4)
-        for _poll in range(4):
+        click(.998,.998);record(2.2)
+        for _poll in range(6):
             back=_settled('tour-show-desktop-restored')
             if _white_fraction(back)>=.20 and _window_visible(back):break
             if _white_fraction(back)<.05 and _desktop_visible(back):break

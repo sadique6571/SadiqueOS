@@ -2042,8 +2042,10 @@ def install_transitions(win,origin=None,open_anim=True):
                     # jata tha -- genie atka ho to window khaali shape
                     # ke saath hamesha ghayb.  Ab dobara check karo;
                     # asal genie zyada se zyada retry 640ms + ghost
-                    # 450ms + hold 60ms hai, is liye 1600+800+800ms
+                    # 450ms + hold 60ms hai, is liye 1400+500+500ms
                     # ke baad bhi opening ho to zabardasti reveal.
+                    # (Build 145: 3.2s wala force tour ke dobara
+                    # click se haar gaya tha.)
                     if not state.get('opening'):
                         return False
                     if tries>=2:
@@ -2066,9 +2068,9 @@ def install_transitions(win,origin=None,open_anim=True):
                         _reveal_after_open(win)
                         win.queue_draw();win.present()
                         return False
-                    GLib.timeout_add(800,lambda:_open_watchdog(tries+1))
+                    GLib.timeout_add(500,lambda:_open_watchdog(tries+1))
                     return False
-                GLib.timeout_add(1600,_open_watchdog)
+                GLib.timeout_add(1400,_open_watchdog)
             else:
                 state['opening']=False
                 _reveal_after_open(win)

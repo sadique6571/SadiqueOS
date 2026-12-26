@@ -3836,8 +3836,13 @@ def _ensure_window_restored(info,attempt=0):
     shape_empty=_window_shape_empty(xid)
     if not hidden and not stuck_opacity and not shape_empty:
         return False
-    if attempt>=3:
-        # Aakhri koshish: jo bhi atka hai, saaf karke dikhao.
+    if attempt>=2:
+        # Aakhri koshish (700+350+350ms): genie zyada se zyada
+        # retry 640 + ghost 450 + hold 60ms hai, is se aagay atka
+        # huwa hai -- jo bhi atka hai, saaf karke dikhao.  Pehle
+        # yeh 1.85s par tha aur tour/user ka dobara click us se
+        # pehle aa kar concealed window ko minimize-all samajh
+        # leta tha (build 145 click-restore loop).
         if isinstance(info,dict):_restore_window_opacity(info)
         else:_clear_window_opacity(xid)
         _clear_window_shape(xid)
@@ -3899,27 +3904,47 @@ def show_desktop_click(*_):
             globals()[name]=None
     close_popup();hide_preview()
     current=_current_desktop()
-    visible=[dict(w) for w in list_windows() if not w['minimized']
-             and (current is None
-                  or w['desktop'] in (current,0xFFFFFFFF))]
+    listed=[dict(w) for w in list_windows() if not w['minimized']
+            and (current is None
+                 or w['desktop'] in (current,0xFFFFFFFF))]
+    # Build 145: restore genie ke dauran window mapped hoti hai
+    # lekin khaali shape / opacity 0 se ghayb hoti hai.  Usay
+    # "visible" samajh kar dobara click minimize-all kar deta
+    # tha aur restore/minimize ka loop ban gaya tha (white
+    # 0.004 har frame).  Asal visible wahi hai jo dikh bhi rahi
+    # ho; concealed windows restore ke target hain, minimize ke
+    # nahi.
+    def _truly_visible(info):
+        if _window_shape_empty(info['xid']):return False
+        opacity=prop_ints(info['xid'],'_NET_WM_WINDOW_OPACITY')
+        return not (opacity and opacity[0]==0)
+    visible=[w for w in listed if _truly_visible(w)]
+    concealed=[w for w in listed if not _truly_visible(w)]
+    if not visible and not show_desktop_saved and concealed:
+        # Restore pehle hi shuru ho chuka tha (saved clear ho
+        # gaya) lekin windows concealed atki hain: unhi ko
+        # dobara restore karo, minimize-all kabhi nahi.
+        show_desktop_saved=concealed
     if not visible and show_desktop_saved:
-        # Restore-all: saari windows aik saath 420ms fade-in, phir purani
-        # active window focus.  Opacity 0 se shuru, black rectangle nahi.
+        # Restore-all saada rakho: sirf activate karo, har app ka
+        # apna restore genie hi animation hai.  Build 145 tak
+        # shell bhi opacity 0 se fade-in karta tha -- do animation
+        # aik hi opacity property par lar rahe thay aur genie ka
+        # conceal/reveal us race mein atak gaya, desktop khaali
+        # reh gaya.  Aik hi animation, koi race nahi.
         restore=list(reversed(show_desktop_saved));active=show_desktop_active
         show_desktop_saved=[];show_desktop_active=0
         show_desktop_busy=True
-        for info in restore:
-            _set_window_opacity(info['xid'],0)
-            info['_fade_from']=0.0
         for info in restore:activate_window(info)
         if active:activate_window(active)
         def restored():
             global show_desktop_busy
-            for info in restore:_restore_window_opacity(info)
             show_desktop_busy=False
-        _fade_windows(restore,_old_opacity_fraction,SHOW_DESKTOP_MS,restored)
+        # Genie ke dauran dobara click toggle na kare: busy guard
+        # genie (450ms) + hold se oopar rakho.
+        GLib.timeout_add(900,restored)
         for info in restore:
-            GLib.timeout_add(800,lambda info=info:
+            GLib.timeout_add(700,lambda info=info:
                              _ensure_window_restored(info))
         if show_desktop_hotspot.get_window():show_desktop_hotspot.get_window().raise_()
         return True
