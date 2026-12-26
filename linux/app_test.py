@@ -192,26 +192,77 @@ if mode=='shell':
     finally:
         scope['list_windows']=real_list
         fake.destroy()
+    # Content-rows proof: har expected text asal visible+mapped widget
+    # mein ho, us ki allocation panel ke andar ho, aur rows alag alag
+    # y-bands mein hon.  Yeh fixed pixel size se sakht hai aur har
+    # resolution par proportional chalta hai (800x600 par wifi popup
+    # design ke hisaab se 182px chaura hai, 200 ka daawa ghalat tha:
+    # build 125).
+    def assert_content_rows(win,expected,min_rows,label):
+        ref_px=data['close_popup'].__globals__['ref_px']
+        ww,wh=win.get_size()
+        rows=[];found=set()
+        for w in walk(win):
+            if not isinstance(w,(Gtk.Label,Gtk.Button,Gtk.Scale,Gtk.Entry)):
+                continue
+            if not (w.get_visible() and w.get_mapped()):
+                continue
+            alloc=w.get_allocation()
+            if alloc.width<=0 or alloc.height<=0:
+                continue
+            xy=w.translate_coordinates(win,0,0)
+            assert xy is not None,(label,'translate fail',w)
+            x,y=xy
+            assert x>=-2 and y>=-2 and x+alloc.width<=ww+2 \
+                and y+alloc.height<=wh+2, \
+                (label,'content panel se bahir',x,y,alloc.width,alloc.height,ww,wh)
+            text=(w.get_text() if isinstance(w,(Gtk.Label,Gtk.Entry))
+                    else w.get_label() if isinstance(w,Gtk.Button) else None)
+            if text in expected:
+                found.add(text)
+            rows.append(y+alloc.height/2)
+        assert expected<=found,(label,'expected content missing',expected-found,found)
+        bands=[]
+        for cy in sorted(rows):
+            if not bands or cy-bands[-1]>max(8,ref_px(20)):
+                bands.append(cy)
+        assert len(bands)>=min_rows,(label,'content rows kam',len(bands),min_rows,bands)
+        return bands
     # Dock tray popups: andar ka content assert karo, phir band karo.
-    for asset,expected in [('wifi',{'Wi-Fi & Bluetooth','Connected','Available Wi-Fi','Bluetooth'}),
-                           ('volume',{'Volume','Mute / Unmute'})]:
+    # Design widths (ref-px): wifi 380, volume 520 (approved long
+    # slider panel).  Asal width ref_px(width) ke barabar ya zyada
+    # honi chahiye har resolution par.
+    for asset,design_w,min_h_ref,min_rows,expected in [
+            ('wifi',380,300,6,{'Wi-Fi & Bluetooth','Connected','Available Wi-Fi','Bluetooth'}),
+            ('volume',520,160,3,{'Volume','Mute / Unmute'})]:
         data['tray_buttons'][asset].clicked()
         settle_selection()
         popup=data['close_popup'].__globals__['popup']
         assert popup is not None,asset
         wait_shown(popup,'popup-'+asset)
-        # Geometry proof: panel screen ke andar, dock glass se oopar
-        # gap ke saath (settled gap 42 ref-px, kam az kam 8 asal px).
+        # Geometry proof proportional hai: width design ref-px se,
+        # height content se, panel screen ke andar, dock glass se
+        # oopar settled gap (42 ref-px) ke qareeb.
+        ref_px=data['close_popup'].__globals__['ref_px']
         px,py=popup.get_position();pw,ph=popup.get_size()
         dock_top=data['close_popup'].__globals__['dock_top']()
-        assert pw>200 and ph>100,(asset,pw,ph)
-        assert px>=0 and py>=0 and px+pw<=Gdk.Screen.width(),(asset,px,py,pw,ph)
-        assert py+ph<=dock_top-8,(asset,'popup dock par overlap',py+ph,dock_top)
-        labels={w.get_text() for w in walk(popup) if isinstance(w,Gtk.Label)}
-        button_labels={w.get_label() for w in walk(popup) if isinstance(w,Gtk.Button) and w.get_label()}
-        assert expected<=labels|button_labels,(asset,labels,button_labels)
+        assert pw>=ref_px(design_w)-2,(asset,'width design se kam',pw,ref_px(design_w))
+        assert ph>=ref_px(min_h_ref),(asset,'height content se kam',ph,ref_px(min_h_ref))
+        assert px>=0 and py>=0 and px+pw<=Gdk.Screen.width() \
+            and py+ph<=Gdk.Screen.height(),(asset,px,py,pw,ph)
+        assert dock_top-(py+ph)>=ref_px(32),(asset,'popup dock ke qareeb/overlap',py+ph,dock_top,ref_px(42))
+        assert_content_rows(popup,expected,min_rows,'popup-'+asset)
         if asset=='volume':
-            assert any(isinstance(w,Gtk.Scale) for w in walk(popup))
+            sliders=[w for w in walk(popup) if isinstance(w,Gtk.Scale)
+                     and w.get_visible() and w.get_mapped()]
+            assert sliders,'volume slider missing'
+            assert sliders[0].get_allocation().width>=ref_px(280), \
+                ('volume slider chhota',sliders[0].get_allocation().width,ref_px(300))
+            mute=[w for w in walk(popup) if isinstance(w,Gtk.Button)
+                  and w.get_label()=='Mute / Unmute']
+            assert mute and mute[0].get_allocation().width>=ref_px(280) \
+                and mute[0].get_allocation().height>=ref_px(40), \
+                ('mute button size',[(m.get_allocation().width,m.get_allocation().height) for m in mute],ref_px(300),ref_px(44))
         snapshot(popup,'popup-'+asset)
         data['close_popup']()
         # Close bhi 200ms reverse ghost hai: agla tray click us ke
@@ -245,6 +296,29 @@ if mode=='shell':
     data['win']=scope['launcher']
     wait_shown(data['win'],'launcher')
     assert not any(w.get_name()=='weather' for w in walk(data['win']))
+    # Launcher geometry bhi proportional: design 689x605 ref-px,
+    # screen ke andar, dock se settled gap, aur content rows asal
+    # visible widgets mein (search, filters, app grid, recent, footer).
+    ref_px=data['close_popup'].__globals__['ref_px']
+    lx,ly=data['win'].get_position();lw,lh=data['win'].get_size()
+    dock_top=data['close_popup'].__globals__['dock_top']()
+    assert lw>=ref_px(660) and lh>=ref_px(580),('launcher size',lw,lh,ref_px(689),ref_px(605))
+    assert lx>=0 and ly>=0 and lx+lw<=Gdk.Screen.width() \
+        and ly+lh<=Gdk.Screen.height(),('launcher screen se bahir',lx,ly,lw,lh)
+    assert dock_top-(ly+lh)>=ref_px(32),('launcher dock ke qareeb/overlap',ly+lh,dock_top)
+    assert_content_rows(data['win'],{'Pinned','All apps'},6,'launcher')
+    entries=[w for w in walk(data['win']) if isinstance(w,Gtk.Entry)
+             and w.get_visible() and w.get_mapped()
+             and w.get_allocation().width>0]
+    assert entries,'launcher search entry missing'
+    app_buttons=[w for w in walk(data['win']) if isinstance(w,Gtk.Button)
+                 and w.get_name()=='app' and w.get_visible() and w.get_mapped()
+                 and w.get_allocation().width>0]
+    assert len(app_buttons)>=8,('launcher app grid kam',len(app_buttons))
+    footer={w.get_accessible().get_name() for w in walk(data['win'])
+            if isinstance(w,Gtk.Button) and w.get_name()=='footerBtn'
+            and w.get_visible() and w.get_mapped()}
+    assert {'Lock','Power'}<=footer,('launcher footer',footer)
     snapshot(data['win'],'shell')
     data['win'].destroy()
     dark=data['control'](None)
