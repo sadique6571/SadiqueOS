@@ -194,28 +194,47 @@ def checkbox_ticked(y):
     # never forms such a cluster.
     frame=shot('review-backed-up');w,h=frame.size
     cy=int(y*h)
-    rows=[]
     # Halka glass/layout shift par box purani column se hat sakta hai,
     # lekin scan sidebar pill (x<=.332) se shuru nahi hona chahiye:
     # run 114 review frames mein pill ka kinara ticked cluster mein
     # mil kar centre .318 par le jata tha, asal box .362/.394 par hai.
-    # x>=.34 par ticked box 20 rows/278 cyan, unticked sirf 1 row/12.
-    for yy in range(max(0,cy-64),min(h,cy+64)):
-        pts=[xx for xx in range(int(w*.34),int(w*.44))
-             if (lambda p:p[0]<170 and p[1]>170 and p[2]>190)
-             (frame.getpixel((xx,yy)))]
-        rows.append((yy,len(pts),sum(pts),
-                     min(pts) if pts else 0,max(pts) if pts else 0))
+    # Run 129 mein tick asal mein ho gaya tha (20 rows/278 cyan,
+    # centre .368,.620), lekin wallpaper streak ke cyan pixels
+    # x=766/771 par usi rows mein thay; poori scan band ka cluster
+    # width 75 ban gaya aur width<=32 proof ne tick reject kar diya,
+    # phir retries tick ko on/off kartay rahay. Is liye pehle sab
+    # se ghani box-width (32px) x-window chuno, streak bahir reh
+    # jayegi, phir usi window ke andar row cluster prove karo.
+    # Unticked focus outline sirf 2 rows/24 cyan hai, kabhi pass nahi.
+    pts=[(xx,yy) for yy in range(max(0,cy-64),min(h,cy+64))
+         for xx in range(int(w*.34),int(w*.44))
+         if (lambda p:p[0]<170 and p[1]>170 and p[2]>190)
+         (frame.getpixel((xx,yy)))]
+    if not pts:return False
+    window=max(20,int(w*.017))
+    counts={}
+    for xx,_yy in pts:counts[xx]=counts.get(xx,0)+1
+    # Sliding window ka best x0 prefix sums se, har x par dobara
+    # sum nahi (scan band ~192px chauri hai, yeh waisay bhi sasta hai).
+    lo_x,hi_x=int(w*.34),int(w*.44)
+    prefix=[0]*(hi_x-lo_x+1)
+    for xx in range(lo_x,hi_x):
+        prefix[xx-lo_x+1]=prefix[xx-lo_x]+counts.get(xx,0)
+    best_x=max(range(lo_x,hi_x-window+1),
+               key=lambda x0:prefix[x0-lo_x+window]-prefix[x0-lo_x])
+    rows={}
+    for xx,yy in pts:
+        if best_x<=xx<best_x+window:rows.setdefault(yy,[]).append(xx)
     cluster=[]
-    for yy,count,total_x,lo,hi in rows+[(None,0,0,0,0)]:
-        if count>=5:
-            cluster.append((yy,count,total_x,lo,hi))
+    for yy in range(max(0,cy-64),min(h,cy+64)+1):
+        xs=rows.get(yy,[])
+        if len(xs)>=5:
+            cluster.append((yy,xs))
         elif cluster:
-            total=sum(c for _,c,_,_,_ in cluster)
-            centre_y=sum(yy*c for yy,c,_,_,_ in cluster)/total
-            centre_x=sum(tx for _,_,tx,_,_ in cluster)/total
-            width=max(hi for _,_,_,_,hi in cluster)-min(lo for _,_,_,lo,_ in cluster)+1
-            if (total>140 and 12<=len(cluster)<=28 and width<=32
+            total=sum(len(xs) for _,xs in cluster)
+            centre_y=sum(yy*len(xs) for yy,xs in cluster)/total
+            centre_x=sum(sum(xs) for _,xs in cluster)/total
+            if (total>140 and 12<=len(cluster)<=28
                     and abs(centre_y-cy)<=40):
                 return (centre_x/w,centre_y/h)
             cluster=[]
@@ -245,7 +264,12 @@ def tick_checkbox(label,words,term,offset,fallback,mnemonic,region,min_y=0,expec
         _,lx,ly,lw,lh=min(label_hits,key=lambda w:abs(w[2]-y))
         if abs(ly+lh/2-y)<.06:
             y=ly+lh/2
-            column=max(.05,lx-.018)
+            # offset caller deta hai: 'backed' lafz box se .050 right
+            # hai, 'confirm' sirf .012. Purana fixed .018 Backup click
+            # ko .397 par le jata tha, asal box .368 par hai (run 129);
+            # label par click toggle kar bhi de to proof par bharosa
+            # nahi karna, click asal box par hi hona chahiye.
+            column=max(.05,lx-offset)
     def scan():
         return checkbox_ticked(y)
     keyboard=(['tab','spc'] if tab_first else ['spc'])
@@ -1077,10 +1101,16 @@ def show_desktop_tour():
     """Bottom-right corner: hover peek, leave restore, click minimize/restore.
 
     Proof is window content, not frame diff: settled Writer white
-    page 0.90, desktop/peek/minimized 0.0 (runs 101/102 frames).
+    page 0.90 maximized, desktop/peek/minimized 0.0 (runs 101/102).
     Run 102 diffed mid-genie frames and failed restore at
     7.35/0.035 while the restored frame plainly showed Writer back.
     Every state is settled first so animation cannot pass or fail it.
+    Run 129 click-restore asal mein ho gaya tha, lekin windows
+    maximized ki bajaye side-by-side wapas aayein (Files left,
+    Writer right), white sirf 0.339 raha aur >=0.5 proof ne
+    restore reject kar diya. Restore ka proof window ka wapas
+    aana hai, us ka size nahi: white>=0.20 (desktop 0.0 se bohat
+    oopar) + desktop reference se window-visible, dono ikathay.
     """
     mark('show desktop corner')
     key('ctrl','alt','f');record(2.2)
@@ -1088,10 +1118,10 @@ def show_desktop_tour():
     for _launch in range(3):
         key('ctrl','alt','w');record(2.4)
         before=_settled('tour-show-desktop-before')
-        if _white_fraction(before)>=.5:break
+        if _white_fraction(before)>=.25 and _window_visible(before):break
         click(.5,.35);record(.6)
     print('show desktop before white',round(_white_fraction(before),3),flush=True)
-    if _white_fraction(before)<.5:
+    if _white_fraction(before)<.25 or not _window_visible(before):
         raise RuntimeError('show desktop precondition: Writer page not visible')
     peek=None
     for _try in range(3):
@@ -1116,13 +1146,21 @@ def show_desktop_tour():
     for _ in range(6):
         record(1.0)
         restored=_settled('tour-show-desktop-peek-restored')
-        if _white_fraction(restored)>=.5:break
+        if _white_fraction(restored)>=.20 and _window_visible(restored):break
     print('show desktop restored white',round(_white_fraction(restored),3),flush=True)
-    if _white_fraction(restored)<.5:
+    if _white_fraction(restored)<.20 or not _window_visible(restored):
         raise RuntimeError('show desktop peek did not restore windows')
-    move(.985,.985);record(.3);move(.998,.998);record(.5)
-    click(.998,.998);record(1.2)
-    minimized=_settled('tour-show-desktop-minimized')
+    # Click-minimize: click miss ho jaye to windows white>=.25 par
+    # wapas nazar aati hain, tab bahir nikal kar dobara enter+click
+    # karo. Peek/minimized state (white<.05) mein dobara click
+    # kabhi nahi, woh restore kar dega.
+    minimized=None
+    for _click_try in range(3):
+        move(.985,.985);record(.3);move(.998,.998);record(.5)
+        click(.998,.998);record(1.2)
+        minimized=_settled('tour-show-desktop-minimized')
+        if _white_fraction(minimized)<.05:break
+        move(.5,.4);record(1.0)
     dock_icons,dock_total=_dock_icon_score(minimized)
     print('show desktop minimized white',round(_white_fraction(minimized),3),
           'dock icons',dock_icons,'/',dock_total,flush=True)
@@ -1130,11 +1168,24 @@ def show_desktop_tour():
         raise RuntimeError('show desktop click did not minimize windows')
     if not dock_total or dock_icons<dock_total-1:
         raise RuntimeError('dock not visible after show desktop click')
-    move(.985,.985);record(.3);move(.998,.998);record(.5)
-    click(.998,.998);record(1.4)
-    back=_settled('tour-show-desktop-restored')
-    print('show desktop click-restore white',round(_white_fraction(back),3),flush=True)
-    if _white_fraction(back)<.5:
+    # Click-restore: sirf tab dobara click karo jab frame ab bhi
+    # khaali desktop prove kare (white<.05 + desktop-visible).
+    # Darmiyani frame (genie/side-by-side restore) par click
+    # windows ko dobara minimize kar dega, wahan sirf wait karo.
+    back=None
+    for _click_try in range(3):
+        move(.985,.985);record(.3);move(.998,.998);record(.5)
+        click(.998,.998);record(1.4)
+        for _poll in range(4):
+            back=_settled('tour-show-desktop-restored')
+            if _white_fraction(back)>=.20 and _window_visible(back):break
+            if _white_fraction(back)<.05 and _desktop_visible(back):break
+            record(1.0)
+        if _white_fraction(back)>=.20 and _window_visible(back):break
+        move(.5,.4);record(1.0)
+    print('show desktop click-restore white',round(_white_fraction(back),3),
+          'desktop-diff',tuple(round(v,3) for v in _desktop_diff(back)),flush=True)
+    if _white_fraction(back)<.20 or not _window_visible(back):
         raise RuntimeError('show desktop click did not restore windows')
     # Writer ke peeche Files bhi khula hai: sirf white khatam
     # honay par rukna Files ko aglay tour ke liye chhor deta tha
@@ -1539,11 +1590,12 @@ try:
         # fallback in dual mode.
         words=ocr_words('review')
         backup_y=671/1080 if dual else .594
-        # Run 128 dual installer window manual se 62px right hai
-        # (Next bbox x1452 vs 1390), is liye dual box centre bhi
-        # puranay 673.5 se 62px right ~735.5 hai; OCR label waisay
-        # bhi asal column derive karta hai, yeh sirf fallback hai.
-        column=(735.5 if dual else 704.5)/1920
+        # Run 129 dual frame mein asal box centre x=706.5 hai, live
+        # 704.5 -- window shift ke bawajood box column takreeban
+        # wahi hai. Purana dual fallback 735.5 label par parta tha.
+        # OCR label waisay bhi asal column derive karta hai, yeh
+        # sirf fallback hai.
+        column=(706.5 if dual else 704.5)/1920
         backup_point=tick_checkbox('Backup',words,'backed',.050,(column,backup_y),'b',(.2,.5,.7,.75))
         tick_checkbox('Confirm',words,'confirm',.012,(column,backup_y+48/1080),'c',(.2,.5,.7,.85),min_y=backup_point[1],expected_y=backup_point[1]+48/1080,tab_first=True)
         # Review button is bottom-right; region excludes heading/entry/status.
