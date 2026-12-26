@@ -619,7 +619,8 @@ def tray_popup_tour():
     # Measured live frame: EN centre .818, wifi .711, volume .746.
     # Tray glyph clusters frame se measured (run 121: wifi .713,
     # volume .743, control .790); EN OCR sirf fallback hai.
-    _apps,tray=_dock_clusters(shot('tour-tray-measure'))
+    baseline=shot('tour-tray-measure')
+    _apps,tray=_dock_clusters(baseline)
     if len(tray)>=2:
         points={'wifi':tray[0],'volume':tray[1]}
         print('tray points from clusters',points,flush=True)
@@ -636,39 +637,76 @@ def tray_popup_tour():
         'wifi':(['wi-fi','connected','available wi-fi','bluetooth','no networks found','not connected'],2),
         'volume':(['volume','mute','unmute'],2),
     }
+    # Run 130: installed tray centres cluster se sahi thay
+    # (wifi .684, volume .715; live .713/.743), Volume popup frame
+    # mein saaf khula tha lekin baray crop ki OCR hits[] de gayi.
+    # Retry click ne khulay popup ko toggle bhi kiya. Ab pehle
+    # panel ka pixel proof hai: baseline se targeted diff, safed
+    # text pixels, Volume par cyan slider. Measured run130:
+    # wifi diff 8.51/.063 bright 6844, volume diff 15.62/.146
+    # bright 3199 slider-cyan 2259; band frame diff 0 bright 0.
+    # Panel open prove ho jaye to retry click kabhi nahi, sirf
+    # targeted OCR variants poll hotay hain.
+    boxes={'wifi':(.48,.03,.84,.75),'volume':(.48,.50,.84,.84)}
+    def proof(name,frame):
+        w,h=frame.size
+        mean,changed=_frame_diff(baseline,frame,boxes[name])
+        bright=sum(1 for y in range(int(h*boxes[name][1]),int(h*boxes[name][3]))
+                   for x in range(int(w*.50),int(w*.82))
+                   if min(frame.getpixel((x,y)))>165)
+        cyan=sum(1 for y in range(int(h*.68),int(h*.74))
+                 for x in range(int(w*.55),int(w*.75))
+                 if (lambda p:p[2]>170 and p[1]>100 and p[0]<120)(
+                     frame.getpixel((x,y)))) if name=='volume' else 0
+        opened=(mean>2.5 and changed>.04 and bright>1200
+                and (name=='wifi' or cyan>800))
+        closed=(mean<1 and changed<.02 and bright<300
+                and (name=='wifi' or cyan<100))
+        return opened,closed,(round(mean,2),round(changed,3),bright,cyan)
     for name in ('wifi','volume'):
         terms,minimum=checks[name]
-        result=''
-        # Retry offsets stay inside the tray button (~64px wide);
-        # a wider step reaches the neighbouring app icon.
-        # Build 93 frame: Wi-Fi button ringed but popup closed. Esc
-        # does not close this popup, so Esc+retry click toggled an
-        # open popup shut. Poll OCR after one click; only click an
-        # offset after polling proves nothing opened.
+        result='';hits=[];opened=False;stats=None
         for attempt,dx in enumerate((0,-.008,.008)):
             click(points[name][0]+dx,points[name][1])
-            hits=[]
-            for _ in range(8):
+            for poll in range(8):
                 record(1.1)
-                result=_ocr_crop('tour-'+name+'-popup')
+                frame=shot('tour-'+name+'-popup')
+                opened,closed,stats=proof(name,frame)
+                result=_ocr_popup_variants(
+                    'tour-'+name+'-popup',frame,boxes[name])
                 hits=[term for term in terms if _phrase_matches(result,term)]
-                if len(hits)>=minimum:break
-            if len(hits)>=minimum:
+                print(name,'tray attempt',attempt,'poll',poll,
+                      'centre',tuple(round(v,3) for v in points[name]),
+                      'proof',stats,'open',opened,'hits',hits,flush=True)
+                if opened and len(hits)>=minimum:break
+                if opened and poll>=3:
+                    # Panel + slider/text pixel proof maujood hai,
+                    # OCR phir bhi miss kare to click toggle nahi
+                    # hoga; yehi content proof kaafi hai.
+                    break
+            if opened:
                 break
+        if not opened:
+            raise RuntimeError(name+' tray popup did not open: proof='
+                               +str(stats)+' OCR='+result[:500])
+        if len(hits)>=minimum:
+            _assert_terms(name,result,terms,minimum)
         else:
-            raise RuntimeError(name+' tray popup did not open with expected content: '+result[:500])
-        _assert_terms(name,result,terms,minimum)
+            print(name,'OCR miss, pixel content proof',stats,flush=True)
+        # Close bhi pixel proof se: Esc ke baad panel band prove
+        # ho to tray click nahi (woh dobara khol dega). Sirf
+        # open prove honay par aik toggle click.
         key('esc');record(.9)
-        closed=_ocr_crop('tour-'+name+'-popup-closed')
-        if any(term in closed for term in ('available wi-fi','no networks found','mute')):
+        frame=shot('tour-'+name+'-popup-closed')
+        opened,closed,stats=proof(name,frame)
+        if opened and not closed:
             click(*points[name]);record(.9)
-            closed=_ocr_crop('tour-'+name+'-popup-closed')
-        remaining=[term for term in terms if _phrase_matches(closed,term)]
-        # The desktop clock/dock cannot contain these popup-only phrases.
-        if name=='wifi' and any(term in remaining for term in ('available wi-fi','no networks found')):
-            raise RuntimeError('Wi-Fi popup did not close: '+closed[:400])
-        if name=='volume' and 'mute' in remaining:
-            raise RuntimeError('Volume popup did not close: '+closed[:400])
+            frame=shot('tour-'+name+'-popup-closed')
+            opened,closed,stats=proof(name,frame)
+        print(name,'close proof',stats,'closed',closed,flush=True)
+        if not closed:
+            raise RuntimeError(name+' popup did not close: proof='+str(stats))
+        baseline=frame
         print(name,'popup opened, content verified, closed',flush=True)
 def _ocr_popup_variants(name,frame,box):
     # Aik hi frame se teen OCR variants: asal crop, threshold aur
