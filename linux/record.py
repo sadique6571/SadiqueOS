@@ -74,6 +74,11 @@ def type_text(value):
 # Tour password: sirf letters+digits (keyboard layout par symbol ki
 # jagah badal sakti hai), lekin lamba + 3 classes = strength score 4,
 # gate 2 se oopar. Account aur login dono yehi istemal karte hain.
+# Tour PIN: installer mein set hota hai, greeter par pehle reset
+# (password se) phir naye PIN se login prove hota hai. Weak list se
+# bahir rakho (greeter WEAK_PINS reject karta hai).
+TOUR_PIN='7391'
+TOUR_PIN_NEW='8462'
 TOUR_PASSWORD='IndigoRiverStone2026'
 capture='/dev/shm/sadique-'+str(os.getpid())+'.ppm' if os.path.isdir('/dev/shm') else 'frame.ppm'
 def shot(name=None):
@@ -1586,8 +1591,8 @@ try:
             key('ctrl','a');type_text('sadique');key('ret');record(.5)
             key('ctrl','a');type_text(TOUR_PASSWORD);key('ret');record(.5)
             key('ctrl','a');type_text(TOUR_PASSWORD);key('ret');record(.5)
-            key('ctrl','a');key('backspace');key('ret');record(.5)
-            key('ctrl','a');key('backspace');record(.5)
+            key('ctrl','a');type_text(TOUR_PIN);key('ret');record(.5)
+            key('ctrl','a');type_text(TOUR_PIN);record(.5)
             page=ocr('account-ready')
             # Ready ka pixel proof: account page par Next sirf
             # credentials ready honay par cyan/sensitive hota hai
@@ -1718,7 +1723,46 @@ try:
         record(2)
         shot('greeter')
         login=time.monotonic()
-        for attempt in range(3):
+        # PIN proof: greeter PIN mode mein khulna chahiye (installer
+        # PIN set huwa). Pehle Forgot PIN -> password -> naya PIN,
+        # phir naye PIN se login: reset aur PIN login dono prove.
+        # Har stage OCR se prove; na mile to agla fallback (asal PIN,
+        # phir password) taake tour kabhi yahin na rukay.
+        def _greeter_text(name):
+            return ' '.join(w[0] for w in ocr_words(name))
+        def _type_secret(value):
+            key('ctrl','a');type_text(value);record(.6)
+        pin_proved=False
+        try:
+            words=ocr_words('greeter-pin-mode')
+            if any(w[0]=='pin' for w in words):
+                print('greeter PIN mode proven',flush=True)
+                forgot=[w for w in words if 'forgot' in w[0] and w[2]>.5]
+                if forgot:
+                    _,fx,fy,fw,fh=min(forgot,key=lambda w:w[2])
+                    click(fx+fw/2,fy+fh/2);record(1.2)
+                    if 'reset' in _greeter_text('greeter-reset-password'):
+                        _type_secret(TOUR_PASSWORD);key('ret');record(2.0)
+                        if 'new' in _greeter_text('greeter-reset-pin'):
+                            _type_secret(TOUR_PIN_NEW);record(1.2)
+                            _type_secret(TOUR_PIN_NEW);record(1.6)
+                            if 'updated' in _greeter_text('greeter-pin-updated'):
+                                print('PIN reset proven',flush=True)
+                                _type_secret(TOUR_PIN_NEW)
+                                desktop(max_rounds=24 if kvm else 60)
+                                pin_proved=True
+                                print('PIN login proven (new PIN)',flush=True)
+            if not pin_proved:
+                # Reset stage kahin ruka: asal PIN se login try karo.
+                words=ocr_words('greeter-pin-fallback')
+                if any(w[0]=='pin' for w in words):
+                    _type_secret(TOUR_PIN)
+                    desktop(max_rounds=24 if kvm else 60)
+                    pin_proved=True
+                    print('PIN login proven (installer PIN)',flush=True)
+        except RuntimeError as error:
+            print('PIN proof fallback:',error,flush=True)
+        for attempt in range(0 if pin_proved else 3):
             # PIN mode ho to password mode par jao; field OCR label se
             # measure karke click karo, focus assumption par nahi.
             words=ocr_words('greeter-fields')

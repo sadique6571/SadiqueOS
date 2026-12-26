@@ -51,7 +51,7 @@ TOKENS = {
     'glass_accent_alpha': 0.92,
     'glass_dialog_alpha': 0.92,
     'glass_dialog_button_alpha': 0.85,
-    'glass_blur': 14,
+    'glass_blur': 18,
     'glass_border_alpha': 0.30,
     'glass_glow_alpha': 0.08,
     'glass_highlight_alpha': 0.22,
@@ -329,7 +329,7 @@ def glass_css():
         '''
     return css
 colors = ['#00def8','#588bff','#7262ff','#aa7aff','#ff76cf','#ff687e','#ff8a3d','#ffd23d','#8fe33d','#2ee66b','#12d8c8']
-defaults = dict(accent=0, glass=70, glass_blur=14, size=16, motion=True, contrast=False,
+defaults = dict(accent=0, glass=70, glass_blur=18, size=16, motion=True, contrast=False,
                 pointer=24, wallpaper=0, dock=44, theme=0, sticky=False, effects=True,
                 tiling=True, keyboard='us', paper='oficio', margins='narrow',
                 desktop_weather=True)
@@ -508,13 +508,37 @@ def _blurred_wallpaper(width,height):
     try:
         full=GdkPixbuf.Pixbuf.new_from_file_at_scale(str(path),width,height,False)
         if flip:full=full.flip(True)
-        small_w=max(8,width//18);small_h=max(8,height//18)
+        small_w=max(8,width//28);small_h=max(8,height//28)  # stronger frost
         blurred=full.scale_simple(small_w,small_h,GdkPixbuf.InterpType.BILINEAR)\
                     .scale_simple(width,height,GdkPixbuf.InterpType.BILINEAR)
     except (GLib.Error,OSError,ValueError):
         return None
     _backdrop_cache.clear();_backdrop_cache[key]=blurred
     return blurred
+
+_wallpaper_cache={}
+def _paint_wallpaper_aligned(cr,origin_x,origin_y,width,height):
+    """Sharp wallpaper at screen alignment (desktop peeche jaisa hai
+    waisa), clipped by caller.  Show-desktop ghost ke liye."""
+    rect=Gdk.Display.get_default().get_monitor(0).get_geometry()
+    path=_wallpaper_file()
+    if path is None:return False
+    flip=options.get('wallpaper',0)==1 and not daylight()
+    key=(str(path),rect.width,rect.height,flip)
+    pix=_wallpaper_cache.get(key)
+    if pix is None:
+        try:
+            pix=GdkPixbuf.Pixbuf.new_from_file_at_scale(
+                str(path),rect.width,rect.height,False)
+            if flip:pix=pix.flip(True)
+        except (GLib.Error,OSError,ValueError):
+            return False
+        _wallpaper_cache.clear();_wallpaper_cache[key]=pix
+    cr.save()
+    cr.translate(rect.x-origin_x,rect.y-origin_y)
+    Gdk.cairo_set_source_pixbuf(cr,pix,0,0);cr.paint()
+    cr.restore()
+    return True
 
 def paint_frosted_backdrop(cr,origin_x,origin_y,width,height,radius):
     """Paint blurred wallpaper aligned to the screen, clipped to the
@@ -829,7 +853,7 @@ def apply():
     headerbar {margin:0;padding:__PAD_SM__px __PAD_MD__px;background:linear-gradient(132deg,rgba(28,64,124,__A_HEAD__),rgba(8,18,58,__A_HEAD__),rgba(28,42,102,__A_HEAD__));border:0;border-bottom:1px solid rgba(69,200,242,.14);border-radius:__RADIUS_WINDOW__px __RADIUS_WINDOW__px 0 0;box-shadow:inset 0 1px 0 rgba(190,240,255,__A_HIGHLIGHT__);} #windowShell {border-radius:__RADIUS_WINDOW__px;}
     headerbar button.titlebutton {min-width:__REF_48__px;min-height:__REF_40__px;padding:0;margin-left:__REF_8__px;border-radius:__REF_11__px;background:linear-gradient(145deg,rgba(32,58,112,__A_INNER__),rgba(13,27,70,__A_INNER__));border:1px solid rgba(90,140,200,__A_BORDER__);box-shadow:inset 0 1px 0 rgba(190,240,255,__A_HIGHLIGHT__);} headerbar button.titlebutton:hover {background:linear-gradient(145deg,#24569a,#17366f);border-color:#62d8ff;} headerbar button.titlebutton.close:hover {background:linear-gradient(145deg,#b33868,#7d1f4c);border-color:#ff8fab;}
 
-    #side {padding:__PAD_SM__px; border:0;border-radius:0;box-shadow:none;background:linear-gradient(145deg,rgba(13,28,66,__A_SIDE__),rgba(5,9,32,__A_SIDE__));}
+    #side {padding:__PAD_SM__px; border:0;border-radius:0;box-shadow:none;background:linear-gradient(145deg,rgba(44,90,158,__A_SIDE__),rgba(24,48,110,__A_SIDE__));}
     #side button {background:transparent;border:0;box-shadow:none;padding:8px;}
     #side button:hover {background:rgba(21,73,158,__A_INNER__);}
     #side button image {margin-right:10px;}
@@ -975,7 +999,7 @@ def apply():
     css += '\n#creative {border:1px solid #4663ac;border-radius:18px;padding:24px;background-image:url("'+(assets/'creative.jpg').as_uri()+'");background-size:cover;background-position:center;}'
     if not options['contrast']:
         # Frosted glass: translucent tint only, NO opaque panel.jpg under
-        # it.  Outer alpha 0.40 by default over picom blur 14; inner
+        # it.  Outer alpha 0.40 by default over picom blur 18; inner
         # layers are split in glass_css() above this base layer.
         # #dock is list mein NAHI: dock window transparent hai, glass
         # sirf #dockGlass par hai, warna magnification headroom poori
@@ -987,7 +1011,7 @@ def apply():
     if not options['contrast']:
         css += """
         headerbar {background:linear-gradient(118deg,rgba(30,68,132,__A_HEAD__),rgba(9,20,62,__A_HEAD__),rgba(30,44,108,__A_HEAD__));border:0;border-bottom:1px solid rgba(69,200,242,.14);border-radius:__RADIUS_WINDOW__px __RADIUS_WINDOW__px 0 0;}
-        #side {background:linear-gradient(145deg,rgba(13,28,66,__A_SIDE__),rgba(5,9,32,__A_SIDE__));border:0;border-radius:0;box-shadow:none;}
+        #side {background:linear-gradient(145deg,rgba(44,90,158,__A_SIDE__),rgba(24,48,110,__A_SIDE__));border:0;border-radius:0;box-shadow:none;}
         #side button {font-size:1.12em;}
         #card {border-color:rgba(54,82,124,__A_BORDER__);}
         """
@@ -1957,7 +1981,13 @@ def static_ghost(pixbuf,rect,opacity=0.30):
         cr.set_source_rgba(0,0,0,0);cr.paint();cr.restore()
         # Rounded rim clip: snapshot ke kaale square corners na ayen.
         cr.save();_rounded_rect_path(cr,0,0,w,h,radius);cr.clip()
-        paint_frosted_backdrop(cr,x,y,w,h,radius)
+        # Asal desktop (sharp wallpaper, screen-aligned) ke oopar
+        # snapshot 30% par: window ka ghost nazar ata hai.  Pehle
+        # blurred backdrop paint hota tha, woh grey slab ban jata tha
+        # aur window dhundli ho jati thi (run 131).  Compositor ho to
+        # kuch paint nahi: asal desktop khud peeche hai.
+        if not _is_composited():
+            _paint_wallpaper_aligned(cr,x,y,w,h)
         cr.set_source_surface(surface,0,0)
         cr.paint_with_alpha(max(0.0,min(1.0,opacity)))
         cr.restore()

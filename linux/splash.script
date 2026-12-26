@@ -21,19 +21,21 @@ trace.SetPosition(0,cy*2-edge.GetHeight(),0);
 // refresh function at 50 Hz, so one revolution (period 1.4s) is
 // 2*pi/(1.4*50) = 0.08976 radians per refresh.  The script plugin
 // exposes no wall-clock, so the period is exact only at 50 Hz.
-light = Image("ray.png").Scale(18,18);
+dot = Math.Int(30*Window.GetHeight()/941);
+if (dot < 20) dot = 20;
+light = Image("ray.png").Scale(dot,dot);
 radius = Math.Int(36*Window.GetHeight()/941);
 if (radius < 12) radius = 12;
 beam = Sprite(light);
 orbit_y = cy*1.64;
-beam.SetPosition(cx-9+radius,orbit_y-9,3);
+beam.SetPosition(cx-dot/2+radius,orbit_y-dot/2,3);
 phase = 0;
 fun pulse() {
     global.phase = global.phase + 0.08976;
-    beam.SetPosition(cx-9+radius*Math.Cos(global.phase),
-                     orbit_y-9+radius*Math.Sin(global.phase),3);
+    beam.SetPosition(cx-dot/2+radius*Math.Cos(global.phase),
+                     orbit_y-dot/2+radius*Math.Sin(global.phase),3);
     // Dot breathes as it orbits; the brand mark pulses gently with it.
-    beam.SetOpacity(0.75+0.25*Math.Cos(global.phase*2));
+    beam.SetOpacity(0.9+0.1*Math.Cos(global.phase*2));
     brand.SetOpacity(0.90+0.10*Math.Cos(global.phase));
     word.SetOpacity(0.92+0.08*Math.Cos(global.phase));
 }

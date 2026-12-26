@@ -135,6 +135,10 @@ else:
 if text!=original:
     path.write_text(text)
 PYEOF
+# Sticky keys / pointer size / xsettingsd shell ko roktay thay aur
+# login ke baad wallpaper-only frame lamba ho jata tha (run 131):
+# yeh sab background mein, shell foran aye.
+(
 python3 - <<'PYEOF'
 import json,shutil,subprocess
 from pathlib import Path
@@ -163,8 +167,9 @@ except Exception:
     pass
 PYEOF
 if command -v xsettingsd >/dev/null 2>&1; then
-    xsettingsd &
+    xsettingsd
 fi
+) &
 openbox &
 # Full-quality compositor effects (blur/shadow/fade); self-disables
 # without GPU or when turned off in Settings > Appearance.

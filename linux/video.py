@@ -187,7 +187,7 @@ window#playerWin {{background-image:linear-gradient(128deg,rgba(24,58,118,{OUTER
 #playerWin headerbar {{background-image:linear-gradient(128deg,rgba(28,64,124,{HEAD_A}),rgba(8,18,58,{HEAD_A}));border:0;border-bottom:1px solid rgba(120,200,255,.14);box-shadow:none;}}
 #playerWin label {{text-shadow:0 1px 3px rgba(0,4,24,.60);}}
 #nowPlaying {{background-image:radial-gradient(ellipse at 38% 42%,rgba(16,38,96,{min(1,INNER+.22)}) 0%,rgba(10,24,68,{INNER}) 52%,rgba(10,24,68,0) 78%);border:0;box-shadow:none;padding:{px(18)}px {px(26)}px {px(18)}px {px(18)}px;border-radius:{ref_px(24)}px;}}
-#queue {{background-image:linear-gradient(200deg,rgba(20,48,110,{SIDE_A}),rgba(6,14,48,{SIDE_A}));border:0;border-left:1px solid rgba(120,200,255,.20);border-radius:0;box-shadow:none;}}
+#queue {{background-image:linear-gradient(200deg,rgba(44,90,158,{SIDE_A}),rgba(24,48,110,{SIDE_A}));border:0;border-left:1px solid rgba(120,200,255,.20);border-radius:0;box-shadow:none;}}
 #queue list row {{background-image:linear-gradient(145deg,rgba(24,44,92,{INNER}),rgba(10,20,50,{INNER}));border:1px solid rgba(120,190,255,.17);box-shadow:inset 0 1px 0 rgba(210,245,255,.10);}}
 #queue list row:selected {{background-image:linear-gradient(145deg,rgba(14,83,144,.92),rgba(10,40,90,.92));}}
 #transport {{background-image:linear-gradient(160deg,rgba(20,48,110,{INNER}),rgba(6,14,48,{INNER}));border:1px solid rgba(120,200,255,.17);border-radius:{ref_px(18)}px;padding:{px(8)}px {px(12)}px;}}
@@ -207,6 +207,11 @@ queue_empty.add(ui.icon('video',px(40)))
 queue_empty.set_size_request(round(bounds.width*(.17 if bounds.width<900 else .245))-px(32),-1)
 queue_empty.add(Gtk.Label(label='Nothing queued yet',name='heading',xalign=0,wrap=True,max_width_chars=24))
 queue_empty.add(Gtk.Label(label='Open audio or video files and they will appear here.',name='muted',xalign=0,wrap=True,max_width_chars=30))
+_open_btn=Gtk.Button(label='Open files…',name='subtle')
+_open_btn.set_size_request(px(150),px(44))
+_open_btn.connect('clicked',lambda *_:choose())
+queue_empty.add(_open_btn)
+queue_empty.add(Gtk.Label(label='Audio, video and playlists (MP3, MP4, MKV, M3U) play here; the queue keeps playing in order.',name='muted',xalign=0,wrap=True,max_width_chars=30))
 for _w in queue_empty.get_children():_w.set_halign(Gtk.Align.START)
 playlist.add(queue_empty)
 playlist.pack_start(side,True,True,0)

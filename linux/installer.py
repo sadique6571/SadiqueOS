@@ -82,7 +82,7 @@ Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(),style,677)
 _glass(f'''
 window {{background-image:linear-gradient(128deg,rgba(24,58,118,{OUTER}),rgba(7,14,48,{OUTER}),rgba(24,34,92,{OUTER}));}}
 label {{text-shadow:0 1px 3px rgba(0,4,24,.55);}}
-#side {{background-image:linear-gradient(160deg,rgba(20,48,110,{SIDE_A}),rgba(6,14,48,{SIDE_A}));border:0;border-right:1px solid rgba(120,200,255,.20);border-radius:{ref_px(24)}px 0 0 {ref_px(24)}px;box-shadow:none;}}
+#side {{background-image:linear-gradient(160deg,rgba(44,90,158,{SIDE_A}),rgba(24,48,110,{SIDE_A}));border:0;border-right:1px solid rgba(120,200,255,.20);border-radius:{ref_px(24)}px 0 0 {ref_px(24)}px;box-shadow:none;}}
 #side #rail,#side #done {{background:transparent;background-image:none;border:0;box-shadow:none;}}
 #drive,#driveSelected,#detailsCard,#partScroll {{background-image:linear-gradient(115deg,rgba(30,56,110,{INNER}),rgba(13,24,60,{INNER}) 55%,rgba(20,40,92,{INNER}));border:1px solid rgba(120,200,255,.32);box-shadow:inset 0 1px 0 rgba(210,245,255,.20);}}
 #driveSelected {{border-color:rgba(38,234,255,.95);}}

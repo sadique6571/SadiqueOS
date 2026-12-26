@@ -73,7 +73,7 @@ _glass(f'''
 #filesWindow {{background-image:linear-gradient(128deg,rgba(24,58,118,{OUTER}),rgba(7,14,48,{OUTER}),rgba(24,34,92,{OUTER}));border:1px solid rgba(120,220,255,.26);border-radius:{ref_px(24)}px;box-shadow:inset 0 1px 0 rgba(210,245,255,.14),0 0 14px rgba(0,190,255,.10);}}
 #filesWindow headerbar {{background-image:linear-gradient(128deg,rgba(28,64,124,{HEAD_A}),rgba(8,18,58,{HEAD_A}));border:0;border-bottom:1px solid rgba(120,200,255,.14);border-radius:{ref_px(24)}px {ref_px(24)}px 0 0;box-shadow:none;}}
 #filesWindow label {{text-shadow:0 1px 3px rgba(0,4,24,.55);}}
-#side {{background-image:linear-gradient(160deg,rgba(20,48,110,{SIDE_A}),rgba(6,14,48,{SIDE_A}));border:0;border-right:1px solid rgba(120,200,255,.20);border-radius:0 0 0 {ref_px(24)}px;box-shadow:none;padding:{px(14)}px {px(12)}px;}}
+#side {{background-image:linear-gradient(160deg,rgba(44,90,158,{SIDE_A}),rgba(24,48,110,{SIDE_A}));border:0;border-right:1px solid rgba(120,200,255,.20);border-radius:0 0 0 {ref_px(24)}px;box-shadow:none;padding:{px(14)}px {px(12)}px;}}
 #side button {{background:transparent;background-image:none;border:1px solid transparent;box-shadow:none;}}
 #side button:hover {{background-image:linear-gradient(160deg,rgba(86,138,215,{INNER}),rgba(20,45,110,{INNER}));border-color:rgba(155,222,255,.22);box-shadow:none;}}
 #side button#selected {{background-image:linear-gradient(160deg,#35c4ff,#0098ff 44%,#0a72e8);border-color:rgba(200,250,255,.82);color:white;}}

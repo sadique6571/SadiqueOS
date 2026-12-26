@@ -308,7 +308,13 @@ ui.dock_bottom_reserve=ref_px(94+dock_bottom_margin)
 # Magnification headroom: the dock WINDOW is taller than the glass box
 # by this much transparent space, so a 2.0x icon can rise above the
 # glass.  The glass box itself never grows (user correction).
-DOCK_HEADROOM=64  # ref px
+# 112, not 64: launch bounce (52) + magnification wave lift (10) on a
+# 2.0x icon (116) rises 38 ref px above the old 64px headroom, so the
+# icon top was cut flat during the bounce (user correction). 112
+# leaves a 10 ref px margin at the highest bounce frame; the glass
+# box, strut and dock_top() all derive from this, so nothing else
+# moves.
+DOCK_HEADROOM=112  # ref px
 
 def dock_top():
     # Top of the GLASS box, not the window (window includes the
@@ -364,7 +370,12 @@ def dock_strut(*_):
     x=max(0,rect.x+(rect.width-width)//2)
     # In overlay (auto-hide) mode reserve nothing, so the maximized app can
     # use the full height and revealing the dock on hover never resizes it.
-    bottom=0 if dock_overlay else min(rect.height,height-ref_px(DOCK_HEADROOM)+ref_px(dock_bottom_margin))
+    # Revealed over a maximized app the strut comes back, so the WM
+    # shrinks the app above the dock: the dock floats BELOW the
+    # content, never over it (run 131 reveal covered the bottom rows).
+    # Hidden (or fullscreen) the strut drops and the app expands.
+    revealed=bool(globals().get('dock_revealed',[False])[0])
+    bottom=0 if (dock_overlay and not revealed) else min(rect.height,height-ref_px(DOCK_HEADROOM)+ref_px(dock_bottom_margin))
     # _NET_WM_STRUT_PARTIAL: left,right,top,bottom, then start/end pairs;
     # the bottom strip spans only the dock's own x range.
     values=[0,0,0,bottom,0,0,0,0,0,0,x,x+width-1]
@@ -1019,6 +1030,26 @@ def menu(origin=None):
         btn.set_alignment(0,.5)
         btn.connect('clicked',lambda _,v=item:run(lambda:launch('sadique-files',v.get_uri_display())))
         recent.add(btn)
+    if len(entries)<=2:
+        # Recent ke neeche bari khaali jagah thi (run 131): quick
+        # folders ki aik row us jagah ko asal kaam se bharti hai.
+        folders=Gtk.Box(spacing=ref_px(10),homogeneous=True)
+        for label,asset,path in (
+                ('Documents','files-documents',Path.home()/'Documents'),
+                ('Downloads','files-downloads',Path.home()/'Downloads'),
+                ('Pictures','files-pictures',Path.home()/'Pictures'),
+                ('Music','files-music',Path.home()/'Music'),
+                ('Videos','files-videos',Path.home()/'Videos')):
+            btn=Gtk.Button(name='app');btn.set_can_focus(False)
+            btn.set_size_request(-1,ref_px(76))
+            col=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=ref_px(4),
+                        halign=Gtk.Align.CENTER,valign=Gtk.Align.CENTER)
+            img=ui.icon(asset,ref_px(40));img.set_halign(Gtk.Align.CENTER);col.add(img)
+            col.add(Gtk.Label(label=label,xalign=.5,halign=Gtk.Align.CENTER))
+            btn.add(col)
+            btn.connect('clicked',lambda _,p=path:run(lambda:launch('sadique-files',str(p))))
+            folders.add(btn)
+        recent.add(folders)
     # Enter must launch the current result even during SearchEntry's debounce.
     search.connect('changed',fill)
     search.connect('activate',lambda _:next((b.clicked() for b in reversed(grid.get_children()) if isinstance(b,Gtk.Button)),None))
@@ -2359,6 +2390,7 @@ def dock_autohide():
             dock_slide_to(True)
         if not dock_revealed[0]:
             dock_revealed[0]=True
+            dock_strut()  # reserve the strip: maximized app shrinks above dock
             dock.set_keep_below(False)
             dock.set_keep_above(True)
             win=dock.get_window()
@@ -2379,6 +2411,7 @@ def dock_autohide():
         # normal windows ke oopar rehta hai).
         hide_preview()
         dock_revealed[0]=False
+        dock_strut()  # strip free again: app expands back under the dock area
         dock.set_keep_above(False)
         def finish_hide():
             dock.set_keep_below(True)
@@ -3015,19 +3048,22 @@ def entry_animation():
             fixed.move(wallpaper_image,
                        round(-(zoom.get_width()-rect.width)*w),
                        round(-(zoom.get_height()-rect.height)*w))
-        for (widget,x,y),delay,dy in [(homes[0],100,-24),(homes[1],180,-24),
-                                      (homes[2],260,-18),(homes[3],350,36)]:
+        for (widget,x,y),delay,dy in [(homes[0],0,-24),(homes[1],70,-24),
+                                      (homes[2],140,-18),(homes[3],210,36)]:
             t=phase(elapsed,delay,620)
             widget.set_opacity(t)
             fixed.move(widget,x,y+round(px(dy)*(1-t)))
-        d=phase(elapsed,250,700)
+        # Glass and icons rise TOGETHER: the old timing faded the
+        # empty glass bar in at 250ms and the icons at 450ms+, so a
+        # faint empty dock bar sat on screen first (run 131).
+        d=phase(elapsed,300,560)
         dock.set_opacity(d)
         entry_dock_offset[0]=round(ref_px(90)*(1-d));position()
-        dock_icon_layer.set_opacity(phase(elapsed,450,700))
+        dock_icon_layer.set_opacity(phase(elapsed,300,560))
         for i,widget in enumerate(icons):
-            widget.set_opacity(phase(elapsed,450+i*45,400))
+            widget.set_opacity(phase(elapsed,300+i*40,420))
         for i,widget in enumerate(tray):
-            widget.set_opacity(phase(elapsed,450+len(icons)*45+i*45,400))
+            widget.set_opacity(phase(elapsed,300+len(icons)*40+i*40,420))
         if install_icon is not None:
             install_icon.set_opacity(phase(elapsed,520,420))
         if elapsed<1250:
