@@ -3651,6 +3651,65 @@ def _clear_window_opacity(xid):
     lib,display=conn
     lib.XDeleteProperty(display,xid,atom_id('_NET_WM_WINDOW_OPACITY'))
     lib.XFlush(display);return True
+_xext=[None]
+def _shape_lib():
+    if _xext[0] is None:
+        try:
+            lib=ctypes.CDLL('libXext.so.6')
+            lib.XShapeQueryExtents.restype=ctypes.c_int
+            lib.XShapeQueryExtents.argtypes=[
+                ctypes.c_void_p,ctypes.c_ulong,
+                ctypes.POINTER(ctypes.c_int),ctypes.POINTER(ctypes.c_int),
+                ctypes.POINTER(ctypes.c_int),ctypes.POINTER(ctypes.c_uint),
+                ctypes.POINTER(ctypes.c_uint),ctypes.POINTER(ctypes.c_int),
+                ctypes.POINTER(ctypes.c_int),ctypes.POINTER(ctypes.c_int),
+                ctypes.POINTER(ctypes.c_uint),ctypes.POINTER(ctypes.c_uint)]
+            lib.XShapeCombineMask.argtypes=[
+                ctypes.c_void_p,ctypes.c_ulong,ctypes.c_int,ctypes.c_int,
+                ctypes.c_int,ctypes.c_ulong,ctypes.c_int]
+            _xext[0]=lib
+        except OSError:
+            _xext[0]=False
+    return _xext[0] or None
+def _window_shape_empty(xid):
+    """True jab window mapped ho lekin bounding shape khaali ho.
+
+    Apni apps restore genie ke liye khaali X shape se concealed
+    hoti hain (midnight._conceal_for_open).  Genie atak jaye to
+    window mapped + opacity theek hokar bhi bilkul ghayb rehti
+    hai -- build 143 peek-restore mein watchdog ne opacity saaf
+    karke show/activate kar diya, lekin shape khaali rehne se
+    desktop khaali hi raha (white 0.001, 6 second baad bhi)."""
+    conn=x11();lib=_shape_lib()
+    if not conn or lib is None:return False
+    b_shaped=ctypes.c_int();c_shaped=ctypes.c_int()
+    bx=ctypes.c_int();by=ctypes.c_int()
+    bw=ctypes.c_uint();bh=ctypes.c_uint()
+    cx=ctypes.c_int();cy=ctypes.c_int()
+    cw=ctypes.c_uint();ch=ctypes.c_uint()
+    try:
+        ok=lib.XShapeQueryExtents(
+            conn[1],xid,ctypes.byref(b_shaped),ctypes.byref(bx),
+            ctypes.byref(by),ctypes.byref(bw),ctypes.byref(bh),
+            ctypes.byref(c_shaped),ctypes.byref(cx),ctypes.byref(cy),
+            ctypes.byref(cw),ctypes.byref(ch))
+    except Exception:
+        return False
+    return bool(ok and b_shaped.value and (bw.value==0 or bh.value==0))
+def _clear_window_shape(xid):
+    """Bounding + input shape hatao: window poori rectangle dikhe
+    aur click bhi le.  Sirf aakhri rescue attempt mein, jab genie
+    ka reveal kabhi aaya hi nahi -- gol kinare aglay reveal par
+    wapas lag jayenge, ghayb window se behtar hai."""
+    conn=x11();lib=_shape_lib()
+    if not conn or lib is None:return False
+    try:
+        for kind in (0,2):  # ShapeBounding, ShapeInput
+            lib.XShapeCombineMask(conn[1],xid,kind,0,0,0,0)  # None, ShapeSet
+        conn[0].XFlush(conn[1])
+        return True
+    except Exception:
+        return False
 def _old_opacity_fraction(info):
     old=info.get('_old_opacity')
     return old/0xFFFFFFFF if old is not None else 1.0
@@ -3769,12 +3828,19 @@ def _ensure_window_restored(info,attempt=0):
     hidden=atom_id('_NET_WM_STATE_HIDDEN') in window_states(xid)
     opacity=prop_ints(xid,'_NET_WM_WINDOW_OPACITY')
     stuck_opacity=bool(opacity) and opacity[0]==0
-    if not hidden and not stuck_opacity:
+    # Build 143: window mapped thi, opacity bhi saaf ho gayi, lekin
+    # genie wali khaali X shape reh gayi -- watchdog "theek hai"
+    # samajh kar ruk gaya aur desktop khaali raha.  Khaali shape
+    # bhi stuck hai; pehle attempts mein genie ko reveal ka mauqa
+    # do, aakhri attempt mein shape hi saaf kar do.
+    shape_empty=_window_shape_empty(xid)
+    if not hidden and not stuck_opacity and not shape_empty:
         return False
     if attempt>=3:
         # Aakhri koshish: jo bhi atka hai, saaf karke dikhao.
         if isinstance(info,dict):_restore_window_opacity(info)
         else:_clear_window_opacity(xid)
+        _clear_window_shape(xid)
         win=foreign_window(xid)
         if win is not None:
             try:

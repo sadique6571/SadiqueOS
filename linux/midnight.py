@@ -2036,13 +2036,37 @@ def install_transitions(win,origin=None,open_anim=True):
                 # concealed ghayb na rahe.  Retry zyada se zyada
                 # 640ms + genie 450ms + hold 60ms hai, 1600ms us se
                 # oopar hai, chalta genie disturb nahi hoga.
-                def _open_watchdog():
-                    if state.get('opening') and not state.get('busy') \
-                            and win.get_visible():
+                def _open_watchdog(tries=0):
+                    # Build 143: purana watchdog aik hi dafa chalta tha
+                    # aur busy/hidden milne par chup chaap khatam ho
+                    # jata tha -- genie atka ho to window khaali shape
+                    # ke saath hamesha ghayb.  Ab dobara check karo;
+                    # asal genie zyada se zyada retry 640ms + ghost
+                    # 450ms + hold 60ms hai, is liye 1600+800+800ms
+                    # ke baad bhi opening ho to zabardasti reveal.
+                    if not state.get('opening'):
+                        return False
+                    if tries>=2:
+                        if state.get('iconified') \
+                                and not win.get_visible():
+                            # User ne khud dobara minimize kiya hai:
+                            # zabardasti wapas mat lao, concealed hi
+                            # rakho taake agli restore genie chalaye.
+                            state['opening']=False
+                            state['_open_started']=False
+                            return False
+                        state['opening']=False;state['busy']=False
+                        state['_open_started']=False
+                        _reveal_after_open(win)
+                        win.show();win.queue_draw();win.present()
+                        return False
+                    if not state.get('busy') and win.get_visible():
                         state['opening']=False
                         state['_open_started']=False
                         _reveal_after_open(win)
                         win.queue_draw();win.present()
+                        return False
+                    GLib.timeout_add(800,lambda:_open_watchdog(tries+1))
                     return False
                 GLib.timeout_add(1600,_open_watchdog)
             else:
