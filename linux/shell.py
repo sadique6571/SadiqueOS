@@ -2115,7 +2115,7 @@ def foreign_window(xid):
         return None
 def own_xids():
     xids=set()
-    for name in ('desk','dock','show_desktop_hotspot','launcher','controls','preview','popup','switcher_win','shot_win','commandbar_win'):
+    for name in ('desk','dock','show_desktop_hotspot','launcher','controls','preview','popup','switcher_win','shot_win','commandbar_win','show_desktop_peek_overlay'):
         win=globals().get(name)
         gdk_win=win.get_window() if win else None
         if gdk_win is not None and hasattr(gdk_win,'get_xid'):
@@ -3633,6 +3633,7 @@ show_desktop_peeking=False
 show_desktop_timer=0
 show_desktop_saved=[]       # minimize-all wali windows (restore ke liye)
 show_desktop_peek_saved=[]  # peek wali windows (alag, restore list na bigray)
+show_desktop_peek_overlay=None  # fullscreen ghost overlay (windows untouched)
 show_desktop_active=0
 show_desktop_busy=False     # 420ms minimize/restore fade chal raha hai
 show_desktop_suppress_peek=False  # click ke baad pointer corner se hatnay tak
@@ -3763,51 +3764,50 @@ def _fade_windows(infos,target_fraction,duration_ms,done=None):
     _show_desktop_fade['src']=GLib.timeout_add(16,tick)
 def show_desktop_peek_start():
     global show_desktop_peeking,show_desktop_timer,show_desktop_peek_saved
+    global show_desktop_peek_overlay
     show_desktop_timer=0
     if show_desktop_peeking or show_desktop_busy:return False
-    # Peek: poori window ghost 30% opacity (titlebar/toolbar समेत,
-    # sirf white page nahi) -- _NET_WM_WINDOW_OPACITY client par lagta
-    # hai aur picom usay poori framed window par apply karta hai.
-    # _NET_SHOWING_DESKTOP nahi: woh windows ghayb kar deta tha, ghost
-    # nahi banta tha.  Focus/stacking/maximized sab barqarar.
+    # Build 144 redesign (saada): asal windows ko haath hi nahi
+    # lagta -- na iconify, na opacity, na conceal shape.  Oopar
+    # fullscreen click-through overlay desktop snapshot + 30%
+    # ghosts dikhata hai; peek khatam = overlay destroy, windows
+    # neeche waisi ki waisi.  Restore fail ho hi nahi sakta.
+    # (142/143/144: iconify+genie-conceal restore teen dafa atka,
+    # desktop khaali reh gaya.)
     current=_current_desktop()
     infos=[]
     for info in list_windows():
         if info['minimized'] or (current is not None
                 and info['desktop'] not in (current,0xFFFFFFFF)):
             continue
-        info=dict(info)
-        old=prop_ints(info['xid'],'_NET_WM_WINDOW_OPACITY')
-        info['_old_opacity']=old[0] if old else None
-        info['_fade_from']=_old_opacity_fraction(info)
-        infos.append(info)
+        infos.append(dict(info))
+    # Ghosts neeche se oopar: list MRU-first hai, ulta karo.
+    ghosts=[]
+    for info in reversed(infos):
+        win=foreign_window(info['xid'])
+        if win is None:continue
+        try:
+            gw,gh=win.get_width(),win.get_height()
+            gx,gy=win.get_origin()[-2:]
+        except Exception:
+            continue
+        ghosts.append((_capture_window_pixbuf(info),(gx,gy,gw,gh)))
+    bg=None
+    try:
+        desk_win=desk.get_window()
+        if desk_win is not None:
+            bg=Gdk.pixbuf_get_from_window(
+                desk_win,0,0,desk_win.get_width(),desk_win.get_height())
+    except Exception:
+        bg=None
     show_desktop_peeking=True
     show_desktop_peek_saved=infos
-    if _compositor_running():
-        _fade_windows(infos,0.30,400)
-    else:
-        # Compositor nahi (VM/effects off): opacity property ka koi
-        # visual asar nahi hota.  Ghost fallback: har window ka
-        # snapshot 30% ghost bana kar, asal window iconify karo, taake
-        # desktop ke oopar halka ghost nazar aye (kaala rectangle
-        # nahi); leave par ghost destroy + windows restore.
-        for info in infos:
-            win=foreign_window(info['xid'])
-            ghost=None
-            if win is not None:
-                try:
-                    gw,gh=win.get_width(),win.get_height()
-                    gx,gy=win.get_origin()[-2:]
-                    pix=_capture_window_pixbuf(info)
-                    if pix is not None:
-                        ghost=ui.static_ghost(pix,(gx,gy,gw,gh),0.30)
-                except Exception:
-                    ghost=None
-            info['_peek_ghost']=ghost
-            if win is not None and hasattr(win,'iconify'):
-                win.iconify();info['_peek_iconified']=True
-            if ghost is not None:ghost.show_all();ghost.queue_draw()
+    show_desktop_peek_overlay=ui.peek_overlay(
+        bg,ghosts,(rect.x,rect.y,rect.width,rect.height),0.30)
     if not dock.get_visible():dock_slide_to(True)
+    # Dock + hotspot overlay ke oopar rahen.
+    try:dock.present()
+    except Exception:pass
     if show_desktop_hotspot.get_window():show_desktop_hotspot.get_window().raise_()
     return False
 def _ensure_window_restored(info,attempt=0):
@@ -3861,41 +3861,18 @@ def _ensure_window_restored(info,attempt=0):
     return False
 def show_desktop_peek_end(restore=True):
     global show_desktop_peeking,show_desktop_timer,show_desktop_peek_saved
+    global show_desktop_peek_overlay
     if show_desktop_timer:
         GLib.source_remove(show_desktop_timer);show_desktop_timer=0
     if not show_desktop_peeking:return []
     show_desktop_peeking=False
     infos=show_desktop_peek_saved;show_desktop_peek_saved=[]
-    for info in infos:
-        ghost=info.pop('_peek_ghost',None)
-        if ghost is not None:
-            try:ghost.destroy()
-            except Exception:pass
-    if _show_desktop_fade['src']:
-        GLib.source_remove(_show_desktop_fade['src'])
-        _show_desktop_fade['src']=None
-    if restore and _compositor_running():
-        # Release: 300ms fade back to full, then clear the property.
-        for info in infos:info['_fade_from']=0.30
-        def _done(infos=infos):
-            for info in infos:_restore_window_opacity(info)
-        _fade_windows(infos,_old_opacity_fraction,300,_done)
-    elif restore:
-        for info in infos:_restore_window_opacity(info)
-        # Iconified peek fallback: purani stacking ke hisaab se
-        # oldest pehle, active (MRU first) sab se aakhir mein.
-        for info in reversed(infos):
-            if info.get('_peek_iconified'):
-                activate_window(info);info['_peek_iconified']=False
-                # Build 142: activate ke bawajood windows wapas nahi
-                # ayeen.  Thori dair baad asal state check karke
-                # zaroorat paray to dobara restore karo.
-                GLib.timeout_add(400,lambda info=info:
-                                 _ensure_window_restored(info))
-    if restore and _compositor_running():
-        for info in infos:
-            GLib.timeout_add(700,lambda info=info:
-                             _ensure_window_restored(info))
+    # Windows kabhi chhupi hi nahi theen: overlay destroy hi
+    # restore hai, guaranteed.  Koi watchdog/activate nahi chahiye.
+    if show_desktop_peek_overlay is not None:
+        try:show_desktop_peek_overlay.destroy()
+        except Exception:pass
+        show_desktop_peek_overlay=None
     return infos
 def show_desktop_click(*_):
     global show_desktop_saved,show_desktop_active,show_desktop_busy
@@ -3914,7 +3891,6 @@ def show_desktop_click(*_):
     # Click par opacity wapas 100% karke jhatka na do: minimize fade
     # peek ke 30% se hi aagay barhay ga.
     peek_infos=show_desktop_peek_end(restore=False) if was_peeking else []
-    peek_by_xid={i['xid']:i for i in peek_infos}
     for name in ('launcher','controls','commandbar_win'):
         win=globals().get(name)
         if win is not None:
@@ -3926,18 +3902,6 @@ def show_desktop_click(*_):
     visible=[dict(w) for w in list_windows() if not w['minimized']
              and (current is None
                   or w['desktop'] in (current,0xFFFFFFFF))]
-    if not visible and peek_infos and any(
-            i.get('_peek_iconified') for i in peek_infos):
-        # Bina compositor peek ne windows pehle hi iconify kar di
-        # hain: click ka matlab minimize-all pakka, dobara click
-        # restore-all karega.  Opacity saaf karke saved list banao.
-        for info in peek_infos:
-            _restore_window_opacity(info);info['_peek_iconified']=False
-        show_desktop_saved=peek_infos
-        show_desktop_active=peek_infos[0]['xid'] if peek_infos else 0
-        if not dock.get_visible():dock_slide_to(True)
-        if show_desktop_hotspot.get_window():show_desktop_hotspot.get_window().raise_()
-        return True
     if not visible and show_desktop_saved:
         # Restore-all: saari windows aik saath 420ms fade-in, phir purani
         # active window focus.  Opacity 0 se shuru, black rectangle nahi.
@@ -3965,14 +3929,9 @@ def show_desktop_click(*_):
     # Minimize-all: saari windows aik saath 420ms fade (genie/fade),
     # phir iconify; asal opacity wapas taake restore saaf shuru ho.
     for info in visible:
-        peek=peek_by_xid.get(info['xid'])
-        if peek is not None:
-            info['_old_opacity']=peek.get('_old_opacity')
-            info['_fade_from']=0.30
-        else:
-            old=prop_ints(info['xid'],'_NET_WM_WINDOW_OPACITY')
-            info['_old_opacity']=old[0] if old else None
-            info['_fade_from']=_old_opacity_fraction(info)
+        old=prop_ints(info['xid'],'_NET_WM_WINDOW_OPACITY')
+        info['_old_opacity']=old[0] if old else None
+        info['_fade_from']=_old_opacity_fraction(info)
     show_desktop_saved=visible;show_desktop_active=active_xid()
     show_desktop_busy=True
     def minimized():

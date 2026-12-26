@@ -1192,6 +1192,9 @@ def show_desktop_tour():
     print('show desktop peek white',round(_white_fraction(peek),3),flush=True)
     if _white_fraction(peek)>=.05:
         raise RuntimeError('show desktop peek did not reveal desktop')
+    # Build 144 redesign: peek sirf overlay hai, windows kabhi
+    # chhupi hi nahi -- leave par overlay destroy, restore
+    # guaranteed.  Proof phir bhi frame se hi liya jata hai.
     move(.5,.4)
     restored=None
     for _ in range(6):
@@ -1211,6 +1214,11 @@ def show_desktop_tour():
         click(.998,.998);record(1.2)
         minimized=_settled('tour-show-desktop-minimized')
         if _white_fraction(minimized)<.05:break
+        if _white_fraction(minimized)<.20:
+            # Darmiyani/genie frame: dobara click restore toggle
+            # kar dega, sirf wait karo aur phir measure karo.
+            record(1.5);minimized=_settled('tour-show-desktop-minimized')
+            if _white_fraction(minimized)<.05:break
         move(.5,.4);record(1.0)
     dock_icons,dock_total=_dock_icon_score(minimized)
     print('show desktop minimized white',round(_white_fraction(minimized),3),

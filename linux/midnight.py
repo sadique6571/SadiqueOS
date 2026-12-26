@@ -2405,6 +2405,79 @@ def static_ghost(pixbuf,rect,opacity=0.30):
     popup.show_all();popup.queue_draw()
     return popup
 
+def peek_overlay(bg_pixbuf,ghosts,rect,opacity=0.30):
+    """Show-desktop peek ka saada overlay (build 144 redesign).
+
+    Asal windows ko bilkul haath nahi lagta: na iconify, na
+    opacity, na khaali shape.  Oopar aik fullscreen click-through
+    overlay aata hai jo desktop (wallpaper+branding snapshot)
+    paint karke har window ka 30% ghost dikhata hai.  Peek khatam
+    = overlay destroy, windows waisi ki waisi neeche maujood --
+    restore fail ho hi nahi sakta (build 142/143/144 mein
+    iconify+genie-conceal restore teen dafa atka tha).
+    ghosts: [(pixbuf,(x,y,w,h)), ...] neeche se oopar ki tartib.
+    Caller destroy karta hai."""
+    x,y,w,h=(int(v) for v in rect)
+    popup=Gtk.Window(type=Gtk.WindowType.POPUP,decorated=False,
+                     resizable=False,name='sadiquePeek')
+    popup.set_accept_focus(False);popup.set_keep_above(True)
+    popup.set_wmclass('sadique-peek','sadique-peek')
+    popup.set_skip_taskbar_hint(True);popup.set_skip_pager_hint(True)
+    popup.set_app_paintable(True)
+    screen=popup.get_screen()
+    visual=screen.get_rgba_visual() if screen else None
+    if visual is not None and screen.is_composited():
+        popup.set_visual(visual)
+    prepared=[]
+    for pix,(gx,gy,gw,gh) in ghosts:
+        if pix is None or gw<8 or gh<8:continue
+        scaled=pix.scale_simple(gw,gh,GdkPixbuf.InterpType.BILINEAR) \
+            if (pix.get_width(),pix.get_height())!=(gw,gh) else pix
+        prepared.append((Gdk.cairo_surface_create_from_pixbuf(scaled,1,None),
+                         gx-x,gy-y,gw,gh))
+    bg=None
+    if bg_pixbuf is not None:
+        scaled=bg_pixbuf.scale_simple(w,h,GdkPixbuf.InterpType.BILINEAR) \
+            if (bg_pixbuf.get_width(),bg_pixbuf.get_height())!=(w,h) else bg_pixbuf
+        bg=Gdk.cairo_surface_create_from_pixbuf(scaled,1,None)
+    def draw(_widget,cr):
+        # Desktop snapshot pehle; na mile to sharp wallpaper aligned.
+        if bg is not None:
+            cr.save();cr.set_operator(cairo.OPERATOR_SOURCE)
+            cr.set_source_surface(bg,0,0);cr.paint();cr.restore()
+        elif not _paint_wallpaper_aligned(cr,x,y,w,h):
+            cr.save();cr.set_operator(cairo.OPERATOR_SOURCE)
+            cr.set_source_rgb(0.03,0.05,0.16);cr.paint();cr.restore()
+        base=max(0.0,min(1.0,opacity))
+        for surface,gx,gy,gw,gh in prepared:
+            radius=min(token_px('radius_window'),gw//2,gh//2)
+            cr.save();_rounded_rect_path(cr,gx,gy,gw,gh,radius);cr.clip()
+            mask=cairo.LinearGradient(0,gy,0,gy+gh)
+            mask.add_color_stop_rgba(0,1,1,1,min(1.0,base*1.7))
+            mask.add_color_stop_rgba(min(1.0,64/max(1,gh)),1,1,1,base*0.8)
+            mask.add_color_stop_rgba(1,1,1,1,base*0.22)
+            cr.save();cr.translate(gx,gy)
+            cr.set_source_surface(surface,0,0)
+            cr.restore();cr.mask(mask)
+            tint=cairo.LinearGradient(0,gy,0,gy+gh)
+            tint.add_color_stop_rgba(0,0.03,0.07,0.22,0.10)
+            tint.add_color_stop_rgba(1,0.03,0.07,0.22,0.34)
+            cr.set_source(tint);cr.paint()
+            _rounded_rect_path(cr,gx+0.5,gy+0.5,gw-1,gh-1,radius)
+            cr.set_source_rgba(140/255,220/255,255/255,0.35)
+            cr.set_line_width(1.0);cr.stroke()
+            cr.restore()
+        return False
+    popup.connect('draw',draw)
+    popup.move(x,y);popup.resize(w,h);popup.set_size_request(w,h)
+    popup.realize()
+    if popup.get_window() is not None:
+        # Click-through: corner click/leave hotspot tak jaye.
+        popup.get_window().input_shape_combine_region(cairo.Region(),0,0)
+        popup.get_window().set_override_redirect(True)
+    popup.show_all();popup.queue_draw()
+    return popup
+
 def drive_image(width,name='drive'):
     # drive.svg is an 80x80 glyph whose SSD occupies y=14..63; crop the
     # transparent bands so the drive renders at the requested visual width
