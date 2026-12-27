@@ -149,6 +149,9 @@ if mode=='shell':
         assert "!(class_g ^?= 'sadique')" in _txt
         assert "class_g ?= 'sadique-shell'" in _txt
         assert "class_g ?= 'sadique-ghost'" in _txt
+        # Fullscreen peek/minimize overlay par blur/shadow ho to VM
+        # mein paint seconds peeche reh jata hai (run 159).
+        assert "class_g ?= 'sadique-peek'" in _txt
         assert "window_type = 'dock'" in _txt
         assert "window_type = 'desktop'" in _txt
     _ef=Path('/usr/local/bin/sadique-effects')

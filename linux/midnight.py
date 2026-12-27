@@ -2562,6 +2562,7 @@ def desktop_strip(bg_pixbuf,full_rect,strip_rect):
     win=Gtk.Window(type=Gtk.WindowType.TOPLEVEL,decorated=False,
                    resizable=False,name='sadiqueDockStrip')
     win.set_type_hint(Gdk.WindowTypeHint.DOCK)
+    win.set_wmclass('sadique-peek','sadique-peek')  # picom: no blur/shadow
     win.set_accept_focus(False);win.set_keep_above(True)
     win.set_skip_taskbar_hint(True);win.set_skip_pager_hint(True)
     win.set_app_paintable(True)

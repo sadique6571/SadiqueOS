@@ -1267,13 +1267,15 @@ def show_desktop_tour():
     for _click_try in range(3):
         move(.985,.985);record(.3);move(.998,.998);record(.5)
         click(.998,.998);record(1.2)
-        minimized=_settled('tour-show-desktop-minimized')
-        if _white_fraction(minimized)<.05:break
-        if _white_fraction(minimized)<.20:
-            # Darmiyani/genie frame: dobara click restore toggle
-            # kar dega, sirf wait karo aur phir measure karo.
-            record(1.5);minimized=_settled('tour-show-desktop-minimized')
+        # Run 159: picom ke saath fullscreen overlay ka paint VM
+        # mein seconds peeche reh sakta hai.  White frame dekh kar
+        # foran dobara click karna minimize ko restore toggle kar
+        # deta hai, is liye pehle lamba poll karo, phir hi re-click.
+        for _poll in range(6):
+            minimized=_settled('tour-show-desktop-minimized')
             if _white_fraction(minimized)<.05:break
+            record(1.0)
+        if _white_fraction(minimized)<.05:break
         move(.5,.4);record(1.0)
     dock_icons,dock_total=_dock_icon_score(minimized)
     print('show desktop minimized white',round(_white_fraction(minimized),3),

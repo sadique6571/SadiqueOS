@@ -4074,6 +4074,7 @@ def show_desktop_click(*_):
 show_desktop_hotspot=Gtk.Window(type=Gtk.WindowType.POPUP,decorated=False,
                                 resizable=False,name='showDesktopHotspot')
 show_desktop_hotspot.set_has_tooltip(False)
+show_desktop_hotspot.set_wmclass('sadique-shell','sadique-shell')
 show_desktop_hotspot.get_accessible().set_name('Show desktop')
 show_desktop_hotspot.set_accept_focus(False)
 show_desktop_hotspot.set_keep_above(True)
