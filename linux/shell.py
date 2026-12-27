@@ -727,6 +727,10 @@ def weather_card(compact=True):
             width,height=widget.get_allocated_width(),widget.get_allocated_height()
             x,y=width/2,height/2
             radius=min(width,height)*.46
+            # Saari paint gol clip mein: smog/fog ke badal poori
+            # widget par phail kar sooraj ke gird square backing
+            # banate thay (user 2026-12-27). Sirf gol sooraj.
+            cr.save();cr.arc(x,y,min(width,height)/2-1,0,2*math.pi);cr.clip()
             t=state['frame']/8.0
             if not daytime:
                 for i in range(26):
@@ -798,6 +802,7 @@ def weather_card(compact=True):
                 cr.set_source_rgba(1,.88,.25,.96);cr.set_line_width(4);cr.set_line_join(cairo.LINE_JOIN_ROUND)
                 cr.move_to(x+radius*.55,y+radius*.05);cr.line_to(x+radius*.28,y+radius*.55)
                 cr.line_to(x+radius*.52,y+radius*.55);cr.line_to(x+radius*.18,y+radius*1.08);cr.stroke()
+            cr.restore()
             return False
         weathericon.connect('draw',paint_sky)
         top=Gtk.Box(spacing=ref_px(10))
@@ -2798,6 +2803,13 @@ def dock_obstructed():
     return None
 def dock_autohide():
     global dock_overlay
+    if _show_desktop_overlay_present():
+        # Peek/minimize overlay ke dauran dock hamesha overlay ke
+        # oopar rahe: autohide ka hide/keep-below yahan dock ko
+        # overlay ke neeche phansa deta tha (build 148).  Har
+        # poll par dobara raise karo, race ki gunjaish hi nahi.
+        _raise_dock_hotspot()
+        return True
     popup_open=any(win is not None and win.get_visible() for win in
                    (launcher,controls,preview,popup,shot_win))
     obstructed=dock_obstructed()
@@ -3561,6 +3573,11 @@ def entry_animation():
         if current is not None:
             wallpaper_image.set_from_pixbuf(current)
         fixed.move(wallpaper_image,0,0);wallpaper_image.set_opacity(1)
+        # Zoom pixbuf desk window ko screen se bara kar deta tha
+        # (1997x1123 on 1920x1080) aur woh wapas chhota nahi hota
+        # tha: show-desktop snapshot mein right safed aur neeche
+        # kaali patti aa jati thi (user correction 2026-12-27).
+        desk.resize(rect.width,rect.height);desk.move(rect.x,rect.y)
         for widget,x,y in homes:
             fixed.move(widget,x,y);widget.set_opacity(1)
         entry_dock_offset[0]=0;position();dock.set_opacity(1)
@@ -3643,12 +3660,33 @@ show_desktop_saved=[]       # minimize-all wali windows (restore ke liye)
 show_desktop_peek_saved=[]  # peek wali windows (alag, restore list na bigray)
 show_desktop_peek_overlay=None  # fullscreen ghost overlay (windows untouched)
 show_desktop_min_overlay=None   # minimize-all overlay (windows untouched)
+show_desktop_strip=None         # dock patti ke peeche desktop strip
 _show_desktop_cover={'src':None}  # cover animation timer
 _show_desktop_poll={'src':None}   # overlay ke dauran nayi window check
 show_desktop_active=0
 show_desktop_busy=False     # 420ms minimize/restore fade chal raha hai
 show_desktop_suppress_peek=False  # click ke baad pointer corner se hatnay tak
 _show_desktop_fade={'src':None}
+
+def _bg_snapshot_usable(pixbuf):
+    """Desktop snapshot kaala rectangle to nahi: covered desk
+    capture mein samples ka bara hissa kaala hota hai (build 148
+    frame mein ~81% black), asal wallpaper/branding mein nahi."""
+    if pixbuf is None:return False
+    try:
+        width,height=pixbuf.get_width(),pixbuf.get_height()
+        if width<40 or height<40:return False
+        channels=pixbuf.get_n_channels();stride=pixbuf.get_rowstride()
+        data=pixbuf.get_pixels();samples=black=0
+        for gy in range(18):
+            y=min(height-1,round((gy+.5)*height/18))
+            for gx in range(24):
+                x=min(width-1,round((gx+.5)*width/24))
+                i=y*stride+x*channels;samples+=1
+                if data[i]<9 and data[i+1]<9 and data[i+2]<9:black+=1
+        return black<samples*0.35
+    except Exception:
+        return False
 def _show_desktop_capture():
     """Visible windows + un ke ghosts + desktop snapshot.
 
@@ -3677,8 +3715,30 @@ def _show_desktop_capture():
     try:
         desk_win=desk.get_window()
         if desk_win is not None:
-            bg=Gdk.pixbuf_get_from_window(
-                desk_win,0,0,desk_win.get_width(),desk_win.get_height())
+            # Build 148 frame: pixbuf_get_from_window covered desk
+            # window ka kaala/dhaari-daar rectangle deta tha (app ke
+            # neeche wala hissa undefined hota hai), overlay poori
+            # screen par kaala paint kar gaya aur dock bhi cover
+            # huwa.  XComposite pixmap mein desk ki asal paint
+            # maujood hoti hai chahe oopar app ho.
+            bg=_xcomposite_pixbuf(desk_win.get_xid())
+            if bg is not None and (bg.get_width()>rect.width
+                                   or bg.get_height()>rect.height):
+                # Desk kabhi screen se bara ho jaye to snapshot
+                # screen hisse tak crop karo, warna overlay mein
+                # right/neeche khaali patti banti hai.
+                bg=bg.new_subpixbuf(0,0,min(bg.get_width(),rect.width),
+                                    min(bg.get_height(),rect.height))
+            if bg is not None and not _bg_snapshot_usable(bg):
+                bg=None
+            if bg is None:
+                # Snapshot na mile to overlay wallpaper aligned
+                # paint karta hai -- kaala snapshot kabhi nahi.
+                cand=Gdk.pixbuf_get_from_window(
+                    desk_win,0,0,desk_win.get_width(),
+                    desk_win.get_height())
+                if cand is not None and _bg_snapshot_usable(cand):
+                    bg=cand
     except Exception:
         bg=None
     return infos,ghosts,bg
@@ -3710,10 +3770,55 @@ def _animate_cover(overlay,cover_from,cover_to,duration_ms,done=None):
         return False
     setter(cover_from,0.0)
     _show_desktop_cover['src']=GLib.timeout_add(16,tick)
+
+def _dock_exclude_rect():
+    """Overlay shape se bahir dock glass + magnified icon patti."""
+    try:
+        dock_x,_dock_y=dock.get_position();dock_w,_dock_h=dock.get_size()
+    except Exception:
+        return None
+    top=dock_top()-ref_px(64)
+    return (dock_x,top,dock_w,rect.y+rect.height-top)
+
+def _destroy_show_desktop_strip():
+    global show_desktop_strip
+    if show_desktop_strip is not None:
+        try:show_desktop_strip.destroy()
+        except Exception:pass
+        show_desktop_strip=None
+def _show_desktop_overlay_present():
+    return (globals().get('show_desktop_peek_overlay') is not None
+            or globals().get('show_desktop_min_overlay') is not None)
 def _raise_dock_hotspot():
+    # Build 148: dock.present() managed DOCK window ko baad mein
+    # map huway override-redirect overlay ke oopar lanay ki
+    # guarantee nahi deta tha, aur dock_revealed pehle se True
+    # honay par autohide poll ka raise_() dobara chalta hi nahi
+    # tha -- dock overlay ke neeche phans gaya, icons ghayb.
+    # Hotspot wala proven tareeqa: keep_below saaf, keep_above
+    # set, phir seedha X raise_().
     if not dock.get_visible():dock_slide_to(True)
-    try:dock.present()
-    except Exception:pass
+    dock.set_keep_below(False)
+    dock.set_keep_above(True)
+    win=dock.get_window()
+    if win:win.raise_()
+    if show_desktop_hotspot.get_window():
+        show_desktop_hotspot.get_window().raise_()
+def _dock_normal_state():
+    # Overlay khatam: dock ko autohide ki normal state par wapas
+    # karo.  Maximized app ke oopar revealed dock above rehta
+    # hai; baqi haalaton mein 250ms autohide poll apni state
+    # (reveal/hide/keep-below) khud sambhal leta hai.
+    if dock_overlay and dock_revealed[0]:
+        dock.set_keep_below(False);dock.set_keep_above(True)
+        win=dock.get_window()
+        if win:win.raise_()
+    elif dock_overlay:
+        dock.set_keep_above(False)
+    else:
+        dock.set_keep_below(False);dock.set_keep_above(False)
+        win=dock.get_window()
+        if win:win.raise_()
     if show_desktop_hotspot.get_window():
         show_desktop_hotspot.get_window().raise_()
 def show_desktop_peek_start():
@@ -3730,8 +3835,14 @@ def show_desktop_peek_start():
     infos,ghosts,bg=_show_desktop_capture()
     show_desktop_peeking=True
     show_desktop_peek_saved=infos
+    global show_desktop_strip
+    _excl=_dock_exclude_rect()
+    if _excl is not None:
+        show_desktop_strip=ui.desktop_strip(
+            bg,(rect.x,rect.y,rect.width,rect.height),_excl)
     show_desktop_peek_overlay=ui.peek_overlay(
-        bg,ghosts,(rect.x,rect.y,rect.width,rect.height),0.30)
+        bg,ghosts,(rect.x,rect.y,rect.width,rect.height),0.30,
+        exclude=_excl)
     _raise_dock_hotspot()
     return False
 def show_desktop_peek_end(restore=True):
@@ -3748,6 +3859,8 @@ def show_desktop_peek_end(restore=True):
         try:show_desktop_peek_overlay.destroy()
         except Exception:pass
         show_desktop_peek_overlay=None
+    _destroy_show_desktop_strip()
+    _dock_normal_state()
     return infos
 def show_desktop_overlay_dismiss():
     """Minimize overlay foran hatao (nayi app/dock click par):
@@ -3766,6 +3879,8 @@ def show_desktop_overlay_dismiss():
     except Exception:pass
     show_desktop_min_overlay=None
     show_desktop_saved=[];show_desktop_active=0;show_desktop_busy=False
+    _destroy_show_desktop_strip()
+    _dock_normal_state()
     return True
 def _show_desktop_overlay_poll():
     # Overlay ke dauran nayi window active ho jaye (keyboard
@@ -3817,9 +3932,10 @@ def show_desktop_click(*_):
             global show_desktop_busy
             try:overlay.destroy()
             except Exception:pass
+            _destroy_show_desktop_strip()
             show_desktop_busy=False
             if active:activate_window(active)
-            _raise_dock_hotspot()
+            _dock_normal_state()
         _animate_cover(overlay,1.0,0.0,SHOW_DESKTOP_MS,restored)
         return True
     infos,ghosts,bg=_show_desktop_capture()
@@ -3830,9 +3946,14 @@ def show_desktop_click(*_):
     # mapped, visible, untouched neeche rehti hain -- na
     # iconify, na opacity fade, na khaali conceal shape.
     show_desktop_saved=infos;show_desktop_active=active_xid()
+    global show_desktop_strip
+    _excl=_dock_exclude_rect()
+    if _excl is not None:
+        show_desktop_strip=ui.desktop_strip(
+            bg,(rect.x,rect.y,rect.width,rect.height),_excl)
     overlay=ui.peek_overlay(
         bg,ghosts,(rect.x,rect.y,rect.width,rect.height),0.30,
-        click_through=False)
+        click_through=False,exclude=_excl)
     show_desktop_min_overlay=overlay
     # Overlay par click = restore (desktop snapshot ke icons
     # asal nahi hain; dock/hotspot overlay ke oopar rehte hain).

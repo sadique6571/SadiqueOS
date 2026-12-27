@@ -2377,16 +2377,9 @@ def static_ghost(pixbuf,rect,opacity=0.30):
         mask.add_color_stop_rgba(1,1,1,1,base*0.22)
         cr.set_source_surface(surface,0,0)
         cr.mask(mask)
-        # Indigo tint overlay: safed page grey slab ki bajaye gehra
-        # translucent glass ghost banta hai, chrome oopar saaf rehta hai.
-        tint=cairo.LinearGradient(0,0,0,h)
-        tint.add_color_stop_rgba(0,0.03,0.07,0.22,0.10)
-        tint.add_color_stop_rgba(1,0.03,0.07,0.22,0.34)
-        cr.set_source(tint);cr.paint()
-        # Halki cyan rim: ghost ki hudood window jaisi parhi jayen.
-        _rounded_rect_path(cr,0.5,0.5,w-1,h-1,radius)
-        cr.set_source_rgba(140/255,220/255,255/255,0.35)
-        cr.set_line_width(1.0);cr.stroke()
+        # Koi tint/rim nahi (user correction 2026-12-27): woh
+        # ghost ke oopar glass frame/kinara ban jata tha.  Sirf
+        # desktop snapshot + 30% ghost.
         cr.restore()
         return False
     popup.connect('draw',draw)
@@ -2407,7 +2400,7 @@ def static_ghost(pixbuf,rect,opacity=0.30):
     popup.show_all();popup.queue_draw()
     return popup
 
-def peek_overlay(bg_pixbuf,ghosts,rect,opacity=0.30,click_through=True):
+def peek_overlay(bg_pixbuf,ghosts,rect,opacity=0.30,click_through=True,exclude=None):
     """Show-desktop peek ka saada overlay (build 144 redesign).
 
     Asal windows ko bilkul haath nahi lagta: na iconify, na
@@ -2469,22 +2462,25 @@ def peek_overlay(bg_pixbuf,ghosts,rect,opacity=0.30,click_through=True):
             cr.restore()
         base=max(0.0,min(1.0,opacity))*max(0.0,min(1.0,cover['ghost']))
         for surface,gx,gy,gw,gh in (prepared if base>0 else []):
-            radius=min(token_px('radius_window'),gw//2,gh//2)
+            # Maximized/fullscreen ghost ke kinare gol nahi:
+            # screen ke chaaron taraf rounded frame banta tha.
+            radius=0 if gw>=w-2 else \
+                min(token_px('radius_window'),gw//2,gh//2)
             cr.save();_rounded_rect_path(cr,gx,gy,gw,gh,radius);cr.clip()
             mask=cairo.LinearGradient(0,gy,0,gy+gh)
-            mask.add_color_stop_rgba(0,1,1,1,min(1.0,base*1.7))
+            # Top par sharp kinara/dark patti nahi (user 2026-12-27):
+            # ghost oopar se fade-in hota hai, pehle 64px mein ahista
+            # ubharta hai -- maximized window ka titlebar ghost mein
+            # nahi hota, is liye sakht horizontal line banti thi.
+            mask.add_color_stop_rgba(0,1,1,1,0.0)
             mask.add_color_stop_rgba(min(1.0,64/max(1,gh)),1,1,1,base*0.8)
             mask.add_color_stop_rgba(1,1,1,1,base*0.22)
             cr.save();cr.translate(gx,gy)
             cr.set_source_surface(surface,0,0)
             cr.restore();cr.mask(mask)
-            tint=cairo.LinearGradient(0,gy,0,gy+gh)
-            tint.add_color_stop_rgba(0,0.03,0.07,0.22,0.10)
-            tint.add_color_stop_rgba(1,0.03,0.07,0.22,0.34)
-            cr.set_source(tint);cr.paint()
-            _rounded_rect_path(cr,gx+0.5,gy+0.5,gw-1,gh-1,radius)
-            cr.set_source_rgba(140/255,220/255,255/255,0.35)
-            cr.set_line_width(1.0);cr.stroke()
+            # Koi tint/rim nahi (user correction 2026-12-27):
+            # glass frame/kinara nazar ata tha.  Sirf snapshot
+            # + 30% ghost.
             cr.restore()
         return False
     popup.connect('draw',draw)
@@ -2495,12 +2491,58 @@ def peek_overlay(bg_pixbuf,ghosts,rect,opacity=0.30,click_through=True):
     popup.move(x,y);popup.resize(w,h);popup.set_size_request(w,h)
     popup.realize()
     if popup.get_window() is not None:
+        if exclude is not None:
+            # Dock wali patti overlay ki shape se bahir: override-
+            # redirect overlay managed dock se hamesha oopar rehta
+            # hai, raise_() dock ko oopar nahi la sakta (build 148,
+            # local Xvfb proof).  Shape se bahir karna stacking
+            # race hi khatam kar deta hai: dock asal mein dikhta
+            # aur click bhi leta hai.
+            ex,ey,ew,eh=(int(v) for v in exclude)
+            region=cairo.Region(cairo.RectangleInt(0,0,w,h))
+            region.subtract(cairo.RectangleInt(ex-x,ey-y,ew,eh))
+            popup.get_window().shape_combine_region(region,0,0)
         if click_through:
             # Click-through: corner click/leave hotspot tak jaye.
             popup.get_window().input_shape_combine_region(cairo.Region(),0,0)
         popup.get_window().set_override_redirect(True)
     popup.show_all();popup.queue_draw()
     return popup
+
+def desktop_strip(bg_pixbuf,full_rect,strip_rect):
+    """Dock patti ke peeche desktop snapshot strip.
+
+    Overlay shape dock patti se bahir hai taake asal dock dikhe
+    aur click le; lekin patti ke peeche maximized app safed
+    rectangle ban jata tha.  Yeh DESKTOP-type strip app ke oopar
+    aur dock ke neeche desktop paint karti hai.  Caller destroy
+    karta hai, overlay ke saath hi."""
+    x,y,w,h=(int(v) for v in full_rect)
+    sx,sy,sw,sh=(int(v) for v in strip_rect)
+    win=Gtk.Window(type=Gtk.WindowType.TOPLEVEL,decorated=False,
+                   resizable=False,name='sadiqueDockStrip')
+    win.set_type_hint(Gdk.WindowTypeHint.DOCK)
+    win.set_accept_focus(False);win.set_keep_above(True)
+    win.set_skip_taskbar_hint(True);win.set_skip_pager_hint(True)
+    win.set_app_paintable(True)
+    surface=None
+    if bg_pixbuf is not None:
+        scaled=bg_pixbuf.scale_simple(w,h,GdkPixbuf.InterpType.BILINEAR) \
+            if (bg_pixbuf.get_width(),bg_pixbuf.get_height())!=(w,h) else bg_pixbuf
+        surface=Gdk.cairo_surface_create_from_pixbuf(scaled,1,None)
+    def draw(_widget,cr):
+        if surface is not None:
+            cr.set_operator(cairo.OPERATOR_SOURCE)
+            cr.set_source_surface(surface,x-sx,y-sy);cr.paint()
+        elif not _paint_wallpaper_aligned(cr,sx,sy,sw,sh):
+            cr.set_operator(cairo.OPERATOR_SOURCE)
+            cr.set_source_rgb(0.03,0.05,0.16);cr.paint()
+        return False
+    win.connect('draw',draw)
+    win.move(sx,sy);win.resize(sw,sh);win.set_size_request(sw,sh)
+    win.show_all();win.queue_draw()
+    return win
+
 
 def drive_image(width,name='drive'):
     # drive.svg is an 80x80 glyph whose SSD occupies y=14..63; crop the
