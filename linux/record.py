@@ -332,24 +332,17 @@ def dual_plan_visible(frame):
     tick=sum(1 for y in range(int(h*.545),int(h*.568)) for x in range(int(w*.455),int(w*.475))
              if (lambda p:p[1]>170 and p[2]>190)(frame.getpixel((x,y))))
     return band>8000 and tick>140
-def root_size_20gb(frame):
-    # Pixel proof, independent of OCR. Build 106 made a 25226 MB
-    # all-space root: the old use_all_ticked region (.435-.448) sat on
-    # the 'Use all space' label, not the checkbox indicator, scoring
-    # 42 bright label pixels ticked or not (threshold 40), so the tour
-    # could skip the untick click entirely and the OCR fallback below
-    # still passed. The indicator itself is at x .420-.436: measured
-    # locally with the current glass, ticked 147 bright pixels,
-    # unticked 0. Filled slider track ends at .644-.649 for 20 GB
-    # against .735 for All space; .625 still excludes 19 GB (~.619).
-    # Build 158: recovery reserve ke baad 24 GiB disk par slider range
-    # 16-20 GB hai (max_root_mb 20868), is liye 20 GB par thumb track
-    # ke end .755-.759 par hota hai, All space jaisa hi; farq sirf
-    # unticked checkbox hai. 19 GB thumb ~.697 par rehta hai, is liye
-    # .73-.77 band 20 GB ko 19 se alag rakhta hai aur OCR exact
-    # '20 gb' + '20000' saath lazmi hai (root_size_ocr_ok).
+def root_size_all_space(frame):
+    # User 2026-12-27: root size 20 GB mat karo, use full space.
+    # Pixel proof: Use-all checkbox ticked (indicator interior
+    # bright, use_all_bright) aur slider thumb track ke end par
+    # (.73-.77; All space .755-.759 measured builds 158-160).
+    # 20 GB par bhi thumb end par hota hai lekin checkbox unticked
+    # hota hai, is liye ticked hi asal farq hai. OCR 'All space
+    # (24 GB)' sirf diagnostics mein hai, gate nahi: OCR spacing
+    # badalnay se sahi haalat builds 158/160 mein reject hoti rahi.
     filled=slider_filled(frame)
-    return not use_all_ticked(frame) and (.625<filled<.685 or .73<filled<.77)
+    return use_all_ticked(frame) and .73<filled<.77
 def use_all_bright(frame):
     # Sirf indicator ka interior (run 133 measured x 802-821,
     # y 567-586 at 1920x1080). Purani band x .420-.436 label ke
@@ -390,28 +383,6 @@ def drive_page_proven(frame,text):
             and drive_selected_band(frame)>8000
             and slider_filled(frame)>.5
             and next_button_pixels(frame)>3000)
-def root_size_ocr_ok(result):
-    # OCR half of the proof, exact on purpose: _phrase_matches('20 gb')
-    # drops the 2-letter '20' token and passes on any 'GB' on screen,
-    # which let build 106 install all space. Normalized OCR reads the
-    # label as '2o gb' and the exact-MB entry as '2oooo'.
-    # Build 160: entry mein 20000, label 20 GB, Use-all unticked,
-    # slider .759 -- phir bhi proof fail raha. Purana check spacing
-    # par tha ('2o gb' with space) aur bare 'all space' par reject
-    # karta tha, halanke checkbox label/placeholder dono mein woh
-    # lafz hamesha hain aur OCR 'use' gira de to bare reh jata hai.
-    # Compact match spacing se azad hai; All-space size label
-    # 'All space (24 GB)' hai, wohi reject karo. Pixel proof
-    # (unticked + slider band, 19 GB bahir) saath lazmi hai.
-    compact=_norm_text(result).replace(' ','')
-    if '2ogb' not in compact:return False
-    if re.search(r'allspace[0-9]+gb',compact):return False
-    # Typed entry 20000 parhe, ya khaali entry ka placeholder parhe
-    # (checkbox/slider route entry ko 20000 se sync kar deta hai,
-    # lekin OCR placeholder parh le to bhi size label+pixel proof hai).
-    # Ghalat typed value par dono ghayab honge.
-    if '2oooo' not in compact and 'exactroot' not in compact:return False
-    return True
 def slider_filled(frame):
     # Scan a band of rows, not one pixel line: the track centre moved
     # a few px with the glass layout and a single row at .565 scored
@@ -1400,44 +1371,23 @@ try:
             else:
                 raise RuntimeError('Dual Next did not reach account page: '+page[:300])
         else:
-            # Manual check expects a 20000 MB root with free space left
-            # (check-disk.sh); the slider defaults to Use all space.
-            # Build 106 installed all space (25226 MB) because the old
-            # ticked-region sat on the label and the OCR fallback passed
-            # on any 'GB'. Build 107 still showed 24 GB after five
-            # retries: a single click gesture, gated on one pixel
-            # threshold, is not enough in the VM (dim tick, transition
-            # ghost or a missed click all leave Use-all on, and the
-            # insensitive slider then ignores Home/Right). So rotate
-            # three independent gestures, each on settled frames, and
-            # require pixel AND exact OCR proof together:
-            #  1. Advanced exact-MB entry: typing 20000 unticks Use-all
-            #     in installer.advanced_size itself, no checkbox or
-            #     slider click needed. Measured locally at 1920x1080:
-            #     expander text (.405,.688), entry centre (.50,.728);
-            #     typing 2/20/200/2000 keeps Next insensitive, 20000
-            #     sets scale 20, label '20 GB', Next sensitive.
-            #  2. Checkbox indicator click (.428,.575), then label
-            #     click (.462,.575) which also focuses the check, then
-            #     Space if still ticked; slider thumb + Home+Right x4
-            #     (range starts at 16, gb*1000 MB = the 20000 MB
-            #     check-disk.sh expects).
-            # Every action is preceded by settled pixel+OCR state, so a
-            # landed untick is never toggled back on.
+            # User 2026-12-27: root size 20 GB mat karo, use full
+            # space. Installer default hi Use all space ticked hai,
+            # is liye tour ab kuch type/slider nahi karta: drive page
+            # prove karo, phir ticked checkbox + slider end pixel
+            # proof lo. Agar kisi wajah se unticked mile to label /
+            # indicator click se ON karo, har gesture se pehle
+            # settled state check taake landed tick toggle na ho.
+            # Downstream: check-disk.sh manual ab all-space root
+            # (disk minus ESP/BIOS/slack/4 GiB recovery reserve)
+            # expect karta hai; account/review/install mein size ki
+            # koi 20 GB expectation nahi thi (audit 2026-12-27).
             def size_state(name):
                 frame=_settled(name)
                 text=ocr(name+'-ocr')
                 return frame,text
             def size_proven(frame,text):
-                return root_size_20gb(frame) and root_size_ocr_ok(text)
-            def all_space_on(frame,text):
-                # Size label 'All space (24 GB)' hi All-space hai;
-                # checkbox label aur placeholder '(empty = all
-                # space)' bare 'all space' dete hain, un par toggle
-                # click unticked ko wapas ON kar sakta tha (160).
-                return (use_all_ticked(frame)
-                        or bool(re.search(r'allspace[0-9]+gb',
-                                          _norm_text(text).replace(' ',''))))
+                return root_size_all_space(frame)
             def ensure_drive_page():
                 # Run 108: every size attempt scored slider=0.000 --
                 # the size controls were not on screen (no active
@@ -1501,106 +1451,38 @@ try:
             for attempt in range(6):
                 frame,result=size_state(f'size-attempt{attempt}')
                 diagnostics.append(f"attempt{attempt} bright={use_all_bright(frame)} "
-                                   f"slider={slider_filled(frame):.3f} pixel={root_size_20gb(frame)} "
-                                   f"ocr_ok={root_size_ocr_ok(result)} ocr={result[:120]!r}")
+                                   f"slider={slider_filled(frame):.3f} pixel={root_size_all_space(frame)} "
+                                   f"ocr={result[:120]!r}")
                 if size_proven(frame,result):
                     shot('size-selected');break
                 if slider_filled(frame)==0:
-                    # Size controls vanished (plan deselected / page
-                    # changed / swap dropdown slider ko dhak raha hai,
-                    # run 127 attempt1): dropdown band karo, phir drive
-                    # page re-prove karo, andhay click kabhi nahi.
-                    # Escape kabhi nahi: dialog/dropdown na ho to
-                    # wahi Escape Disk se Language par le jata hai
-                    # (build 154). Drive page dobara prove karo,
-                    # woh Language/encrypt dono sambhalta hai.
                     ensure_drive_page()
                     frame,result=size_state(f'size-attempt{attempt}-redrive')
                     if size_proven(frame,result):
                         shot('size-selected');break
-                if attempt%3==1:
-                    # Checkbox route: indicator, label+focus, Space.
-                    # Har gesture se pehle size_proven bhi check hai:
-                    # 20 GB prove ho jaye to koi toggle/slider click
-                    # nahi hoga (run 133 oscillation isi se huwi thi).
-                    if all_space_on(frame,result) and not size_proven(frame,result):
-                        if not click_text(f'size-attempt{attempt}-useall',
-                                          ['use all space','use all'],
-                                          dx=-.010,region=(.34,.49,.70,.57),
-                                          fallback=(.428,.533),anchor='left'):
-                            pass
-                        frame,result=size_state(f'size-attempt{attempt}-untick')
-                        if all_space_on(frame,result) and not size_proven(frame,result):
-                            click_text(f'size-attempt{attempt}-useall-label',
-                                       ['use all space','use all'],
-                                       region=(.34,.49,.70,.57),
-                                       fallback=(.462,.533))
-                            frame,result=size_state(f'size-attempt{attempt}-label')
-                        if all_space_on(frame,result) and not size_proven(frame,result):
-                            key('spc')
-                            frame,result=size_state(f'size-attempt{attempt}-space')
-                    if not size_proven(frame,result):
-                        click(max(.56,min(.72,slider_filled(frame) or .72)),.533)
-                        key('home')
-                        for _ in range(4):key('right')
-                else:
-                    # Advanced exact-MB route. Only click the expander
-                    # while the entry is not already on screen, so a
-                    # retry can never collapse it again.
-                    if 'exact root' not in _norm_text(result) and '2oooo' not in _norm_text(result).replace(' ',''):
-                        # Fallback click kabhi nahi: Advanced nazar na
-                        # aye to purana fallback (.405,.672) Encrypt
-                        # checkbox par parta tha (build 154). OCR na
-                        # mile to page scroll karke dobara dhoondo.
-                        if not click_text(f'size-attempt{attempt}-advanced-btn',
-                                   ['advanced','exact root','exact'],
-                                   region=(.34,.50,.75,.78)):
-                            click(.60,.60);key('pgdn');record(.8)
-                            click_text(f'size-attempt{attempt}-advanced-btn2',
-                                       ['advanced','exact root','exact'],
-                                       region=(.34,.40,.75,.85))
-                        frame,result=size_state(f'size-attempt{attempt}-advanced')
-                    # Entry exact-root label ke neeche hai; label OCR se
-                    # y derive karo, fixed .728 sirf fallback hai.
-                    # 'root' lafz nahi: woh Root size label (y .533) se
-                    # bhi milta hai aur ey ko entry se oopar le jata tha,
-                    # click Advanced label par parta, typing kahin nahi
-                    # jati thi (build 158 attempt0/3 entry khaali raha).
-                    # Placeholder ke exact/mb hi entry ke andar hain.
-                    entry_words=[w for w in ocr_words(f'size-attempt{attempt}-entry')
-                                 if w[0] in ('exact','mb') and .56<w[2]<.82]
-                    if entry_words:
-                        # Placeholder lafz entry ke andar hain (run 127
-                        # centre y=.715); purana ey+.035 click entry ke
-                        # neeche khaali jagah par parta tha, typing
-                        # kahin gayi hi nahi aur Use-all ticked raha.
-                        ey=(min(w[2] for w in entry_words)
-                            +max(w[2]+w[4] for w in entry_words))/2
-                        click(.50,min(.80,max(.52,ey)))
-                        key('ctrl','a')
-                        type_text('20000')
-                    elif 'exact root' in _norm_text(result):
-                        # Placeholder OCR mein hai yani Advanced khula
-                        # aur entry khaali hai, lekin exact/mb word
-                        # boxes miss huwe. Entry centre frames se
-                        # measured hai (.61,.635); collapsed haalat
-                        # mein yeh click kabhi nahi hoga kyun ke
-                        # placeholder tab screen par hota hi nahi.
-                        click(.61,.635)
-                        key('ctrl','a')
-                        type_text('20000')
-                    # Entry OCR se prove na ho to typing kahin aur
-                    # ja sakti hai (build 154 passphrase mein gayi);
-                    # agla attempt checkbox route hai.
+                if not use_all_ticked(frame):
+                    # Unticked hai: label click ON karega. Indicator
+                    # aur label dono rotate karo, har dafa pehle
+                    # settled check ke tick lag to nahi gaya.
+                    if attempt%2==0:
+                        click_text(f'size-attempt{attempt}-useall-label',
+                                   ['use all space','use all'],
+                                   region=(.34,.49,.70,.57),
+                                   fallback=(.462,.533))
+                    else:
+                        click_text(f'size-attempt{attempt}-useall',
+                                   ['use all space','use all'],
+                                   dx=-.010,region=(.34,.49,.70,.57),
+                                   fallback=(.428,.533),anchor='left')
                 record(.8)
                 frame,result=size_state(f'size-attempt{attempt}-done')
                 diagnostics.append(f"attempt{attempt}-done bright={use_all_bright(frame)} "
-                                   f"slider={slider_filled(frame):.3f} pixel={root_size_20gb(frame)} "
-                                   f"ocr_ok={root_size_ocr_ok(result)} ocr={result[:120]!r}")
+                                   f"slider={slider_filled(frame):.3f} pixel={root_size_all_space(frame)} "
+                                   f"ocr={result[:120]!r}")
                 if size_proven(frame,result):
                     shot('size-selected');break
             else:
-                raise RuntimeError('Root size not 20 GB: '+' | '.join(diagnostics))
+                raise RuntimeError('Root size not use-all-space: '+' | '.join(diagnostics))
             # Next with proof, not a blind Alt+N: sensitive cyan
             # Next pill + OCR, then the account page must appear.
             # Rotate click/Alt+N; check account first each time so

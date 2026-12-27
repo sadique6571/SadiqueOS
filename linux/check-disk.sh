@@ -10,7 +10,7 @@ if ! sfdisk -J scratch.raw > layout.json 2>/dev/null; then
     exit 1
 fi
 read -r first sectors < <(python3 - "$1" <<'PY'
-import json,sys
+import json,os,sys
 table=json.load(open('layout.json'))['partitiontable']
 parts=table['partitions']
 assert table['label']=='gpt' and table['sectorsize']==512
@@ -21,7 +21,13 @@ assert len(recovery)==1 and abs(recovery[0]['size']*512-4*1024**3)<1048576,recov
 assert recovery[0]['start']>=root['start']+root['size']
 assert recovery[0]['start']-(root['start']+root['size'])<=4096
 if sys.argv[1]=='manual':
-    assert abs(root['size']*512-20000*1000000)<1048576,root
+    # Use-all-space root (user 2026-12-27, 20 GB tour hata diya):
+    # copy-system mb=0 par root = disk minus reserves (2 MiB BIOS +
+    # 512 MiB ESP + 64 MiB slack + 4 GiB recovery). 24 GiB manual
+    # disk par root 20868759552 bytes banta hai.
+    reserve=(2+512+64)*1048576+4*1024**3
+    expected=os.path.getsize('scratch.raw')-reserve
+    assert abs(root['size']*512-expected)<1048576,(root,expected)
 print(root['start'],root['size'])
 PY
 )
@@ -50,7 +56,7 @@ debugfs -R 'cat /boot/grub/themes/midnight/theme.txt' system.ext4 > theme.txt
 need 'menu.jpg' theme.txt theme-menu
 if [[ $1 == manual ]]; then
     if grep -q ' swap ' fstab.txt; then echo 'FAIL check-disk manual: unexpected swap in fstab.txt' >&2; cat fstab.txt >&2; exit 1; fi
-    echo "PASS manual 20000 MB, remaining free space and no swap" | tee validation.txt
+    echo "PASS manual use-all-space root, recovery reserve and no swap" | tee validation.txt
 else
     need 'Windows Boot Manager' boot.txt windows-entry
     need 'bootmgfw.efi' boot.txt windows-chainloader
