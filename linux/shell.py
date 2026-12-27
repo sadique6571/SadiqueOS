@@ -714,9 +714,31 @@ def weather_card(compact=True):
             str(base/'nasa'/artwork),ref_px(220),ref_px(220),True)
         # HMI asset pehle hi disc-only crop hai; halka sa centre crop
         # kaalay kinare hata deta hai, asal NASA texture wahi rehti hai.
-        crop=round(min(source.get_width(),source.get_height())*(.985 if daytime else .92))
+        # Chaand ki tasveer mein disc 730 mein se ~692px hai aur
+        # baqi kaala background hai.  .92 crop disc kaat deta tha
+        # aur kaala hissa gol clip ke andar kaala dabba ban jata
+        # tha.  Moon par poori tasveer lo, kaalay hisse ko
+        # roshni ke hisaab se transparent karo: asal phase waisa
+        # hi rahega, peeche stars/wallpaper nazar ayenge, kinara
+        # saaf gol hoga.  Sooraj wala rasta bilkul nahi badla.
+        crop=round(min(source.get_width(),source.get_height())*(.985 if daytime else 1.0))
         source=source.new_subpixbuf((source.get_width()-crop)//2,
                                     (source.get_height()-crop)//2,crop,crop)
+        if not daytime:
+            w,h=source.get_width(),source.get_height()
+            raw=source.get_pixels();stride=source.get_rowstride()
+            nch=source.get_n_channels();rgba=bytearray(w*h*4)
+            for yy in range(h):
+                row=yy*stride
+                for xx in range(w):
+                    i=row+xx*nch;o=(yy*w+xx)*4
+                    r,g,b=raw[i],raw[i+1],raw[i+2]
+                    lum=(r*3+g*6+b)//10
+                    rgba[o],rgba[o+1],rgba[o+2]=r,g,b
+                    rgba[o+3]=0 if lum<=10 else min(255,(lum-10)*5)
+            source=GdkPixbuf.Pixbuf.new_from_bytes(
+                GLib.Bytes.new(bytes(rgba)),GdkPixbuf.Colorspace.RGB,
+                True,8,w,h,w*4)
         weathericon=Gtk.DrawingArea()
         weathericon.set_size_request(ref_px(84 if compact else 110),
                                     ref_px(72 if compact else 96))
@@ -745,9 +767,22 @@ def weather_card(compact=True):
                 glow.add_color_stop_rgba(.72,1,.78,.08,.13)
                 glow.add_color_stop_rgba(1,1,.72,0,0)
                 cr.set_source(glow);cr.arc(x,y,glow_radius,0,2*math.pi);cr.fill()
+            if not daytime:
+                # Halki chaandi glow + earthshine: kaala dabba nahi,
+                # sirf gol kinare ke gird naram roshni.
+                glow=cairo.RadialGradient(x,y,radius*.6,x,y,radius*1.14)
+                glow.add_color_stop_rgba(0,.85,.90,1,.16)
+                glow.add_color_stop_rgba(.8,.75,.82,1,.07)
+                glow.add_color_stop_rgba(1,.7,.8,1,0)
+                cr.set_source(glow);cr.arc(x,y,radius*1.14,0,2*math.pi);cr.fill()
+                cr.set_source_rgba(.75,.82,1,.10)
+                cr.arc(x,y,radius,0,2*math.pi);cr.fill()
             # Clip the square NASA image to the disc; texture original hai.
+            # Moon disc tasveer ka ~94.8% hai, is liye scale itna ke
+            # disc bilkul radius par aye, kinara kata na ho.
             cr.save();cr.arc(x,y,radius,0,2*math.pi);cr.clip()
             scale=(radius*2)/min(source.get_width(),source.get_height())
+            if not daytime:scale/=0.948
             cr.translate(x,y);cr.scale(scale,scale)
             Gdk.cairo_set_source_pixbuf(cr,source,-source.get_width()/2,-source.get_height()/2)
             cr.paint()
@@ -781,7 +816,7 @@ def weather_card(compact=True):
                     yy=y-radius*.25+row*radius*.34
                     offset=math.sin(t*.8+row*1.7)*radius*.28
                     for cx in (x-radius*.85+offset,x+offset,x+radius*.85-offset):
-                        cloud(cx,yy,1.15,(.03 if daytime else .30) if smog else (.18 if daytime else .42),tone)
+                        cloud(cx,yy,1.15,(.03 if daytime else .09) if smog else (.18 if daytime else .16),tone)  # raat ko halka, warna chaand peela dabba ban jata tha
                 if smog:
                     for i in range(42):
                         px_=(i*37+t*(12+i%5)*3)%max(1,int(width))
@@ -2824,6 +2859,12 @@ def dock_autohide():
     popup_open=popup_open or (dock_revealed[0] and preview is not None
                               and preview.get_visible())
     obstructed=dock_obstructed()
+    if (globals().get('show_desktop_peeking') or globals().get('show_desktop_saved')) and \
+            (not dock.get_visible() or entry_dock_offset[0]!=0
+             or dock.get_opacity()<1):
+        # Show-desktop haalat mein dock har poll pakka visible:
+        # slide animation VM mein sust/atki ho sakti hai (#166).
+        _force_dock_visible()
     if not obstructed:
         dock_obstruct_key[0]=None
         dock_reveal_armed[0]=True
@@ -3821,6 +3862,17 @@ def _force_dock_visible():
     dock.set_opacity(1);position()
     win=dock.get_window()
     if win:win.raise_()
+    # Build 135 (aakhri green) mein minimize ke baad dock.present()
+    # aur desk.present() tha; baad walay overlay/slide raston mein
+    # ye gaya aur dock slide-down haalat mein atka raha (#166
+    # frame: sirf oopar wali patti, icons 0/9).  Wahi wapas lao.
+    try:dock.present()
+    except Exception:pass
+    try:desk.present()
+    except Exception:pass
+    hotspot=globals().get('show_desktop_hotspot')
+    if hotspot is not None and hotspot.get_window():
+        hotspot.get_window().raise_()
     dock_strut()
 def _force_dock_visible_soon():
     # Autohide poll iconify se pehle maximized dekh kar dock dobara
