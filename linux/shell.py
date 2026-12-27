@@ -3800,6 +3800,39 @@ def _restore_all(infos,active=0):
                 _deiconify_window(info['xid'])
         return False
     GLib.timeout_add(350,verify)
+def _force_dock_visible():
+    # Show-desktop minimized/peek mein dock lazmi nazar aye.
+    # Build 166: peek par dock 9/9 tha (hover dwell mein autohide
+    # poll ko waqt mila), lekin click-minimize par dock slide-down
+    # haalat mein atka raha (frame mein sirf oopar wali patti,
+    # icons 0/9): maximized Writer ke fresh-obstruction slide-down
+    # ke baad iconify huwa aur slide-up VM mein 1.2s ke andar
+    # mukammal nahi huwa.  Yahan slide ka intezaar nahi: animation
+    # cancel, offset/opacity foran final, dock raise.
+    global dock_overlay
+    if dock_slide['src']:
+        GLib.source_remove(dock_slide['src']);dock_slide['src']=None
+    dock_slide['target']=True
+    dock_overlay=False;dock_revealed[0]=False
+    dock_obstruct_key[0]=None;dock_reveal_armed[0]=True
+    entry_dock_offset[0]=0
+    dock.set_keep_below(False);dock.set_keep_above(True)
+    if not dock.get_visible():dock.show_all()
+    dock.set_opacity(1);position()
+    win=dock.get_window()
+    if win:win.raise_()
+    dock_strut()
+def _force_dock_visible_soon():
+    # Autohide poll iconify se pehle maximized dekh kar dock dobara
+    # neeche slide kar sakta hai; jab tak show-desktop haalat hai,
+    # do dafa aur pakka karo.
+    _force_dock_visible()
+    def again():
+        if show_desktop_peeking or show_desktop_saved:
+            _force_dock_visible()
+        return False
+    GLib.timeout_add(350,again)
+    GLib.timeout_add(900,again)
 def _show_desktop_overlay_present():
     return False  # overlay wala tareeqa khatam (build 164)
 def show_desktop_peek_start():
@@ -3814,6 +3847,7 @@ def show_desktop_peek_start():
     show_desktop_peek_saved=infos
     show_desktop_active=active_xid()
     _iconify_all(infos)
+    _force_dock_visible_soon()
     return False
 def show_desktop_peek_end(restore=True):
     global show_desktop_peeking,show_desktop_timer,show_desktop_peek_saved
@@ -3844,6 +3878,7 @@ def show_desktop_click(*_):
         show_desktop_saved=show_desktop_peek_saved
         globals()['show_desktop_peek_saved']=[]
         globals()['show_desktop_peeking']=False
+        _force_dock_visible_soon()
         return True
     for name in ('launcher','controls','commandbar_win'):
         win=globals().get(name)
@@ -3862,6 +3897,7 @@ def show_desktop_click(*_):
     show_desktop_saved=infos
     show_desktop_active=active_xid()
     _iconify_all(infos)
+    _force_dock_visible_soon()
     return True
 show_desktop_hotspot=Gtk.Window(type=Gtk.WindowType.POPUP,decorated=False,
                                 resizable=False,name='showDesktopHotspot')
