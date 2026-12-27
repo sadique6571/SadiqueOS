@@ -2127,6 +2127,30 @@ def install_transitions(win,origin=None,open_anim=True):
             # full window flash na ho, sirf genie dikhe.
             if state.get('open_anim',True) and _motion_on():
                 _conceal_for_open(win)
+        elif state.get('iconified'):
+            # Deiconify par Openbox hamesha map event nahi bhejta
+            # (window concealed shape ke saath mapped hi rehti
+            # hai): on_map kabhi chalta hi nahi aur window
+            # hamesha ghayb reh jati thi (local proof, show-
+            # desktop restore white 0).  Yahan se open transition
+            # khud chalao; genie na chal sakay to reveal pakka.
+            state['iconified']=False
+            if state.get('open_anim',True) and _motion_on() \
+                    and not state['busy'] and not state['opening']:
+                state['opened']=True;state['opening']=True
+                state['_open_started']=False
+                GLib.timeout_add(30,lambda:_open_transition(win))
+                def _deiconify_watchdog():
+                    if state.get('opening') and not state.get('busy'):
+                        state['opening']=False
+                        state['_open_started']=False
+                        _reveal_after_open(win)
+                        win.show();win.queue_draw();win.present()
+                    return False
+                GLib.timeout_add(1600,_deiconify_watchdog)
+            elif not state['busy']:
+                _reveal_after_open(win)
+                win.show();win.queue_draw();win.present()
         return False
     def on_configure(*_):
         if not state['busy'] and not win.is_maximized() and win.get_visible():

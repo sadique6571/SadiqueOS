@@ -2754,12 +2754,9 @@ def dock_launch_bounce(title):
         return True
     GLib.timeout_add(16,tick)
 def dock_click(title,action,button=None):
-    if globals().get('show_desktop_min_overlay') is not None:
-        # Show-desktop overlay ke neeche windows waisi ki waisi
-        # hain: dock click pehle overlay hata kar restore kare,
-        # warna saved app par click usay asal minimize kar deta.
-        show_desktop_overlay_dismiss()
-        return
+    # Show-desktop minimize ke baad dock click normal hai:
+    # saved list saaf, windows minimized rahein, click activate kare.
+    show_desktop_overlay_dismiss()
     origin=widget_rect(button) if button is not None else None
     _launch_origin[0]=origin
     if title=='SadiqueOS':
@@ -2820,13 +2817,6 @@ def dock_obstructed():
     return None
 def dock_autohide():
     global dock_overlay
-    if _show_desktop_overlay_present():
-        # Peek/minimize overlay ke dauran dock hamesha overlay ke
-        # oopar rahe: autohide ka hide/keep-below yahan dock ko
-        # overlay ke neeche phansa deta tha (build 148).  Har
-        # poll par dobara raise karo, race ki gunjaish hi nahi.
-        _raise_dock_hotspot()
-        return True
     popup_open=any(win is not None and win.get_visible() for win in
                    (launcher,controls,popup,shot_win))
     # A hover card may keep a revealed dock up, never raise a hidden one:
@@ -3733,311 +3723,128 @@ if hasattr(signal,'SIGRTMIN'):
     _on_rt(6,open_commandbar)
     _on_rt(7,tile_windows)
 # --- Show Desktop corner: hover peek, click minimize-all/restore ---------
+# Build 164 tak snapshot-overlay tareeqa VM mein har dafa gira:
+# overlay shape ka dock-hole picom GLX mein asar nahi karta tha,
+# minimized frame mein dock 0/9, weather kata huwa, ghost kinare.
+# Ab asal minimize-all hai: windows asal iconify hoti hain, desktop
+# aur dock asal hain (icons click bhi hotay hain), restore asal
+# deiconify hai.  Koi overlay, koi snapshot, koi shape race nahi.
+# Genie conceal wala purana rasta (142-146) istemal nahi hota --
+# sirf saadi iconify, jo Openbox geometry/maximized mehfooz rakhta hai.
 show_desktop_peeking=False
 show_desktop_timer=0
-show_desktop_saved=[]       # minimize-all wali windows (restore ke liye)
+show_desktop_saved=[]       # click-minimize wali windows (restore ke liye)
 show_desktop_peek_saved=[]  # peek wali windows (alag, restore list na bigray)
-show_desktop_peek_overlay=None  # fullscreen ghost overlay (windows untouched)
-show_desktop_min_overlay=None   # minimize-all overlay (windows untouched)
-show_desktop_strip=None         # dock patti ke peeche desktop strip
-_show_desktop_cover={'src':None}  # cover animation timer
-_show_desktop_poll={'src':None}   # overlay ke dauran nayi window check
+show_desktop_peek_overlay=None  # purana overlay, ab hamesha None
+show_desktop_min_overlay=None   # purana overlay, ab hamesha None
 show_desktop_active=0
-show_desktop_busy=False     # 420ms minimize/restore fade chal raha hai
+show_desktop_busy=False
 show_desktop_suppress_peek=False  # click ke baad pointer corner se hatnay tak
-_show_desktop_fade={'src':None}
-
-def _bg_snapshot_usable(pixbuf):
-    """Desktop snapshot kaala rectangle to nahi: covered desk
-    capture mein samples ka bara hissa kaala hota hai (build 148
-    frame mein ~81% black), asal wallpaper/branding mein nahi."""
-    if pixbuf is None:return False
-    try:
-        width,height=pixbuf.get_width(),pixbuf.get_height()
-        if width<40 or height<40:return False
-        channels=pixbuf.get_n_channels();stride=pixbuf.get_rowstride()
-        data=pixbuf.get_pixels();samples=black=0
-        for gy in range(18):
-            y=min(height-1,round((gy+.5)*height/18))
-            for gx in range(24):
-                x=min(width-1,round((gx+.5)*width/24))
-                i=y*stride+x*channels;samples+=1
-                if data[i]<9 and data[i+1]<9 and data[i+2]<9:black+=1
-        return black<samples*0.35
-    except Exception:
-        return False
-def _show_desktop_capture():
-    """Visible windows + un ke ghosts + desktop snapshot.
-
-    Peek aur minimize-all dono yahi istemal karte hain: asal
-    windows ko haath nahi lagta -- na iconify, na opacity, na
-    khaali conceal shape (build 142-146 mein wahi rasta har
-    dafa atka: restore par desktop khaali reh gaya)."""
-    # Maximized app ke peeche widgets chhupe hotay hain (glass
-    # check fix); snapshot se pehle wapas dikha kar redraw karo,
-    # warna peek/minimize desktop mein branding/time ghayb hoga.
-    globals()['_show_desktop_capturing']=True
-    for _w in (brand,clock,today,desktop_weather):
-        try:_w.set_visible(True)
-        except Exception:pass
-    if install_icon is not None:
-        try:install_icon.set_visible(True)
-        except Exception:pass
-    try:
-        desk.queue_draw()
-        win=desk.get_window()
-        if win is not None:win.process_updates(True)
-        Gdk.flush()
-        for _ in range(8):
-            if not Gtk.events_pending():break
-            Gtk.main_iteration_do(False)
-        if win is not None:win.process_updates(True)
-        Gdk.flush()
-    except Exception:
-        pass
-    current=_current_desktop()
-    infos=[]
-    for info in list_windows():
-        if info['minimized'] or (current is not None
-                and info['desktop'] not in (current,0xFFFFFFFF)):
-            continue
-        infos.append(dict(info))
-    ghosts=[]
-    for info in reversed(infos):  # MRU-first hai, neeche se oopar
-        win=foreign_window(info['xid'])
-        if win is None:continue
-        try:
-            gw,gh=win.get_width(),win.get_height()
-            gx,gy=win.get_origin()[-2:]
-        except Exception:
-            continue
-        ghosts.append((_capture_window_pixbuf(info),(gx,gy,gw,gh)))
-    # Cache snapshot mat lo: woh widgets chhupne/paint adhoora
-    # honay ke waqt ka ho sakta hai (run 162 minimized weather
-    # kata huwa aya).  Widgets oopar visible kar diye hain,
-    # fresh capture lo taake branding/time/weather poora ho.
-    bg=None
-    try:
-        desk_win=desk.get_window()
-        if desk_win is not None:
-            # Build 148 frame: pixbuf_get_from_window covered desk
-            # window ka kaala/dhaari-daar rectangle deta tha (app ke
-            # neeche wala hissa undefined hota hai), overlay poori
-            # screen par kaala paint kar gaya aur dock bhi cover
-            # huwa.  XComposite pixmap mein desk ki asal paint
-            # maujood hoti hai chahe oopar app ho.
-            bg=_xcomposite_pixbuf(desk_win.get_xid())
-            if bg is not None and (bg.get_width()>rect.width
-                                   or bg.get_height()>rect.height):
-                # Desk kabhi screen se bara ho jaye to snapshot
-                # screen hisse tak crop karo, warna overlay mein
-                # right/neeche khaali patti banti hai.
-                bg=bg.new_subpixbuf(0,0,min(bg.get_width(),rect.width),
-                                    min(bg.get_height(),rect.height))
-            if bg is not None and not _bg_snapshot_usable(bg):
-                bg=None
-            if bg is None:
-                # Snapshot na mile to overlay wallpaper aligned
-                # paint karta hai -- kaala snapshot kabhi nahi.
-                cand=Gdk.pixbuf_get_from_window(
-                    desk_win,0,0,desk_win.get_width(),
-                    desk_win.get_height())
-                if cand is not None and _bg_snapshot_usable(cand):
-                    bg=cand
-    except Exception:
-        bg=None
-    globals()['_show_desktop_capturing']=False
-    return infos,ghosts,bg
-def _animate_cover(overlay,cover_from,cover_to,duration_ms,done=None):
-    """Overlay cover crossfade: desktop snapshot alpha cover_from
-    se cover_to, beech mein window ghosts halke se ubhar kar
-    ghayb (sin peak) -- minimize/restore aik hi animation ke
-    do rukh hain, windows neeche untouched rehti hain."""
-    if _show_desktop_cover['src']:
-        GLib.source_remove(_show_desktop_cover['src'])
-        _show_desktop_cover['src']=None
-    setter=getattr(overlay,'_sadique_set_cover',None)
-    if setter is None or not ui.options.get('motion',True) \
-            or not ui.options.get('effects',True):
-        if setter:setter(cover_to,0.0)
-        if done:done()
-        return
-    import math as _math,time as _time
-    started=_time.monotonic()
-    def tick():
-        t=min(1.0,(_time.monotonic()-started)*1000/duration_ms)
-        e=4*t**3 if t<.5 else 1-((-2*t+2)**3)/2
-        setter(cover_from+(cover_to-cover_from)*e,
-               _math.sin(_math.pi*t))
-        if t<1:return True
-        _show_desktop_cover['src']=None
-        setter(cover_to,0.0)
-        if done:done()
-        return False
-    setter(cover_from,0.0)
-    _show_desktop_cover['src']=GLib.timeout_add(16,tick)
-
-def _dock_exclude_rect():
-    """Overlay shape se bahir dock glass + magnified icon patti."""
-    try:
-        dock_x,_dock_y=dock.get_position();dock_w,_dock_h=dock.get_size()
-    except Exception:
-        return None
-    # Sirf glass box exclude karo, headroom nahi: overlay snapshot
-    # headroom mein aligned paint hota hai, alag strip window ki
-    # zaroorat hi nahi (strip dock se stacking race karta tha,
-    # run 162/163 dock icons 0/9).  Glass hole se asal dock
-    # icons dikhte/click hote hain.
-    top=dock_top()
-    return (dock_x,top,dock_w,rect.y+rect.height-top)
-
-def _destroy_show_desktop_strip():
-    global show_desktop_strip
-    if show_desktop_strip is not None:
-        try:show_desktop_strip.destroy()
-        except Exception:pass
-        show_desktop_strip=None
-def _show_desktop_overlay_present():
-    return (globals().get('show_desktop_peek_overlay') is not None
-            or globals().get('show_desktop_min_overlay') is not None)
-def _raise_dock_hotspot():
-    # Build 148: dock.present() managed DOCK window ko baad mein
-    # map huway override-redirect overlay ke oopar lanay ki
-    # guarantee nahi deta tha, aur dock_revealed pehle se True
-    # honay par autohide poll ka raise_() dobara chalta hi nahi
-    # tha -- dock overlay ke neeche phans gaya, icons ghayb.
-    # Hotspot wala proven tareeqa: keep_below saaf, keep_above
-    # set, phir seedha X raise_().
-    if not dock.get_visible():dock_slide_to(True)
-    dock.set_keep_below(False)
-    dock.set_keep_above(True)
-    win=dock.get_window()
-    if win:win.raise_()
-    if show_desktop_hotspot.get_window():
-        show_desktop_hotspot.get_window().raise_()
-def _dock_normal_state():
-    # Overlay khatam: dock ko autohide ki normal state par wapas
-    # karo.  Maximized app ke oopar revealed dock above rehta
-    # hai; baqi haalaton mein 250ms autohide poll apni state
-    # (reveal/hide/keep-below) khud sambhal leta hai.
-    if dock_overlay and dock_revealed[0]:
-        dock.set_keep_below(False);dock.set_keep_above(True)
-        win=dock.get_window()
-        if win:win.raise_()
-    elif dock_overlay:
-        dock.set_keep_above(False)
-    else:
-        dock.set_keep_below(False);dock.set_keep_above(False)
-        win=dock.get_window()
-        if win:win.raise_()
-    if show_desktop_hotspot.get_window():
-        show_desktop_hotspot.get_window().raise_()
-# _show_desktop_capture pumps the GTK loop, so a click, a leave or the peek
-# timer can arrive in the middle of it.  Without this guard two strips were
-# built and the orphaned one stayed above the dock (dock icons 0/8).
 show_desktop_capturing=False
 show_desktop_abort_peek=False
-def _show_desktop_capture_once():
-    global show_desktop_capturing
-    show_desktop_capturing=True
-    try:return _show_desktop_capture()
-    finally:show_desktop_capturing=False
+
+def _show_desktop_visible_windows():
+    current=_current_desktop()
+    return [dict(info) for info in list_windows()
+            if not info['minimized']
+            and (current is None or info['desktop'] in (current,0xFFFFFFFF))]
+def _iconify_window(xid):
+    win=foreign_window(xid)
+    if win is not None and hasattr(win,'iconify'):
+        try:
+            win.iconify();return True
+        except Exception:
+            pass
+    if shutil.which('wmctrl'):
+        return subprocess.run(['wmctrl','-i','-r',hex(xid),'-b','add,hidden'],
+                              timeout=3).returncode==0
+    if shutil.which('xdotool'):
+        return subprocess.run(['xdotool','windowminimize',str(xid)],
+                              timeout=3).returncode==0
+    return False
+def _iconify_all(infos):
+    # Oopar wali pehle: focus har dafa agli window ko jata hai,
+    # aakhir mein desktop reh jata hai, darmiyan mein koi window
+    # dobara raise nahi hoti.
+    for info in infos:
+        _iconify_window(info['xid'])
+def _deiconify_window(xid):
+    # Asal deiconify WM karta hai _NET_ACTIVE_WINDOW par; xdotool
+    # windowmap iconified window par Openbox mein asar nahi karta
+    # (local proof).  App ka genie restore phir khud chalta hai.
+    if send_client_message(xid,'_NET_ACTIVE_WINDOW',
+                           [2,server_time(),active_xid(),0,0]):
+        return True
+    if shutil.which('wmctrl'):
+        return subprocess.run(['wmctrl','-i','-a',hex(xid)],
+                              timeout=3).returncode==0
+    return False
+def _restore_all(infos,active=0):
+    # Neeche wali pehle activate karo taake stacking waisi ki
+    # waisi wapas aye; jo window pehle active thi woh sab se
+    # aakhir mein, focus usi ko mile.
+    ordered=[info for info in reversed(infos) if info['xid']!=active]
+    if active:
+        ordered+= [info for info in infos if info['xid']==active]
+    for info in ordered:
+        # Sirf _NET_ACTIVE_WINDOW iconified window ko Openbox mein
+        # hamesha deiconify nahi karta (local proof: restore white
+        # 0 raha).  Pehle map request (show), phir activate.
+        _deiconify_window(info['xid'])
+    def verify():
+        # Aik dafa aur: jo ab bhi hidden hai usay dobara activate
+        # karo (WM kabhi pehli request gira deta hai).
+        hidden=atom_id('_NET_WM_STATE_HIDDEN')
+        for info in ordered:
+            if hidden in window_states(info['xid']):
+                _deiconify_window(info['xid'])
+        return False
+    GLib.timeout_add(350,verify)
+def _show_desktop_overlay_present():
+    return False  # overlay wala tareeqa khatam (build 164)
 def show_desktop_peek_start():
     global show_desktop_peeking,show_desktop_timer,show_desktop_peek_saved
-    global show_desktop_peek_overlay
+    global show_desktop_active
     show_desktop_timer=0
-    global show_desktop_abort_peek
-    if show_desktop_peeking or show_desktop_busy or show_desktop_capturing:
+    if show_desktop_peeking or show_desktop_saved:
         return False
-    if show_desktop_min_overlay is not None:return False
-    # Build 144 redesign (saada): asal windows ko haath hi nahi
-    # lagta -- na iconify, na opacity, na conceal shape.  Oopar
-    # fullscreen click-through overlay desktop snapshot + 30%
-    # ghosts dikhata hai; peek khatam = overlay destroy, windows
-    # neeche waisi ki waisi.  Restore fail ho hi nahi sakta.
-    show_desktop_abort_peek=False
-    infos,ghosts,bg=_show_desktop_capture_once()
-    if show_desktop_abort_peek or show_desktop_min_overlay is not None:
-        return False  # pointer left, or a click arrived, while capturing
+    infos=_show_desktop_visible_windows()
+    if not infos:return False
     show_desktop_peeking=True
     show_desktop_peek_saved=infos
-    _excl=_dock_exclude_rect()
-    show_desktop_peek_overlay=ui.peek_overlay(
-        bg,ghosts,(rect.x,rect.y,rect.width,rect.height),0.30,
-        exclude=_excl)
-    _raise_dock_hotspot()
+    show_desktop_active=active_xid()
+    _iconify_all(infos)
     return False
 def show_desktop_peek_end(restore=True):
     global show_desktop_peeking,show_desktop_timer,show_desktop_peek_saved
-    global show_desktop_peek_overlay,show_desktop_abort_peek
-    if show_desktop_capturing:show_desktop_abort_peek=True
     if show_desktop_timer:
         GLib.source_remove(show_desktop_timer);show_desktop_timer=0
     if not show_desktop_peeking:return []
     show_desktop_peeking=False
     infos=show_desktop_peek_saved;show_desktop_peek_saved=[]
-    # Windows kabhi chhupi hi nahi theen: overlay destroy hi
-    # restore hai, guaranteed.  Koi watchdog/activate nahi chahiye.
-    if show_desktop_peek_overlay is not None:
-        try:show_desktop_peek_overlay.destroy()
-        except Exception:pass
-        show_desktop_peek_overlay=None
-    _destroy_show_desktop_strip()
-    _dock_normal_state()
+    if restore and infos:
+        _restore_all(infos,show_desktop_active)
     return infos
 def show_desktop_overlay_dismiss():
-    """Minimize overlay foran hatao (nayi app/dock click par):
-    windows neeche waisi ki waisi maujood hain, sirf overlay
-    destroy hota hai -- restore fail ho hi nahi sakta."""
-    global show_desktop_min_overlay,show_desktop_saved
-    global show_desktop_active,show_desktop_busy
-    if show_desktop_min_overlay is None:return False
-    if _show_desktop_cover['src']:
-        GLib.source_remove(_show_desktop_cover['src'])
-        _show_desktop_cover['src']=None
-    if _show_desktop_poll['src']:
-        GLib.source_remove(_show_desktop_poll['src'])
-        _show_desktop_poll['src']=None
-    try:show_desktop_min_overlay.destroy()
-    except Exception:pass
-    show_desktop_min_overlay=None
-    show_desktop_saved=[];show_desktop_active=0;show_desktop_busy=False
-    _destroy_show_desktop_strip()
-    _dock_normal_state()
-    return True
-def _show_desktop_overlay_poll():
-    # Overlay ke dauran nayi window active ho jaye (keyboard
-    # shortcut/Alt+Tab se app khuli) to overlay hata do, warna
-    # nayi app overlay ke neeche chhup jati.  Saved windows
-    # band ho jayen to bhi overlay ka matlab nahi raha.
-    if show_desktop_min_overlay is None:
-        _show_desktop_poll['src']=None;return False
-    saved={info['xid'] for info in show_desktop_saved}
-    listed={w['xid'] for w in list_windows()}
-    active=active_xid()
-    if not saved & listed or (active and active not in saved
-                              and active not in own_xids()):
-        show_desktop_overlay_dismiss()
-        return False
+    # Dock click par: saved list saaf karo, windows minimized hi
+    # rahein -- dock click apna normal kaam karega (activate/launch).
+    global show_desktop_saved,show_desktop_active
+    if not show_desktop_saved:return False
+    show_desktop_saved=[];show_desktop_active=0
     return True
 def show_desktop_click(*_):
-    global show_desktop_saved,show_desktop_active,show_desktop_busy
-    global show_desktop_timer,show_desktop_suppress_peek
-    global show_desktop_min_overlay
-    global show_desktop_abort_peek
-    if show_desktop_busy:return True
-    if show_desktop_capturing:
-        # Capture in progress: cancel a pending peek and click afterwards.
-        show_desktop_abort_peek=True
-        GLib.timeout_add(100,lambda:(show_desktop_click(),False)[1])
-        return True
-    # Click ke baad peek tab tak band rakho jab tak pointer
-    # corner se hat na jaye (run 111); pending peek timer bhi
-    # yahin cancel karo.
+    global show_desktop_saved,show_desktop_active,show_desktop_timer
+    global show_desktop_suppress_peek
     show_desktop_suppress_peek=True
     if show_desktop_timer:
         GLib.source_remove(show_desktop_timer);show_desktop_timer=0
-    if show_desktop_peeking:show_desktop_peek_end(restore=False)
+    if show_desktop_peeking:
+        # Peek ke dauran click: windows pehle hi iconify hain,
+        # peek list ko minimize list bana do, restore na karo.
+        show_desktop_saved=show_desktop_peek_saved
+        globals()['show_desktop_peek_saved']=[]
+        globals()['show_desktop_peeking']=False
+        return True
     for name in ('launcher','controls','commandbar_win'):
         win=globals().get(name)
         if win is not None:
@@ -4045,55 +3852,16 @@ def show_desktop_click(*_):
             except Exception:pass
             globals()[name]=None
     close_popup();hide_preview()
-    if show_desktop_min_overlay is not None:
-        # Restore-all: overlay reverse crossfade karke destroy.
-        # Windows kabhi iconify/conceal huwi hi nahi theen, is
-        # liye genie/watchdog/shape rescue kuch nahi chahiye --
-        # build 142-146 wala khaali-desktop loop mumkin hi nahi.
-        overlay=show_desktop_min_overlay;active=show_desktop_active
-        show_desktop_min_overlay=None
+    if show_desktop_saved:
+        infos,active=show_desktop_saved,show_desktop_active
         show_desktop_saved=[];show_desktop_active=0
-        if _show_desktop_poll['src']:
-            GLib.source_remove(_show_desktop_poll['src'])
-            _show_desktop_poll['src']=None
-        show_desktop_busy=True
-        def restored():
-            global show_desktop_busy
-            try:overlay.destroy()
-            except Exception:pass
-            _destroy_show_desktop_strip()
-            show_desktop_busy=False
-            if active:activate_window(active)
-            _dock_normal_state()
-        _animate_cover(overlay,1.0,0.0,SHOW_DESKTOP_MS,restored)
+        _restore_all(infos,active)
         return True
-    infos,ghosts,bg=_show_desktop_capture_once()
+    infos=_show_desktop_visible_windows()
     if not infos:return True
-    # Minimize-all bhi overlay hai (build 146 redesign): desktop
-    # snapshot windows ke oopar crossfade hota hai, beech mein
-    # 30% ghosts ubhar kar ghayb hotay hain.  Asal windows
-    # mapped, visible, untouched neeche rehti hain -- na
-    # iconify, na opacity fade, na khaali conceal shape.
-    show_desktop_saved=infos;show_desktop_active=active_xid()
-    _excl=_dock_exclude_rect()
-    overlay=ui.peek_overlay(
-        bg,ghosts,(rect.x,rect.y,rect.width,rect.height),0.30,
-        click_through=False,exclude=_excl)
-    show_desktop_min_overlay=overlay
-    # Overlay par click = restore (desktop snapshot ke icons
-    # asal nahi hain; dock/hotspot overlay ke oopar rehte hain).
-    overlay.add_events(Gdk.EventMask.BUTTON_PRESS_MASK)
-    overlay.connect('button-press-event',
-                    lambda *_:show_desktop_click())
-    show_desktop_busy=True
-    def minimized():
-        global show_desktop_busy
-        show_desktop_busy=False
-        _raise_dock_hotspot()
-    _animate_cover(overlay,0.0,1.0,SHOW_DESKTOP_MS,minimized)
-    _raise_dock_hotspot()
-    _show_desktop_poll['src']=GLib.timeout_add(
-        250,_show_desktop_overlay_poll)
+    show_desktop_saved=infos
+    show_desktop_active=active_xid()
+    _iconify_all(infos)
     return True
 show_desktop_hotspot=Gtk.Window(type=Gtk.WindowType.POPUP,decorated=False,
                                 resizable=False,name='showDesktopHotspot')
