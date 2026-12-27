@@ -342,7 +342,14 @@ def root_size_20gb(frame):
     # locally with the current glass, ticked 147 bright pixels,
     # unticked 0. Filled slider track ends at .644-.649 for 20 GB
     # against .735 for All space; .625 still excludes 19 GB (~.619).
-    return not use_all_ticked(frame) and .625<slider_filled(frame)<.685
+    # Build 158: recovery reserve ke baad 24 GiB disk par slider range
+    # 16-20 GB hai (max_root_mb 20868), is liye 20 GB par thumb track
+    # ke end .755-.759 par hota hai, All space jaisa hi; farq sirf
+    # unticked checkbox hai. 19 GB thumb ~.697 par rehta hai, is liye
+    # .73-.77 band 20 GB ko 19 se alag rakhta hai aur OCR exact
+    # '20 gb' + '20000' saath lazmi hai (root_size_ocr_ok).
+    filled=slider_filled(frame)
+    return not use_all_ticked(frame) and (.625<filled<.685 or .73<filled<.77)
 def use_all_bright(frame):
     # Sirf indicator ka interior (run 133 measured x 802-821,
     # y 567-586 at 1920x1080). Purani band x .420-.436 label ke
@@ -1537,8 +1544,13 @@ try:
                         frame,result=size_state(f'size-attempt{attempt}-advanced')
                     # Entry exact-root label ke neeche hai; label OCR se
                     # y derive karo, fixed .728 sirf fallback hai.
+                    # 'root' lafz nahi: woh Root size label (y .533) se
+                    # bhi milta hai aur ey ko entry se oopar le jata tha,
+                    # click Advanced label par parta, typing kahin nahi
+                    # jati thi (build 158 attempt0/3 entry khaali raha).
+                    # Placeholder ke exact/mb hi entry ke andar hain.
                     entry_words=[w for w in ocr_words(f'size-attempt{attempt}-entry')
-                                 if w[0] in ('exact','root','mb') and .48<w[2]<.82]
+                                 if w[0] in ('exact','mb') and .56<w[2]<.82]
                     if entry_words:
                         # Placeholder lafz entry ke andar hain (run 127
                         # centre y=.715); purana ey+.035 click entry ke
