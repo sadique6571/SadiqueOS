@@ -2773,6 +2773,8 @@ def dock_click(title,action,button=None):
         activate_window(best)
 # --- Dock auto-hide over fullscreen / maximized windows ---------------------
 dock_revealed=[False]  # dock currently floated over a maximized/fullscreen app
+dock_obstruct_key=[None]  # (xid,fullscreen) currently covering the dock strip
+dock_reveal_armed=[True]  # bottom reveal needs a fresh edge entry
 def dock_obstructed():
     """(xid, is_fullscreen) of a maximized/fullscreen app on this
     workspace owning the bottom strip, else None. Any such window counts,
@@ -2814,6 +2816,8 @@ def dock_autohide():
                    (launcher,controls,preview,popup,shot_win))
     obstructed=dock_obstructed()
     if not obstructed:
+        dock_obstruct_key[0]=None
+        dock_reveal_armed[0]=True
         if dock_overlay:
             dock_overlay=False
             dock_revealed[0]=False
@@ -2821,12 +2825,36 @@ def dock_autohide():
             dock.set_keep_below(False)
             dock_slide_to(True);dock_strut()
         elif not dock.get_visible() or dock_slide['target'] is False:
+            dock.set_keep_below(False)
             dock_slide_to(True)
         return True
     obstruct_xid,obstruct_fullscreen=obstructed
     if not dock_overlay:
         dock_overlay=True
         dock_strut()  # drop the strut so the app expands once, not on hover
+    fresh_obstruction=dock_obstruct_key[0]!=(obstruct_xid,obstruct_fullscreen)
+    if fresh_obstruction:
+        # Naya maximized/fullscreen window: dock FORAN app ke neeche.
+        # App aksar dock click se khulti hai aur pointer dock par hi
+        # rehta hai, is liye purana over_dock reveal dock ko oopar
+        # phansa deta tha (har app par maximize race, runs 149-151).
+        # Reveal ab edge-triggered hai: pointer pehle bottom/dock
+        # zone se bahir jaye, phir dobara aye to hi dock uthega.
+        dock_obstruct_key[0]=(obstruct_xid,obstruct_fullscreen)
+        dock_reveal_armed[0]=False
+        hide_preview()
+        dock_revealed[0]=False
+        dock_strut()
+        dock.set_keep_above(False)
+        dock.set_keep_below(True)
+        win=dock.get_window()
+        if win:win.lower()
+        def finish_fresh_hide():
+            dock.set_keep_below(True)
+            win=dock.get_window()
+            if win:win.lower()
+        dock_slide_to(False,done=finish_fresh_hide)
+        return True
     pointer_x=pointer_y=None
     try:
         seat=Gdk.Display.get_default().get_default_seat()
@@ -2841,7 +2869,9 @@ def dock_autohide():
     over_dock=(pointer_x is not None and dock.get_visible() and
                dock_x-px(8)<=pointer_x<=dock_x+dock_w+px(8) and
                pointer_y>=dock_top()-px(12))
-    if near_bottom or popup_open or over_dock:
+    if not near_bottom and not over_dock:
+        dock_reveal_armed[0]=True
+    if popup_open or (dock_reveal_armed[0] and (near_bottom or over_dock)):
         # Bottom-edge reveal: 320ms slide+fade se float over the app
         # until the pointer leaves.
         if not dock.get_visible() or entry_dock_offset[0]>0:
@@ -3646,6 +3676,22 @@ def sync_desktop():
     return True
 GLib.timeout_add(240,sync_desktop)
 GLib.timeout_add(250,dock_autohide)
+try:
+    # Maximized/fullscreen state badaltay hi dock_autohide chalao,
+    # 250ms poll ka intezaar race banata tha.  Poll phir bhi rehta
+    # hai pointer/reveal ke liye.
+    _root=root_window()
+    _root.set_events(_root.get_events()|Gdk.EventMask.PROPERTY_CHANGE_MASK)
+    def _dock_property_filter(_win,event):
+        try:
+            if event.type==Gdk.EventType.PROPERTY_NOTIFY:
+                GLib.idle_add(dock_autohide)
+        except Exception:
+            pass
+        return Gdk.FilterReturn.CONTINUE
+    _root.add_filter(_dock_property_filter)
+except Exception:
+    pass
 night_schedule_check()
 GLib.timeout_add_seconds(60,night_schedule_check)
 GLib.timeout_add_seconds(2,refresh_theme)
