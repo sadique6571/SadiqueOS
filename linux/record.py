@@ -517,7 +517,7 @@ def _settled(name=None,timeout=12):
         mean,changed=_frame_diff(previous,frame)
         if mean<1.2 and changed<.01:
             stable+=1
-            if stable>=2:return frame
+            if stable>=3:return frame
         else:stable=0
         previous=frame
     return previous
@@ -557,25 +557,27 @@ def _saturated(pixel):
     r,g,b=pixel[:3]
     return (max(pixel)-min(pixel)>55 and max(pixel)>85
             and not (b>r+40 and b>g+20))
-_dock_icon_runs=[None]
+_dock_icon_centres_cache=[None]
 def _dock_icon_score(frame):
-    """Count dock icons present in the icon band only.
+    """Dock icons template match se ginno, rang se nahi.
 
-    Run 101: Writer maximized, bottom-edge hover revealed the dock
-    icons plainly over the white page, but _dock_diff compared the
-    whole bottom crop against the dark desktop reference and scored
-    153.01/0.715, failing a working reveal. The glass is transparent
-    over a light app, so only the icons themselves are proof. Derive
-    the saturated icon runs from the desktop reference frame (live
-    and installed docks sit at different x), then score each run's
-    saturated-mask overlap (IoU) in the frame. Measured run 101:
-    reference/reveal 6/6 runs IoU>=0.675, Writer hidden 0/6,
-    Files hidden 2/6 (sidebar icons coincide with two runs).
+    Build 149: saturated-mask score wallpaper streak ko icon
+    samajh gaya (5/5 dock ghayb honay par).  Build 150: sirf
+    folder+Photos runs bachay, Writer maximized mein dock asal
+    oopar tha aur score 2/2 aya -- do runs par threshold ka
+    koi margin nahi.  Ab har icon cell (folder centre se pitch
+    .0573 par saaray centres) reference frame se pixel-template
+    MAD se match hota hai: streak ya app footer icon ki tasveer
+    se match nahi kar sakta.  Validate 112/131/135/149/150:
+    hidden/maximized har app 0, reveal/minimized saaray icons,
+    Writer 150 maximized 9/9 (dock asal oopar tha).
     """
     reference=dock_reference[0]
     if reference is None:
         return 0,0
-    if _dock_icon_runs[0] is None:
+    if _dock_icon_centres_cache[0] is None:
+        # Folder (peela) run ka centre saturated columns se lo,
+        # phir pitch par saaray icon centres derive karo.
         w,h=reference.size
         runs=[];start=None
         for x in range(w+1):
@@ -586,22 +588,29 @@ def _dock_icon_score(frame):
                 start=x
             elif column<=.25 and start is not None:
                 if x-start>=max(12,w//100) and start/w>=.12:
-                    runs.append((start/w,x/w))
+                    runs.append(((start+x)/2/w))
                 start=None
-        _dock_icon_runs[0]=runs
-    runs=_dock_icon_runs[0]
-    def mask(image,run):
+        if not runs:
+            return 0,0
+        folder=runs[0]
+        index=2 if mode=='live' else 1
+        count=9 if mode=='live' else 8
+        _dock_icon_centres_cache[0]=[folder+(i-index)*.0573
+                                     for i in range(count)]
+    centres=_dock_icon_centres_cache[0]
+    def cell(image,centre):
         w,h=image.size
-        cell=image.convert('RGB').crop(
-            (int(w*run[0]),int(h*.89),int(w*run[1]),int(h*.945))).resize((24,24))
-        return [_saturated(pixel) for pixel in cell.getdata()]
+        x,y=int(w*centre),int(h*.917)
+        return list(image.convert('RGB').crop(
+            (x-28,y-28,x+28,y+28)).resize((28,28)).getdata())
     matched=0
-    for run in runs:
-        want,seen=mask(reference,run),mask(frame,run)
-        union=sum(a or b for a,b in zip(want,seen))
-        if union and sum(a and b for a,b in zip(want,seen))/union>.35:
+    for centre in centres:
+        want,seen=cell(reference,centre),cell(frame,centre)
+        mad=sum(abs(a[0]-b[0])+abs(a[1]-b[1])+abs(a[2]-b[2])
+                for a,b in zip(want,seen))/len(want)/3
+        if mad<25:
             matched+=1
-    return matched,len(runs)
+    return matched,len(centres)
 def _ocr_crop(name,box=(.48,.38,1,1)):
     frame=shot(name);w,h=frame.size
     crop=frame.crop((int(w*box[0]),int(h*box[1]),int(w*box[2]),int(h*box[3])))
@@ -1104,7 +1113,18 @@ def tour_app(shortcut,name,escape=False):
             record(2.2)
             maximized=_settled('tour-'+name+'-maximized')
             mean,changed=_frame_diff(normal,maximized)
-            if mean>=3 and changed>=.05:break
+            if mean>=3 and changed>=.05:
+                # Build 150 Writer: genie ke dauran maximize huwa,
+                # dock revealed/strut ke saath oopar reh gaya.
+                # Alt+F10 dobara toggle kar dega; pointer door hai,
+                # autohide ko dock neeche karne ka waqt do aur
+                # dobara measure karo, fail foran nahi.
+                for _wait in range(6):
+                    icons,_total=_dock_icon_score(maximized)
+                    if icons<=1:break
+                    record(1.0)
+                    maximized=shot('tour-'+name+'-maximized')
+                break
         # Dock state from the icon band only: over a light app the
         # transparent glass vanishes into the page and a whole-crop
         # diff against the dark desktop fails a working reveal
@@ -1116,7 +1136,7 @@ def tour_app(shortcut,name,escape=False):
               'dock icons',dock_icons,'/',dock_total,flush=True)
         if mean<3 or changed<.05:
             raise RuntimeError(name+' maximized frame did not change: '+str((mean,changed)))
-        if dock_total and dock_icons>dock_total//3:
+        if dock_total and dock_icons>1:
             raise RuntimeError(name+' dock still on top of maximized app: '+str((dock_icons,dock_total)))
         move(.5,.995)
         reveal_icons=0
@@ -1136,7 +1156,7 @@ def tour_app(shortcut,name,escape=False):
             hidden_icons,dock_total=_dock_icon_score(hidden)
             if dock_total and hidden_icons<=dock_total//3:break
         print(name,'dock hidden icons',hidden_icons,'/',dock_total,flush=True)
-        if not dock_total or hidden_icons>dock_total//3:
+        if not dock_total or hidden_icons>1:
             raise RuntimeError(name+' dock did not hide again: '+str((hidden_icons,dock_total)))
         key('alt','f10')  # restore
         record(.9)
