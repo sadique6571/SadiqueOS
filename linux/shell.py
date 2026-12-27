@@ -3922,18 +3922,33 @@ def _dock_normal_state():
         if win:win.raise_()
     if show_desktop_hotspot.get_window():
         show_desktop_hotspot.get_window().raise_()
+# _show_desktop_capture pumps the GTK loop, so a click, a leave or the peek
+# timer can arrive in the middle of it.  Without this guard two strips were
+# built and the orphaned one stayed above the dock (dock icons 0/8).
+show_desktop_capturing=False
+show_desktop_abort_peek=False
+def _show_desktop_capture_once():
+    global show_desktop_capturing
+    show_desktop_capturing=True
+    try:return _show_desktop_capture()
+    finally:show_desktop_capturing=False
 def show_desktop_peek_start():
     global show_desktop_peeking,show_desktop_timer,show_desktop_peek_saved
     global show_desktop_peek_overlay
     show_desktop_timer=0
-    if show_desktop_peeking or show_desktop_busy:return False
+    global show_desktop_abort_peek
+    if show_desktop_peeking or show_desktop_busy or show_desktop_capturing:
+        return False
     if show_desktop_min_overlay is not None:return False
     # Build 144 redesign (saada): asal windows ko haath hi nahi
     # lagta -- na iconify, na opacity, na conceal shape.  Oopar
     # fullscreen click-through overlay desktop snapshot + 30%
     # ghosts dikhata hai; peek khatam = overlay destroy, windows
     # neeche waisi ki waisi.  Restore fail ho hi nahi sakta.
-    infos,ghosts,bg=_show_desktop_capture()
+    show_desktop_abort_peek=False
+    infos,ghosts,bg=_show_desktop_capture_once()
+    if show_desktop_abort_peek or show_desktop_min_overlay is not None:
+        return False  # pointer left, or a click arrived, while capturing
     show_desktop_peeking=True
     show_desktop_peek_saved=infos
     global show_desktop_strip
@@ -3948,7 +3963,8 @@ def show_desktop_peek_start():
     return False
 def show_desktop_peek_end(restore=True):
     global show_desktop_peeking,show_desktop_timer,show_desktop_peek_saved
-    global show_desktop_peek_overlay
+    global show_desktop_peek_overlay,show_desktop_abort_peek
+    if show_desktop_capturing:show_desktop_abort_peek=True
     if show_desktop_timer:
         GLib.source_remove(show_desktop_timer);show_desktop_timer=0
     if not show_desktop_peeking:return []
@@ -4002,7 +4018,13 @@ def show_desktop_click(*_):
     global show_desktop_saved,show_desktop_active,show_desktop_busy
     global show_desktop_timer,show_desktop_suppress_peek
     global show_desktop_min_overlay
+    global show_desktop_abort_peek
     if show_desktop_busy:return True
+    if show_desktop_capturing:
+        # Capture in progress: cancel a pending peek and click afterwards.
+        show_desktop_abort_peek=True
+        GLib.timeout_add(100,lambda:(show_desktop_click(),False)[1])
+        return True
     # Click ke baad peek tab tak band rakho jab tak pointer
     # corner se hat na jaye (run 111); pending peek timer bhi
     # yahin cancel karo.
@@ -4039,7 +4061,7 @@ def show_desktop_click(*_):
             _dock_normal_state()
         _animate_cover(overlay,1.0,0.0,SHOW_DESKTOP_MS,restored)
         return True
-    infos,ghosts,bg=_show_desktop_capture()
+    infos,ghosts,bg=_show_desktop_capture_once()
     if not infos:return True
     # Minimize-all bhi overlay hai (build 146 redesign): desktop
     # snapshot windows ke oopar crossfade hota hai, beech mein
