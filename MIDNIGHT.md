@@ -22,11 +22,11 @@ Writer supports styled text and inline pictures. Sheets shows A1 through P100 an
 
 ## Storage
 
-Back up first. Manual partitioning starts GParted, whose pending changes have a separate Apply step. Inspect the selected device carefully. Existing partitions can lose data through manual edits. An unrecognised disk is not proof of an empty disk. Only use guided setup on a genuinely empty internal disk. It creates GPT, BIOS boot, EFI and ext4 root partitions. Enter decimal MB or leave the size blank to allocate remaining space. Manual sizing in GParted uses MiB.
+Back up first. Manual partitioning opens the built-in partition manager, which previews changes before applying them. Inspect the selected device carefully. Existing partitions can lose data through manual edits. An unrecognised disk is not proof of an empty disk. Only use guided setup on a genuinely empty internal disk. It creates GPT, BIOS boot, EFI, ext4 root and 4 GiB recovery partitions (plus /boot when encrypted). Enter decimal MB or leave the size blank to allocate remaining space. Manual sizing in GParted uses MiB.
 
 For manual installation use GPT, a FAT32 ESP marked esp, an unmounted Linux filesystem partition of at least 16,000 MB and, for BIOS, a bios_grub partition of at least 2 MiB. Only an empty ext4 root may be reused without formatting. Selecting Format erases the selected Linux partition. No swap is the default. A swap file or an existing inactive swap partition is optional.
 
-Windows integration is experimental and requires booting in UEFI mode with Secure Boot disabled, an existing Windows Boot Manager on the same drive, and a separate Linux partition. Save recovery keys before changing firmware or partitions. Create free space from Windows first and shut it down fully. Do not format the existing EFI or Windows partitions. Check the EFI choice and root path in review. The installer adds a SadiqueOS boot entry and a Windows chainloader. No automatic resizing or rollback is provided. Test on a spare virtual disk first.
+Windows integration is experimental and requires booting in UEFI mode (Secure Boot support is new and untested on real hardware), an existing Windows Boot Manager on the same drive, and a separate Linux partition. Save recovery keys before changing firmware or partitions. Create free space from Windows first and shut it down fully. Do not format the existing EFI or Windows partitions. Check the EFI choice and root path in review. The installer adds a SadiqueOS boot entry and a Windows chainloader. No automatic resizing or rollback is provided. Test on a spare virtual disk first.
 
 ## Verification
 

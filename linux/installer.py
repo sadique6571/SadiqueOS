@@ -1063,7 +1063,7 @@ def choose(*_):
     # Encryption only on a blank-disk layout (separate /boot).
     blank=bool(p and not p['root'])
     encrypt_check.set_sensitive(blank or recovery_boot)
-    if recovery_boot:encrypt_check.set_label('Old disk is encrypted — passphrase to keep my files')
+    if recovery_boot:encrypt_check.set_label('My disk is encrypted — enter passphrase')
     if not blank and not recovery_boot:encrypt_check.set_active(False)
     syncing=False
     # Reusing an existing root (dual boot) also reuses its existing swap

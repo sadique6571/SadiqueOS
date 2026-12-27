@@ -42,7 +42,13 @@ target=$(mktemp -d)
 recovery_mount=$(mktemp -d)
 old_mount=$(mktemp -d)
 backup_dir=''
+backup_img=''
 cleanup() {
+    # A failed run keeps the encrypted backup file; only close it.
+    if [[ -n $backup_img && -e /dev/mapper/sadique-backup ]]; then
+        umount "$backup_dir" || true
+        cryptsetup close sadique-backup || true
+    fi
     for point in run sys proc dev boot/efi boot ''; do
         if mountpoint -q "$target/$point"; then umount -R "$target/$point" || true; fi
     done
@@ -127,7 +133,15 @@ if [[ -z $root ]]; then
     fi
     root_part=$root
 fi
-if [[ $encrypt == 1 ]]; then test "$blank" == yes; test "$fmt" == format; fi
+if [[ $encrypt == 1 && $blank == no ]]; then
+    # Encrypted recovery: reuse our own separate /boot on the same disk.
+    test "$recovery_mode" = recover
+    test "$old_luks" = 1
+    boot_dev=$(lsblk -nrpo PATH,PARTLABEL "$disk" | awk '$2=="SadiqueBoot"{print $1;exit}')
+    test -n "$boot_dev"
+    root_part=$root
+    fmt=format
+elif [[ $encrypt == 1 ]]; then test "$fmt" == format; fi
 devs=("$esp" "$root")
 if [[ -n $boot_dev ]]; then devs+=("$boot_dev"); fi
 if [[ $blank == yes ]]; then devs+=("$recovery_dev"); fi
@@ -158,6 +172,13 @@ if [[ $blank == no && -d /sys/firmware/efi ]]; then
     test ! -e "$target/EFI/SadiqueOS"
     test "$(df --output=avail -k "$target" | tail -1)" -gt 16384
     efibootmgr >/dev/null
+fi
+# Signed GRUB reads /EFI/ubuntu/grub.cfg. Never overwrite another system's.
+if [[ -d /sys/firmware/efi && -e $target/EFI/ubuntu/grub.cfg ]]; then
+    if ! grep -q '# SadiqueOS' "$target/EFI/ubuntu/grub.cfg"; then
+        echo 'Another Ubuntu boot configuration is on this EFI partition; installation stopped before any change.' >&2
+        exit 1
+    fi
 fi
 umount "$target"
 
@@ -272,7 +293,24 @@ if [[ $recovery_mode == recover && $keep_files == 1 ]]; then
         echo 'Your files do not fit in the recovery partition free space. Nothing was erased; use an external backup or factory reset.' >&2
         exit 1
     fi
-    backup_dir="$recovery_mount/backups/$(date +%Y%m%d-%H%M%S)"
+    stamp=$(date +%Y%m%d-%H%M%S)
+    if [[ $old_luks == 1 ]]; then
+        # Encrypted system: the backup must never reach the disk as plain
+        # text, so it goes into its own LUKS container file.
+        test -n "$luks_pass"
+        backup_img="$recovery_mount/backups/$stamp.luks"
+        backup_size=$((home_bytes + home_bytes/10 + 134217728))
+        test "$backup_size" -le "$avail_bytes"
+        mkdir -p "$recovery_mount/backups"
+        (umask 077; truncate -s "$backup_size" "$backup_img")
+        printf '%s' "$luks_pass" | cryptsetup luksFormat --type luks2 --batch-mode --key-file - "$backup_img"
+        printf '%s' "$luks_pass" | cryptsetup open --key-file - "$backup_img" sadique-backup
+        format_ext4 SadiqueBackup /dev/mapper/sadique-backup
+        backup_dir=$(mktemp -d)
+        mount -t ext4 /dev/mapper/sadique-backup "$backup_dir"
+    else
+        backup_dir="$recovery_mount/backups/$stamp"
+    fi
     mkdir -p "$backup_dir/home"
     if [[ -d $old_mount/home ]]; then cp -a "$old_mount/home/." "$backup_dir/home/"; fi
     sync
@@ -401,6 +439,15 @@ if [[ -n $backup_dir && -d $backup_dir/home ]]; then
     chosen_user=$(python3 -c 'import json,sys;print(json.load(open(sys.argv[1]))["username"])' "$SADIQUE_ACCOUNT_PAYLOAD")
     if [[ -d $target/home/$chosen_user ]]; then chroot "$target" chown -R "$chosen_user:$chosen_user" "/home/$chosen_user" || true; fi
     sync
+    # Files are restored: do not leave a second copy behind.
+    if [[ -n $backup_img ]]; then
+        umount "$backup_dir"; rmdir "$backup_dir"
+        cryptsetup close sadique-backup
+        rm -f -- "$backup_img"
+    else
+        rm -rf -- "$backup_dir"
+    fi
+    backup_dir=''
 fi
 # Firewall on by default: deny incoming, allow outgoing, deny routed.
 # Config files are seeded directly (running ufw in a chroot would try
@@ -441,11 +488,19 @@ if [[ $blank == yes || ! -d /sys/firmware/efi ]]; then
     chroot "$target" grub-install --target=i386-pc --no-floppy "$disk"
 fi
 if [[ $blank == yes ]]; then
-chroot "$target" grub-install --target=x86_64-efi --efi-directory=/boot/efi --removable --no-nvram 
+chroot "$target" grub-install --target=x86_64-efi --uefi-secure-boot --efi-directory=/boot/efi --removable --no-nvram
     test -s "$target/boot/efi/EFI/BOOT/BOOTX64.EFI"
 elif [[ -d /sys/firmware/efi ]]; then
-    chroot "$target" grub-install --target=x86_64-efi --efi-directory=/boot/efi --bootloader-id=SadiqueOS 
+    chroot "$target" grub-install --target=x86_64-efi --uefi-secure-boot --efi-directory=/boot/efi --bootloader-id=SadiqueOS
     test -s "$target/boot/efi/EFI/SadiqueOS/grubx64.efi"
+fi
+if [[ $blank == yes || -d /sys/firmware/efi ]]; then
+    stub_uuid=$(blkid -s UUID -o value "${boot_dev:-$root}")
+    stub_path=/boot/grub
+    if [[ -n $boot_dev ]]; then stub_path=/grub; fi
+    mkdir -p "$target/boot/efi/EFI/ubuntu"
+    printf "# SadiqueOS\nsearch.fs_uuid %s root\nset prefix=(\$root)'%s'\nconfigfile \$prefix/grub.cfg\n" \
+        "$stub_uuid" "$stub_path" > "$target/boot/efi/EFI/ubuntu/grub.cfg"
 fi
 # Dual boot: let os-prober find Windows first (Ubuntu way).  Only when it
 # cannot see the Windows install do we write the manual chainloader entry,

@@ -81,7 +81,7 @@ cp work/packages.txt "$iso/casper/filesystem.manifest"
 # tez aur boot par decompress bhi tez. Block 256K waisa hi.
 echo "iso: mksquashfs $(nproc) cores, zstd level 4"
 time mksquashfs "$root" "$iso/casper/filesystem.squashfs" -noappend -comp zstd -Xcompression-level 4 -b 256K -processors "$(nproc)" -no-progress -e tmp/test var/lib/apt/lists boot
-grub-mkrescue -o work/SadiqueOS.iso -volid SADIQUEOS "$iso"
+bash linux/mkiso.sh "$root" "$iso" work/SadiqueOS.iso
 cd work
 sha256sum SadiqueOS.iso > SHA256SUMS
 du -h SadiqueOS.iso

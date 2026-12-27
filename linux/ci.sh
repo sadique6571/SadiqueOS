@@ -13,6 +13,21 @@ set -euo pipefail
 # hain, is liye aam app fix par cache hit hota hai.
 t0=$SECONDS
 mark(){ echo "timing: $1 $((SECONDS-t0))s"; }
+# Chroot ke baad koi process pal bhar ke liye /dev pakray ho sakta hai
+# (build 152: app tests pass, phir umount dev busy exit 32 aur ISO
+# packing ruk gayi). Pehle retry karo, phir lazy umount; warning
+# hamesha log mein aye taake asal masla chhupe nahi. Lazy bhi fail
+# ho to set -e asal error ke saath rok dega.
+umount_retry(){
+  local m=$1 i
+  mountpoint -q "$m" || return 0
+  for i in 1 2 3 4 5; do
+    if umount "$m" 2>/dev/null; then return 0; fi
+    sleep 2
+  done
+  echo "ci: WARNING $m still busy after 5 retries, lazy umount" >&2
+  umount -l "$m"
+}
 root=$(mktemp -d)
 cache_tar=.cache/rootfs/rootfs.tar.zst
 mkdir -p work .cache/rootfs .cache/chroot-apt
@@ -272,7 +287,7 @@ chroot "$root" dpkg-query -W > work/packages.txt
 rm -f "$root/usr/sbin/policy-rc.d" "$root/etc/dpkg/dpkg.cfg.d/90-sadique-ci"
 mv -Tf "$root/etc/resolv.conf.orig" "$root/etc/resolv.conf" 2>/dev/null || ln -sfn /run/systemd/resolve/stub-resolv.conf "$root/etc/resolv.conf"
 ln -sfn /run/systemd/resolve/stub-resolv.conf "$root/etc/resolv.conf"
-umount "$root/sys"; umount "$root/proc"; umount "$root/dev"
+umount_retry "$root/sys"; umount_retry "$root/proc"; umount_retry "$root/dev"
 trap - EXIT
 mark packing-iso
 bash linux/iso.sh "$root"

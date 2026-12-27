@@ -53,14 +53,12 @@ def deploy():
         blank=not plan['root']
         encrypt=bool(extras.get('encrypt'))
         encrypt_pass=extras.get('encrypt_passphrase') or ''
-        err=tools.encryption_error(encrypt,encrypt_pass,encrypt_pass,
-                                   blank=blank,fmt=fmt)
-        if err:raise SystemExit(err)
         recovery_mode=extras.get('recovery_mode','install')
         keep_files=extras.get('keep_files',True)
         err=tools.recovery_error(recovery_mode,keep_files,blank)
         if err:raise SystemExit(err)
         old_luks=False
+        relock=False
         if not blank:
             selected=next((c for c in plan['disk'].get('children',[])
                            if c['path']==plan['root']),None)
@@ -74,8 +72,19 @@ def deploy():
                                     or (already and selected['size']>=16000000000)):
                 raise SystemExit('Selected OS partition needs at least 16 GB for SadiqueOS plus 4 GB recovery.')
             old_luks=selected.get('fstype')=='crypto_LUKS'
-            if recovery_mode=='recover' and keep_files and old_luks and len(extras.get('recovery_passphrase') or '')<1:
-                raise SystemExit('Enter the old encryption passphrase to keep files, or choose factory reset.')
+            if recovery_mode=='recover' and old_luks:
+                # An encrypted system stays encrypted after recovery.
+                encrypt_pass=extras.get('recovery_passphrase') or ''
+                if len(encrypt_pass)<12 or any(c in encrypt_pass for c in '\r\n\0'):
+                    raise SystemExit('Tick the encrypted-disk box and enter your encryption passphrase.')
+                if not any(c.get('partlabel')=='SadiqueBoot' for c in children):
+                    raise SystemExit('Encrypted recovery needs the SadiqueBoot partition. Nothing was changed.')
+                encrypt=relock=True
+                fmt='format'
+        if not relock:
+            err=tools.encryption_error(encrypt,encrypt_pass,encrypt_pass,
+                                       blank=blank,fmt=fmt)
+            if err:raise SystemExit(err)
         if blank:
             if type(mb) is not int or not tools.root_size_ok(
                     plan['disk']['size'],mb,encrypt):

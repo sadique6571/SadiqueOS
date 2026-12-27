@@ -53,6 +53,9 @@ zstd
 grub2-common
 grub-pc-bin
 grub-efi-amd64-bin
+grub-efi-amd64-signed
+shim-signed
+mokutil
 os-prober
 dosfstools
 gdisk
