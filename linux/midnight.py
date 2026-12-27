@@ -1520,6 +1520,7 @@ def _conceal_for_open(win):
     the screen entirely -- no blur rect, no shadow, no flash --
     while _snapshot_draw can still paint it offscreen.
     """
+    win._sadique_concealed=True
     try:win.set_opacity(0)
     except Exception:pass
     gdk=win.get_window() if hasattr(win,'get_window') else None
@@ -1563,6 +1564,7 @@ def _reveal_after_open(win):
             pass
     try:win.set_opacity(1)
     except Exception:pass
+    win._sadique_concealed=False
 
 def _ease(p,kind):
     p=max(0.0,min(1.0,p))
@@ -1935,7 +1937,7 @@ def _tstate(win):
         state={'win':win,'busy':False,'opening':False,'opened':False,
                'iconified':False,'normal':None,'closing':False,
                'origin':None,'popup':False,'popup_direction':'up',
-               'suppress_open':False,'open_anim':True}
+               'suppress_open':False,'open_anim':True,'gen':0}
         _transitions[id(win)]=state
     return state
 
@@ -1947,6 +1949,39 @@ def _show_again(win,rect=None):
     if rect:win.move(rect[0],rect[1]);win.resize(rect[2],rect[3])
     _reveal_after_open(win)
     win.show();win.queue_draw();win.present()
+
+def _reveal_now(win,state):
+    """Deiconify restore: genie/conceal se alag, foran asal reveal.
+
+    Build 165: peek restore par genie ghost adhoora atka, Writer
+    ~45% opacity par reh gaya (restored white 0.006, 6s poll ke
+    baad bhi).  Restore par ab koi ghost nahi: flags pehle saaf
+    (warna round_edges allocated() shape dobara khaali kar deta
+    hai), phir shape+opacity pakka wapas, phir asal window show.
+    Peek, click-restore, dock click aur Alt+Tab sab deiconify se
+    aate hain, is liye sab ka yehi pakka rasta hai.  Genie sirf
+    pehli launch aur minimize-down par rehta hai.
+    """
+    state['gen']=state.get('gen',0)+1
+    state['iconified']=False;state['opened']=True
+    state['opening']=False;state['_open_started']=False
+    state['busy']=False;state['suppress_open']=False
+    _reveal_after_open(win)
+    win.show();win.queue_draw()
+    def _watchdog():
+        # Asal haalat check karo, flag par bharosa nahi: window
+        # visible hai, iconified nahi, lekin opacity/conceal atka
+        # hai to zabardasti reveal.  User ne dobara minimize kiya
+        # ho (iconified/hidden) to haath mat lagao.
+        if state.get('iconified') or not win.get_visible():
+            return False
+        try:opacity=win.get_opacity()
+        except Exception:opacity=1
+        if opacity<0.99 or getattr(win,'_sadique_concealed',False):
+            _reveal_after_open(win);win.show();win.queue_draw()
+        return False
+    GLib.timeout_add(350,_watchdog)
+    GLib.timeout_add(1000,_watchdog)
 
 def _popup_offset_rect(rect,direction):
     """Popup first/last frame: scale 0.94, shifted 18px towards the
@@ -2006,9 +2041,15 @@ def _open_transition(win,attempt=0):
         return False
     origin=state['origin'] or origin_rect()
     state['busy']=True
+    gen=state.get('gen',0)
     def done():
         state['busy']=False;state['opening']=False
         state['_open_started']=False
+        if gen!=state.get('gen',0):
+            # Darmiyan mein deiconify reveal ho gaya: ghost ka
+            # done asal window ko dobara na chhere.
+            if not state.get('iconified'):_reveal_after_open(win)
+            return
         _show_again(win,final)
     # Snapshot mil gaya: asal window foran hide karo.  Pehle woh ghost
     # ready honay tak mapped rehti thi aur picom us transparent window
@@ -2063,6 +2104,10 @@ def install_transitions(win,origin=None,open_anim=True):
         # is seen until the final frame.
         if state.get('suppress_open'):
             _conceal_for_open(win)
+            return False
+        if state.get('iconified'):
+            # Restore map: genie nahi, foran asal reveal (build 165).
+            _reveal_now(win,state)
             return False
         if state.get('open_anim',True) and \
                 (not state['opened'] or state['iconified']) and \
@@ -2122,35 +2167,15 @@ def install_transitions(win,origin=None,open_anim=True):
     def on_state(_win,event):
         mask=Gdk.WindowState.ICONIFIED
         if event.new_window_state & mask:
+            # Iconify par conceal NAHI: concealed shape/opacity hi
+            # restore par atakta tha (build 165).  Window WM ke
+            # paas iconified hai, screen par hai hi nahi.
             state['iconified']=True
-            # Restore map se pehle hi concealed: wapas atay hi
-            # full window flash na ho, sirf genie dikhe.
-            if state.get('open_anim',True) and _motion_on():
-                _conceal_for_open(win)
         elif state.get('iconified'):
-            # Deiconify par Openbox hamesha map event nahi bhejta
-            # (window concealed shape ke saath mapped hi rehti
-            # hai): on_map kabhi chalta hi nahi aur window
-            # hamesha ghayb reh jati thi (local proof, show-
-            # desktop restore white 0).  Yahan se open transition
-            # khud chalao; genie na chal sakay to reveal pakka.
-            state['iconified']=False
-            if state.get('open_anim',True) and _motion_on() \
-                    and not state['busy'] and not state['opening']:
-                state['opened']=True;state['opening']=True
-                state['_open_started']=False
-                GLib.timeout_add(30,lambda:_open_transition(win))
-                def _deiconify_watchdog():
-                    if state.get('opening') and not state.get('busy'):
-                        state['opening']=False
-                        state['_open_started']=False
-                        _reveal_after_open(win)
-                        win.show();win.queue_draw();win.present()
-                    return False
-                GLib.timeout_add(1600,_deiconify_watchdog)
-            elif not state['busy']:
-                _reveal_after_open(win)
-                win.show();win.queue_draw();win.present()
+            # Deiconify: Openbox map event bheje ya na bheje, yahan
+            # se foran asal reveal.  Genie ghost restore par nahi
+            # chalta, is liye adhoora ghost/opacity mumkin nahi.
+            _reveal_now(win,state)
         return False
     def on_configure(*_):
         if not state['busy'] and not win.is_maximized() and win.get_visible():
@@ -2168,6 +2193,10 @@ def install_transitions(win,origin=None,open_anim=True):
         # A plain hide (not ghost/minimize/maximize, which hide while
         # busy) re-arms the open transition, so a reused popup window
         # animates on its next show instead of appearing full-size.
+        if state.get('iconified'):
+            # Iconify ka unmap hai: opened/conceal mat chhero,
+            # warna restore genie+conceal mein phans jata hai.
+            return False
         if not state['busy'] and not state['opening'] and not state['closing']:
             state['opened']=False;state['_open_started']=False
             if state.get('open_anim',True) and _motion_on():
@@ -2201,8 +2230,15 @@ def animate_minimize(win):
     if pixbuf is None:
         win.iconify();return
     state['busy']=True
+    gen=state.get('gen',0)
     def done():
-        state['busy']=False;state['iconified']=True
+        state['busy']=False
+        if gen!=state.get('gen',0):
+            # Genie ke darmiyan deiconify reveal ho gaya: window
+            # ko dobara iconify mat karo.
+            if not state.get('iconified'):_reveal_after_open(win)
+            return
+        state['iconified']=True
         win.iconify()
         # Iconify on a hidden window is a no-op in some WMs; if it did not
         # take, show at zero opacity and iconify for real so the dock can
