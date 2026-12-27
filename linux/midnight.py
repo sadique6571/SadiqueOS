@@ -150,8 +150,13 @@ def glass_gradient(light=False,alpha=None):
         return ('linear-gradient(128deg,rgba(233,243,255,%.3f),'
                 'rgba(215,227,255,%.3f),rgba(202,218,250,%.3f))'
                 % (alpha,alpha,alpha))
-    return ('linear-gradient(128deg,rgba(96,156,232,%.3f),'
-            'rgba(58,98,182,%.3f),rgba(96,114,208,%.3f))'
+    # Gehra frosted tint, alpha wahi approved: halka neela tint
+    # (96,156,232) peeche ki safed branding/time ko saaf parhne
+    # deta tha aur Files text se takrata tha (user glass check
+    # 2026-12-27).  Gehra tint streak ko halki blurred rakhta
+    # hai, safed text ka contrast barhta hai, solid slab nahi.
+    return ('linear-gradient(128deg,rgba(52,96,190,%.3f),'
+            'rgba(30,58,140,%.3f),rgba(52,66,160,%.3f))'
             % (alpha,alpha,alpha))
 
 def inner_gradient(light=False):
@@ -603,14 +608,23 @@ def _paint_outer_glass(widget,cr,radius):
             fullscreen=False
     rim=0 if (maximized or fullscreen) else radius
     alpha=_outer_paint_alpha(widget)
+    if maximized or fullscreen:
+        # Maximized glass ghana frosted: alpha 0.40 par peeche ki
+        # branding/time/weather saaf parha jata tha aur app text
+        # se takrata tha (user glass check 2026-12-27).  0.82 par
+        # streak halki blurred dikhti hai, solid slab nahi, aur
+        # saari maximized apps par aik hi intensity hai.  Files
+        # ka .maximized CSS rule kabhi lagta hi nahi tha (class
+        # kahin set nahi hoti), is liye asal paint yahin hai.
+        alpha=max(alpha,0.82)
     if options.get('contrast'):
         stops=((0.0,(6,8,24,1.0)),(0.58,(0,0,0,1.0)),(1.0,(6,8,24,1.0)))
     elif daylight():
         stops=((0.0,(233,243,255,alpha)),(0.58,(215,227,255,alpha)),
                (1.0,(202,218,250,alpha)))
     else:
-        stops=((0.0,(96,156,232,alpha)),(0.58,(58,98,182,alpha)),
-               (1.0,(96,114,208,alpha)))
+        stops=((0.0,(52,96,190,alpha)),(0.58,(30,58,140,alpha)),
+               (1.0,(52,66,160,alpha)))
     # 128deg-ish diagonal, matching the CSS gradient direction.
     gradient=cairo.LinearGradient(0,0,width*0.78,height)
     for offset,(r,g,b,a) in stops:
@@ -717,6 +731,11 @@ def round_edges(win,radius=None):
         key=(width,height,maximized,fullscreen)
         if min(width,height)<8 or key==last:return
         last=key
+        # Maximized/fullscreen par glass alpha badalta hai
+        # (_paint_outer_glass 0.82): repaint lazmi hai, warna
+        # purana halka paint reh jata tha aur peeche ki
+        # branding/time saaf parha jata tha.
+        w.queue_draw()
         if _is_transparent_window(w):
             window.shape_combine_region(None,0,0)
             return
@@ -897,7 +916,7 @@ def apply():
     a_highlight='%.3f'%TOKENS['glass_highlight_alpha']
     css = """
     window, #panel, #launcher {
-      background:linear-gradient(128deg,rgba(96,156,232,__A_OUTER__),rgba(58,98,182,__A_OUTER__),rgba(96,114,208,__A_OUTER__));
+      background:linear-gradient(128deg,rgba(52,96,190,__A_OUTER__),rgba(30,58,140,__A_OUTER__),rgba(52,66,160,__A_OUTER__));
       color:white; font-family:Lato; font-size:SIZEpx;
     }
     window {border:1px solid rgba(69,200,242,__A_BORDER__);border-radius:__RADIUS_WINDOW__px;box-shadow:inset 0 1px 0 rgba(190,240,255,__A_HIGHLIGHT__),0 0 12px rgba(0,174,255,__A_GLOW__);}
@@ -966,7 +985,7 @@ def apply():
       padding:__REF_10__px __REF_17__px; box-shadow:inset 0 1px 0 rgba(190,240,255,__A_HIGHLIGHT__);
     }
     #greeterCard, #loginCard {
-      background:linear-gradient(128deg,rgba(96,156,232,__A_LOGIN__),rgba(58,98,182,__A_LOGIN__),rgba(96,114,208,__A_LOGIN__));
+      background:linear-gradient(128deg,rgba(52,96,190,__A_LOGIN__),rgba(30,58,140,__A_LOGIN__),rgba(52,66,160,__A_LOGIN__));
       border:1px solid rgba(69,200,242,__A_BORDER__);border-radius:__RADIUS_PANEL__px;
     }
     #card {padding:__PAD_MD__px;border-radius:__RADIUS_CARD__px;} #side button image {margin-right:10px;}

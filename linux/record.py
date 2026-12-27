@@ -546,7 +546,17 @@ def _dock_diff(frame):
         return 999,1.0
     return _frame_diff(dock_reference[0],frame,(.32,.865,.68,.99))
 def _saturated(pixel):
-    return max(pixel)-min(pixel)>55 and max(pixel)>85
+    # Build 149: Midnight Indigo wallpaper ki blue/purple streak
+    # khud saturated hai. Glass Files maximized mein streak dock
+    # band mein dikhti rahi, runs icons ke saath merge ho gaye
+    # (0.15-0.405 jaisay choray runs) aur dock ghayb honay par
+    # bhi score 5/5 aya -- dock asal frame mein tha hi nahi.
+    # Blue-dominant pixels streak hain, icon nahi: folder ka
+    # peela aur Photos ke rang phir bhi saaf runs banatay hain
+    # (run 112/131/135/149 frames par hidden 0/2, reveal 2/2).
+    r,g,b=pixel[:3]
+    return (max(pixel)-min(pixel)>55 and max(pixel)>85
+            and not (b>r+40 and b>g+20))
 _dock_icon_runs=[None]
 def _dock_icon_score(frame):
     """Count dock icons present in the icon band only.

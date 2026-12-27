@@ -216,13 +216,13 @@ button:focus, entry:focus {{outline:none;border-color:#19f6ff;box-shadow:0 0 0 1
 /* Volume/launcher/dock focus rectangle nahi, sirf halka glow. */
 #panel scale:focus, #panel button:focus, #launcher #app:focus, #dock button:focus {{outline:none;outline-offset:0;border-color:rgba(127,244,255,.55);box-shadow:0 0 12px rgba(0,205,255,.30);}}
 #launcher entry:focus {{outline:none;border-color:#19c8e8;box-shadow:inset 0 1px 8px rgba(25,200,232,.25);}}
-#commandbar {{background:linear-gradient(125deg,rgba(72,124,205,{glass_a:.3f}),rgba(46,82,162,{glass_a:.3f}),rgba(80,92,190,{glass_a:.3f}));border:1px solid rgba(170,248,255,0.38);border-radius:{px(22)}px;color:white;box-shadow:inset 0 2px 0 rgba(240,255,255,0.28),0 18px 48px rgba(0,0,0,.48),0 0 16px rgba(0,225,255,0.18);}}
+#commandbar {{background:linear-gradient(125deg,rgba(52,96,190,{glass_a:.3f}),rgba(30,58,140,{glass_a:.3f}),rgba(52,66,160,{glass_a:.3f}));border:1px solid rgba(170,248,255,0.38);border-radius:{px(22)}px;color:white;box-shadow:inset 0 2px 0 rgba(240,255,255,0.28),0 18px 48px rgba(0,0,0,.48),0 0 16px rgba(0,225,255,0.18);}}
 #commandbar entry {{background:linear-gradient(165deg,rgba(86,138,215,{entry_a:.3f}),rgba(28,52,118,{entry_a:.3f}) 46%,rgba(12,24,68,{entry_a:.3f}));color:white;border:1px solid #385784;border-radius:{ref_px(16)}px;padding:{ref_px(12)}px {ref_px(16)}px;font-size:{ref_px(20)}px;min-height:{ref_px(34)}px;}}
 #commandbar #cmdRow {{background:transparent;border:1px solid transparent;box-shadow:none;border-radius:{ref_px(14)}px;padding:{ref_px(6)}px;}}
 #commandbar #cmdRow:hover, #commandbar #cmdRow.selected {{background:linear-gradient(165deg,rgba(53,196,255,.55),rgba(0,120,220,.45));border-color:#19f6ff;box-shadow:0 0 14px rgba(0,205,255,.35),inset 0 1px 0 rgba(230,250,255,.55);}}
 #commandbar #cmdTile {{background:linear-gradient(145deg,rgba(43,74,143,.55),rgba(16,29,77,.45),rgba(42,29,99,.5));border:1px solid rgba(90,140,205,.55);border-radius:{ref_px(12)}px;}}
 #commandbar label {{color:white;}} #commandbar #cmdSub {{color:#b9d2f7;font-size:{px(12)}px;}}
-#switcher {{background:linear-gradient(125deg,rgba(72,124,205,{glass_a:.3f}),rgba(46,82,162,{glass_a:.3f}),rgba(80,92,190,{glass_a:.3f}));border:1px solid #3e82bb;border-radius:{px(26)}px;color:white;box-shadow:inset 0 1px 0 rgba(210,245,255,.20),0 18px 48px rgba(0,0,0,.42);}}
+#switcher {{background:linear-gradient(125deg,rgba(52,96,190,{glass_a:.3f}),rgba(30,58,140,{glass_a:.3f}),rgba(52,66,160,{glass_a:.3f}));border:1px solid #3e82bb;border-radius:{px(26)}px;color:white;box-shadow:inset 0 1px 0 rgba(210,245,255,.20),0 18px 48px rgba(0,0,0,.42);}}
 #switcher label {{color:white;}}
 #switcher #card {{background:rgba(40,84,160,{inner_a:.3f});border:1px solid rgba(120,190,255,.28);border-radius:{px(18)}px;padding:{px(10)}px;box-shadow:inset 0 1px 0 rgba(210,245,255,.12);}}
 #switcher.motion #card, #switcher.motion #cardSelected {{transition:all 140ms ease-in-out;}}
@@ -232,14 +232,14 @@ button:focus, entry:focus {{outline:none;border-color:#19f6ff;box-shadow:0 0 0 1
 #launcher #hint {{font-size:{px(11)}px;color:#8fb3e8;}}
 #launcher #recentApp {{padding:{px(4)}px {px(10)}px;border-radius:{px(12)}px;background:rgba(37,92,154,.30);border:1px solid rgba(90,140,205,.5);}}
 #launcher #recentApp:hover {{background:rgba(39,103,188,.5);border-color:#19f6ff;}}
-#shotPreview {{background:linear-gradient(125deg,rgba(72,124,205,{glass_a:.3f}),rgba(46,82,162,{glass_a:.3f}),rgba(80,92,190,{glass_a:.3f}));border:1px solid #3e82bb;border-radius:{px(18)}px;color:white;}}
+#shotPreview {{background:linear-gradient(125deg,rgba(52,96,190,{glass_a:.3f}),rgba(30,58,140,{glass_a:.3f}),rgba(52,66,160,{glass_a:.3f}));border:1px solid #3e82bb;border-radius:{px(18)}px;color:white;}}
 #shotPreview label {{color:white;}}
-#launcher, #panel {{background:linear-gradient(125deg,rgba(72,124,205,{glass_a:.3f}),rgba(46,82,162,{glass_a:.3f}),rgba(80,92,190,{glass_a:.3f}));}}
+#launcher, #panel {{background:linear-gradient(125deg,rgba(52,96,190,{glass_a:.3f}),rgba(30,58,140,{glass_a:.3f}),rgba(52,66,160,{glass_a:.3f}));}}
 /* Demo top border glow: bright cyan line along the TOP edge and
    following both rounded top corners (border-radius matches the
    round_edges shape radius, inset corner shadows carry the glow
    around the arc); bottom corners stay faint. */
-#panel {{background:radial-gradient(circle at 0 0,rgba(220,255,255,0.12),rgba(0,235,255,0.06) 10%,transparent 30%),radial-gradient(circle at 100% 0,rgba(220,255,255,0.12),rgba(0,235,255,0.06) 10%,transparent 30%),radial-gradient(circle at 0 100%,rgba(220,255,255,0.11),rgba(0,235,255,0.05) 10%,transparent 30%),radial-gradient(circle at 100% 100%,rgba(220,255,255,0.11),rgba(0,235,255,0.05) 10%,transparent 30%),linear-gradient(125deg,rgba(72,124,205,{glass_a:.3f}),rgba(46,82,162,{glass_a:.3f}),rgba(80,92,190,{glass_a:.3f}));background-size:cover;border:1px solid rgba(170,248,255,0.38);border-radius:{px(22)}px;box-shadow:inset 0 2px 0 rgba(240,255,255,0.28),inset 0 -2px 0 rgba(200,250,255,0.22),inset 2px 0 0 rgba(220,255,255,0.22),inset -2px 0 0 rgba(220,255,255,0.22),inset 6px 6px 6px rgba(0,235,255,0.12),inset -6px 6px 6px rgba(0,235,255,0.12),inset 6px -6px 6px rgba(0,235,255,0.11),inset -6px -6px 6px rgba(0,235,255,0.11),0 0 12px rgba(0,225,255,0.15),0 0 4px rgba(190,250,255,0.19);}}
+#panel {{background:radial-gradient(circle at 0 0,rgba(220,255,255,0.12),rgba(0,235,255,0.06) 10%,transparent 30%),radial-gradient(circle at 100% 0,rgba(220,255,255,0.12),rgba(0,235,255,0.06) 10%,transparent 30%),radial-gradient(circle at 0 100%,rgba(220,255,255,0.11),rgba(0,235,255,0.05) 10%,transparent 30%),radial-gradient(circle at 100% 100%,rgba(220,255,255,0.11),rgba(0,235,255,0.05) 10%,transparent 30%),linear-gradient(125deg,rgba(52,96,190,{glass_a:.3f}),rgba(30,58,140,{glass_a:.3f}),rgba(52,66,160,{glass_a:.3f}));background-size:cover;border:1px solid rgba(170,248,255,0.38);border-radius:{px(22)}px;box-shadow:inset 0 2px 0 rgba(240,255,255,0.28),inset 0 -2px 0 rgba(200,250,255,0.22),inset 2px 0 0 rgba(220,255,255,0.22),inset -2px 0 0 rgba(220,255,255,0.22),inset 6px 6px 6px rgba(0,235,255,0.12),inset -6px 6px 6px rgba(0,235,255,0.12),inset 6px -6px 6px rgba(0,235,255,0.11),inset -6px -6px 6px rgba(0,235,255,0.11),0 0 12px rgba(0,225,255,0.15),0 0 4px rgba(190,250,255,0.19);}}
 #panel.light {{background:radial-gradient(circle at 0 0,rgba(255,255,255,0.25),rgba(120,235,255,0.1) 10%,transparent 30%),radial-gradient(circle at 100% 0,rgba(255,255,255,0.25),rgba(120,235,255,0.1) 10%,transparent 30%),radial-gradient(circle at 0 100%,rgba(255,255,255,0.22),rgba(120,235,255,0.09) 10%,transparent 30%),radial-gradient(circle at 100% 100%,rgba(255,255,255,0.22),rgba(120,235,255,0.09) 10%,transparent 30%),linear-gradient(135deg,#cae5ff,#ddecff,#becff7);border:2px solid rgba(140,235,255,0.3);border-radius:{px(22)}px;box-shadow:inset 0 2px 0 rgba(255,255,255,0.33),inset 0 -3px 0 rgba(255,255,255,0.22),inset 3px 0 0 rgba(255,255,255,0.22),inset -3px 0 0 rgba(255,255,255,0.22),inset 6px 6px 6px rgba(100,225,255,0.1),inset -6px 6px 6px rgba(100,225,255,0.1),inset 6px -6px 6px rgba(100,225,255,0.09),inset -6px -6px 6px rgba(100,225,255,0.09),0 0 12px rgba(0,210,255,0.14),0 0 4px rgba(190,250,255,0.19);}}
 /* Embossed glass: bright top rim + inner top light, deep bottom shade,
    side rims and a soft drop shadow so every tile/bar reads raised. */
@@ -255,7 +255,7 @@ button:focus, entry:focus {{outline:none;border-color:#19f6ff;box-shadow:0 0 0 1
 #panel #heading {{font-size:{ref_px(31)}px;}}
 #panel #hero {{font-weight:normal;font-size:{ref_px(54)}px;}}
 #panel button:checked, #panel #selected {{background:linear-gradient(165deg,#35c4ff,#0098ff 42%,#0a5cff 78%,#224aff);border:1px solid rgba(200,250,255,.9);color:white;box-shadow:inset 0 2px 0 rgba(240,254,255,.85),inset 0 14px 24px rgba(170,240,255,.38),inset 0 -14px 24px rgba(0,20,120,.55),inset 2px 0 0 rgba(220,250,255,.35),inset -2px 0 0 rgba(0,20,120,.40),0 8px 22px rgba(0,0,0,.48),0 0 24px rgba(0,170,255,.65);}}
-#launcher {{background:radial-gradient(circle at 0 0,rgba(220,255,255,0.12),rgba(0,235,255,0.06) 10%,transparent 30%),radial-gradient(circle at 100% 0,rgba(220,255,255,0.12),rgba(0,235,255,0.06) 10%,transparent 30%),radial-gradient(circle at 0 100%,rgba(220,255,255,0.11),rgba(0,235,255,0.05) 10%,transparent 30%),radial-gradient(circle at 100% 100%,rgba(220,255,255,0.11),rgba(0,235,255,0.05) 10%,transparent 30%),linear-gradient(125deg,rgba(72,124,205,{glass_a:.3f}),rgba(46,82,162,{glass_a:.3f}),rgba(80,92,190,{glass_a:.3f}));background-size:cover;border:1px solid rgba(170,248,255,0.38);border-radius:{px(22)}px;box-shadow:inset 0 2px 0 rgba(240,255,255,0.28),inset 0 -2px 0 rgba(200,250,255,0.22),inset 2px 0 0 rgba(220,255,255,0.22),inset -2px 0 0 rgba(220,255,255,0.22),inset 6px 6px 6px rgba(0,235,255,0.12),inset -6px 6px 6px rgba(0,235,255,0.12),inset 6px -6px 6px rgba(0,235,255,0.11),inset -6px -6px 6px rgba(0,235,255,0.11),0 0 12px rgba(0,225,255,0.15),0 0 4px rgba(190,250,255,0.19);}}
+#launcher {{background:radial-gradient(circle at 0 0,rgba(220,255,255,0.12),rgba(0,235,255,0.06) 10%,transparent 30%),radial-gradient(circle at 100% 0,rgba(220,255,255,0.12),rgba(0,235,255,0.06) 10%,transparent 30%),radial-gradient(circle at 0 100%,rgba(220,255,255,0.11),rgba(0,235,255,0.05) 10%,transparent 30%),radial-gradient(circle at 100% 100%,rgba(220,255,255,0.11),rgba(0,235,255,0.05) 10%,transparent 30%),linear-gradient(125deg,rgba(52,96,190,{glass_a:.3f}),rgba(30,58,140,{glass_a:.3f}),rgba(52,66,160,{glass_a:.3f}));background-size:cover;border:1px solid rgba(170,248,255,0.38);border-radius:{px(22)}px;box-shadow:inset 0 2px 0 rgba(240,255,255,0.28),inset 0 -2px 0 rgba(200,250,255,0.22),inset 2px 0 0 rgba(220,255,255,0.22),inset -2px 0 0 rgba(220,255,255,0.22),inset 6px 6px 6px rgba(0,235,255,0.12),inset -6px 6px 6px rgba(0,235,255,0.12),inset 6px -6px 6px rgba(0,235,255,0.11),inset -6px -6px 6px rgba(0,235,255,0.11),0 0 12px rgba(0,225,255,0.15),0 0 4px rgba(190,250,255,0.19);}}
 #launcherBody, #panelBody {{background:transparent;background-image:none;border:0;box-shadow:none;}}
 
 #launcher entry {{background:linear-gradient(165deg,rgba(86,138,215,{entry_a:.3f}),rgba(28,52,118,{entry_a:.3f}) 46%,rgba(12,24,68,{entry_a:.3f}));box-shadow:inset 0 2px 0 rgba(230,250,255,.55),inset 0 12px 20px rgba(140,210,255,.16),inset 0 -12px 20px rgba(0,5,35,.28),inset 2px 0 0 rgba(190,238,255,.20),inset -2px 0 0 rgba(0,5,35,.18),0 7px 18px rgba(0,0,0,.45),0 0 14px rgba(0,190,255,.18);color:white;border-color:#385784;padding:{ref_px(12)}px {ref_px(16)}px {ref_px(12)}px {ref_px(54)}px;border-radius:{ref_px(16)}px;font-size:{ref_px(18)}px;min-height:{ref_px(30)}px;}} #launcher entry placeholder {{color:#d7e6ff;opacity:1;}} #launcher #searchHint {{color:#c9dcf7;font-size:{ref_px(18)}px;}}
@@ -3591,6 +3591,7 @@ def entry_animation():
         return False
     GLib.timeout_add(16,tick)
 entry_animation()
+_desktop_bg_cache={'pixbuf':None,'at':0.0}
 def sync_desktop():
     ui.read()  # Desktop weather toggle applies at once, not in 2s
     active=Gdk.Screen.get_default().get_active_window()
@@ -3608,15 +3609,40 @@ def sync_desktop():
         working=all(not w or active!=w.get_window() for w in own)
     else:
         working=any(w.get_visible() and w not in own and w.get_window_type()==Gtk.WindowType.TOPLEVEL for w in Gtk.Window.list_toplevels())
-    # Branding/time/weather hamesha fixed: app active honay par hide
-    # band (user correction).  Desktop keep-below hai, app window apni
-    # jagah un ke oopar ati hai, lekin woh ghayb nahi hotay.  Sirf
-    # Focus mode (user ka apna toggle) clock/date/weather chupata hai.
-    set_visible_if_changed(brand,True)
+    # Branding/time/weather chhoti app ke peeche fixed rehte hain
+    # (user correction), lekin maximized/fullscreen app ke peeche
+    # nazar nahi anay chahiyein: glass alpha 0.40 par safed time/
+    # weather saaf parha jata tha aur app text se takrata tha
+    # (user glass check 2026-12-27).  Peek/minimize overlay ke
+    # dauran desktop snapshot mein woh chahiyein, is liye overlay
+    # maujood ho to visible rakho.  Focus mode apna toggle hai.
+    overlay=bool(globals().get('show_desktop_peeking')
+                 or globals().get('show_desktop_peek_overlay') is not None
+                 or globals().get('show_desktop_min_overlay') is not None)
+    covered=bool(dock_obstructed()) and not overlay
+    set_visible_if_changed(brand,not covered)
     for item in (clock,today):
-        set_visible_if_changed(item,not active_modes[1])
-    set_visible_if_changed(desktop_weather,not active_modes[1]
+        set_visible_if_changed(item,not covered and not active_modes[1])
+    set_visible_if_changed(desktop_weather,not covered
+                           and not active_modes[1]
                            and ui.options.get('desktop_weather',True))
+    if install_icon is not None:
+        set_visible_if_changed(install_icon,not covered)
+    if not covered:
+        # Peek/minimize snapshot ke liye desktop (branding/time/
+        # weather samet) cache rakho: maximized ke peeche widgets
+        # chhupe hotay hain aur capture ke waqt redraw race se
+        # snapshot kabhi wallpaper-only aa jata tha.
+        import time as _time
+        if _time.monotonic()-_desktop_bg_cache['at']>5:
+            try:
+                win=desk.get_window()
+                pix=_xcomposite_pixbuf(win.get_xid()) if win else None
+                if pix is not None:
+                    _desktop_bg_cache['pixbuf']=pix
+                    _desktop_bg_cache['at']=_time.monotonic()
+            except Exception:
+                pass
     return True
 GLib.timeout_add(240,sync_desktop)
 GLib.timeout_add(250,dock_autohide)
@@ -3694,6 +3720,27 @@ def _show_desktop_capture():
     windows ko haath nahi lagta -- na iconify, na opacity, na
     khaali conceal shape (build 142-146 mein wahi rasta har
     dafa atka: restore par desktop khaali reh gaya)."""
+    # Maximized app ke peeche widgets chhupe hotay hain (glass
+    # check fix); snapshot se pehle wapas dikha kar redraw karo,
+    # warna peek/minimize desktop mein branding/time ghayb hoga.
+    for _w in (brand,clock,today,desktop_weather):
+        try:_w.set_visible(True)
+        except Exception:pass
+    if install_icon is not None:
+        try:install_icon.set_visible(True)
+        except Exception:pass
+    try:
+        desk.queue_draw()
+        win=desk.get_window()
+        if win is not None:win.process_updates(True)
+        Gdk.flush()
+        for _ in range(8):
+            if not Gtk.events_pending():break
+            Gtk.main_iteration_do(False)
+        if win is not None:win.process_updates(True)
+        Gdk.flush()
+    except Exception:
+        pass
     current=_current_desktop()
     infos=[]
     for info in list_windows():
@@ -3711,9 +3758,11 @@ def _show_desktop_capture():
         except Exception:
             continue
         ghosts.append((_capture_window_pixbuf(info),(gx,gy,gw,gh)))
-    bg=None
+    bg=_desktop_bg_cache.get('pixbuf')
+    if bg is not None and not _bg_snapshot_usable(bg):
+        bg=None
     try:
-        desk_win=desk.get_window()
+        desk_win=desk.get_window() if bg is None else None
         if desk_win is not None:
             # Build 148 frame: pixbuf_get_from_window covered desk
             # window ka kaala/dhaari-daar rectangle deta tha (app ke
