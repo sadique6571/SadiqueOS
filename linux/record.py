@@ -394,13 +394,23 @@ def root_size_ocr_ok(result):
     # OCR half of the proof, exact on purpose: _phrase_matches('20 gb')
     # drops the 2-letter '20' token and passes on any 'GB' on screen,
     # which let build 106 install all space. Normalized OCR reads the
-    # label as '2o gb' and the exact-MB entry as '2oooo'. If the
-    # Advanced entry is on screen its 20000 must read back too.
-    # 'Use all space' is the checkbox label, always on screen; only a
-    # bare 'all space' left after removing it is the size label.
-    text=_norm_text(result).replace('use all space','')
-    if '2o gb' not in text or 'all space' in text:return False
-    if 'exact root' in text and '2oooo' not in text.replace(' ',''):return False
+    # label as '2o gb' and the exact-MB entry as '2oooo'.
+    # Build 160: entry mein 20000, label 20 GB, Use-all unticked,
+    # slider .759 -- phir bhi proof fail raha. Purana check spacing
+    # par tha ('2o gb' with space) aur bare 'all space' par reject
+    # karta tha, halanke checkbox label/placeholder dono mein woh
+    # lafz hamesha hain aur OCR 'use' gira de to bare reh jata hai.
+    # Compact match spacing se azad hai; All-space size label
+    # 'All space (24 GB)' hai, wohi reject karo. Pixel proof
+    # (unticked + slider band, 19 GB bahir) saath lazmi hai.
+    compact=_norm_text(result).replace(' ','')
+    if '2ogb' not in compact:return False
+    if re.search(r'allspace[0-9]+gb',compact):return False
+    # Typed entry 20000 parhe, ya khaali entry ka placeholder parhe
+    # (checkbox/slider route entry ko 20000 se sync kar deta hai,
+    # lekin OCR placeholder parh le to bhi size label+pixel proof hai).
+    # Ghalat typed value par dono ghayab honge.
+    if '2oooo' not in compact and 'exactroot' not in compact:return False
     return True
 def slider_filled(frame):
     # Scan a band of rows, not one pixel line: the track centre moved
@@ -1421,8 +1431,13 @@ try:
             def size_proven(frame,text):
                 return root_size_20gb(frame) and root_size_ocr_ok(text)
             def all_space_on(frame,text):
-                # Bare 'all space' (size label), not the checkbox label.
-                return use_all_ticked(frame) or 'all space' in _norm_text(text).replace('use all space','')
+                # Size label 'All space (24 GB)' hi All-space hai;
+                # checkbox label aur placeholder '(empty = all
+                # space)' bare 'all space' dete hain, un par toggle
+                # click unticked ko wapas ON kar sakta tha (160).
+                return (use_all_ticked(frame)
+                        or bool(re.search(r'allspace[0-9]+gb',
+                                          _norm_text(text).replace(' ',''))))
             def ensure_drive_page():
                 # Run 108: every size attempt scored slider=0.000 --
                 # the size controls were not on screen (no active
@@ -1486,7 +1501,8 @@ try:
             for attempt in range(6):
                 frame,result=size_state(f'size-attempt{attempt}')
                 diagnostics.append(f"attempt{attempt} bright={use_all_bright(frame)} "
-                                   f"slider={slider_filled(frame):.3f} ocr={result[:120]!r}")
+                                   f"slider={slider_filled(frame):.3f} pixel={root_size_20gb(frame)} "
+                                   f"ocr_ok={root_size_ocr_ok(result)} ocr={result[:120]!r}")
                 if size_proven(frame,result):
                     shot('size-selected');break
                 if slider_filled(frame)==0:
@@ -1563,13 +1579,24 @@ try:
                         click(.50,min(.80,max(.52,ey)))
                         key('ctrl','a')
                         type_text('20000')
+                    elif 'exact root' in _norm_text(result):
+                        # Placeholder OCR mein hai yani Advanced khula
+                        # aur entry khaali hai, lekin exact/mb word
+                        # boxes miss huwe. Entry centre frames se
+                        # measured hai (.61,.635); collapsed haalat
+                        # mein yeh click kabhi nahi hoga kyun ke
+                        # placeholder tab screen par hota hi nahi.
+                        click(.61,.635)
+                        key('ctrl','a')
+                        type_text('20000')
                     # Entry OCR se prove na ho to typing kahin aur
                     # ja sakti hai (build 154 passphrase mein gayi);
                     # agla attempt checkbox route hai.
                 record(.8)
                 frame,result=size_state(f'size-attempt{attempt}-done')
                 diagnostics.append(f"attempt{attempt}-done bright={use_all_bright(frame)} "
-                                   f"slider={slider_filled(frame):.3f} ocr={result[:120]!r}")
+                                   f"slider={slider_filled(frame):.3f} pixel={root_size_20gb(frame)} "
+                                   f"ocr_ok={root_size_ocr_ok(result)} ocr={result[:120]!r}")
                 if size_proven(frame,result):
                     shot('size-selected');break
             else:
