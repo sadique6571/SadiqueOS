@@ -45,7 +45,15 @@ def mark(label,base=None):
 
 fps=10
 encoder=None if dual else subprocess.Popen(['ffmpeg','-loglevel','error','-y','-use_wallclock_as_timestamps','1','-f','rawvideo','-pix_fmt','rgb24','-s','1280x720','-framerate',str(fps),'-i','-','-an','-fps_mode','vfr','-c:v','libx264','-preset','ultrafast','-threads','2','-crf','19','-pix_fmt','yuv420p',mode+'.mp4'],stdin=subprocess.PIPE)
+# QEMU QKeyCode naam: pagedown/pageup nahi, pgdn/pgup hai (build 155).
+_QCODE_VALID=set('abcdefghijklmnopqrstuvwxyz0123456789')|{
+ 'shift','alt','ctrl','esc','ret','tab','spc','home','end','pgup','pgdn',
+ 'left','up','down','right','insert','delete','backspace','minus','equal',
+ 'bracket_left','bracket_right','semicolon','apostrophe','comma','dot',
+ 'slash','backslash','grave_accent'}|{'f%d'%i for i in range(1,13)}
 def key(*names):
+    for n in names:
+        if n not in _QCODE_VALID:raise ValueError('invalid qcode '+repr(n))
     cmd('send-key',keys=[dict(type='qcode',data=n) for n in names],**{'hold-time':55})
     record(.16)
 # QMP send-key sirf QCode naam leta hai, character nahi: '-' bhejne
@@ -1512,7 +1520,7 @@ try:
                         if not click_text(f'size-attempt{attempt}-advanced-btn',
                                    ['advanced','exact root','exact'],
                                    region=(.34,.50,.75,.78)):
-                            click(.60,.60);key('pagedown');record(.8)
+                            click(.60,.60);key('pgdn');record(.8)
                             click_text(f'size-attempt{attempt}-advanced-btn2',
                                        ['advanced','exact root','exact'],
                                        region=(.34,.40,.75,.85))
