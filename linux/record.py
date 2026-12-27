@@ -392,7 +392,7 @@ def slider_filled(frame):
     # a few px with the glass layout and a single row at .565 scored
     # 0 on a plainly visible slider.
     w,h=frame.size
-    filled=[x/w for y in range(int(h*.520),int(h*.548))
+    filled=[x/w for y in range(int(h*.40),int(h*.56))
             for x in range(int(w*.52),int(w*.76))
             if (lambda p:p[0]<130 and p[1]>140 and p[2]>170)(frame.getpixel((x,y)))]
     return max(filled) if filled else 0
@@ -1415,6 +1415,22 @@ try:
                                 f"ocr={text[:120]!r}")
                     if drive_page_proven(frame,text):
                         shot('drive-selected');return frame,text
+                    # Build 154: size route ke Escape ne Disk se
+                    # Language page par bhej diya, phir yeh gestures
+                    # wahan kuch nahi karte thay. Sidebar stage
+                    # welcome/language ho to measured Next pill click
+                    # karke Disk par wapas aao.
+                    stage=_installer_measure(frame)['stage']
+                    if stage in ('welcome','language'):
+                        _click_installer_forward(f'drive-attempt{attempt}-next',attempt)
+                        record(1.0);continue
+                    # Encrypt galti se on ho to Next grey rehta hai;
+                    # checkbox OCR se untick karo, andha click nahi.
+                    if 'encryption passphrase must' in _norm_text(text):
+                        click_text(f'drive-attempt{attempt}-encrypt',
+                                   ['encrypt this disk','encrypt'],
+                                   region=(.34,.55,.80,.75))
+                        record(1.0);continue
                     if attempt==0:
                         band=_cyan_bbox(frame,(.34,.33,.90,.46))
                         click(band[0],band[1]) if band else click(.55,.347)
@@ -1451,7 +1467,10 @@ try:
                     # changed / swap dropdown slider ko dhak raha hai,
                     # run 127 attempt1): dropdown band karo, phir drive
                     # page re-prove karo, andhay click kabhi nahi.
-                    key('esc');record(.8)
+                    # Escape kabhi nahi: dialog/dropdown na ho to
+                    # wahi Escape Disk se Language par le jata hai
+                    # (build 154). Drive page dobara prove karo,
+                    # woh Language/encrypt dono sambhalta hai.
                     ensure_drive_page()
                     frame,result=size_state(f'size-attempt{attempt}-redrive')
                     if size_proven(frame,result):
@@ -1486,14 +1505,22 @@ try:
                     # while the entry is not already on screen, so a
                     # retry can never collapse it again.
                     if 'exact root' not in _norm_text(result) and '2oooo' not in _norm_text(result).replace(' ',''):
-                        click_text(f'size-attempt{attempt}-advanced-btn',
+                        # Fallback click kabhi nahi: Advanced nazar na
+                        # aye to purana fallback (.405,.672) Encrypt
+                        # checkbox par parta tha (build 154). OCR na
+                        # mile to page scroll karke dobara dhoondo.
+                        if not click_text(f'size-attempt{attempt}-advanced-btn',
                                    ['advanced','exact root','exact'],
-                                   region=(.34,.62,.75,.72),fallback=(.405,.672))
+                                   region=(.34,.50,.75,.78)):
+                            click(.60,.60);key('pagedown');record(.8)
+                            click_text(f'size-attempt{attempt}-advanced-btn2',
+                                       ['advanced','exact root','exact'],
+                                       region=(.34,.40,.75,.85))
                         frame,result=size_state(f'size-attempt{attempt}-advanced')
                     # Entry exact-root label ke neeche hai; label OCR se
                     # y derive karo, fixed .728 sirf fallback hai.
                     entry_words=[w for w in ocr_words(f'size-attempt{attempt}-entry')
-                                 if w[0] in ('exact','root','mb') and .60<w[2]<.80]
+                                 if w[0] in ('exact','root','mb') and .48<w[2]<.82]
                     if entry_words:
                         # Placeholder lafz entry ke andar hain (run 127
                         # centre y=.715); purana ey+.035 click entry ke
@@ -1501,11 +1528,12 @@ try:
                         # kahin gayi hi nahi aur Use-all ticked raha.
                         ey=(min(w[2] for w in entry_words)
                             +max(w[2]+w[4] for w in entry_words))/2
-                        click(.50,min(.74,max(.69,ey)))
-                    else:
-                        click(.50,.715)
-                    key('ctrl','a')
-                    type_text('20000')
+                        click(.50,min(.80,max(.52,ey)))
+                        key('ctrl','a')
+                        type_text('20000')
+                    # Entry OCR se prove na ho to typing kahin aur
+                    # ja sakti hai (build 154 passphrase mein gayi);
+                    # agla attempt checkbox route hai.
                 record(.8)
                 frame,result=size_state(f'size-attempt{attempt}-done')
                 diagnostics.append(f"attempt{attempt}-done bright={use_all_bright(frame)} "
