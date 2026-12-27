@@ -2547,6 +2547,13 @@ def peek_overlay(bg_pixbuf,ghosts,rect,opacity=0.30,click_through=True,exclude=N
             popup.get_window().input_shape_combine_region(cairo.Region(),0,0)
         popup.get_window().set_override_redirect(True)
     popup.show_all();popup.queue_draw()
+    if exclude is not None and popup.get_window() is not None:
+        # Map ke baad shape dobara: compositor/WM map par shape
+        # reset kar de to overlay dock par paint kar deta tha.
+        ex,ey,ew,eh=(int(v) for v in exclude)
+        region=cairo.Region(cairo.RectangleInt(0,0,w,h))
+        region.subtract(cairo.RectangleInt(ex-x,ey-y,ew,eh))
+        popup.get_window().shape_combine_region(region,0,0)
     return popup
 
 def desktop_strip(bg_pixbuf,full_rect,strip_rect):

@@ -174,9 +174,9 @@ style.load_from_data(f"""
 #time {{font-family:Lato;font-weight:300;font-size:{ref_px(67)}px;}}
 #date {{font-size:{ref_px(23)}px;}}
 #dock {{background:transparent;background-image:none;border:0;box-shadow:none;}}
-#dockGlass {{background:linear-gradient(128deg,rgba(24,58,118,{glass_a:.3f}),rgba(7,14,48,{glass_a:.3f}),rgba(24,34,92,{glass_a:.3f}));border:1px solid rgba(170,248,255,.38);border-radius:{px(22)}px;box-shadow:inset 0 1px 0 rgba(240,255,255,.28),0 10px 28px rgba(0,0,0,.35),0 0 14px rgba(0,225,255,.14);}}
+#dockGlass {{background:linear-gradient(128deg,rgba(24,58,118,{glass_a:.3f}),rgba(7,14,48,{glass_a:.3f}),rgba(24,34,92,{glass_a:.3f}));border:1px solid rgba(170,248,255,.38);border-radius:{px(22)}px;box-shadow:none;}}
 #dock #dockCell, #dock #trayCell {{background:transparent;background-image:none;border:0;box-shadow:none;}}
-#dock.dockGlow #dockGlass {{box-shadow:inset 0 1px 0 rgba(240,255,255,.45),0 10px 30px rgba(0,0,0,.35),0 0 30px rgba(0,225,255,.55);}}
+#dock.dockGlow #dockGlass {{border-color:rgba(170,248,255,.85);}}
 tooltip {{background:linear-gradient(128deg,rgba(24,58,118,{glass_a:.3f}),rgba(7,14,48,{glass_a:.3f}),rgba(24,34,92,{glass_a:.3f}));border:1px solid rgba(170,248,255,.42);border-radius:{ref_px(14)}px;color:white;box-shadow:0 10px 26px rgba(0,0,0,.40),0 0 16px rgba(0,205,255,.25);}} tooltip label {{color:white;background:transparent;}}
 #dock separator {{background:#527399;min-width:1px;}}
 #dock button {{padding:0;border-radius:{ref_px(16)}px;background:transparent;border:1px solid transparent;box-shadow:none;}} #dock separator {{min-width:1px;}} #dock button image, #dock button label {{margin:0;padding:0;}} #runDot {{color:#19f6ff;font-size:10px;text-shadow:0 0 6px #19f6ff;}} #dock button:hover {{background:transparent;background-image:none;border-color:transparent;box-shadow:none;}}
@@ -3665,7 +3665,8 @@ def sync_desktop():
     # (user glass check 2026-12-27).  Peek/minimize overlay ke
     # dauran desktop snapshot mein woh chahiyein, is liye overlay
     # maujood ho to visible rakho.  Focus mode apna toggle hai.
-    overlay=bool(globals().get('show_desktop_peeking')
+    overlay=bool(globals().get('_show_desktop_capturing')
+                 or globals().get('show_desktop_peeking')
                  or globals().get('show_desktop_peek_overlay') is not None
                  or globals().get('show_desktop_min_overlay') is not None)
     covered=bool(dock_obstructed()) and not overlay
@@ -3775,6 +3776,7 @@ def _show_desktop_capture():
     # Maximized app ke peeche widgets chhupe hotay hain (glass
     # check fix); snapshot se pehle wapas dikha kar redraw karo,
     # warna peek/minimize desktop mein branding/time ghayb hoga.
+    globals()['_show_desktop_capturing']=True
     for _w in (brand,clock,today,desktop_weather):
         try:_w.set_visible(True)
         except Exception:pass
@@ -3810,11 +3812,13 @@ def _show_desktop_capture():
         except Exception:
             continue
         ghosts.append((_capture_window_pixbuf(info),(gx,gy,gw,gh)))
-    bg=_desktop_bg_cache.get('pixbuf')
-    if bg is not None and not _bg_snapshot_usable(bg):
-        bg=None
+    # Cache snapshot mat lo: woh widgets chhupne/paint adhoora
+    # honay ke waqt ka ho sakta hai (run 162 minimized weather
+    # kata huwa aya).  Widgets oopar visible kar diye hain,
+    # fresh capture lo taake branding/time/weather poora ho.
+    bg=None
     try:
-        desk_win=desk.get_window() if bg is None else None
+        desk_win=desk.get_window()
         if desk_win is not None:
             # Build 148 frame: pixbuf_get_from_window covered desk
             # window ka kaala/dhaari-daar rectangle deta tha (app ke
@@ -3842,6 +3846,7 @@ def _show_desktop_capture():
                     bg=cand
     except Exception:
         bg=None
+    globals()['_show_desktop_capturing']=False
     return infos,ghosts,bg
 def _animate_cover(overlay,cover_from,cover_to,duration_ms,done=None):
     """Overlay cover crossfade: desktop snapshot alpha cover_from
@@ -3878,7 +3883,12 @@ def _dock_exclude_rect():
         dock_x,_dock_y=dock.get_position();dock_w,_dock_h=dock.get_size()
     except Exception:
         return None
-    top=dock_top()-ref_px(64)
+    # Sirf glass box exclude karo, headroom nahi: overlay snapshot
+    # headroom mein aligned paint hota hai, alag strip window ki
+    # zaroorat hi nahi (strip dock se stacking race karta tha,
+    # run 162/163 dock icons 0/9).  Glass hole se asal dock
+    # icons dikhte/click hote hain.
+    top=dock_top()
     return (dock_x,top,dock_w,rect.y+rect.height-top)
 
 def _destroy_show_desktop_strip():
@@ -3951,11 +3961,7 @@ def show_desktop_peek_start():
         return False  # pointer left, or a click arrived, while capturing
     show_desktop_peeking=True
     show_desktop_peek_saved=infos
-    global show_desktop_strip
     _excl=_dock_exclude_rect()
-    if _excl is not None:
-        show_desktop_strip=ui.desktop_strip(
-            bg,(rect.x,rect.y,rect.width,rect.height),_excl)
     show_desktop_peek_overlay=ui.peek_overlay(
         bg,ghosts,(rect.x,rect.y,rect.width,rect.height),0.30,
         exclude=_excl)
@@ -4069,11 +4075,7 @@ def show_desktop_click(*_):
     # mapped, visible, untouched neeche rehti hain -- na
     # iconify, na opacity fade, na khaali conceal shape.
     show_desktop_saved=infos;show_desktop_active=active_xid()
-    global show_desktop_strip
     _excl=_dock_exclude_rect()
-    if _excl is not None:
-        show_desktop_strip=ui.desktop_strip(
-            bg,(rect.x,rect.y,rect.width,rect.height),_excl)
     overlay=ui.peek_overlay(
         bg,ghosts,(rect.x,rect.y,rect.width,rect.height),0.30,
         click_through=False,exclude=_excl)
