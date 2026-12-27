@@ -197,8 +197,14 @@ def glass_css():
     outer=glass_gradient(light,alpha)
     inner_s=glass_gradient(light,inner)
     entry_s=glass_gradient(light,entry)
-    side_s=glass_gradient(light,side)
-    head_s=glass_gradient(light,head)
+    # Text zones (sidebar/header) par extra frost: peeche branding/
+    # time/weather ka text in zones se takrata tha.  Token alpha
+    # wahi, sirf gehra tint layer oopar.
+    _frost=('linear-gradient(145deg,rgba(233,243,255,.42),rgba(215,227,255,.42))'
+            if light else
+            'linear-gradient(145deg,rgba(16,34,84,.42),rgba(10,22,60,.42))')
+    side_s=_frost+','+glass_gradient(light,side)
+    head_s=_frost+','+glass_gradient(light,head)
     login_s=glass_gradient(light,login)
     dialog_s=glass_gradient(light,dialog)
     dlg_btn_s=glass_gradient(light,dlg_btn)
@@ -608,15 +614,26 @@ def _paint_outer_glass(widget,cr,radius):
             fullscreen=False
     rim=0 if (maximized or fullscreen) else radius
     alpha=_outer_paint_alpha(widget)
+    if alpha<=glass_alpha():
+        # App window glass: approved outer token .40 panels/dock ke liye
+        # hai; app ke peeche branding/time/weather ya doosri app ka
+        # white page .40 par saaf parha jata aur app text se takrata
+        # tha (pictures check 2026-12-27).  App paint floor .55,
+        # streak phir bhi halki dikhti hai, solid slab nahi.
+        alpha=max(alpha,0.55)
+    if widget.get_name() in ('switcher','commandbar','launcher'):
+        # Bade panels doosri app ke white page ke oopar khulte hain;
+        # .55 par page saaf dikhta aur panel text se takrata tha.
+        alpha=max(alpha,0.82)
     if maximized or fullscreen:
         # Maximized glass ghana frosted: alpha 0.40 par peeche ki
         # branding/time/weather saaf parha jata tha aur app text
-        # se takrata tha (user glass check 2026-12-27).  0.82 par
+        # se takrata tha (user glass check 2026-12-27).  0.92 par
         # streak halki blurred dikhti hai, solid slab nahi, aur
         # saari maximized apps par aik hi intensity hai.  Files
         # ka .maximized CSS rule kabhi lagta hi nahi tha (class
         # kahin set nahi hoti), is liye asal paint yahin hai.
-        alpha=max(alpha,0.82)
+        alpha=max(alpha,0.92)
     if options.get('contrast'):
         stops=((0.0,(6,8,24,1.0)),(0.58,(0,0,0,1.0)),(1.0,(6,8,24,1.0)))
     elif daylight():
@@ -922,10 +939,10 @@ def apply():
     window {border:1px solid rgba(69,200,242,__A_BORDER__);border-radius:__RADIUS_WINDOW__px;box-shadow:inset 0 1px 0 rgba(190,240,255,__A_HIGHLIGHT__),0 0 12px rgba(0,174,255,__A_GLOW__);}
     #sadiqueGhost {background:transparent;background-image:none;border:0;border-radius:0;box-shadow:none;}
     decoration {margin:0; padding:0; box-shadow:none; border:0; border-radius:__RADIUS_WINDOW__px; background:transparent;} window > box, window > scrolledwindow {border-radius:0 0 __RADIUS_WINDOW__px __RADIUS_WINDOW__px;}
-    headerbar {margin:0;padding:__PAD_SM__px __PAD_MD__px;background:linear-gradient(132deg,rgba(28,64,124,__A_HEAD__),rgba(8,18,58,__A_HEAD__),rgba(28,42,102,__A_HEAD__));border:0;border-bottom:1px solid rgba(69,200,242,.14);border-radius:__RADIUS_WINDOW__px __RADIUS_WINDOW__px 0 0;box-shadow:inset 0 1px 0 rgba(190,240,255,__A_HIGHLIGHT__);} #windowShell {border-radius:__RADIUS_WINDOW__px;}
+    headerbar {margin:0;padding:__PAD_SM__px __PAD_MD__px;background:linear-gradient(132deg,rgba(16,34,84,.42),rgba(10,22,60,.42)),linear-gradient(132deg,rgba(28,64,124,__A_HEAD__),rgba(8,18,58,__A_HEAD__),rgba(28,42,102,__A_HEAD__));border:0;border-bottom:1px solid rgba(69,200,242,.14);border-radius:__RADIUS_WINDOW__px __RADIUS_WINDOW__px 0 0;box-shadow:inset 0 1px 0 rgba(190,240,255,__A_HIGHLIGHT__);} #windowShell {border-radius:__RADIUS_WINDOW__px;}
     headerbar button.titlebutton {min-width:__REF_48__px;min-height:__REF_40__px;padding:0;margin-left:__REF_8__px;border-radius:__REF_11__px;background:linear-gradient(145deg,rgba(32,58,112,__A_INNER__),rgba(13,27,70,__A_INNER__));border:1px solid rgba(90,140,200,__A_BORDER__);box-shadow:inset 0 1px 0 rgba(190,240,255,__A_HIGHLIGHT__);} headerbar button.titlebutton:hover {background:linear-gradient(145deg,#24569a,#17366f);border-color:#62d8ff;} headerbar button.titlebutton.close:hover {background:linear-gradient(145deg,#b33868,#7d1f4c);border-color:#ff8fab;}
 
-    #side {padding:__PAD_SM__px; border:0;border-radius:0;box-shadow:none;background:linear-gradient(145deg,rgba(44,90,158,__A_SIDE__),rgba(24,48,110,__A_SIDE__));}
+    #side {padding:__PAD_SM__px; border:0;border-radius:0;box-shadow:none;background:linear-gradient(145deg,rgba(16,34,84,.42),rgba(10,22,60,.42)),linear-gradient(145deg,rgba(44,90,158,__A_SIDE__),rgba(24,48,110,__A_SIDE__));}
     #side button {background:transparent;border:0;box-shadow:none;padding:8px;}
     #side button:hover {background:rgba(21,73,158,__A_INNER__);}
     #side button image {margin-right:10px;}
@@ -999,7 +1016,11 @@ def apply():
     #side button:focus, #dock button:focus, #panel button:focus,
     headerbar button.titlebutton:focus, menuitem:focus,
     popover modelbutton:focus, list row:focus {
-      border-color:ACCENT; outline:2px solid ACCENT; outline-offset:-2px;
+      /* GTK outline gol kinaron par nahi banti, chaukor nishan ata
+         tha (minimize button, pictures check).  Gol glow wahi
+         focus dikhata hai, kinare ke saath. */
+      border-color:ACCENT; outline:none;
+      box-shadow:0 0 0 1px rgba(25,246,255,.55),0 0 14px rgba(25,246,255,.40),inset 0 1px 0 rgba(190,240,255,.35);
     }
     #side button#selected, #selected, #save, button:checked, switch:checked {
       background:linear-gradient(130deg,rgba(0,119,200,__A_ACCENT__),rgba(0,169,221,__A_ACCENT__),rgba(18,198,238,__A_ACCENT__));box-shadow:inset 0 1px 0 rgba(190,240,255,__A_HIGHLIGHT__),0 0 12px rgba(0,205,255,__A_GLOW__); border:1px solid rgba(98,220,255,__A_BORDER__); color:white;
@@ -1102,7 +1123,7 @@ def apply():
                 'border:0;box-shadow:none;}')
     if not options['contrast']:
         css += """
-        headerbar {background:linear-gradient(118deg,rgba(30,68,132,__A_HEAD__),rgba(9,20,62,__A_HEAD__),rgba(30,44,108,__A_HEAD__));border:0;border-bottom:1px solid rgba(69,200,242,.14);border-radius:__RADIUS_WINDOW__px __RADIUS_WINDOW__px 0 0;}
+        headerbar {background:linear-gradient(118deg,rgba(16,34,84,.42),rgba(10,22,60,.42)),linear-gradient(118deg,rgba(30,68,132,__A_HEAD__),rgba(9,20,62,__A_HEAD__),rgba(30,44,108,__A_HEAD__));border:0;border-bottom:1px solid rgba(69,200,242,.14);border-radius:__RADIUS_WINDOW__px __RADIUS_WINDOW__px 0 0;}
         #side {background:linear-gradient(145deg,rgba(44,90,158,__A_SIDE__),rgba(24,48,110,__A_SIDE__));border:0;border-radius:0;box-shadow:none;}
         #side button {font-size:1.12em;}
         #card {border-color:rgba(54,82,124,__A_BORDER__);}

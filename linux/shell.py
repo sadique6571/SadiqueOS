@@ -2536,6 +2536,10 @@ def open_switcher(kind,direction=1):
         heading='Workspaces'
     _switcher_css_once()
     w=Gtk.Window(name='switcher',decorated=False,resizable=False)
+    # Picom animation presets sirf external apps ke liye hain; class
+    # na ho to switcher par appear preset lag kar woh invisible
+    # phans jata tha (pictures check, picom ke saath).
+    w.set_wmclass('sadique-shell','sadique-shell')
     switcher_win=w
     ui.round_edges(w,ui.token_px('radius_panel',rect.width,rect.height))
     if ui.options['motion']:w.get_style_context().add_class('motion')
@@ -2593,12 +2597,20 @@ def open_switcher(kind,direction=1):
         card.set_can_focus(False);card.set_size_request(px(176),px(154))
         col=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=px(6))
         if kind=='app':
-            thumb=window_thumbnail(item,px(148),px(84))
-            if thumb:
-                col.add(Gtk.Image.new_from_pixbuf(thumb))
-            else:
-                icon=window_icon(item['xid'],px(48))
-                col.add(Gtk.Image.new_from_pixbuf(icon) if icon else ui.symbol('view-app-grid',px(44)))
+            # Thumbnail show ke baad: capture main loop rok deta tha
+            # aur switcher kaala rectangle ban kar band ho jata tha
+            # (pictures check).  Pehle icon, phir idle par thumbnail.
+            icon=window_icon(item['xid'],px(48))
+            _img=Gtk.Image.new_from_pixbuf(icon) if icon else ui.symbol('view-app-grid',px(44))
+            _img.set_size_request(px(148),px(84))
+            col.add(_img)
+            def _fill_thumb(img=_img,it=item):
+                if switcher_state is not state or state.get('closed'):
+                    return False
+                thumb=window_thumbnail(it,px(148),px(84))
+                if thumb:img.set_from_pixbuf(thumb)
+                return False
+            GLib.timeout_add(450,_fill_thumb)
             title=Gtk.Label(label=item['title'],name='cardTitle',ellipsize=3)
             title.set_max_width_chars(18)
             col.add(title)
@@ -2617,7 +2629,9 @@ def open_switcher(kind,direction=1):
         flow.add(card)
         cards.append(card)
     switcher_advance(0)
-    _switcher_big_update(state)
+    GLib.timeout_add(550,lambda:(_switcher_big_update(state),False)[1]
+                  if switcher_state is state and not state.get('closed')
+                  else False)
     # Live preview: sirf selected window, 600ms par -- har card ko
     # baar baar capture karna perf khaata tha.
     if kind=='app':
@@ -2653,7 +2667,11 @@ def open_switcher(kind,direction=1):
         release_keys=(Gdk.KEY_Alt_L,Gdk.KEY_Alt_R) if kind=='app' else \
                      (Gdk.KEY_Super_L,Gdk.KEY_Super_R,Gdk.KEY_Meta_L,Gdk.KEY_Meta_R)
         if event.keyval in release_keys:
-            close_switcher(True);return True
+            # Grace wahi jo poll mein hai: foran release par bhi
+            # switcher aik jhalak dikhe, poll band kar dega.
+            if time.monotonic()-state['opened']>0.6:
+                close_switcher(True)
+            return True
         return False
     w.connect('key-press-event',on_key_press)
     w.connect('key-release-event',on_key_release)
@@ -2664,15 +2682,9 @@ def open_switcher(kind,direction=1):
         y=min(y,rect.y+rect.height-a.height-px(132))
         win.move(rect.x+(rect.width-a.width)//2,max(rect.y+px(8),y))
     w.connect('size-allocate',_place_switcher)
-    if ui.options.get('motion',True):
-        w.set_opacity(0)
-        _started=time.monotonic()
-        def _fade_in():
-            if switcher_win is not w:return False
-            t=min(1.0,(time.monotonic()-_started)*1000/180)
-            w.set_opacity(1-(1-t)**3)
-            return t<1
-        GLib.timeout_add(16,_fade_in)
+    # Opacity fade nahi: set_opacity(0) par switcher picom ke saath
+    # invisible phans jata tha, window banta tha lekin dikhta nahi
+    # tha (pictures check).  Seedha show, cards par CSS transition hai.
     w.show_all()
     w.present()
     w.grab_focus()
@@ -2689,7 +2701,10 @@ def open_switcher(kind,direction=1):
         now=time.monotonic()
         if held:
             state['armed']=True
-        elif state['armed']:
+        elif state['armed'] and now-state['opened']>0.6:
+            # Grace: Alt foran chhut jaye to bhi switcher aik jhalak
+            # dikhe, warna khulte hi band ho jata tha aur user ko
+            # switcher nazar hi nahi ata tha (pictures check).
             close_switcher(True);return False
         elif now-state['last_nav']>0.9 and now-state['opened']>0.9:
             close_switcher(True);return False
@@ -2813,7 +2828,11 @@ def dock_autohide():
         _raise_dock_hotspot()
         return True
     popup_open=any(win is not None and win.get_visible() for win in
-                   (launcher,controls,preview,popup,shot_win))
+                   (launcher,controls,popup,shot_win))
+    # A hover card may keep a revealed dock up, never raise a hidden one:
+    # a late tooltip timer must not lift the dock over a maximized app.
+    popup_open=popup_open or (dock_revealed[0] and preview is not None
+                              and preview.get_visible())
     obstructed=dock_obstructed()
     if not obstructed:
         dock_obstruct_key[0]=None
@@ -3676,22 +3695,6 @@ def sync_desktop():
     return True
 GLib.timeout_add(240,sync_desktop)
 GLib.timeout_add(250,dock_autohide)
-try:
-    # Maximized/fullscreen state badaltay hi dock_autohide chalao,
-    # 250ms poll ka intezaar race banata tha.  Poll phir bhi rehta
-    # hai pointer/reveal ke liye.
-    _root=root_window()
-    _root.set_events(_root.get_events()|Gdk.EventMask.PROPERTY_CHANGE_MASK)
-    def _dock_property_filter(_win,event):
-        try:
-            if event.type==Gdk.EventType.PROPERTY_NOTIFY:
-                GLib.idle_add(dock_autohide)
-        except Exception:
-            pass
-        return Gdk.FilterReturn.CONTINUE
-    _root.add_filter(_dock_property_filter)
-except Exception:
-    pass
 night_schedule_check()
 GLib.timeout_add_seconds(60,night_schedule_check)
 GLib.timeout_add_seconds(2,refresh_theme)
@@ -3713,18 +3716,21 @@ GLib.unix_signal_add(GLib.PRIORITY_DEFAULT,signal.SIGUSR2,open_controls)
 #   RTMIN+3 Print screenshot
 #   RTMIN+6 Super+Space command bar   RTMIN+7 Super+T tile windows
 if hasattr(signal,'SIGRTMIN'):
-    GLib.unix_signal_add(GLib.PRIORITY_DEFAULT,signal.SIGRTMIN+1,
-                         lambda:open_switcher('app',1))
-    GLib.unix_signal_add(GLib.PRIORITY_DEFAULT,signal.SIGRTMIN+2,
-                         lambda:open_switcher('workspace',1))
-    GLib.unix_signal_add(GLib.PRIORITY_DEFAULT,signal.SIGRTMIN+3,take_screenshot)
-    GLib.unix_signal_add(GLib.PRIORITY_DEFAULT,signal.SIGRTMIN+4,
-                         lambda:open_switcher('app',-1))
-    GLib.unix_signal_add(GLib.PRIORITY_DEFAULT,signal.SIGRTMIN+5,
-                         lambda:open_switcher('workspace',-1))
-    GLib.unix_signal_add(GLib.PRIORITY_DEFAULT,signal.SIGRTMIN+6,open_commandbar)
-    GLib.unix_signal_add(GLib.PRIORITY_DEFAULT,signal.SIGRTMIN+7,
-                         lambda:(tile_windows(),True)[1])
+    # GLib.unix_signal_add rejects real-time signals, leaving the default
+    # action (terminate): Alt+Tab killed the whole shell.  Python's own
+    # handler queues the work onto the GTK loop instead.
+    def _on_rt(offset,action):
+        def run():
+            action()
+            return False
+        signal.signal(signal.SIGRTMIN+offset,lambda *_:GLib.idle_add(run))
+    _on_rt(1,lambda:open_switcher('app',1))
+    _on_rt(2,lambda:open_switcher('workspace',1))
+    _on_rt(3,take_screenshot)
+    _on_rt(4,lambda:open_switcher('app',-1))
+    _on_rt(5,lambda:open_switcher('workspace',-1))
+    _on_rt(6,open_commandbar)
+    _on_rt(7,tile_windows)
 # --- Show Desktop corner: hover peek, click minimize-all/restore ---------
 show_desktop_peeking=False
 show_desktop_timer=0

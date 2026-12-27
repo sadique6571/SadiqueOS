@@ -566,6 +566,13 @@ def _saturated(pixel):
     return (max(pixel)-min(pixel)>55 and max(pixel)>85
             and not (b>r+40 and b>g+20))
 _dock_icon_centres_cache=[None]
+def _maximized(frame):
+    """True when a window covers both screen edges. A normal window keeps
+    the wallpaper visible there, so those strips still match the desktop."""
+    reference=dock_reference[0]
+    if reference is None:return True
+    return all(_frame_diff(reference,frame,box)[0]>=6
+               for box in ((0,.12,.04,.78),(.96,.12,1,.78)))
 def _dock_icon_score(frame):
     """Dock icons template match se ginno, rang se nahi.
 
@@ -1121,7 +1128,10 @@ def tour_app(shortcut,name,escape=False):
             record(2.2)
             maximized=_settled('tour-'+name+'-maximized')
             mean,changed=_frame_diff(normal,maximized)
-            if mean>=3 and changed>=.05:
+            # A changed frame is not proof: content can finish loading
+            # after a lost Alt+F10, and the dock is rightly on top of a
+            # normal window.
+            if mean>=3 and changed>=.05 and _maximized(maximized):
                 # Build 150 Writer: genie ke dauran maximize huwa,
                 # dock revealed/strut ke saath oopar reh gaya.
                 # Alt+F10 dobara toggle kar dega; pointer door hai,
@@ -1142,8 +1152,8 @@ def tour_app(shortcut,name,escape=False):
         dock_icons,dock_total=_dock_icon_score(maximized)
         print(name,'maximize diff',round(mean,2),round(changed,3),
               'dock icons',dock_icons,'/',dock_total,flush=True)
-        if mean<3 or changed<.05:
-            raise RuntimeError(name+' maximized frame did not change: '+str((mean,changed)))
+        if mean<3 or changed<.05 or not _maximized(maximized):
+            raise RuntimeError(name+' did not maximize: '+str((mean,changed)))
         if dock_total and dock_icons>1:
             raise RuntimeError(name+' dock still on top of maximized app: '+str((dock_icons,dock_total)))
         move(.5,.995)

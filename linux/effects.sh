@@ -37,24 +37,12 @@ make_config() {
     # $1 = backend. Runtime config with the user's glass-blur slider;
     # xrender gets kernel blur (dual_kawase needs GLX, silently no-ops).
     strength=$(blur_strength)
-    # xrender kernel mapping is one step stronger than the old table:
-    # kernel blur looks weaker than dual_kawase at the same number, so
-    # default strength 17 xrender par 15x15box hai: frosted bhi,
-    # Haswell/VM CPU par 17x17 jitna bhaari bhi nahi, streak halki dikhti hai.
-    case "$strength" in
-        0|1|2) kern="3x3box" ;;
-        3|4|5|6) kern="5x5box" ;;
-        7|8|9|10) kern="7x7box" ;;
-        11|12|13) kern="9x9box" ;;
-        14|15) kern="11x11box" ;;
-        16|17) kern="15x15box" ;;
-        *) kern="17x17box" ;;
-    esac
+    # Box radius for xrender (17 -> 7, i.e. 15x15); 0 means no blur.
+    size=$((strength * 7 / 17))
     out="${XDG_RUNTIME_DIR:-/tmp}/sadique-picom-$1.conf"
     if [ "$1" = xrender ]; then
-        sed -e 's/blur-method = "dual_kawase"/blur-method = "kernel"/' \
-            -e "s/^blur-strength = .*/blur-strength = $strength;/" \
-            -e "s/^blur-kern = .*/blur-kern = \"$kern\";/" \
+        sed -e 's/blur-method = "dual_kawase"/blur-method = "box"/' \
+            -e "s/^blur-strength = .*/blur-size = $size;/" \
             "$config" > "$out" 2>/dev/null || { echo "$config"; return; }
     else
         sed -e "s/^blur-strength = .*/blur-strength = $strength;/" \
