@@ -81,7 +81,9 @@ jobs:
           path: .cache/apt-archives
           key: sadiqueos-apt-host-ubuntu-24.04-${{ hashFiles('.github/workflows/desktop.yml') }}
       - name: Check installer safety
-        run: python3 linux/check.py
+        run: |
+          python3 linux/check.py
+          python3 linux/test_account.py
       - name: Assemble base
         if: steps.rootfs-cache.outputs.cache-hit != 'true'
         run: |
