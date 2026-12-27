@@ -83,7 +83,7 @@ jobs:
       - name: Check installer safety
         run: |
           python3 linux/check.py
-          python3 linux/test_account.py
+          sudo python3 linux/test_account.py
       - name: Assemble base
         if: steps.rootfs-cache.outputs.cache-hit != 'true'
         run: |
