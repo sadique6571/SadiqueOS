@@ -188,3 +188,104 @@ jobs:
             work/SadiqueOS-QEMU.mp4
           retention-days: 7
           compression-level: 0
+
+  cleanup-artifacts:
+    # Har build ke baad sirf last 3 runs ke artifacts rakho, baqi delete
+    # taake storage/memory khali rahe. Chal raha build kabhi delete nahi hota.
+    needs: [build-iso, vm-test]
+    if: ${{ always() && !cancelled() && github.event_name != 'pull_request' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    continue-on-error: true
+    permissions:
+      actions: write
+    steps:
+      - name: Delete artifacts older than the last 3 runs
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          python3 - <<'PYEOF'
+          import json
+          import os
+          import sys
+          import urllib.error
+          import urllib.request
+
+          API = "https://api.github.com"
+          REPO = os.environ["GITHUB_REPOSITORY"]
+          TOKEN = os.environ["GH_TOKEN"]
+          CURRENT_RUN = int(os.environ["GITHUB_RUN_ID"])
+          KEEP_RUNS = 3
+
+
+          def api(path, method="GET"):
+              req = urllib.request.Request(
+                  f"{API}{path}",
+                  method=method,
+                  headers={
+                      "Accept": "application/vnd.github+json",
+                      "Authorization": f"Bearer {TOKEN}",
+                      "X-GitHub-Api-Version": "2022-11-28",
+                  },
+              )
+              with urllib.request.urlopen(req, timeout=30) as resp:
+                  body = resp.read()
+              return json.loads(body) if body else None
+
+
+          def paged(path, key):
+              items = []
+              page = 1
+              while True:
+                  sep = "&" if "?" in path else "?"
+                  data = api(f"{path}{sep}per_page=100&page={page}")
+                  batch = data.get(key, [])
+                  items.extend(batch)
+                  if len(batch) < 100:
+                      return items
+                  page += 1
+
+
+          def keep_run_ids(runs):
+              # Newest 3 runs stay (the current run is normally the newest).
+              # Any other run still in progress is also spared until it finishes,
+              # so a concurrent build never loses its artifacts mid-flight.
+              keep = {run["id"] for run in runs[:KEEP_RUNS]}
+              keep.update(run["id"] for run in runs if run.get("status") != "completed")
+              keep.add(CURRENT_RUN)
+              return keep
+
+
+          def main():
+              runs = paged(f"/repos/{REPO}/actions/workflows/desktop.yml/runs", "workflow_runs")
+              keep = keep_run_ids(runs)
+              artifacts = paged(f"/repos/{REPO}/actions/artifacts", "artifacts")
+              deleted = kept = failed = 0
+              freed = 0
+              for art in artifacts:
+                  run = art.get("workflow_run") or {}
+                  if art.get("expired") or run.get("id") in keep or run.get("id") is None:
+                      kept += 1
+                      continue
+                  try:
+                      api(f"/repos/{REPO}/actions/artifacts/{art['id']}", method="DELETE")
+                      deleted += 1
+                      freed += art.get("size_in_bytes", 0)
+                      print(f"deleted {art['name']} (run {run['id']}, {art.get('size_in_bytes', 0)} bytes)")
+                  except urllib.error.HTTPError as exc:
+                      if exc.code == 404:
+                          deleted += 1
+                      else:
+                          failed += 1
+                          print(f"::warning::artifact {art['id']} delete failed: HTTP {exc.code}")
+                  except Exception as exc:  # cleanup must never break the build result
+                      failed += 1
+                      print(f"::warning::artifact {art['id']} delete failed: {exc}")
+              print(f"cleanup: kept runs {sorted(keep)}, artifacts kept {kept}, "
+                    f"deleted {deleted} ({freed / 1e6:.0f} MB freed), failed {failed}")
+              return 0
+
+
+          if __name__ == "__main__":
+              sys.exit(main())
+          PYEOF
