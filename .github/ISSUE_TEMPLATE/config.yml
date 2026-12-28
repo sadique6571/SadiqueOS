@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Security report (private)
+    url: https://github.com/sadique6571/SadiqueOS/security/advisories/new
+    about: Vulnerabilities ko publicly post mat karo; private report bhejo.
