@@ -189,10 +189,82 @@ jobs:
           retention-days: 7
           compression-level: 0
 
+  auto-release:
+    # Green main build ke baad ISO khud GitHub Release par chala jaye.
+    # Har build par nayi release nahi banti: aik hi rolling release
+    # (tag: latest-build) har dafa update hoti hai, purani ISO usi mein
+    # replace ho jati hai. Version wali release jab chahiye ho to
+    # cut-release.sh se alag banti rahe gi.
+    # Sirf main branch + fresh ISO (reuse test par release nahi, woh purani
+    # ISO hoti hai jo current commit se match nahi karti).
+    needs: [build-iso, vm-test]
+    if: ${{ needs.build-iso.result == 'success' && needs.vm-test.result == 'success' && github.ref == 'refs/heads/main' && inputs.iso_run_id == '' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    steps:
+      - name: Download ISO artifact from this run
+        uses: actions/download-artifact@v4
+        with:
+          name: SadiqueOS-live-installer-amd64
+          path: work
+      - name: Verify ISO checksum
+        run: cd work && sha256sum -c SHA256SUMS
+      - name: Publish or update the rolling release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: latest-build
+        run: |
+          set -euo pipefail
+          TITLE="SadiqueOS Latest Build #${GITHUB_RUN_NUMBER}"
+          cat > work/RELEASE_NOTES.md <<EOF
+          ## SadiqueOS Latest Build #${GITHUB_RUN_NUMBER}
+
+          Experimental 64-bit desktop aur disk installer, Ubuntu Base 26.04.1 par bana hua.
+          VM mein try karo; important PC par install mat karo.
+
+          Yeh rolling release hai: har green main build par yehi release nayi ISO se
+          update ho jati hai, is liye hamesha sab se taza tested build yahin mile ga.
+
+          ### Download
+          \`SadiqueOS.iso\` aur \`SHA256SUMS\` dono ek folder mein rakho, phir:
+
+              sha256sum -c SHA256SUMS
+
+          ### Verification
+          - CI run: https://github.com/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}
+          - Build number: #${GITHUB_RUN_NUMBER}
+          - Commit: ${GITHUB_SHA}
+
+          ### Known limits
+          - Real Windows, BitLocker, Secure Boot aur physical PC compatibility unverified
+          - Live session passwordless hai; installer disk badal sakta hai, backup pehle
+          - Disk aur dual-boot notes: MIDNIGHT.md; security: SECURITY.md
+          EOF
+          # Tag ko current commit par le jao (na ho to banao), taake release
+          # hamesha usi code ki taraf ishara kare jis ki ISO hai.
+          if ! gh api -X PATCH "repos/${GITHUB_REPOSITORY}/git/refs/tags/${TAG}" \
+              -f sha="${GITHUB_SHA}" -F force=true >/dev/null 2>&1; then
+            gh api -X POST "repos/${GITHUB_REPOSITORY}/git/refs" \
+              -f ref="refs/tags/${TAG}" -f sha="${GITHUB_SHA}" >/dev/null
+          fi
+          if gh release view "${TAG}" --repo "${GITHUB_REPOSITORY}" >/dev/null 2>&1; then
+            gh release upload "${TAG}" work/SadiqueOS.iso work/SHA256SUMS \
+              --repo "${GITHUB_REPOSITORY}" --clobber
+            gh release edit "${TAG}" --repo "${GITHUB_REPOSITORY}" \
+              --title "${TITLE}" --notes-file work/RELEASE_NOTES.md --latest
+          else
+            gh release create "${TAG}" work/SadiqueOS.iso work/SHA256SUMS \
+              --repo "${GITHUB_REPOSITORY}" --title "${TITLE}" \
+              --notes-file work/RELEASE_NOTES.md --latest
+          fi
+          echo "Release tayyar: https://github.com/${GITHUB_REPOSITORY}/releases/tag/${TAG}"
+
   cleanup-artifacts:
     # Har build ke baad sirf last 3 runs ke artifacts rakho, baqi delete
     # taake storage/memory khali rahe. Chal raha build kabhi delete nahi hota.
-    needs: [build-iso, vm-test]
+    needs: [build-iso, vm-test, auto-release]
     if: ${{ always() && !cancelled() && github.event_name != 'pull_request' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
