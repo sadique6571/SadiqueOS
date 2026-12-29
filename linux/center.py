@@ -887,10 +887,10 @@ def privacy():
     card('Recent files',button('Clear history',clear))
     card('Review network connections',button('Network',lambda:show('Network')))
     card('Review your running applications',button('Task Manager',lambda:launch('sadique-center','Tasks')))
-    card('Camera / microphone',label('Camera and mic permissions depend on app access. System indicators show active use.'),
+    card2('Camera / microphone','Camera and mic permissions depend on app access. System indicators show active use.',
          button('Review devices',lambda:launch('xterm','-hold','-e','sh','-c','ls -l /dev/video* /dev/snd 2>/dev/null || echo No camera or microphone devices found')))
     card('USB devices',button('Review USB',lambda:launch('xterm','-hold','-e','sh','-c','lsusb 2>/dev/null || echo No USB controller data found')))
-    card('App permissions',label('No broad app-store sandbox is active. Review commands and devices for desktop apps.'),
+    card2('App permissions','No broad app-store sandbox is active. Review commands and devices for desktop apps.',
          button('Audit running apps',lambda:launch('sadique-center','Tasks')))
 
 def keyboard():
