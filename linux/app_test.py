@@ -11,6 +11,13 @@ if mode in ('files','shell'):
     os.environ['HOME']='/tmp/test/desktop'
     for sub in ['Pictures','Videos','Music','Downloads','Documents','Games','.local/share/Trash/files']:
         (Path.home()/sub).mkdir(exist_ok=True,parents=True)
+# Session restore (player queue history, browser tabs) pichli run ki
+# state wapas lata hai aur CI har resolution par wohi HOME use karta
+# hai: pehli player run ke 2 tracks agli run mein restore ho kar test
+# ke 2 naye tracks ke saath count 4 kar dete thay. Test se pehle purani
+# session state saaf karo taake har run khali queue/tabs se shuru ho.
+for stale in ('player-history.json','browser-session.json'):
+    (Path.home()/'.config/sadique'/stale).unlink(missing_ok=True)
 def load(name):
     return runpy.run_path('/usr/local/bin/sadique-'+name)
 def settle_selection():
