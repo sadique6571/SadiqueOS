@@ -3,10 +3,11 @@
 import sys
 from pathlib import Path
 import gi
+import datetime
 import json
 import time
 gi.require_version("Gtk", "3.0")
-from gi.repository import Gtk, Gdk, Gio
+from gi.repository import Gtk, Gdk, Gio, GLib
 
 CSS = b"""
 window, headerbar, #tools {background: #101431; color: #eef5ff;}
