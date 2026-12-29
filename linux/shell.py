@@ -3843,8 +3843,8 @@ if hasattr(signal,'SIGRTMIN'):
     _on_rt(5,lambda:open_switcher('workspace',-1))
     _on_rt(6,open_commandbar)
     _on_rt(7,tile_windows)
-    _on_rt(8,open_clipboard)
-    _on_rt(9,open_notification_center)
+    _on_rt(8,lambda:open_clipboard())
+    _on_rt(9,lambda:open_notification_center())
 # --- Show Desktop corner: hover peek, click minimize-all/restore ---------
 # Build 164 tak snapshot-overlay tareeqa VM mein har dafa gira:
 # overlay shape ka dock-hole picom GLX mein asar nahi karta tha,
