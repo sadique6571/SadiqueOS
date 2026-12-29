@@ -78,17 +78,17 @@ style.load_from_data(f"""
 Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(),style,675)
 # Glass family override: outer/header/inner/search from midnight API.
 _glass(f'''
-#browserWindow {{background-image:linear-gradient(128deg,rgba(24,58,118,{OUTER}),rgba(7,14,48,{OUTER}),rgba(24,34,92,{OUTER}));border:1px solid rgba(120,220,255,.26);border-radius:{ref_px(24)}px;box-shadow:inset 0 1px 0 rgba(210,245,255,.14),0 0 14px rgba(0,190,255,.10);}}
-#browserWindow headerbar {{background-image:linear-gradient(128deg,rgba(28,64,124,{HEAD_A}),rgba(8,18,58,{HEAD_A}));border:0;border-bottom:1px solid rgba(120,200,255,.14);border-radius:{ref_px(24)}px {ref_px(24)}px 0 0;box-shadow:none;}}
+#browserWindow {{background-image:{ui.outer_surface()};border:1px solid rgba(69,200,242,{ui.TOKENS['glass_border_alpha']});border-radius:{ref_px(24)}px;box-shadow:inset 0 1px 0 rgba(190,240,255,{ui.TOKENS['glass_highlight_alpha']}),0 0 12px rgba(0,174,255,{ui.TOKENS['glass_glow_alpha']});}}
+#browserWindow headerbar {{background-image:{ui.header_surface()};border:0;border-bottom:1px solid rgba(69,200,242,.14);border-radius:{ref_px(24)}px {ref_px(24)}px 0 0;box-shadow:inset 0 1px 0 rgba(190,240,255,{ui.TOKENS['glass_highlight_alpha']});}}
 #browserWindow label {{text-shadow:0 1px 3px rgba(0,4,24,.55);}}
-#navbtn,#tab,#bookmark,#shortcut,#browserWindow headerbar button.titlebutton {{background-image:linear-gradient(160deg,rgba(86,138,215,{INNER}),rgba(30,56,125,{INNER}) 48%,rgba(13,26,72,{INNER}));border:1px solid rgba(155,222,255,.24);box-shadow:inset 0 1px 0 rgba(210,245,255,.14);}}
-#navbtn:hover,#tab:hover,#bookmark:hover,#shortcut:hover {{background-image:linear-gradient(160deg,rgba(110,165,240,{ENTRY}),rgba(40,75,160,{ENTRY}));}}
+#navbtn,#tab,#bookmark,#shortcut,#browserWindow headerbar button.titlebutton {{background-image:{ui.inner_surface()};border:1px solid rgba(140,205,255,.24);box-shadow:inset 0 1px 0 rgba(190,240,255,{ui.TOKENS['glass_highlight_alpha']});}}
+#navbtn:hover,#tab:hover,#bookmark:hover,#shortcut:hover {{background-image:{ui.entry_surface()};}}
 #tabActive {{background-image:linear-gradient(160deg,#35c4ff,#0098ff 44%,#0a72e8);color:white;}}
-#address,#ntpSearch {{background-image:linear-gradient(160deg,rgba(52,88,160,{ENTRY}),rgba(8,18,58,{ENTRY}) 52%,rgba(10,24,72,{ENTRY}));border:1px solid rgba(155,222,255,.22);box-shadow:inset 0 1px 0 rgba(210,245,255,.12);}}
+#address,#ntpSearch {{background-image:{ui.entry_surface()};border:1px solid rgba(92,140,205,{ui.TOKENS['glass_border_alpha']});box-shadow:inset 0 1px 0 rgba(190,240,255,{ui.TOKENS['glass_highlight_alpha']});}}
 #address entry,#ntpSearch entry {{background:transparent;background-image:none;border:0;box-shadow:none;}}
 #tabClose {{background:transparent;background-image:none;border:1px solid transparent;box-shadow:none;}}
 #muted,.dim-label,label:disabled,#ntpSub {{color:#e6f0ff;}}
-#browserWindow.maximized,#browserWindow.fullscreen {{background-color:rgba(7,14,48,.94);border:0;border-radius:0;box-shadow:none;}}
+#browserWindow.maximized,#browserWindow.fullscreen {{background-color:{ui.maximized_surface()};border:0;border-radius:0;box-shadow:none;}}
 #browserWindow.maximized headerbar,#browserWindow.fullscreen headerbar {{border-radius:0;}}
 ''')
 header=Gtk.HeaderBar(show_close_button=True)
@@ -128,6 +128,8 @@ def normalize(text):
     return 'https://'+text
 
 tabs=[]          # dicts: button, label, page (stack child), view, uri, title
+closed_tabs=[]
+session_file=Path.home()/'.config/sadique/browser-session.json'
 current=[None]
 stack=Gtk.Stack(transition_type=Gtk.StackTransitionType.CROSSFADE,transition_duration=120)
 tabbar=Gtk.Box(spacing=px(8),valign=Gtk.Align.CENTER)
@@ -301,6 +303,8 @@ def close_tab(tab):
     if len(tabs)==1:
         ui.animate_close(win);return
     index=tabs.index(tab)
+    closed_tabs.insert(0,tab['uri'] or '')
+    del closed_tabs[10:]
     tabs.remove(tab)
     tab['button'].destroy()
     stack.remove(tab['page'])
@@ -368,9 +372,11 @@ def keys(_win,event):
     alt=event.state & Gdk.ModifierType.MOD1_MASK
     key=Gdk.keyval_name(event.keyval)
     if ctrl and key=='t':new_tab();return True
+    if ctrl and key=='l':address.grab_focus();address.select_region(0,-1);return True
+    if ctrl and event.state & Gdk.ModifierType.SHIFT_MASK and key=='t':
+        if closed_tabs:new_tab(closed_tabs.pop(0));return True
     if ctrl and key=='w':close_tab(current[0]);return True
     if ctrl and key=='p':print_page();return True
-    if ctrl and key=='l':address.grab_focus();address.select_region(0,-1);return True
     if (ctrl and key=='r') or key=='F5':
         if current[0]['view']:current[0]['view'].reload()
         return True
@@ -378,14 +384,43 @@ def keys(_win,event):
     if alt and key=='Right' and current[0]['view']:current[0]['view'].go_forward();return True
     return False
 win.connect('key-press-event',keys)
-win.connect('destroy',Gtk.main_quit)
+def save_session(*_):
+    urls=[tab['uri'] for tab in tabs if tab['uri']]
+    try:
+        session_file.parent.mkdir(parents=True,exist_ok=True)
+        session_file.write_text(json.dumps({'urls':urls,'active':tabs.index(current[0]) if current[0] in tabs else 0}))
+    except (OSError,TypeError):pass
+
+def restore_session():
+    try:
+        payload=json.loads(session_file.read_text())
+        urls=payload.get('urls',[])[:20]
+        active=max(0,min(int(payload.get('active',0)),len(urls)-1)) if urls else 0
+        if urls:
+            tabbar.remove(new_tab_btn)
+            for index,url in enumerate(urls):
+                tab=new_tab(normalize(url) if url else None)
+                if index==active:select_tab(tab)
+            tabbar.add(new_tab_btn)
+            tabbar.reorder_child(new_tab_btn,-1)
+            tabbar.show_all()
+            return
+    except (OSError,json.JSONDecodeError,TypeError,ValueError):pass
+
+win.connect('destroy',lambda *_:(save_session(),Gtk.main_quit()))
 
 outer.add(tabbar)
 outer.add(navbar)
 outer.add(bookmark_bar)
 outer.pack_start(stack,True,True,0)
 refresh_bookmarks()
-new_tab(normalize(sys.argv[1]) if len(sys.argv)>1 else None)
+if len(sys.argv)>1:
+    new_tab(normalize(sys.argv[1]))
+else:
+    restore_session()
+if not tabs:
+    new_tab()
+GLib.timeout_add_seconds(10,lambda:(save_session(),True)[1])
 win.show_all()
 if __name__=='__main__':
     Gtk.main()

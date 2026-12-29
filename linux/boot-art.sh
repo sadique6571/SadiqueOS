@@ -50,6 +50,6 @@ convert "$share/wall.jpg" -resize 1920x1080! -crop 1920x290+0+790 +repage -resiz
 convert "$share/splash-wall.jpg" -resize 1920x1080! \
     \( "$share/edge.png" -resize 1920x167! \) -gravity south -geometry +0+0 -composite \
     \( "$share/mark.png" -resize 388x388 \) -gravity north -geometry +0+225 -composite \
-    \( "$share/title.png" -resize 480x106! \) -gravity north -geometry +0+648 -composite \
+    \( "$share/title.png" -resize x106 \) -gravity north -geometry +0+648 -composite \
     \( "$share/ray.png" -resize 64x64 \) -gravity north -geometry +42+854 -composite \
     -strip -interlace none -sampling-factor 4:4:4 -quality 96 "$dir/loading.jpg"

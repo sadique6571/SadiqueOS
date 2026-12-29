@@ -139,21 +139,21 @@ Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(),css,675)
 # local dark text stayed -- letters were unreadable.  The header rules
 # below re-assert light background + dark text (label included) above it.
 _glass(f'''
-#suite {{background-image:linear-gradient(128deg,rgba(24,58,118,{OUTER}),rgba(7,14,48,{OUTER}),rgba(24,34,92,{OUTER}));}}
-#suite headerbar {{background-image:linear-gradient(128deg,rgba(28,64,124,{HEAD_A}),rgba(8,18,58,{HEAD_A}));border:0;border-bottom:1px solid rgba(120,200,255,.14);box-shadow:none;}}
+#suite {{background-image:{ui.outer_surface()};}}
+#suite headerbar {{background-image:{ui.header_surface()};border:0;border-bottom:1px solid rgba(69,200,242,.14);box-shadow:inset 0 1px 0 rgba(190,240,255,{ui.TOKENS['glass_highlight_alpha']});}}
 #suite label {{text-shadow:0 1px 3px rgba(0,4,24,.55);}}
-#suite #ribbon {{background-image:linear-gradient(120deg,rgba(27,53,98,{INNER}),rgba(7,17,48,{INNER}),rgba(20,38,83,{INNER}));border:1px solid rgba(120,200,255,.17);box-shadow:inset 0 1px 0 rgba(210,245,255,.10);}}
+#suite #ribbon {{background-image:{ui.inner_surface()};border:1px solid rgba(140,205,255,.20);box-shadow:inset 0 1px 0 rgba(190,240,255,{ui.TOKENS['glass_highlight_alpha']});}}
 #suite #ribbon button,#suite #tabs button,#suite #foot button,#suite headerbar button {{background:transparent;background-image:none;border:1px solid transparent;box-shadow:none;}}
-#suite #ribbon button:hover,#suite #tabs button:hover,#suite #foot button:hover,#suite headerbar button:hover {{background-image:linear-gradient(145deg,rgba(58,108,180,{ENTRY}),rgba(16,38,92,{ENTRY}));border-color:rgba(120,215,255,.55);}}
+#suite #ribbon button:hover,#suite #tabs button:hover,#suite #foot button:hover,#suite headerbar button:hover {{background-image:{ui.entry_surface()};border-color:rgba(127,244,255,{ui.TOKENS['glass_border_alpha']});}}
 #suite #tabs #selected,#suite #foot #selected,#suite #ribbon #aligned {{background-image:linear-gradient(140deg,#0a4a6e,#072f52);border-color:#2eedfc;color:white;}}
-#suite #ribbon combobox button,#suite #ribbon #style {{background-image:linear-gradient(120deg,rgba(22,44,85,{INNER}),rgba(16,31,69,{INNER}));border:1px solid rgba(120,200,255,.20);color:white;}}
+#suite #ribbon combobox button,#suite #ribbon #style {{background-image:{ui.inner_surface()};border:1px solid rgba(140,205,255,.20);color:white;}}
 #suite #ribbon #styleactive {{background-image:linear-gradient(140deg,#103a5e,#0a1c44);border-color:#16eeff;}}
-#suite #formula {{background-image:linear-gradient(120deg,rgba(27,53,98,{INNER}),rgba(7,17,48,{INNER}));border-radius:{12}px;padding:4px 8px;}}
-#suite #formula entry {{background-image:linear-gradient(160deg,rgba(52,88,160,{ENTRY}),rgba(8,18,58,{ENTRY}));border:1px solid rgba(120,200,255,.22);color:white;box-shadow:none;}}
-#suite #formula #cellpill,#suite #formula #seg {{background-image:linear-gradient(160deg,rgba(52,88,160,{ENTRY}),rgba(8,18,58,{ENTRY}));border:1px solid rgba(120,200,255,.22);}}
+#suite #formula {{background-image:{ui.inner_surface()};border-radius:{12}px;padding:4px 8px;}}
+#suite #formula entry {{background-image:{ui.entry_surface()};border:1px solid rgba(92,140,205,{ui.TOKENS['glass_border_alpha']});color:white;box-shadow:none;}}
+#suite #formula #cellpill,#suite #formula #seg {{background-image:{ui.entry_surface()};border:1px solid rgba(92,140,205,{ui.TOKENS['glass_border_alpha']});}}
 #suite #formula #cellpill entry {{background:transparent;background-image:none;border:0;}}
-#suite #formula button {{background-image:linear-gradient(145deg,rgba(42,78,140,{INNER}),rgba(10,24,64,{INNER}));border:1px solid rgba(120,200,255,.20);}}
-#suite #foot {{background-image:linear-gradient(160deg,rgba(20,48,110,{INNER}),rgba(6,14,48,{INNER}));border:0;border-top:1px solid rgba(120,200,255,.20);border-radius:0 0 24px 24px;}}
+#suite #formula button {{background-image:{ui.inner_surface()};border:1px solid rgba(140,205,255,.20);}}
+#suite #foot {{background-image:{ui.inner_surface()};border:0;border-top:1px solid rgba(120,200,255,.20);border-radius:0 0 24px 24px;}}
 #suite treeview.view {{background:white;background-image:none;color:#131d44;}}
 #suite treeview header button,#suite treeview header button#colhead {{background:#eef1fc;background-image:none;color:#1a2450;border:1px solid #d2d8eb;border-radius:0;box-shadow:none;text-shadow:none;font-weight:600;}}
 #suite treeview header button label {{color:#1a2450;text-shadow:none;}}
@@ -161,7 +161,7 @@ _glass(f'''
 #suite treeview header button#colsel label {{color:#0b2a4a;text-shadow:none;}}
 #suite textview text {{text-shadow:none;}}
 #suite #muted,#suite .dim-label,#suite label:disabled {{color:#e6f0ff;}}
-#suite.maximized,#suite.fullscreen {{background-color:rgba(7,14,48,.94);border:0;border-radius:0;box-shadow:none;}}
+#suite.maximized,#suite.fullscreen {{background-color:{ui.maximized_surface()};border:0;border-radius:0;box-shadow:none;}}
 #suite.maximized headerbar,#suite.fullscreen headerbar,#suite.maximized #foot,#suite.fullscreen #foot {{border-radius:0;}}
 ''')
 win=Gtk.Window(title='Sadique '+kind)
@@ -948,10 +948,20 @@ if not sheet:
         restore(state)
         status.set_text('Redo')
     # New / Open / Save / Save as with a remembered path.
-    def write_doc(path):
+    def write_doc(path, make_version=True):
         with tempfile.NamedTemporaryFile(dir=Path(path).parent,delete=False) as tmp:name=tmp.name
         export(name)
         os.replace(name,path)
+        if make_version:
+            try:
+                stamp=datetime.datetime.now().strftime('%Y%m%d-%H%M%S')
+                history=Path.home()/'.config/sadique/office-history'/'writer'/Path(path).stem
+                history.mkdir(parents=True,exist_ok=True)
+                version=history/f'{stamp}-{Path(path).name}'
+                shutil.copy2(path,version)
+                for old in sorted(history.iterdir(),key=lambda p:p.stat().st_mtime,reverse=True)[10:]:
+                    if old.is_file():old.unlink(missing_ok=True)
+            except (OSError,TypeError,ValueError):pass
         Gtk.RecentManager.get_default().add_item(Path(path).resolve().as_uri())
     def save_as(*_):
         global dirty

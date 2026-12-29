@@ -130,6 +130,15 @@ def login_alpha():
     """Login/greeter card (default 0.44, just over the outer level)."""
     return _layer_alpha('glass_login_alpha')
 
+def frost_alpha():
+    """Depth wash over sidebars/headers, scaled with the glass slider.
+
+    At the default slider (outer 0.40) this stays 0.42 so the approved
+    look is unchanged; moving the slider low/high moves this layer too
+    instead of pinning sidebars nearly opaque at the low end.
+    """
+    return round(max(.18,min(.62,.42*glass_alpha()/TOKENS['glass_alpha'])),3)
+
 def accent_alpha():
     """Selected/accent surfaces: near-opaque at any slider (0.92)."""
     return TOKENS['glass_accent_alpha']
@@ -174,6 +183,54 @@ def header_gradient(light=False):
 def login_gradient(light=False):
     return glass_gradient(light,login_alpha())
 
+def frost_overlay(light=False,angle=145):
+    """Stacked text-zone frost layer, scaled with the glass slider.
+
+    Returns an empty string in high contrast so callers can pass it
+    through stack_surface() without any translucent wash remaining.
+    """
+    if options.get('contrast'):return ''
+    frost=frost_alpha()
+    if light:
+        return ('linear-gradient(%ddeg,rgba(233,243,255,%.3f),'
+                'rgba(215,227,255,%.3f))'%(angle,frost,frost))
+    return ('linear-gradient(%ddeg,rgba(16,34,84,%.3f),'
+            'rgba(10,22,60,%.3f))'%(angle,frost,frost))
+
+def stack_surface(*layers):
+    """Join CSS background-image layers, skipping empty contrast layers."""
+    return ','.join(layer for layer in layers if layer)
+
+def _light_mode(light):
+    """Resolve None to the live theme so app CSS launched in daylight is
+    light from its very first frame (live switches are handled by the
+    reloaded 750 daylight provider)."""
+    return daylight() if light is None else bool(light)
+
+def outer_surface(light=None):
+    return glass_gradient(_light_mode(light),glass_alpha())
+
+def inner_surface(light=None):
+    return glass_gradient(_light_mode(light),inner_alpha())
+
+def entry_surface(light=None):
+    return glass_gradient(_light_mode(light),entry_alpha())
+
+def header_surface(light=None,angle=145):
+    light=_light_mode(light)
+    return stack_surface(frost_overlay(light,angle),
+                         glass_gradient(light,header_alpha()))
+
+def sidebar_surface(light=None,angle=145):
+    light=_light_mode(light)
+    return stack_surface(frost_overlay(light,angle),
+                         glass_gradient(light,sidebar_alpha()))
+
+def maximized_surface(light=None):
+    if options.get('contrast'):return '#000000'
+    if _light_mode(light):return 'rgba(226,237,255,.96)'
+    return 'rgba(7,14,48,.94)'
+
 def glass_css():
     """Final shared-glass layer, loaded above app-local CSS.
 
@@ -198,13 +255,11 @@ def glass_css():
     inner_s=glass_gradient(light,inner)
     entry_s=glass_gradient(light,entry)
     # Text zones (sidebar/header) par extra frost: peeche branding/
-    # time/weather ka text in zones se takrata tha.  Token alpha
-    # wahi, sirf gehra tint layer oopar.
-    _frost=('linear-gradient(145deg,rgba(233,243,255,.42),rgba(215,227,255,.42))'
-            if light else
-            'linear-gradient(145deg,rgba(16,34,84,.42),rgba(10,22,60,.42))')
-    side_s=_frost+','+glass_gradient(light,side)
-    head_s=_frost+','+glass_gradient(light,head)
+    # time/weather ka text in zones se takrata tha.  Token alpha wahi,
+    # frost layer bhi slider ke saath scale hoti hai (default .42).
+    _frost=frost_overlay(light,145)
+    side_s=stack_surface(_frost,glass_gradient(light,side))
+    head_s=stack_surface(_frost,glass_gradient(light,head))
     login_s=glass_gradient(light,login)
     dialog_s=glass_gradient(light,dialog)
     dlg_btn_s=glass_gradient(light,dlg_btn)
@@ -333,12 +388,631 @@ def glass_css():
     '''
     if light:
         css += f'''
-        #panel, #launcher, #commandbar, #switcher, #shotPreview {{
+        #panel, #panel label, #panel button, #dockGlass, #dockGlass label,
+        #launcher, #launcher label, #launcher #hint, #launcher #subtle,
+        #commandbar, #commandbar label, #commandbar #cmdSub,
+        #switcher, #switcher label, #switcher #cardSub, #shotPreview,
+        #shotPreview label, #dockPreview, #dockPreview label,
+        #dockPreview #previewTitle, #dockPreview #previewText,
+        #panel #heading, #panel #hero, #launcher #heading,
+        #panel #weather, #panel #weather label,
+        #desktop #weather, #desktop #weather label,
+        #weatherDetail, #weatherHour, tooltip, tooltip label {{
           color:{text};
+          text-shadow:none;
         }}
-        #panel #heading, #panel #hero, #launcher #heading {{color:{text};}}
+        #panel #selected, #panel button:checked, #launcher #selected,
+        #launcher #selected label, #commandbar #cmdRow:hover,
+        #commandbar #cmdRow.selected, #commandbar #cmdRow.selected label,
+        #switcher #cardSelected, #switcher #card.selected,
+        #switcher #cardSelected label, #switcher #card.selected label {{
+          color:#ffffff;
+        }}
         '''
     return css
+
+def daylight_css():
+    """Reloaded light-theme override at 750, above app-local 740 CSS.
+
+    App-local providers are installed once at launch.  This layer is
+    reloaded by apply(), so switching day/night live repaints every
+    open app with the shared light glass, dark ink and matching frost,
+    including cards/queues/ribbons that hardcode dark accents locally.
+    """
+    if not daylight():
+        return '/* daylight off */'
+    css = """
+    /* Daylight: shared light glass above app-local 740 CSS. */
+    window, window#playerWin, #filesWindow, #browserWindow, #suite,
+    #playerWin, #terminalWindow, #installerWindow, #pmWindow,
+    #panel, #panel.light, #launcher, #launcher.light, #dockGlass,
+    #commandbar, #switcher, #shotPreview
+    {
+      background-image: __OUTER__;
+      background-color: transparent;
+      color: #142651;
+      border-color: rgba(120,170,225,.55);
+      box-shadow: inset 0 1px 0 rgba(255,255,255,.85),
+                  0 12px 34px rgba(30,60,120,.26);
+    }
+    #sadiqueDialog {
+      background-image: __DIALOG__;
+      border-color: rgba(120,170,225,.62);
+      box-shadow: inset 0 1px 0 rgba(255,255,255,.88),
+                  0 16px 40px rgba(30,60,120,.32);
+    }
+    headerbar, #header, #filesWindow headerbar, #browserWindow headerbar,
+    #suite headerbar, #playerWin headerbar, #dialogHeader {
+      background-image: __HEAD__;
+      background-color: transparent;
+      color: #142651;
+      border-color: rgba(110,155,215,.26);
+      box-shadow: inset 0 1px 0 rgba(255,255,255,.88);
+    }
+    #dialogHeader {
+      border-bottom: 1px solid rgba(110,155,215,.26);
+    }
+    #side, #side.tasks, #queue,
+    #filesWindow #side, #installerWindow #side {
+      background-image: __SIDE__;
+      background-color: transparent;
+      color: #142651;
+      border-color: rgba(110,155,215,.28);
+      box-shadow: none;
+    }
+    #card, #homeCard, #tasktable, #market, #segmented, #pointerPreview,
+    #drive, #driveSelected, #detailsCard, #partScroll, #partTable,
+    #queue list row, #transport, #queueEmpty, #ribbon, #formula, #tabs,
+    #foot, #bodyWrap, #searchbar, #chip, #tab, #movieBack, #fullscreenBar,
+    #toolbox button, #navBack, #navbtn, #shortcut, #bookmark, #tools button,
+    #choosePic, #ruler, #suite #ruler, #suite #formula button,
+    button.sqbtn, #suite #ribbon combobox button, #suite #ribbon #style,
+    #suite #formula #cellpill, #suite #formula #seg,
+    #suite #ribbon #aligned, #suite #ribbon #styleactive {
+      background-image: __INNER_RAW__;
+      background-color: transparent;
+      color: #142651;
+      border-color: rgba(130,168,225,.38);
+      box-shadow: inset 0 1px 0 rgba(255,255,255,.82),
+                  0 4px 14px rgba(40,75,140,.14);
+    }
+    #creative {
+      background-image: linear-gradient(100deg,rgba(244,249,255,.80),
+        rgba(226,239,255,.58) 55%,rgba(214,231,255,.32)), __CREATIVE_IMAGE__;
+      background-size: cover;
+      background-position: center 20%;
+      border-color: rgba(130,168,225,.55);
+      box-shadow: inset 0 1px 0 rgba(255,255,255,.85),
+                  0 8px 22px rgba(40,75,140,.20);
+    }
+    #paper { border-color: rgba(120,158,215,.35); }
+    #filesWindow label, #browserWindow label, #suite label,
+    #playerWin label { text-shadow: none; }
+    #suite #formula #cellpill entry {
+      background: transparent;
+      border: 0;
+      box-shadow: none;
+      color: #142651;
+    }
+    #tools button#save {
+      background-image: linear-gradient(110deg,#385ce2,#7933d4);
+      color: #ffffff;
+      border-color: rgba(150,170,255,.72);
+      box-shadow: inset 0 1px 0 rgba(210,225,255,.60),
+                  0 6px 14px rgba(40,30,130,.28);
+    }
+    #process, #process.view {
+      background: transparent;
+      background-image: none;
+      color: #142651;
+    }
+    #process header button {
+      background: transparent;
+      background-image: none;
+      color: #142651;
+      border-color: rgba(110,155,215,.28);
+    }
+    #nowPlaying {
+      background-image: radial-gradient(ellipse at 38% 42%,
+        rgba(255,255,255,.42) 0%, rgba(226,238,255,.20) 52%,
+        rgba(226,238,255,0) 78%);
+      color: #142651;
+      border: 0;
+      box-shadow: none;
+    }
+    #movieCaption {
+      background-image: radial-gradient(ellipse at 30% 50%,
+        rgba(255,255,255,.40) 0%, rgba(255,255,255,0) 75%);
+      color: #142651;
+      border: 0;
+      box-shadow: none;
+    }
+    entry, spinbutton, combobox button, searchentry, #side entry,
+    headerbar entry, #path, #filesWindow entry, #browserWindow entry,
+    #address, #ntpSearch, #searchbar entry, #formula entry, #suite #formula entry,
+    #formula #cellpill, #formula #seg, #commandbar entry, #launcher entry {
+      background-image: __ENTRY__;
+      background-color: transparent;
+      color: #142651;
+      border-color: rgba(120,158,215,.44);
+      box-shadow: inset 0 1px 0 rgba(255,255,255,.88);
+    }
+    entry placeholder, #side entry placeholder, #launcher entry placeholder,
+    #filesWindow entry placeholder, #browserWindow entry placeholder,
+    headerbar entry placeholder, #address placeholder,
+    #ntpSearch entry placeholder, #suite #formula entry placeholder {
+      color: #51627f;
+      opacity: 1;
+    }
+    label { text-shadow: none; }
+    #title, #chipText, #chipGlyph, #ntpTitle, #ntpSub, #muted, .dim-label,
+    label:disabled, #statusText, #statusKeys, #zoomLabel, #tablabel,
+    #tabdot, #fieldHint, #strengthLabel, #accessSub, #accessSampleLabel,
+    #diskWarnLabel, #diskFullLabel, #movieTitle, #movieCaption,
+    #tasklabel, #filesview, #market #tag, #side #rail, #side #done,
+    #partTable, #partTable header button, #partTable header button label,
+    #suite #muted, #suite .dim-label, #suite label:disabled,
+    #playerWin #muted, #playerWin .dim-label, #playerWin label:disabled,
+    #suite #formula entry, #suite #ribbon combobox button,
+    #suite #ribbon #style, #suite #ribbon button, #suite #tabs button,
+    #suite #foot button, #suite headerbar button, #suite headerbar label,
+    #suite #ribbon label, #tools, headerbar label.title,
+    headerbar label.subtitle, #status, #brand, #dialogTitle, #dialogBody {
+      color: #142651;
+      text-shadow: none;
+    }
+    #side button, #side label, #side button label, #queue label,
+    #queue list row label, #tools button, #toolbox button, #navBack,
+    #navbtn, #tab, #navbtn label, #fullscreenBar button { color: #142651; }
+    #diskWarnLabel { color: #8a5200; }
+    #diskFullLabel, #fieldError { color: #a12a3d; }
+    #tabActive, #side button#selected, #side.tasks button#selected,
+    #side #selected, #selected,
+    #suite #tabs #selected, #suite #foot #selected, #suite #ribbon #aligned,
+    #suite #ribbon #styleactive, #queue list row:selected,
+    #suite #tabs #selected:hover, #suite #foot #selected:hover,
+    #filesview:selected, #segmented button#selected,
+    #market #save, #creative #save, #endtask, #tools button#save,
+    #transport #play, #song #play, #fullscreenBar #play,
+    #commandbar #cmdRow.selected, #commandbar #cmdRow:hover {
+      background-image: linear-gradient(130deg,#0077c8,#00a9dd,#12c6ee);
+      color: #ffffff;
+      border-color: rgba(60,160,230,.65);
+      box-shadow: inset 0 1px 0 rgba(255,255,255,.55);
+    }
+    #transport #play, #song #play, #fullscreenBar #play {
+      background-image: linear-gradient(135deg,#7fe9ff,#00b7e8 50%,#0077d8);
+      border: 1px solid rgba(255,255,255,.85);
+      color: #ffffff;
+      box-shadow: 0 0 16px rgba(0,150,230,.38),
+                  inset 0 1px 0 rgba(255,255,255,.65);
+    }
+    #partTable.view:selected, #partTable:selected {
+      color: #ffffff;
+      border-color: rgba(60,160,230,.65);
+    }
+    #tabActive label, #side button#selected label, #side #selected label,
+    #side.tasks button#selected label,
+    #suite #tabs #selected label, #suite #foot #selected label,
+    #suite #ribbon #aligned label, #suite #ribbon #styleactive label,
+    #queue list row:selected label, #segmented button#selected label,
+    #partTable.view:selected label, #partTable:selected label,
+    #filesview:selected label, #save label, #dialogBtnPrimary label,
+    button.suggested-action label, button.default label,
+    #tools button#save label, #market #save label, #creative #save label,
+    #endtask label, #fullscreenBar #play label,
+    #checkbadge, #accentbtn#selected { color: #ffffff; }
+    #accentbtn { color: #041132; }
+    #suite #ribbon button:hover, #suite #tabs button:hover,
+    #suite #foot button:hover, #suite headerbar button:hover,
+    #drive:hover, #navbtn:hover, #navBack:hover, #choosePic:hover,
+    button.sqbtn:hover, #fullscreenBar button:hover,
+    #panel button:hover, #panel button:active, #launcher #subtle:hover,
+    #launcher #recentApp:hover, #side button:hover,
+    #side.tasks button:hover, #action:hover, #cancel:hover,
+    #tab:hover, #bookmark:hover, #shortcut:hover, #tabClose:hover,
+    #toolbox button:hover, #process header button:hover,
+    button:hover {
+      background-image: __ENTRY__;
+      background-color: transparent;
+      border-color: rgba(80,150,230,.58);
+      color: #142651;
+      box-shadow: inset 0 1px 0 rgba(255,255,255,.88);
+    }
+    #market #save:hover, #creative #save:hover, #endtask:hover {
+      background-image: linear-gradient(130deg,#0090dc,#00bde8,#2ad6f4);
+      color: #ffffff;
+      border-color: rgba(60,160,230,.75);
+      box-shadow: inset 0 1px 0 rgba(255,255,255,.62);
+    }
+    #tools button#save:hover {
+      background-image: linear-gradient(110deg,#4a6ef0,#8a48e6);
+      color: #ffffff;
+      border-color: rgba(150,170,255,.78);
+      box-shadow: inset 0 1px 0 rgba(210,225,255,.65);
+    }
+    #fullscreenBar button, #fullscreenBar button:hover {
+      background: transparent;
+      background-image: none;
+      border: 0;
+      box-shadow: none;
+      color: #142651;
+    }
+    #fullscreenBar button:hover {
+      background-color: rgba(80,150,230,.14);
+      border: 1px solid rgba(80,150,230,.45);
+    }
+    #fullscreenBar #play, #fullscreenBar #play:hover {
+      background-color: transparent;
+      background-image: linear-gradient(135deg,#7fe9ff,#00b7e8 50%,#0077d8);
+      border: 1px solid rgba(255,255,255,.85);
+      box-shadow: 0 0 16px rgba(0,150,230,.38),
+                  inset 0 1px 0 rgba(255,255,255,.65);
+      color: #ffffff;
+    }
+    button.sqbtn.closebtn:hover, #tabClose:hover {
+      background-image: linear-gradient(145deg,#e45a86,#a93567);
+      border-color: #d85a80;
+      color: #ffffff;
+    }
+    #transport button, #song button {
+      box-shadow: inset 0 1px 0 rgba(255,255,255,.75),
+                  0 4px 12px rgba(40,75,140,.16);
+    }
+    /* Local editor/terminal/table text stays legible on light glass. */
+    textview, textview text {
+      background-image: none;
+      background-color: rgba(250,253,255,.78);
+      color: #13254a;
+      caret-color: #0b63b8;
+      text-shadow: none;
+    }
+    textview#term, textview#term text {
+      background-color: transparent;
+      color: #10264f;
+    }
+    textview text selection { background-color: #6f7fe8; color: #ffffff; }
+    #queue list row, #queue list row label { color: #142651; }
+    #queue list row:selected, #queue list row:selected label { color: #ffffff; }
+    #warning, #warningCompact {
+      background-image: linear-gradient(100deg,rgba(255,236,179,.82),
+                        rgba(255,247,214,.66) 60%,rgba(255,250,232,.60));
+      color: #6b4a00;
+      border-color: #c9972e;
+    }
+    #warning label, #warningCompact label { color: #6b4a00; }
+    #save:disabled, #navBack:disabled, #suite button:disabled,
+    #market #save:disabled, #creative #save:disabled, #navbtn:disabled {
+      background-image: __INNER_RAW__;
+      color: #7d8ba6;
+      border-color: rgba(150,170,205,.42);
+      box-shadow: none;
+    }
+    dialog, messagedialog, filechooser, popover, menu, tooltip,
+    combobox window {
+      background-image: __DIALOG__;
+      background-color: transparent;
+      color: #142651;
+      border-color: rgba(120,158,215,.55);
+      box-shadow: inset 0 1px 0 rgba(255,255,255,.85),
+                  0 16px 38px rgba(30,60,120,.28);
+    }
+    dialog label, messagedialog label, popover label, menu label,
+    menuitem, popover modelbutton, tooltip label { color: #142651; }
+    menuitem:hover, menuitem:selected, popover modelbutton:hover,
+    popover modelbutton:selected { color: #ffffff; }
+    .dim-label, label:disabled { color: #4c5f80; }
+    scale trough, progressbar trough, #diskbar trough, #accessScale trough,
+    switch { background-color: #c7d8f2; border-color: #9db9df; }
+    scale highlight, progressbar progress, #diskbar progress {
+      background-image: linear-gradient(105deg,#007ecc,#00b7e8);
+    }
+    scrollbar slider {
+      background: rgba(105,145,205,.78);
+      border-color: rgba(255,255,255,.66);
+    }
+    check, radio { background: #f4f8ff; border-color: #7f9dcc; color: #142651; }
+    check:checked, radio:checked {
+      background-image: linear-gradient(135deg,#00a8e0,#00c8ec);
+      border-color: #3e8fc4; color: #04203a;
+    }
+    #partTable header button {
+      background-image: __ENTRY__;
+      border-bottom: 1px solid rgba(110,155,215,.45);
+    }
+    #suite treeview.view { background: #ffffff; color: #131d44; }
+    #suite treeview header button, #suite treeview header button#colhead {
+      background: #eef1fc; color: #1a2450; border-color: #d2d8eb;
+    }
+    #suite treeview header button label { color: #1a2450; }
+    #suite treeview header button#colsel {
+      background: #c9ecf7; color: #0b2a4a; border-bottom: 2px solid #0bbcd8;
+    }
+    #suite treeview header button#colsel label { color: #0b2a4a; }
+    window.maximized, window.fullscreen,
+    window#playerWin.maximized, window#playerWin.fullscreen,
+    #filesWindow.maximized, #filesWindow.fullscreen,
+    #browserWindow.maximized, #browserWindow.fullscreen,
+    #suite.maximized, #suite.fullscreen,
+    #playerWin.maximized, #playerWin.fullscreen {
+      background-image: none;
+      background-color: __MAXB__;
+      border: 0;
+      border-radius: 0;
+      box-shadow: none;
+    }
+    """
+    for token, value in (
+        ('__OUTER__', outer_surface(True)),
+        ('__INNER_RAW__', inner_surface(True)),
+        ('__ENTRY__', entry_surface(True)),
+        ('__HEAD__', header_surface(True, 145)),
+        ('__SIDE__', sidebar_surface(True, 145)),
+        ('__DIALOG__', glass_gradient(True, dialog_alpha())),
+        ('__MAXB__', maximized_surface(True)),
+        ('__CREATIVE_IMAGE__',
+         'url("%s")' % (assets / 'creative.jpg').as_uri()),
+    ):
+        css = css.replace(token, value)
+    return css
+
+def contrast_css():
+    """High-contrast override loaded above app-local glass (740) and
+    daylight (750).  Every glass surface becomes solid black with a
+    white rim, text/icons become white and selections become bright
+    yellow with black text, so contrast mode stays readable in every
+    app, including windows already open when it is toggled."""
+    if not options.get('contrast'):
+        return '/* high contrast off */'
+    surfaces='''
+    window, window#playerWin, window.maximized, window.fullscreen,
+    #filesWindow, #filesWindow.maximized, #filesWindow.fullscreen,
+    #browserWindow, #browserWindow.maximized, #browserWindow.fullscreen,
+    #suite, #suite.maximized, #suite.fullscreen,
+    #terminalWindow, #installerWindow, #pmWindow, #playerWin,
+    window#playerWin.maximized, window#playerWin.fullscreen,
+    #sadiqueDialog, #login, #loginbox, #dockGlass, #panelWindow,
+    #panel_window, #panel, #panel.light, #launcher, #commandbar,
+    #switcher, #shotPreview, #dockPreview, #dialogHeader, #powerWin,
+    #side, #side.tasks, #queue, #bodyWrap, #searchbar, #header,
+    #tools, #statusbar, #toolbar, #tabs, #foot, #ribbon, #formula,
+    #card, #homeCard, #tasktable, #market, #segmented, #pointerPreview,
+    #drive, #driveSelected, #detailsCard, #partScroll, #partTable,
+    #queueEmpty, #transport, #nowPlaying, #movieBack, #movieCaption,
+    #fullscreenBar, #process, #process.view, #filesview,
+    #ruler, #suite #ruler, #suite #plot, #creative,
+    #chip, #tab, #navbtn, #path, #address, #ntpSearch,
+    #bookmark, #shortcut, #toolbox, filechooser placessidebar,
+    #suite #ribbon combobox button, #suite #ribbon #style,
+    #suite #formula #cellpill, #suite #formula #seg,
+    #queue list row, #panel #weather, #desktop #weather,
+    #panel #bar, #weatherHourBox, #launcher #filter, #launcher #app,
+    #launcher #recentApp, #commandbar #cmdTile, #switcher #card,
+    #installIcon, #shell, #windowShell {
+      background-image: none;
+      background-color: #000000;
+      border-color: #ffffff;
+      box-shadow: none;
+      color: #ffffff;
+      text-shadow: none;
+    }
+    window.maximized, window.fullscreen,
+    #filesWindow.maximized, #filesWindow.fullscreen,
+    #browserWindow.maximized, #browserWindow.fullscreen,
+    #suite.maximized, #suite.fullscreen,
+    #playerWin.maximized, #playerWin.fullscreen {
+      background-image: none;
+      background-color: #000000;
+      border: 0;
+      border-radius: 0;
+      box-shadow: none;
+    }
+    headerbar, #header, #suite headerbar, #playerWin headerbar,
+    dialog headerbar, messagedialog headerbar, #filesWindow headerbar,
+    #browserWindow headerbar, #dialogHeader {
+      background-image: none;
+      background-color: #000000;
+      border-color: #ffffff;
+      box-shadow: none;
+      color: #ffffff;
+    }
+    #side, #queue, filechooser placessidebar, #side.tasks {
+      background-image: none;
+      background-color: #000000;
+      border-color: #ffffff;
+      box-shadow: none;
+    }
+    entry, spinbutton, combobox button, searchentry, #passrow,
+    #side entry, headerbar entry, #address, #ntpSearch, #searchbar,
+    #searchbar entry, #path, #formula, #suite #formula entry,
+    #formula #cellpill, #formula #seg,
+    #commandbar entry, #launcher entry {
+      background-image: none;
+      background-color: #000000;
+      border-color: #ffffff;
+      box-shadow: none;
+      color: #ffffff;
+    }
+    entry placeholder, #side entry placeholder, #launcher entry placeholder,
+    #filesWindow entry placeholder, #browserWindow entry placeholder,
+    headerbar entry placeholder {
+      color: #ffffff;
+      opacity: 1;
+    }
+    button, button.sqbtn, button.sqbtn:hover, #panel button,
+    #launcher #app, #launcher #filter, #toolbox button, #navBack,
+    #action, #cancel, #endtask, #tools button, #process header button,
+    #choosePic, #suite #ribbon button,
+    #suite #tabs button, #suite #foot button, #suite headerbar button,
+    #suite #ribbon combobox button, #suite #ribbon #style,
+    #suite #formula button, #movieBack, #queue list row,
+    #launcher #recentApp, #commandbar #cmdTile, #installIcon,
+    #panel #powerBtn, #panel #plainPower, #launcher #footerBtn,
+    #filesWindow headerbar button.titlebutton,
+    #browserWindow headerbar button.titlebutton, button.sqbtn,
+    button.tabclose, #fullscreenBar button, #transport button,
+    #song button, #side #selected {
+      background-image: none;
+      background-color: #000000;
+      border: 2px solid #ffffff;
+      box-shadow: none;
+      color: #ffffff;
+      text-shadow: none;
+    }
+    button:hover, #navbtn:hover, #navBack:hover, #choosePic:hover,
+    #drive:hover, #tab:hover, #bookmark:hover, #tabClose:hover,
+    #shortcut:hover, #side button:hover, #side.tasks button:hover,
+    #action:hover, #cancel:hover, button.tabclose:hover,
+    #suite #ribbon button:hover, #suite #tabs button:hover,
+    #suite #foot button:hover, #suite headerbar button:hover,
+    button.sqbtn:hover, button.sqbtn.closebtn:hover,
+    #toolbox button:hover, #process header button:hover,
+    #fullscreenBar button:hover, #panel button:hover,
+    #launcher #subtle:hover, #launcher #recentApp:hover {
+      background-image: none;
+      background-color: #1a1a1a;
+      border-color: #ffe600;
+      color: #ffe600;
+      box-shadow: none;
+      text-shadow: none;
+    }
+    #side button#selected, #side.tasks button#selected, #side #selected,
+    #tabActive, #selected,
+    button.suggested-action, button.default, #dialogBtnPrimary, #save,
+    #tools button#save, #tools button#save:hover,
+    #market #save, #market #save:hover, #market #save:active,
+    #creative #save, #creative #save:hover, #creative #save:active,
+    #endtask, #endtask:hover,
+    #suite #tabs #selected, #suite #foot #selected,
+    #suite #tabs #selected:hover, #suite #foot #selected:hover,
+    #suite #ribbon #aligned, #suite #ribbon #styleactive,
+    #queue list row:selected, #partTable.view:selected, #partTable:selected,
+    #filesview:selected, #segmented button#selected, #checkbadge,
+    #accentbtn#selected, #transport #play, #song #play,
+    #fullscreenBar #play, #market #save:disabled,
+    switch:checked, check:checked, radio:checked,
+    menuitem:hover, menuitem:selected, popover modelbutton:hover,
+    popover modelbutton:selected, #panel button:checked,
+    #panel #selected, #dockPreview #playerDisc,
+    #commandbar #cmdRow:hover, #commandbar #cmdRow.selected {
+      background-image: linear-gradient(130deg,#ffe600,#ffe600);
+      background-color: #ffe600;
+      color: #000000;
+      border-color: #ffffff;
+      box-shadow: none;
+      text-shadow: none;
+    }
+    #panel button:checked label, #panel #selected label,
+    #side button#selected label, #side.tasks button#selected label,
+    #side #selected label, #tabActive label,
+    button:checked label, button.suggested-action label,
+    button.default label, #dialogBtnPrimary label, #save label,
+    #tools button#save label, #market #save label, #creative #save label,
+    #endtask label, #transport #play label, #song #play label,
+    #fullscreenBar #play label,
+    #suite #tabs #selected label, #suite #foot #selected label,
+    #suite #ribbon #aligned label, #suite #ribbon #styleactive label,
+    #queue list row:selected label, #partTable.view:selected label,
+    #partTable:selected label, #filesview:selected label,
+    #segmented button#selected label,
+    #checkbadge, #commandbar #cmdRow.selected label,
+    menuitem:hover label, menuitem:selected label { color: #000000; }
+    label, #title, #chipText, #chipGlyph, #ntpTitle, #ntpSub, #muted,
+    .dim-label, label:disabled, #statusText, #statusKeys, #zoomLabel,
+    #tablabel, #tabdot, #tabdotActive, #fieldHint, #strengthLabel,
+    #accessSub, #accessSampleLabel, #diskWarnLabel, #diskFullLabel,
+    #tasklabel, #filesview, #market #tag, #side #rail, #side #done,
+    #movieTitle, #movieCaption, #partTable, #partTable header button,
+    #partTable header button label, #suite #muted, #suite .dim-label,
+    #suite label:disabled, #playerWin #muted, #playerWin .dim-label,
+    #playerWin label:disabled, #suite #formula entry,
+    #suite #ribbon combobox button, #suite #ribbon #style,
+    #suite #ribbon button, #suite #tabs button, #suite #foot button,
+    #suite headerbar button, #suite headerbar label, #suite #ribbon label,
+    headerbar label.title, headerbar label.subtitle, #status, #brand,
+    #dialogTitle, #dialogBody, #side button, #side label, #queue label,
+    #queue list row label, #tab, #navbtn, #tools button,
+    #panel label, #panel button label, #launcher label,
+    #dockPreview label, #dockPreview #previewTitle,
+    #dockPreview #previewText, #switcher label, #commandbar label,
+    #desktop label, #desk label {
+      color: #ffffff;
+      text-shadow: none;
+    }
+    #warning, #warningCompact {
+      background-image: none;
+      background-color: #000000;
+      color: #ffe600;
+      border: 2px solid #ffe600;
+      box-shadow: none;
+    }
+    #warning label, #warningCompact label { color: #ffe600; }
+    #save:disabled, #navBack:disabled, button:disabled,
+    #market #save:disabled, #creative #save:disabled, #navbtn:disabled {
+      background-image: none;
+      background-color: #000000;
+      color: #a0a0a0;
+      border-color: #777777;
+      box-shadow: none;
+    }
+    #transport button, #song button, #fullscreenBar button {
+      box-shadow: none;
+    }
+    #paneActive { border-color: #ffe600; box-shadow: none; }
+    button:focus, entry:focus, check:focus, radio:focus, switch:focus,
+    scale:focus, combobox:focus, spinbutton:focus, searchentry:focus,
+    #searchbar entry:focus { border-color: #ffe600; }
+    scrollbar slider:hover { background: #ffe600; border-color: #ffe600; }
+    dialog, messagedialog, filechooser, popover, menu, tooltip,
+    combobox window {
+      background-image: none;
+      background-color: #000000;
+      color: #ffffff;
+      border: 2px solid #ffffff;
+      box-shadow: none;
+    }
+    dialog label, messagedialog label, popover label, menu label,
+    menuitem, popover modelbutton, tooltip label { color: #ffffff; }
+    textview, textview text, textview#term, textview#term text {
+      background-image: none;
+      background-color: #000000;
+      color: #ffffff;
+      caret-color: #ffe600;
+      text-shadow: none;
+    }
+    textview text selection { background-color: #ffe600; color: #000000; }
+    #suite treeview.view, #suite treeview header button,
+    #suite treeview header button#colhead,
+    #suite treeview header button#colsel {
+      background-image: none;
+      background-color: #000000;
+      color: #ffffff;
+      border-color: #ffffff;
+    }
+    #suite treeview header button label,
+    #suite treeview header button#colsel label { color: #ffffff; }
+    scale trough, progressbar trough, #diskbar trough, #accessScale trough {
+      background-color: #000000;
+      border-color: #ffffff;
+    }
+    scale highlight, progressbar progress, #diskbar progress,
+    #diskbar.violet progress {
+      background-image: none;
+      background-color: #ffe600;
+    }
+    check, radio { background: #000000; border: 2px solid #ffffff; color: #fff; }
+    switch { background: #000000; border: 2px solid #ffffff; }
+    scrollbar slider {
+      background: #ffffff;
+      border-color: #ffffff;
+    }
+    #desktop { background-image: none; background-color: #000000; }
+    #dock { background: transparent; background-image: none; border: 0; box-shadow: none; }
+    #desktop.light, #dock.light, #panel.light, #panel.light label,
+    #dock.light label { color: #ffffff; }
+    '''
+    return surfaces
+
 colors = ['#00def8','#588bff','#7262ff','#aa7aff','#ff76cf','#ff687e','#ff8a3d','#ffd23d','#8fe33d','#2ee66b','#12d8c8']
 defaults = dict(accent=0, glass=70, glass_blur=17, glass_blur_v=1, size=16, motion=True, contrast=False,
                 pointer=24, wallpaper=0, dock=44, theme=0, sticky=False, effects=True,
@@ -380,6 +1054,8 @@ def print_settings():
     return settings
 provider = Gtk.CssProvider()
 glass_provider = Gtk.CssProvider()
+daylight_provider = Gtk.CssProvider()
+contrast_provider = Gtk.CssProvider()
 stamp = None
 
 # Icon provenance: Colloid (GPLv3) ya SadiqueOS ke apne vector SVG.
@@ -928,6 +1604,7 @@ def apply():
     a_head='%.3f'%header_alpha();a_login='%.3f'%login_alpha()
     a_accent='%.3f'%accent_alpha();a_dialog='%.3f'%dialog_alpha()
     a_dlg_btn='%.3f'%dialog_button_alpha()
+    a_frost='%.3f'%frost_alpha()
     a_border='%.3f'%TOKENS['glass_border_alpha']
     a_glow='%.3f'%TOKENS['glass_glow_alpha']
     a_highlight='%.3f'%TOKENS['glass_highlight_alpha']
@@ -939,7 +1616,7 @@ def apply():
     window {border:1px solid rgba(69,200,242,__A_BORDER__);border-radius:__RADIUS_WINDOW__px;box-shadow:inset 0 1px 0 rgba(190,240,255,__A_HIGHLIGHT__),0 0 12px rgba(0,174,255,__A_GLOW__);}
     #sadiqueGhost {background:transparent;background-image:none;border:0;border-radius:0;box-shadow:none;}
     decoration {margin:0; padding:0; box-shadow:none; border:0; border-radius:__RADIUS_WINDOW__px; background:transparent;} window > box, window > scrolledwindow {border-radius:0 0 __RADIUS_WINDOW__px __RADIUS_WINDOW__px;}
-    headerbar {margin:0;padding:__PAD_SM__px __PAD_MD__px;background:linear-gradient(132deg,rgba(16,34,84,.42),rgba(10,22,60,.42)),linear-gradient(132deg,rgba(28,64,124,__A_HEAD__),rgba(8,18,58,__A_HEAD__),rgba(28,42,102,__A_HEAD__));border:0;border-bottom:1px solid rgba(69,200,242,.14);border-radius:__RADIUS_WINDOW__px __RADIUS_WINDOW__px 0 0;box-shadow:inset 0 1px 0 rgba(190,240,255,__A_HIGHLIGHT__);} #windowShell {border-radius:__RADIUS_WINDOW__px;}
+    headerbar {margin:0;padding:__PAD_SM__px __PAD_MD__px;background:linear-gradient(132deg,rgba(16,34,84,__A_FROST__),rgba(10,22,60,__A_FROST__)),linear-gradient(132deg,rgba(28,64,124,__A_HEAD__),rgba(8,18,58,__A_HEAD__),rgba(28,42,102,__A_HEAD__));border:0;border-bottom:1px solid rgba(69,200,242,.14);border-radius:__RADIUS_WINDOW__px __RADIUS_WINDOW__px 0 0;box-shadow:inset 0 1px 0 rgba(190,240,255,__A_HIGHLIGHT__);} #windowShell {border-radius:__RADIUS_WINDOW__px;}
     headerbar button.titlebutton {min-width:__REF_48__px;min-height:__REF_40__px;padding:0;margin-left:__REF_8__px;border-radius:__REF_11__px;background:linear-gradient(145deg,rgba(32,58,112,__A_INNER__),rgba(13,27,70,__A_INNER__));border:1px solid rgba(90,140,200,__A_BORDER__);box-shadow:inset 0 1px 0 rgba(190,240,255,__A_HIGHLIGHT__);} headerbar button.titlebutton:hover {background:linear-gradient(145deg,#24569a,#17366f);border-color:#62d8ff;} headerbar button.titlebutton.close:hover {background:linear-gradient(145deg,#b33868,#7d1f4c);border-color:#ff8fab;}
 
     #side {padding:__PAD_SM__px; border:0;border-radius:0;box-shadow:none;background:linear-gradient(145deg,rgba(16,34,84,.42),rgba(10,22,60,.42)),linear-gradient(145deg,rgba(44,90,158,__A_SIDE__),rgba(24,48,110,__A_SIDE__));}
@@ -1123,7 +1800,7 @@ def apply():
                 'border:0;box-shadow:none;}')
     if not options['contrast']:
         css += """
-        headerbar {background:linear-gradient(118deg,rgba(16,34,84,.42),rgba(10,22,60,.42)),linear-gradient(118deg,rgba(30,68,132,__A_HEAD__),rgba(9,20,62,__A_HEAD__),rgba(30,44,108,__A_HEAD__));border:0;border-bottom:1px solid rgba(69,200,242,.14);border-radius:__RADIUS_WINDOW__px __RADIUS_WINDOW__px 0 0;}
+        headerbar {background:linear-gradient(118deg,rgba(16,34,84,__A_FROST__),rgba(10,22,60,__A_FROST__)),linear-gradient(118deg,rgba(30,68,132,__A_HEAD__),rgba(9,20,62,__A_HEAD__),rgba(30,44,108,__A_HEAD__));border:0;border-bottom:1px solid rgba(69,200,242,.14);border-radius:__RADIUS_WINDOW__px __RADIUS_WINDOW__px 0 0;}
         #side {background:linear-gradient(145deg,rgba(44,90,158,__A_SIDE__),rgba(24,48,110,__A_SIDE__));border:0;border-radius:0;box-shadow:none;}
         #side button {font-size:1.12em;}
         #card {border-color:rgba(54,82,124,__A_BORDER__);}
@@ -1148,6 +1825,7 @@ def apply():
                         ('__A_OUTER__',a_outer),('__A_INNER__',a_inner),('__A_ENTRY__',a_entry),
                         ('__A_SIDE__',a_side),('__A_HEAD__',a_head),('__A_LOGIN__',a_login),
                         ('__A_ACCENT__',a_accent),('__A_DIALOG__',a_dialog),('__A_DLG_BTN__',a_dlg_btn),
+                        ('__A_FROST__',a_frost),
                         ('__A_BORDER__',a_border),('__A_GLOW__',a_glow),('__A_HIGHLIGHT__',a_highlight)]:
         css=css.replace(token,str(value))
     # Safety net: a forgotten __REF_N__ placeholder once reached GTK
@@ -1158,6 +1836,8 @@ def apply():
     provider.load_from_data(css.replace('TINT',tint).replace('SURFACE',surface)
                            .replace('SIZE',str(size)).replace('ACCENT',accent).encode())
     glass_provider.load_from_data(glass_css().encode())
+    daylight_provider.load_from_data(daylight_css().encode())
+    contrast_provider.load_from_data(contrast_css().encode())
     # The outer glass of app-paintable windows is painted in cairo
     # (round_edges), not CSS, so a slider/theme change must repaint
     # every toplevel or the old alpha stays on screen.
@@ -1307,6 +1987,12 @@ def install():
     # Above app-local layout CSS (<=720): only surface intensity is
     # normalized here, so every app keeps its layout/accent states.
     Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(),glass_provider,730)
+    # Above app-local glass (740), below high contrast (760): reloaded
+    # light-theme glass so live day/night switches repaint open apps.
+    Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(),daylight_provider,750)
+    # Above app-local glass (740): high-contrast switch replaces surfaces
+    # in already-open apps too, not only newly launched ones.
+    Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(),contrast_provider,760)
 
 def window_controls(header,win,glyph=22):
     """Demo-sized custom minimize/maximize/close buttons with large SVG glyphs."""

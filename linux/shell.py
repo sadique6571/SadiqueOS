@@ -34,8 +34,7 @@ sidebar_a=_alpha('sidebar_alpha',inner_a)
 header_a=_alpha('header_alpha',0.14)
 login_a=_alpha('login_alpha',0.44)
 def _glass_bg(alpha):
-    return (f'linear-gradient(128deg,rgba(24,58,118,{alpha:.3f}),'
-            f'rgba(7,14,48,{alpha:.3f}),rgba(24,34,92,{alpha:.3f}))')
+    return ui.glass_gradient(ui.daylight(),alpha)
 def set_visible_if_changed(widget,visible):
     # Visibility sirf state change par badlo: baar baar set_visible/show_all
     # flicker aur tooltip ghost banata hai.
@@ -164,9 +163,6 @@ style=Gtk.CssProvider()
 style.load_from_data(f"""
 #desktop, #desktopFixed {{background:transparent;background-image:none;border:0;box-shadow:none;}}
 #brand, #time, #date {{background:transparent;background-image:none;border:0;box-shadow:none;text-shadow:0 2px 14px rgba(0,5,35,.55);}}
-#desktop.light, #desktop.light label, #dock.light button {{color:#08162f;}}
-#dock.light #tile {{background:linear-gradient(145deg,#effaff,#bdd8ff);border-color:white;}}
-#dock.light separator {{background:#aac8ed;}}
 #brand {{font-size:{ref_px(30)}px;font-weight:600;}}
 #installIcon {{padding:{ref_px(10)}px;border-radius:{ref_px(20)}px;color:white;background:linear-gradient(165deg,rgba(86,138,215,.55),rgba(28,52,118,.62) 46%,rgba(12,24,68,.78));border:1px solid rgba(155,222,255,.62);box-shadow:inset 0 2px 0 rgba(230,250,255,.62),inset 0 -12px 20px rgba(0,5,35,.58),0 8px 22px rgba(0,0,0,.48),0 0 18px rgba(0,200,255,.30);}}
 #installIcon:hover {{border-color:rgba(190,242,255,.95);box-shadow:inset 0 2px 0 rgba(245,253,255,.8),inset 0 -12px 20px rgba(0,5,35,.5),0 10px 26px rgba(0,0,0,.5),0 0 28px rgba(0,220,255,.55);}}
@@ -174,13 +170,13 @@ style.load_from_data(f"""
 #time {{font-family:Lato;font-weight:300;font-size:{ref_px(67)}px;}}
 #date {{font-size:{ref_px(23)}px;}}
 #dock {{background:transparent;background-image:none;border:0;box-shadow:none;}}
-#dockGlass {{background:linear-gradient(128deg,rgba(24,58,118,{glass_a:.3f}),rgba(7,14,48,{glass_a:.3f}),rgba(24,34,92,{glass_a:.3f}));border:1px solid rgba(170,248,255,.38);border-radius:{px(22)}px;box-shadow:none;}}
+#dockGlass {{background-image:{ui.outer_surface()};border:1px solid rgba(170,248,255,.38);border-radius:{px(22)}px;box-shadow:none;}}
 #dock #dockCell, #dock #trayCell {{background:transparent;background-image:none;border:0;box-shadow:none;}}
 #dock.dockGlow #dockGlass {{border-color:rgba(170,248,255,.85);}}
-tooltip {{background:linear-gradient(128deg,rgba(24,58,118,{glass_a:.3f}),rgba(7,14,48,{glass_a:.3f}),rgba(24,34,92,{glass_a:.3f}));border:1px solid rgba(170,248,255,.42);border-radius:{ref_px(14)}px;color:white;box-shadow:0 10px 26px rgba(0,0,0,.40),0 0 16px rgba(0,205,255,.25);}} tooltip label {{color:white;background:transparent;}}
+tooltip {{background-image:linear-gradient(128deg,rgba(52,96,190,{glass_a:.3f}),rgba(30,58,140,{glass_a:.3f}),rgba(52,66,160,{glass_a:.3f}));border:1px solid rgba(170,248,255,.42);border-radius:{ref_px(14)}px;color:white;box-shadow:0 10px 26px rgba(0,0,0,.40),0 0 16px rgba(0,205,255,.25);}} tooltip label {{color:white;background:transparent;}}
 #dock separator {{background:#527399;min-width:1px;}}
 #dock button {{padding:0;border-radius:{ref_px(16)}px;background:transparent;border:1px solid transparent;box-shadow:none;}} #dock separator {{min-width:1px;}} #dock button image, #dock button label {{margin:0;padding:0;}} #runDot {{color:#19f6ff;font-size:10px;text-shadow:0 0 6px #19f6ff;}} #dock button:hover {{background:transparent;background-image:none;border-color:transparent;box-shadow:none;}}
-#launcher, #panel {{background:linear-gradient(135deg,#112755,#071131,#141747);}}
+#launcher, #panel {{background-image:{ui.outer_surface()};}}
 #app {{padding:{ref_px(4)}px;background:transparent;border:1px solid transparent;box-shadow:none;}}
 #launcher #app:hover {{background:rgba(37,92,154,.32);border-color:#298fd4;}}
 #launcher #subtle {{padding:{ref_px(4)}px {ref_px(6)}px;background:transparent;border:1px solid transparent;box-shadow:none;}}
@@ -198,19 +194,9 @@ tooltip {{background:linear-gradient(128deg,rgba(24,58,118,{glass_a:.3f}),rgba(7
 #weatherDetail {{font-size:{ref_px(16)}px;color:#dceaff;}}
 #weatherHour {{font-size:{ref_px(16)}px;font-weight:600;}}
 #weatherHourBox {{background:rgba(10,40,100,{inner_a:.3f});border:1px solid rgba(140,220,255,.35);border-radius:{ref_px(12)}px;padding:{ref_px(5)}px;}}
-#panel.light {{background:linear-gradient(135deg,#cae5ff,#ddecff,#becff7);color:#081935;border-color:white;}}
-#panel.light #heading {{color:#091737;}}
-#panel.light button, #panel.light #bar {{background:linear-gradient(135deg,#e4f4ff,#b6d4ff);color:#12244d;border-color:#effbff;}}
-#panel.light button:checked, #panel.light button#selected {{background:linear-gradient(135deg,#0098ff,#224aff);color:white;}}
-#panel.light #weather, #desktop.light #weather {{background:linear-gradient(145deg,rgba(14,90,164,{inner_a:.3f}),rgba(17,55,116,{inner_a:.3f}),rgba(7,41,84,{inner_a:.3f}));box-shadow:inset 0 0 16px rgba(25,155,252,.45);}}
-#panel.light scale trough {{background:#91a9cd;}}
-#panel.light scale highlight {{background:linear-gradient(90deg,#054bff,#0499ff);}}
-#panel.light scale slider {{background:white;box-shadow:0 1px 5px #6788c4;}}
-#panel.light button:disabled {{color:#435377;}}
 #panel button image, #panel button label {{margin:0;padding:0;}}
 #panel #powerBtn {{padding:0;margin:0;min-width:{ref_px(52)}px;min-height:{ref_px(52)}px;border-radius:{ref_px(16)}px;background:linear-gradient(160deg,rgba(96,150,225,.95),rgba(43,74,143,.92) 48%,rgba(13,25,70,.96));border:1px solid rgba(170,230,255,.75);box-shadow:inset 0 2px 0 rgba(235,252,255,.75),inset 0 10px 16px rgba(150,220,255,.28),inset 0 -10px 16px rgba(0,5,35,.60),inset 2px 0 0 rgba(200,240,255,.28),inset -2px 0 0 rgba(0,5,35,.40),0 6px 16px rgba(0,0,0,.50),0 0 16px rgba(0,205,255,.35);}} #panel #powerBtn:hover {{background:linear-gradient(160deg,rgba(120,175,245,.98),rgba(37,92,154,.95) 50%,rgba(16,35,90,.96));border-color:#7fe9ff;box-shadow:inset 0 2px 0 rgba(255,255,255,.85),inset 0 10px 18px rgba(160,230,255,.38),inset 0 -10px 16px rgba(0,5,35,.55),0 8px 20px rgba(0,0,0,.50),0 0 22px rgba(0,220,255,.55);}} #panel #powerBtn:active {{box-shadow:inset 0 3px 10px rgba(0,5,35,.65),inset 0 -2px 0 rgba(200,240,255,.35),0 2px 8px rgba(0,0,0,.45);}}
 #panel #plainPower {{background:transparent;background-image:none;border:1px solid transparent;box-shadow:none;padding:0;}} #panel #plainPower:hover {{background:rgba(0,190,255,.16);border-color:rgba(127,244,255,.45);}} #panel #plainPower image {{margin:0;padding:0;}}
-#panel.light #bar label {{color:#112451;}}
 /* Visible keyboard focus ring everywhere (dock, launcher, panel, popups). */
 button:focus, entry:focus {{outline:none;border-color:#19f6ff;box-shadow:0 0 0 1px rgba(25,246,255,.45),0 0 14px rgba(25,246,255,.35);}}
 /* Volume/launcher/dock focus rectangle nahi, sirf halka glow. */
@@ -233,6 +219,10 @@ button:focus, entry:focus {{outline:none;border-color:#19f6ff;box-shadow:0 0 0 1
 #launcher #recentApp {{padding:{px(4)}px {px(10)}px;border-radius:{px(12)}px;background:rgba(37,92,154,.30);border:1px solid rgba(90,140,205,.5);}}
 #launcher #recentApp:hover {{background:rgba(39,103,188,.5);border-color:#19f6ff;}}
 #shotPreview {{background:linear-gradient(125deg,rgba(52,96,190,{glass_a:.3f}),rgba(30,58,140,{glass_a:.3f}),rgba(52,66,160,{glass_a:.3f}));border:1px solid #3e82bb;border-radius:{px(18)}px;color:white;}}
+#clipboardHistory, #notificationCenter {{background-image:{ui.outer_surface()};border:1px solid rgba(170,248,255,.42);border-radius:{px(22)}px;color:white;box-shadow:0 18px 48px rgba(0,0,0,.48),0 0 16px rgba(0,225,255,.18);}}
+#clipboardHistory label, #notificationCenter label {{color:white;}}
+#clipboardCard, #notificationCard {{background-image:{ui.inner_surface()};border:1px solid rgba(140,205,255,.26);border-radius:{px(14)}px;padding:{px(4)}px;}}
+#clipboardCard:hover, #notificationCard:hover {{background-image:{ui.entry_surface()};border-color:#19f6ff;}}
 #shotPreview label {{color:white;}}
 #launcher, #panel {{background:linear-gradient(125deg,rgba(52,96,190,{glass_a:.3f}),rgba(30,58,140,{glass_a:.3f}),rgba(52,66,160,{glass_a:.3f}));}}
 /* Demo top border glow: bright cyan line along the TOP edge and
@@ -240,13 +230,11 @@ button:focus, entry:focus {{outline:none;border-color:#19f6ff;box-shadow:0 0 0 1
    round_edges shape radius, inset corner shadows carry the glow
    around the arc); bottom corners stay faint. */
 #panel {{background:radial-gradient(circle at 0 0,rgba(220,255,255,0.12),rgba(0,235,255,0.06) 10%,transparent 30%),radial-gradient(circle at 100% 0,rgba(220,255,255,0.12),rgba(0,235,255,0.06) 10%,transparent 30%),radial-gradient(circle at 0 100%,rgba(220,255,255,0.11),rgba(0,235,255,0.05) 10%,transparent 30%),radial-gradient(circle at 100% 100%,rgba(220,255,255,0.11),rgba(0,235,255,0.05) 10%,transparent 30%),linear-gradient(125deg,rgba(52,96,190,{glass_a:.3f}),rgba(30,58,140,{glass_a:.3f}),rgba(52,66,160,{glass_a:.3f}));background-size:cover;border:1px solid rgba(170,248,255,0.38);border-radius:{px(22)}px;box-shadow:inset 0 2px 0 rgba(240,255,255,0.28),inset 0 -2px 0 rgba(200,250,255,0.22),inset 2px 0 0 rgba(220,255,255,0.22),inset -2px 0 0 rgba(220,255,255,0.22),inset 6px 6px 6px rgba(0,235,255,0.12),inset -6px 6px 6px rgba(0,235,255,0.12),inset 6px -6px 6px rgba(0,235,255,0.11),inset -6px -6px 6px rgba(0,235,255,0.11),0 0 12px rgba(0,225,255,0.15),0 0 4px rgba(190,250,255,0.19);}}
-#panel.light {{background:radial-gradient(circle at 0 0,rgba(255,255,255,0.25),rgba(120,235,255,0.1) 10%,transparent 30%),radial-gradient(circle at 100% 0,rgba(255,255,255,0.25),rgba(120,235,255,0.1) 10%,transparent 30%),radial-gradient(circle at 0 100%,rgba(255,255,255,0.22),rgba(120,235,255,0.09) 10%,transparent 30%),radial-gradient(circle at 100% 100%,rgba(255,255,255,0.22),rgba(120,235,255,0.09) 10%,transparent 30%),linear-gradient(135deg,#cae5ff,#ddecff,#becff7);border:2px solid rgba(140,235,255,0.3);border-radius:{px(22)}px;box-shadow:inset 0 2px 0 rgba(255,255,255,0.33),inset 0 -3px 0 rgba(255,255,255,0.22),inset 3px 0 0 rgba(255,255,255,0.22),inset -3px 0 0 rgba(255,255,255,0.22),inset 6px 6px 6px rgba(100,225,255,0.1),inset -6px 6px 6px rgba(100,225,255,0.1),inset 6px -6px 6px rgba(100,225,255,0.09),inset -6px -6px 6px rgba(100,225,255,0.09),0 0 12px rgba(0,210,255,0.14),0 0 4px rgba(190,250,255,0.19);}}
 /* Embossed glass: bright top rim + inner top light, deep bottom shade,
    side rims and a soft drop shadow so every tile/bar reads raised. */
 #panel button {{border-radius:{ref_px(18)}px;padding:{ref_px(6)}px;background:linear-gradient(165deg,rgba(86,138,215,{inner_a:.3f}),rgba(30,56,125,{inner_a:.3f}) 46%,rgba(13,26,72,{inner_a:.3f}));border:1px solid rgba(155,222,255,.38);box-shadow:inset 0 2px 0 rgba(230,250,255,.62),inset 0 12px 20px rgba(140,210,255,.20),inset 0 -12px 20px rgba(0,5,35,.28),inset 2px 0 0 rgba(190,238,255,.22),inset -2px 0 0 rgba(0,5,35,.18),0 7px 18px rgba(0,0,0,.28),0 0 14px rgba(0,190,255,.20);}}
 #panel button:hover {{background:linear-gradient(165deg,rgba(110,165,240,.34),rgba(40,75,160,.36) 46%,rgba(17,35,92,.42));border-color:rgba(190,242,255,.85);box-shadow:inset 0 2px 0 rgba(245,253,255,.78),inset 0 12px 22px rgba(160,225,255,.30),inset 0 -12px 20px rgba(0,5,35,.52),inset 2px 0 0 rgba(210,246,255,.30),inset -2px 0 0 rgba(0,5,35,.34),0 9px 22px rgba(0,0,0,.50),0 0 20px rgba(0,215,255,.38);}}
 #panel button:active {{box-shadow:inset 0 4px 14px rgba(0,5,35,.68),inset 0 -2px 0 rgba(200,240,255,.38),inset 2px 0 6px rgba(0,5,35,.35),0 3px 10px rgba(0,0,0,.45),0 0 10px rgba(0,190,255,.22);}}
-#panel.light button, #panel.light #bar {{background:linear-gradient(165deg,#ffffff,#dcefff 42%,#aecdf5);border:1px solid rgba(255,255,255,.95);box-shadow:inset 0 2px 0 rgba(255,255,255,.95),inset 0 12px 20px rgba(255,255,255,.55),inset 0 -12px 20px rgba(70,120,200,.38),inset 2px 0 0 rgba(255,255,255,.65),inset -2px 0 0 rgba(70,120,200,.28),0 7px 18px rgba(60,110,190,.35),0 0 14px rgba(0,200,255,.28);}}
 #panel #bar {{background:linear-gradient(165deg,rgba(86,138,215,{inner_a:.3f}),rgba(28,52,118,{inner_a:.3f}) 46%,rgba(12,24,68,{inner_a:.3f}));border:1px solid rgba(155,222,255,.38);padding:{ref_px(6)}px {ref_px(18)}px;border-radius:{ref_px(18)}px;box-shadow:inset 0 2px 0 rgba(230,250,255,.58),inset 0 12px 20px rgba(140,210,255,.18),inset 0 -12px 20px rgba(0,5,35,.28),inset 2px 0 0 rgba(190,238,255,.20),inset -2px 0 0 rgba(0,5,35,.18),0 7px 18px rgba(0,0,0,.28),0 0 14px rgba(0,190,255,.18);}}
 #panel scale trough, #panel scale highlight {{min-height:{ref_px(15)}px;border-radius:{ref_px(8)}px;}}
 #panel scale trough {{background:linear-gradient(180deg,rgba(4,12,45,.85),rgba(45,80,150,.75));border:1px solid rgba(140,215,255,.45);box-shadow:inset 0 3px 7px rgba(0,0,0,.65),inset 0 -1px 0 rgba(200,242,255,.45);}}
@@ -263,24 +251,33 @@ button:focus, entry:focus {{outline:none;border-color:#19f6ff;box-shadow:0 0 0 1
 #launcher #user {{padding:{ref_px(12)}px;border-radius:50%;background:linear-gradient(165deg,rgba(86,138,215,.42),rgba(28,52,118,.48) 46%,rgba(12,24,68,.56));border:1px solid rgba(155,222,255,.38);box-shadow:inset 0 2px 0 rgba(230,250,255,.62),inset 0 -10px 16px rgba(0,5,35,.58),0 6px 16px rgba(0,0,0,.48),0 0 14px rgba(0,190,255,.25);}} #launcher #footerBtn {{padding:0;min-width:{ref_px(52)}px;min-height:{ref_px(52)}px;border-radius:{ref_px(14)}px;background:linear-gradient(165deg,rgba(86,138,215,{inner_a:.3f}),rgba(30,56,125,{inner_a:.3f}) 46%,rgba(13,26,72,{inner_a:.3f}));border:1px solid rgba(155,222,255,.38);box-shadow:inset 0 2px 0 rgba(230,250,255,.62),inset 0 12px 20px rgba(140,210,255,.20),inset 0 -12px 20px rgba(0,5,35,.28),inset 2px 0 0 rgba(190,238,255,.22),inset -2px 0 0 rgba(0,5,35,.18),0 7px 18px rgba(0,0,0,.28),0 0 14px rgba(0,190,255,.20);}} #launcher #footerBtn image {{margin:0;padding:0;}} #launcher #subtle {{border-radius:{ref_px(12)}px;}} #launcher #subtle:hover {{background:linear-gradient(165deg,rgba(86,138,215,.28),rgba(28,52,118,.32) 46%,rgba(12,24,68,.38));border:1px solid rgba(155,222,255,.50);box-shadow:inset 0 2px 0 rgba(230,250,255,.50),inset 0 -10px 16px rgba(0,5,35,.50),0 6px 16px rgba(0,0,0,.42),0 0 14px rgba(0,200,255,.28);}}
 """.encode())
 Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(),style,690)
-preview_style=Gtk.CssProvider()
-preview_style.load_from_data(f'''
-#dockPreview {{background:linear-gradient(128deg,rgba(24,58,118,{max(glass_a,.68):.3f}),rgba(7,14,48,{max(glass_a,.68):.3f}),rgba(24,34,92,{max(glass_a,.68):.3f}));border:1px solid rgba(170,248,255,.42);border-radius:{ref_px(20)}px;padding:{ref_px(10)}px;box-shadow:0 0 18px rgba(0,205,255,.28);}}
-#dockPreview #previewTitle {{font-size:{ref_px(17)}px;font-weight:700;color:white;}}
-#dockPreview #previewText {{font-size:{ref_px(15)}px;color:#e8f1ff;}}
-#dockPreview #previewThumb {{border-radius:{ref_px(14)}px;border:1px solid rgba(127,244,255,.55);padding:0;}}
+def _preview_css():
+    light=ui.daylight()
+    text='#142651' if light else 'white'
+    muted='#435779' if light else '#e8f1ff'
+    border='rgba(120,170,225,.55)' if light else 'rgba(170,248,255,.42)'
+    glow='rgba(60,120,210,.18)' if light else 'rgba(0,205,255,.28)'
+    install_bg=ui.stack_surface(ui.frost_overlay(light,165),
+        ui.glass_gradient(light,max(ui.inner_alpha(),.48)))
+    return f'''
+#dockPreview {{background-image:{ui.glass_gradient(light,max(ui.glass_alpha(),.68))};border:1px solid {border};border-radius:{ref_px(20)}px;padding:{ref_px(10)}px;box-shadow:0 0 18px {glow};}}
+#dockPreview #previewTitle {{font-size:{ref_px(17)}px;font-weight:700;color:{text};}}
+#dockPreview #previewText {{font-size:{ref_px(15)}px;color:{muted};}}
+#dockPreview #previewThumb {{border-radius:{ref_px(14)}px;border:1px solid {border};padding:0;}}
 #dockPreview #playerDisc {{min-width:{ref_px(40)}px;min-height:{ref_px(40)}px;border-radius:50%;padding:0;background:radial-gradient(circle at 35% 30%,#ffffff,#dff6ff 58%,#9fd4f2);border:1px solid white;color:#08204a;box-shadow:0 0 16px rgba(0,205,255,.45),inset 0 1px 8px rgba(255,255,255,.8);}}
 #dockPreview #playerStep {{min-width:{ref_px(32)}px;min-height:{ref_px(32)}px;border-radius:{ref_px(10)}px;padding:0;}}
 /* Icon ke gird koi tile/border/glow/shadow nahi, har state mein:
    hover/focus/running/focused/press par bhi icon seedha glass par.
    Running nishani sirf neeche wala dot hai.  Yeh layer (740) shared
    glass_css (730) ke hover/focus tile se oopar hai. */
-#installIcon {{background:linear-gradient(165deg,rgba(86,138,215,.52),rgba(28,52,118,.60) 46%,rgba(12,24,68,.72));border:1px solid rgba(190,242,255,.9);box-shadow:inset 0 2px 0 rgba(245,253,255,.8),inset 0 -12px 20px rgba(0,5,35,.55),0 10px 26px rgba(0,0,0,.55),0 0 24px rgba(0,210,255,.5);}}
-#installIcon label {{color:white;font-weight:700;text-shadow:0 1px 6px rgba(0,5,35,.8);}}
+#installIcon {{background-image:{install_bg};border:1px solid {border};box-shadow:inset 0 2px 0 rgba(245,253,255,.8),0 10px 26px rgba(0,5,35,.32);}}
+#installIcon label {{color:{text};font-weight:700;text-shadow:none;}}
 #dock button, #dock button:hover, #dock button:focus,
 #dock button:active, #dock button.running, #dock button.focused,
 #dock button.dockRing {{background:transparent;background-image:none;border:1px solid transparent;box-shadow:none;outline:none;}}
-'''.encode())
+'''
+preview_style=Gtk.CssProvider()
+preview_style.load_from_data(_preview_css().encode())
 Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(),preview_style,740)
 def wallpaper():
     mode=ui.options['wallpaper']
@@ -2362,6 +2359,11 @@ def command_items():
         ('drive','Terminal','App',lambda:launch('sadique-terminal')),
         ('page','Notepad','App',lambda:launch('sadique-notepad')),
         ('switches','Control Center','System',lambda:control(None)),
+        ('clipboard','Clipboard History','System',open_clipboard),
+        ('notifications-disabled','Notification Center','System',open_notification_center),
+        ('photos','Screenshot · Full screen','System',lambda:take_screenshot('full')),
+        ('photos','Screenshot · Window','System',lambda:take_screenshot('window')),
+        ('photos','Screenshot · Region','System',lambda:take_screenshot('region')),
         ('drive','Tile windows','Super+T',tile_windows),
         ('dock_control','Appearance','Settings',lambda:launch('sadique-center','Appearance')),
         ('drive','Power','System',lambda:power_popup(None)),
@@ -2961,13 +2963,30 @@ def dock_autohide():
                                     [2,server_time(),active_xid(),0,0])
         dock_slide_to(False,done=finish_hide)
     return True
-# --- Screenshot (Print key): save to ~/Pictures + preview popup -------------
+# --- Screenshot modes (Print key / command bar) -----------------------------
 shot_win=None
-def take_screenshot():
+def take_screenshot(mode='full'):
     global shot_win
     try:
         root=root_window()
-        pix=Gdk.pixbuf_get_from_window(root,rect.x,rect.y,rect.width,rect.height)
+        if mode=='window':
+            active=Gdk.Screen.get_default().get_active_window()
+            if active is not None:
+                g=active.get_geometry()
+                pix=Gdk.pixbuf_get_from_window(root,g.x,g.y,g.width,g.height)
+            else:
+                pix=Gdk.pixbuf_get_from_window(root,rect.x,rect.y,rect.width,rect.height)
+        elif mode=='region':
+            # GTK/X region selection stays in the same no-root-helper path.
+            # Real mouse drag selection is provided by the Openbox keybind
+            # launcher if `gnome-screenshot --area` is available.
+            helper=shutil.which('gnome-screenshot')
+            if helper:
+                subprocess.Popen([helper,'--area'])
+                return True
+            pix=Gdk.pixbuf_get_from_window(root,rect.x,rect.y,rect.width,rect.height)
+        else:
+            pix=Gdk.pixbuf_get_from_window(root,rect.x,rect.y,rect.width,rect.height)
     except (TypeError,ValueError,GLib.Error,AttributeError):
         pix=None
     if not pix:return True
@@ -3543,25 +3562,85 @@ def refresh_theme(force=False):
         if force or before!=ui.options['wallpaper'] or was_light!=ui.daylight():wallpaper()
         if ui.daylight():dock.get_style_context().add_class('light')
         else:dock.get_style_context().remove_class('light')
+        if globals().get('controls'):
+            if ui.daylight():controls.get_style_context().add_class('light')
+            else:controls.get_style_context().remove_class('light')
         for name,img in dock_icons:
             img.queue_draw()
         # Dock single glass, aik border: dock/launcher/Control/popups
-        # sab outer glass_alpha (default 0.40), peechay black backing nahi.
+        # sab shared outer glass_alpha (default 0.40), peechay black
+        # backing nahi.  Daylight uses the same shared light glass.
         alpha=_alpha('glass_alpha',0.40)
         inner=_alpha('inner_alpha',0.16);entry=_alpha('entry_alpha',0.22)
-        glass.load_from_data(('#dock {background:transparent;'
-          'background-image:none;border:0;box-shadow:none;} '
-          '#dockGlass, #panel, #launcher, #commandbar, '
-          '#dockPreview {background:'+ui.glass_gradient(ui.daylight())+
-          ';border:1px solid rgba(170,248,255,.38);} '
-          '#dockPreview {background:'+_glass_bg(max(alpha,.68))+
-          ';border:1px solid rgba(170,248,255,.42);} '
+        light=ui.daylight()
+        outer_bg=ui.outer_surface(light)
+        inner_bg=ui.inner_surface(light)
+        entry_bg=ui.entry_surface(light)
+        preview_bg=ui.glass_gradient(light,max(alpha,.68))
+        weather_bg=ui.stack_surface(
+            'linear-gradient(115deg,rgba(190,240,255,.10),rgba(190,240,255,0) 42%,rgba(120,200,255,.05) 68%,rgba(120,200,255,0))',
+            ui.frost_overlay(light,160),inner_bg)
+        text='#142651' if light else 'white'
+        muted='#435779' if light else '#dceaff'
+        border='rgba(120,170,225,.55)' if light else 'rgba(170,248,255,.38)'
+        soft_border='rgba(120,170,225,.38)' if light else 'rgba(140,220,255,.35)'
+        light_rules=''
+        if light:
+            light_rules=(
+              '#desktop.light, #desktop.light label, #dock.light button '
+              '{color:#142651;text-shadow:none;} '
+              '#dock.light #tile {background-image:'+inner_bg+
+              ';border-color:'+border+';} '
+              '#dock.light separator {background:#a9c1e4;} '
+              '#panel.light, #panel.light #bar {background-image:'+outer_bg+
+              ';color:#142651;border-color:'+border+';} '
+              '#panel.light #heading {color:#142651;} '
+              '#panel.light button, #panel.light #bar {background-image:'+inner_bg+
+              ';color:#142651;border-color:'+soft_border+';} '
+              '#panel.light button:checked, #panel.light button#selected '
+              '{background-image:linear-gradient(165deg,#35c4ff,#0098ff 42%,#0a5cff 78%,#224aff);'
+              'color:white;border-color:rgba(200,250,255,.9);} '
+              '#panel.light #weather, #desktop.light #weather {background-image:'+weather_bg+
+              ';color:#142651;border-color:'+border+';} '
+              '#panel.light #weather label, #desktop.light #weather label '
+              '{color:#142651;text-shadow:none;} '
+              '#panel.light scale trough {background:#b8cde8;border:1px solid #97b5dc;} '
+              '#panel.light scale highlight '
+              '{background-image:linear-gradient(180deg,#7ff2ff,#00b7f2 52%,#0066e8);} '
+              '#panel.light scale slider '
+              '{background:radial-gradient(circle at 35% 28%,#ffffff,#dff6ff 55%,#9fd4f2);'
+              'border:1px solid #ffffff;box-shadow:0 1px 6px rgba(50,95,170,.38);} '
+              '#panel.light button:disabled, #launcher.light button:disabled {color:#6f7f9e;} '
+              '#panel.light #bar label {color:#142651;} '
+              '#panel.light #powerBtn, #launcher.light #user, #launcher.light #footerBtn '
+              '{background-image:'+inner_bg+';border-color:'+border+';color:#142651;} '
+              '#launcher.light #subtle:hover '
+              '{background-image:'+inner_bg+';border-color:'+soft_border+';box-shadow:none;} '
+            )
+        glass.load_from_data((
+          '#dock {background:transparent;background-image:none;border:0;box-shadow:none;} '
+          '#dockGlass, #panel, #launcher, #commandbar {background-image:'+outer_bg+
+          ';border:1px solid '+border+';color:'+text+';} '
+          +light_rules+
+          '#dockPreview {background-image:'+preview_bg+
+          ';border:1px solid '+border+';} '
           '#desktop, #desktopFixed, #brand, #time, #date '
           '{background:transparent;background-image:none;border:0;box-shadow:none;} '
-          f'#panel #weather, #desktop #weather {{background:linear-gradient(115deg,rgba(190,240,255,.08),rgba(190,240,255,0) 42%,rgba(120,200,255,.04) 68%,rgba(120,200,255,0)),linear-gradient(160deg,rgba(18,58,125,{inner:.3f}),rgba(21,68,121,{inner:.3f}) 45%,rgba(10,35,87,{inner:.3f}));}} '
-          f'#panel button, #panel #bar, #launcher #filter {{background:linear-gradient(165deg,rgba(86,138,215,{inner:.3f}),rgba(28,52,118,{inner:.3f}) 46%,rgba(12,24,68,{inner:.3f}));}} '
-          f'#launcher entry, #commandbar entry {{background:linear-gradient(165deg,rgba(86,138,215,{entry:.3f}),rgba(28,52,118,{entry:.3f}) 46%,rgba(12,24,68,{entry:.3f}));}}'
+          '#panel #weather, #desktop #weather {background-image:'+weather_bg+
+          ';color:'+text+';border:1px solid '+border+';} '
+          '#panel #weather label, #desktop #weather label {color:'+text+';text-shadow:none;} '
+          '#weatherDetail {color:'+muted+';} '
+          '#weatherHourBox {background-image:'+inner_bg+';border:1px solid '+soft_border+';} '
+          '#panel button, #panel #bar, #launcher #filter, #launcher #footerBtn, '
+          '#launcher #user, #commandbar #cmdTile, #launcher #recentApp '
+          '{background-image:'+inner_bg+';color:'+text+';border:1px solid '+soft_border+';} '
+          '#launcher entry, #commandbar entry {background-image:'+entry_bg+
+          ';color:'+text+';border:1px solid '+border+';} '
+          '#launcher #hint, #commandbar #cmdSub {color:'+muted+';} '
+          '#installIcon {background-image:'+inner_bg+';border:1px solid '+border+';} '
+          '#installIcon label {color:'+text+';text-shadow:none;}'
           ).encode())
+        preview_style.load_from_data(_preview_css().encode())
     return True
 refresh_theme(True)
 dock.show_all()
@@ -3747,6 +3826,7 @@ GLib.unix_signal_add(GLib.PRIORITY_DEFAULT,signal.SIGUSR2,open_controls)
 #   RTMIN+2 Super+Tab workspaces      RTMIN+5 Super+Shift+Tab (reverse)
 #   RTMIN+3 Print screenshot
 #   RTMIN+6 Super+Space command bar   RTMIN+7 Super+T tile windows
+#   RTMIN+8 clipboard history         RTMIN+9 notification center
 if hasattr(signal,'SIGRTMIN'):
     # GLib.unix_signal_add rejects real-time signals, leaving the default
     # action (terminate): Alt+Tab killed the whole shell.  Python's own
@@ -3763,6 +3843,8 @@ if hasattr(signal,'SIGRTMIN'):
     _on_rt(5,lambda:open_switcher('workspace',-1))
     _on_rt(6,open_commandbar)
     _on_rt(7,tile_windows)
+    _on_rt(8,open_clipboard)
+    _on_rt(9,open_notification_center)
 # --- Show Desktop corner: hover peek, click minimize-all/restore ---------
 # Build 164 tak snapshot-overlay tareeqa VM mein har dafa gira:
 # overlay shape ka dock-hole picom GLX mein asar nahi karta tha,
@@ -4180,11 +4262,168 @@ def _snap_poll():
     return True
 GLib.timeout_add(60,_snap_poll)
 
-# --- Notifications ---------------------------------------------------------
+# --- Clipboard history + notification center -------------------------------
+_clipboard_history=[]
+_clipboard_history_w=None
+_clipboard_watcher_last=None
+
+def clipboard_text():
+    try:
+        text=Gtk.Clipboard.get(Gdk.SELECTION_CLIPBOARD).wait_for_text()
+        return text if text else None
+    except Exception:
+        return None
+
+def clipboard_add(text,source='Clipboard'):
+    global _clipboard_watcher_last
+    if not text:return
+    text=text.strip('\n')
+    if not text or len(text)>50000:return
+    text=text[:50000]
+    key=(text[:512],source)
+    for i,(old_text,old_source,stamp) in enumerate(list(_clipboard_history)):
+        if old_text[:512]==text[:512]:
+            _clipboard_history.pop(i)
+            break
+    _clipboard_history.insert(0,(text,source,datetime.datetime.now(zone)))
+    del _clipboard_history[20:]
+    _clipboard_watcher_last=text[:512]
+
+def clipboard_watch():
+    global _clipboard_watcher_last
+    text=clipboard_text()
+    if text:
+        key=text[:512]
+        if key!=_clipboard_watcher_last:
+            clipboard_add(text)
+    return True
+
+GLib.timeout_add(700,clipboard_watch)
+
+def open_clipboard():
+    global _clipboard_history_w
+    if _clipboard_history_w is not None:
+        popup_close_200(_clipboard_history_w);return True
+    text=clipboard_text()
+    if text:clipboard_add(text)
+    w=Gtk.Window(name='clipboardHistory',decorated=False,resizable=False)
+    _clipboard_history_w=w
+    w.set_wmclass('sadique-shell','sadique-shell')
+    w.set_keep_above(True);w.set_skip_taskbar_hint(True)
+    w.set_skip_pager_hint(True)
+    ui.round_edges(w,px(22))
+    popup_transition_200(w,direction='down')
+    dismiss_when_unfocused(w)
+    body=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=px(10),border_width=px(14))
+    body.set_size_request(min(rect.width-px(32),px(520)),min(rect.height-px(120),px(620)))
+    w.add(body)
+    head=Gtk.Box(spacing=px(10));head.pack_start(Gtk.Label(label='Clipboard',name='heading',xalign=0),True,True,0)
+    clear=Gtk.Button(label='Clear');head.pack_end(clear,False,False,0);body.add(head)
+    search=Gtk.Entry(placeholder_text='Search clipboard history');body.pack_start(search,False,False,0)
+    sc=Gtk.ScrolledWindow();sc.set_policy(Gtk.PolicyType.NEVER,Gtk.PolicyType.AUTOMATIC)
+    sc.set_overlay_scrolling(False);sc.set_propagate_natural_height(False)
+    body.pack_start(sc,True,True,0)
+    rows=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=px(8));sc.add(rows)
+    state={'cards':[]}
+    def close(*_):
+        global _clipboard_history_w
+        _clipboard_history_w=None
+        popup_close_200(w)
+    def fill(*_):
+        for child in rows.get_children():rows.remove(child)
+        query=search.get_text().casefold().strip()
+        cards=[]
+        for item,source,stamp in _clipboard_history:
+            if query and query not in item.casefold():continue
+            card=Gtk.Button(name='clipboardCard')
+            line=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=px(4),margin=px(10))
+            preview=' '.join(item.replace('\r',' ').replace('\n',' ').split())
+            preview=preview[:240]+('…' if len(preview)>240 else '')
+            line.add(Gtk.Label(label=preview,xalign=0,wrap=True,max_width_chars=54))
+            line.add(Gtk.Label(label=f'{source} · {stamp.strftime("%H:%M")}',name='muted',xalign=0))
+            card.add(line)
+            def copy(_b,item=item):
+                Gtk.Clipboard.get(Gdk.SELECTION_CLIPBOARD).set_text(item,-1)
+                close()
+            card.connect('clicked',copy);rows.add(card);cards.append(card)
+        if not cards:
+            rows.add(Gtk.Label(label='Clipboard history is empty',name='muted',halign=Gtk.Align.CENTER,margin_top=px(30)))
+        rows.show_all()
+    def clear_all(*_):
+        _clipboard_history[:]=[]
+        fill()
+    clear.connect('clicked',clear_all)
+    search.connect('changed',fill)
+    w.connect('destroy',lambda *_:globals().update(_clipboard_history_w=None) if _clipboard_history_w is w else None)
+    w.connect('key-press-event',lambda _,e:close() if e.keyval==Gdk.KEY_Escape else False)
+    fill()
+    w.connect('size-allocate',lambda win,a:win.move(rect.x+(rect.width-a.width)//2,rect.y+(rect.height-a.height)//2))
+    w.show_all();w.present();search.grab_focus()
+    return True
+
+_notification_history=[]
 _notifications=[]
-def show_notification(title,body=''):
-    # DND on ho to notification nahi dikhti; grouped: aik hi title
-    # dobara aye to naya card nahi, count barhta hai.
+notification_center_win=None
+
+def open_notification_center():
+    global notification_center_win
+    if notification_center_win is not None:
+        popup_close_200(notification_center_win);return True
+    w=Gtk.Window(name='notificationCenter',decorated=False,resizable=False)
+    notification_center_win=w
+    w.set_wmclass('sadique-shell','sadique-shell')
+    w.set_keep_above(True);w.set_skip_taskbar_hint(True);w.set_skip_pager_hint(True)
+    ui.round_edges(w,px(22))
+    popup_transition_200(w,direction='down')
+    dismiss_when_unfocused(w)
+    body=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=px(10),border_width=px(14))
+    body.set_size_request(min(rect.width-px(32),px(520)),min(rect.height-px(120),px(620)))
+    w.add(body)
+    head=Gtk.Box(spacing=px(10));head.pack_start(Gtk.Label(label='Notifications',name='heading',xalign=0),True,True,0)
+    clear=Gtk.Button(label='Clear all');head.pack_end(clear,False,False,0);body.add(head)
+    sc=Gtk.ScrolledWindow();sc.set_policy(Gtk.PolicyType.NEVER,Gtk.PolicyType.AUTOMATIC)
+    sc.set_overlay_scrolling(False);body.pack_start(sc,True,True,0)
+    rows=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=px(8));sc.add(rows)
+    def fill():
+        for child in rows.get_children():rows.remove(child)
+        if not _notification_history:
+            rows.add(Gtk.Label(label='No notifications',name='muted',halign=Gtk.Align.CENTER,margin_top=px(30)))
+        else:
+            for record in list(_notification_history):
+                title,body_text,stamp,action=_record=record
+                card=Gtk.Button(name='notificationCard')
+                line=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=px(4),margin=px(10))
+                line.add(Gtk.Label(label=title,name='heading',xalign=0))
+                if body_text:line.add(Gtk.Label(label=body_text,xalign=0,wrap=True,max_width_chars=54))
+                line.add(Gtk.Label(label=stamp.strftime('%H:%M'),name='muted',xalign=0))
+                card.add(line)
+                if callable(action):card.connect('clicked',lambda _b,a=action:(a(),close_notification_center()))
+                rows.add(card)
+        rows.show_all()
+    def clear_all(*_):
+        _notification_history[:]=[];fill()
+    def close_notification_center(*_):
+        global notification_center_win
+        notification_center_win=None
+        popup_close_200(w)
+    clear.connect('clicked',clear_all)
+    w.connect('destroy',lambda *_:globals().update(notification_center_win=None) if notification_center_win is w else None)
+    w.connect('key-press-event',lambda _,e:close_notification_center() if e.keyval==Gdk.KEY_Escape else False)
+    fill()
+    w.connect('size-allocate',lambda win,a:win.move(rect.x+rect.width-a.width-px(18),rect.y+px(170)))
+    w.show_all();w.present()
+    return True
+
+def show_notification(title,body='',action=None):
+    # DND: popup suppress hota hai, lekin notification center history
+    # mein preserved rehta hai, taake muted alerts missing na hon.
+    stamp=datetime.datetime.now(zone)
+    for i,(old_title,old_body,old_stamp,old_action) in enumerate(list(_notification_history)):
+        if old_title==title:
+            _notification_history.pop(i)
+            break
+    _notification_history.insert(0,(title,body,stamp,action))
+    del _notification_history[30:]
     if ui.options.get('dnd',False):return None
     for old in list(_notifications):
         if getattr(old,'_sadique_title',None)==title:

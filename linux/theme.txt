@@ -1,6 +1,6 @@
 desktop-image: "menu.jpg"
 desktop-color: "#04061B"
-desktop-image-scale-method: "stretch"
+desktop-image-scale-method: "crop"
 title-text: ""
 terminal-font: "Unifont Regular 16"
 terminal-box: "panel_*.png"
@@ -9,10 +9,10 @@ terminal-top: "43%"
 terminal-width: "44%"
 terminal-height: "26%"
 + boot_menu {
-  left = 28%
-  top = 43%
-  width = 44%
-  height = 26%
+  left = 22%
+  top = 38%
+  width = 56%
+  height = 34%
   menu_pixmap_style = "panel_*.png"
   selected_item_pixmap_style = "active_*.png"
   item_color = "#EDF4FF"
@@ -20,26 +20,26 @@ terminal-height: "26%"
   item_font = "Sadique Regular 30"
   item_height = 39
   item_spacing = 38
-  item_padding = 36
+  item_padding = 24
   item_icon_space = 0
   item_icon_size = 0
 }
 + label {
   id = "__timeout__"
   left = 0%
-  top = 79%
+  top = 76%
   width = 100%
   font = "Sadique Regular 30"
   align = "center"
   color = "#DFEEFF"
-  text = "Starting in %d seconds"
+  text = "Starting in %d seconds  ·  Esc pauses"
 }
 + label {
   left = 0%
-  top = 87%
+  top = 84%
   width = 100%
   font = "Sadique Regular 30"
   align = "center"
   color = "#EDF4FF"
-  text = "↑ ↓ Select       Enter Boot       E Edit"
+  text = "↑ ↓ Select  ·  Enter Boot  ·  E Details  ·  C Console  ·  F1 Help"
 }

@@ -21,7 +21,18 @@ size = Math.Int(cy*0.72);
 logo = Image("mark.png").Scale(size,size);
 brand = Sprite(logo);
 brand.SetPosition(cx-size/2,cy-size*0.81,1);
-title = Image("title.png").Scale(Math.Int(cx*0.49),Math.Int(cy*0.196));
+// Wordmark: scale by height and derive width from the PNG's real aspect
+// ratio.  The old independent cx*0.49 x cy*0.196 scale squashed the
+// title horizontally on 4:3 / 16:10 and stretched it on ultrawide.
+title0 = Image("title.png");
+tw0 = title0.GetWidth();
+th0 = title0.GetHeight();
+if (tw0 < 1) tw0 = 1;
+if (th0 < 1) th0 = 1;
+th = Math.Int(cy*0.196);
+if (th < 18) th = 18;
+tw = Math.Int(th*tw0/th0);
+title = title0.Scale(tw,th);
 word = Sprite(title);
 word.SetPosition(cx-title.GetWidth()/2,cy+size*0.28,2);
 edge = Image("edge.png").Scale(cx*2,Math.Int(cy*0.31));

@@ -6,8 +6,8 @@
    nazar nahi ata): outer window 0.40, inner card/tile 0.16, entry
    0.22, sidebar 0.12 flush, header 0.14, login card 0.44,
    selected/accent 0.92, third-party dialog/menu 0.92 with 0.85
-   buttons (readability), border alpha 0.22, glow 0.08, inset
-   highlight 0.08. Stacked layers must stay translucent enough that
+   buttons (readability), border alpha 0.30, glow 0.08, inset
+   highlight 0.22. Stacked layers must stay translucent enough that
    the blurred wallpaper streak shows through; secondary text is
    near-white. This static file cannot follow the Appearance
    slider; its defaults match midnight.py at the default slider. */
@@ -33,10 +33,10 @@ tooltip, .tooltip, combobox window, treeview.view, textview, textview text {
 }
 
 window {
-  background-image: linear-gradient(128deg, rgba(24,58,118,.40), rgba(7,14,48,.40) 58%, rgba(24,34,92,.40));
-  border: 1px solid rgba(69,200,242,.26);
+  background-image: linear-gradient(128deg, rgba(52,96,190,.40), rgba(30,58,140,.40) 58%, rgba(52,66,160,.40));
+  border: 1px solid rgba(69,200,242,.30);
   border-radius: 24px;
-  box-shadow: inset 0 1px 0 rgba(190,240,255,.08), 0 18px 48px rgba(0,0,0,.42), 0 0 12px rgba(0,174,255,.08);
+  box-shadow: inset 0 1px 0 rgba(190,240,255,.22), 0 18px 48px rgba(0,0,0,.42), 0 0 12px rgba(0,174,255,.08);
 }
 /* Maximized/fullscreen: solid app-side backing, square corners --
    no transparent glass strip around the edges. */
@@ -51,16 +51,17 @@ window.maximized .titlebar, window.fullscreen .titlebar { border-radius: 0; }
 /* Third-party dialogs: near-opaque 0.92 for readability. */
 dialog, messagedialog, filechooser {
   background-image: linear-gradient(128deg, rgba(16,39,94,.92), rgba(6,13,43,.92) 58%, rgba(19,23,72,.92));
-  border: 1px solid rgba(69,200,242,.26);
+  border: 1px solid rgba(69,200,242,.30);
   border-radius: 24px;
-  box-shadow: inset 0 1px 0 rgba(190,240,255,.08), 0 18px 48px rgba(0,0,0,.42), 0 0 12px rgba(0,174,255,.10);
+  box-shadow: inset 0 1px 0 rgba(190,240,255,.22), 0 18px 48px rgba(0,0,0,.42), 0 0 12px rgba(0,174,255,.10);
 }
 
 headerbar, .titlebar, dialog headerbar, filechooser headerbar {
-  background-image: linear-gradient(118deg, rgba(28,64,124,.14), rgba(8,18,58,.14), rgba(28,42,102,.14));
+  background-image: linear-gradient(118deg, rgba(16,34,84,.42), rgba(10,22,60,.42)),
+                    linear-gradient(118deg, rgba(52,96,190,.14), rgba(30,58,140,.14), rgba(52,66,160,.14));
   color: @sadique_text;
-  border-bottom: 1px solid rgba(69,200,242,.10);
-  box-shadow: inset 0 1px 0 rgba(190,240,255,.08);
+  border-bottom: 1px solid rgba(69,200,242,.14);
+  box-shadow: inset 0 1px 0 rgba(190,240,255,.22);
   padding: 10px 16px;
 }
 
@@ -72,8 +73,8 @@ headerbar button.titlebutton, .titlebar button.titlebutton {
   padding: 0;
   margin-left: 8px;
   border-radius: 11px;
-  background-image: linear-gradient(145deg, rgba(32,58,112,.16), rgba(13,27,70,.16));
-  border: 1px solid rgba(90,140,205,.24);
+  background-image: linear-gradient(145deg, rgba(52,96,190,.16), rgba(30,58,140,.16) 60%, rgba(52,66,160,.16));
+  border: 1px solid rgba(90,140,205,.30);
 }
 headerbar button.titlebutton image, .titlebar button.titlebutton image {
   /* GTK3 has no -gtk-icon-size (that is GTK4); icon size comes from
@@ -87,10 +88,10 @@ headerbar button.titlebutton.close:hover, .titlebar button.titlebutton.close:hov
 
 popover, menu, .menu, combobox window, tooltip, .tooltip {
   background-image: linear-gradient(135deg, rgba(16,39,94,.92), rgba(6,13,43,.92), rgba(19,23,72,.92));
-  border: 1px solid rgba(69,200,242,.26);
+  border: 1px solid rgba(69,200,242,.30);
   border-radius: 18px;
   padding: 8px;
-  box-shadow: inset 0 1px 0 rgba(190,240,255,.08), 0 14px 36px rgba(0,0,0,.40), 0 0 12px rgba(0,174,255,.10);
+  box-shadow: inset 0 1px 0 rgba(190,240,255,.22), 0 14px 36px rgba(0,0,0,.40), 0 0 12px rgba(0,174,255,.10);
 }
 
 tooltip label, .tooltip label { color: @sadique_text; padding: 4px 6px; }
@@ -112,18 +113,18 @@ button, entry, combobox button, spinbutton, checkbutton, radiobutton {
 }
 
 button {
-  background-image: linear-gradient(115deg, rgba(34,59,113,.16), rgba(12,23,57,.16));
-  border: 1px solid rgba(64,88,138,.22);
+  background-image: linear-gradient(115deg, rgba(52,96,190,.16), rgba(30,58,140,.16) 60%, rgba(52,66,160,.16));
+  border: 1px solid rgba(140,205,255,.20);
   border-radius: 16px;
   padding: 10px 17px;
-  box-shadow: inset 0 1px 0 rgba(190,240,255,.08);
+  box-shadow: inset 0 1px 0 rgba(210,245,255,.22);
   text-shadow: none;
 }
 /* Buttons inside third-party dialogs/menus: 0.85. */
 dialog button, messagedialog button, filechooser button,
 popover button, menu button {
-  background-image: linear-gradient(115deg, rgba(34,59,113,.85), rgba(12,23,57,.85));
-  border-color: rgba(92,140,205,.26);
+  background-image: linear-gradient(115deg, rgba(52,96,190,.85), rgba(30,58,140,.85) 60%, rgba(52,66,160,.85));
+  border-color: rgba(92,140,205,.30);
 }
 
 button:hover {
@@ -136,7 +137,7 @@ dialog button.suggested-action, messagedialog button.suggested-action {
   background-image: linear-gradient(130deg, rgba(0,143,210,.92), rgba(0,200,236,.92), rgba(32,216,242,.92));
   border-color: rgba(127,244,255,.42);
   color: white;
-  box-shadow: inset 0 1px 0 rgba(190,240,255,.08), 0 0 12px rgba(0,205,255,.10);
+  box-shadow: inset 0 1px 0 rgba(190,240,255,.22), 0 0 12px rgba(0,205,255,.10);
 }
 
 button.destructive-action {
@@ -154,8 +155,8 @@ button:disabled, entry:disabled, combobox:disabled {
 }
 
 entry, spinbutton, combobox button, searchentry {
-  background-image: linear-gradient(115deg, rgba(34,59,113,.22), rgba(12,23,57,.22));
-  border: 1px solid rgba(64,88,138,.22);
+  background-image: linear-gradient(115deg, rgba(52,96,190,.22), rgba(30,58,140,.22) 60%, rgba(52,66,160,.22));
+  border: 1px solid rgba(92,140,205,.30);
   border-radius: 14px;
   padding: 9px 13px;
   caret-color: @sadique_accent_bright;
@@ -163,7 +164,7 @@ entry, spinbutton, combobox button, searchentry {
 
 dialog entry, messagedialog entry, filechooser entry {
   /* Readability exception inside near-opaque dialogs. */
-  background-image: linear-gradient(115deg, rgba(34,59,113,.55), rgba(12,23,57,.55));
+  background-image: linear-gradient(115deg, rgba(52,96,190,.55), rgba(30,58,140,.55) 60%, rgba(52,66,160,.55));
 }
 entry:focus, spinbutton:focus, combobox button:focus, searchentry:focus,
 button:focus, checkbutton:focus, radiobutton:focus {
@@ -265,8 +266,8 @@ frame, .frame, scrolledwindow, viewport, stack, notebook, notebook > header {
   color: @sadique_text;
 }
 notebook > header tab {
-  background-image: linear-gradient(115deg, rgba(34,59,113,.16), rgba(12,23,57,.16));
-  border: 1px solid rgba(64,88,138,.22);
+  background-image: linear-gradient(115deg, rgba(52,96,190,.16), rgba(30,58,140,.16) 60%, rgba(52,66,160,.16));
+  border: 1px solid rgba(140,205,255,.20);
   border-radius: 12px 12px 0 0;
   padding: 8px 14px;
 }
@@ -286,10 +287,11 @@ messagedialog .dialog-action-area, dialog .dialog-action-area {
    installer's own confirm dialog, instead of the stock Adwaita bar. */
 dialog headerbar, messagedialog headerbar,
 dialog .titlebar, messagedialog .titlebar {
-  background-image: linear-gradient(118deg, rgba(28,64,124,.14), rgba(8,18,58,.14), rgba(28,42,102,.14));
-  border-bottom: 1px solid rgba(69,200,242,.10);
+  background-image: linear-gradient(118deg, rgba(16,34,84,.42), rgba(10,22,60,.42)),
+                    linear-gradient(118deg, rgba(52,96,190,.14), rgba(30,58,140,.14), rgba(52,66,160,.14));
+  border-bottom: 1px solid rgba(69,200,242,.14);
   border-radius: 24px 24px 0 0;
-  box-shadow: inset 0 1px 0 rgba(190,240,255,.08);
+  box-shadow: inset 0 1px 0 rgba(190,240,255,.22);
   padding: 14px 20px;
 }
 dialog decoration, messagedialog decoration, window.csd decoration {
@@ -312,9 +314,9 @@ dialog .dialog-action-area button, messagedialog .dialog-action-area button {
   min-height: 48px;
   padding: 0 18px;
   border-radius: 16px;
-  background-image: linear-gradient(145deg, rgba(38,66,124,.85), rgba(14,28,72,.85));
-  border: 1px solid rgba(92,140,205,.26);
-  box-shadow: inset 0 1px 0 rgba(190,240,255,.08), inset 0 -10px 16px rgba(0,10,40,.24),
+  background-image: linear-gradient(145deg, rgba(52,96,190,.85), rgba(30,58,140,.85) 60%, rgba(52,66,160,.85));
+  border: 1px solid rgba(92,140,205,.30);
+  box-shadow: inset 0 1px 0 rgba(190,240,255,.22), inset 0 -10px 16px rgba(0,10,40,.24),
     0 5px 14px rgba(0,8,36,.34), 0 0 9px rgba(0,180,255,.10);
 }
 dialog .dialog-action-area button:hover,
@@ -337,7 +339,8 @@ messagedialog .dialog-action-area button.destructive-action {
 
 /* Sidebar flush: halka wash, no own border/corner/double frame. */
 filechooser placessidebar {
-  background-image: linear-gradient(145deg, rgba(13,28,66,.12), rgba(5,9,32,.12));
+  background-image: linear-gradient(145deg, rgba(16,34,84,.42), rgba(10,22,60,.42)),
+                    linear-gradient(145deg, rgba(52,96,190,.12), rgba(30,58,140,.12) 60%, rgba(52,66,160,.12));
   border: 0;
   border-radius: 0;
   box-shadow: none;
@@ -372,18 +375,20 @@ selection, textview text selection { background-color: #007eab; color: white; }
 
 /* LightDM GTK greeter fallback, including its shutdown confirmation. */
 #login_window, #shutdown_dialog {
-  background-image: linear-gradient(128deg, rgba(24,58,118,.44), rgba(7,14,48,.44), rgba(24,34,92,.44));
+  background-image: radial-gradient(circle at 18% 0%, rgba(150,220,255,.16), transparent 46%),
+                    linear-gradient(128deg, rgba(18,39,98,.44), rgba(8,14,48,.44), rgba(18,22,70,.44));
   color: white;
   border-radius: 26px;
-  border: 1px solid rgba(69,200,242,.26);
+  border: 1px solid rgba(90,200,240,.55);
   padding: 36px 42px;
-  box-shadow: inset 0 1px 0 rgba(190,240,255,.08), 0 18px 48px rgba(0,0,0,.42), 0 0 12px rgba(0,174,255,.10);
+  box-shadow: 0 12px 38px rgba(0,2,22,.52), 0 0 30px rgba(0,150,255,.22),
+              inset 0 1px 0 rgba(190,240,255,.45), inset 0 0 34px rgba(50,130,255,.20);
 }
 #login_window entry {
   min-width: 320px;
-  background-image: linear-gradient(115deg, rgba(34,59,113,.22), rgba(12,23,57,.22));
+  background-image: linear-gradient(115deg, rgba(52,96,190,.22), rgba(30,58,140,.22) 60%, rgba(52,66,160,.22));
   color: white;
-  border: 1px solid rgba(92,140,205,.24);
+  border: 1px solid rgba(92,140,205,.30);
   border-radius: 14px;
   padding: 14px;
 }
@@ -395,9 +400,26 @@ selection, textview text selection { background-color: #007eab; color: white; }
   padding: 10px 18px;
 }
 #login_window combobox button { background-color: #101c48; border-color: #3b4c81; }
+#login_window button#save, #login_window #save {
+  background-image: linear-gradient(110deg, #037abe, #4533da, #7122c7);
+  border: 1px solid rgba(130,200,255,.72);
+  box-shadow: inset 0 1px 4px rgba(119,255,255,.95), 0 8px 22px rgba(40,20,130,.45),
+              0 0 18px rgba(80,60,240,.35);
+}
+#login_window button#save:hover, #login_window #save:hover {
+  background-image: linear-gradient(110deg, #0a8fd8, #5544ee, #8232dc);
+  border-color: #a8e6ff;
+}
+#login_window #avatar {
+  background-image: radial-gradient(ellipse at 65% 25%, #541dc2, #101656 64%, #0c3263);
+  border: 1px solid rgba(130,210,255,.55);
+  box-shadow: inset 2px 1px 15px rgba(17,185,255,.74), 0 0 20px rgba(104,46,255,.33);
+}
 #panel_window, #panel_window menubar {
-  background-color: #070d28;
+  background-color: rgba(7,13,40,.40);
+  border-bottom: 1px solid rgba(69,200,242,.30);
   color: white;
+  text-shadow: 0 1px 6px rgba(0,4,28,.65);
   padding: 3px 10px;
 }
 

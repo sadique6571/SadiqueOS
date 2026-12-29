@@ -237,6 +237,11 @@ for app in writer sheets shell files installer center browser; do
     GDK_BACKEND=x11 GDK_GL=disable timeout 75 xvfb-run -a -s '-screen 0 1672x941x24' python3 app_test.py "$app"
 done
 # Larger-display captures catch capped scaling and raster-icon softness.
+for resolution in 2560x1440 2560x1080 3840x2160; do
+  for app in shell files installer center writer sheets viewer player browser; do
+    GDK_BACKEND=x11 GDK_GL=disable timeout 75 xvfb-run -a -s "-screen 0 ${resolution}x24" python3 app_test.py "$app"
+  done
+done
 for app in writer sheets shell installer center; do
     GDK_BACKEND=x11 GDK_GL=disable timeout 75 xvfb-run -a -s '-screen 0 2560x1440x24' python3 app_test.py "$app"
 done

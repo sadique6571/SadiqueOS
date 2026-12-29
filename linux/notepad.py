@@ -3,6 +3,8 @@
 import sys
 from pathlib import Path
 import gi
+import json
+import time
 gi.require_version("Gtk", "3.0")
 from gi.repository import Gtk, Gdk, Gio
 
@@ -88,6 +90,12 @@ class Editor(Gtk.Window):
         self.connect("delete-event", lambda *_: False if self._transition_closing() else not self.confirm())
         self.refresh()
         self.view.grab_focus()
+        self._recovery_dir = Path.home()/'.config/sadique/notepad-recovery'
+        self._recovery_dir.mkdir(parents=True, exist_ok=True)
+        self._recovery_file = self._recovery_dir/'open-buffer.json'
+        self._last_recovery_write = 0
+        self.buf.connect('changed', lambda *_: GLib.timeout_add(700, self._schedule_recovery))
+        GLib.timeout_add(500, self._poll_recovery)
 
     def _transition_closing(self):
         try:
@@ -95,6 +103,44 @@ class Editor(Gtk.Window):
             return ui.transition_closing(self)
         except Exception:
             return False
+
+    def _schedule_recovery(self):
+        now=time.monotonic()
+        if now-self._last_recovery_write < 1.0:
+            return False
+        self._write_recovery()
+        return False
+
+    def _write_recovery(self):
+        self._last_recovery_write=time.monotonic()
+        if not self.buf.get_modified() and not self.buf.get_char_count():
+            return
+        try:
+            data=self.buf.get_text(*self.buf.get_bounds(),True)
+            payload={'path':str(self.path) if self.path else None,
+                     'text':data,'saved':bool(not self.buf.get_modified()),
+                     'saved_at':datetime.datetime.now().isoformat()}
+            tmp=self._recovery_file.with_suffix('.tmp')
+            tmp.write_text(json.dumps(payload),encoding='utf-8')
+            tmp.replace(self._recovery_file)
+        except (OSError,UnicodeError,TypeError):
+            pass
+
+    def _poll_recovery(self):
+        if self.path is not None:
+            return True
+        if self._recovery_file.exists() and not self.buf.get_char_count():
+            try:
+                payload=json.loads(self._recovery_file.read_text(encoding='utf-8'))
+                text=payload.get('text','')
+                if text:
+                    self.buf.set_text(text)
+                    self.buf.set_modified(True)
+                    self.refresh()
+                    self.header.set_subtitle('●  Recovered unsaved text')
+            except (OSError,json.JSONDecodeError,TypeError):
+                pass
+        return True
 
     def set_focus_mode(self, active):
         margin = max(22, (self.get_allocated_width()-600)//2) if active else 22
@@ -143,6 +189,10 @@ class Editor(Gtk.Window):
             self.path = self.etag = None
             self.buf.set_text("")
             self.buf.set_modified(False)
+            try:
+                self._recovery_file.unlink(missing_ok=True)
+            except OSError:
+                pass
             self.refresh()
 
     def open(self, path=None):
@@ -175,6 +225,10 @@ class Editor(Gtk.Window):
             return self.error(exc)
         self.path, self.etag = path, tag
         self.buf.set_modified(False)
+        try:
+            self._recovery_file.unlink(missing_ok=True)
+        except OSError:
+            pass
         self.refresh()
         return True
 
@@ -194,23 +248,40 @@ def theme():
         alphas={'glass_alpha':.40,'inner_alpha':.16,'entry_alpha':.22,'header_alpha':.14}
     outer,inner,entry,head=(alphas['glass_alpha'],alphas['inner_alpha'],
                             alphas['entry_alpha'],alphas['header_alpha'])
-    # midnight.py already returns the approved light levels; no
-    # second scale-down here (see center.py).
+    # Shared surfaces keep app glass on the same palette/frost/contrast
+    # path as midnight.py; literal fallbacks cover a stripped environment.
+    try:
+        outer_bg=ui.outer_surface();inner_bg=ui.inner_surface()
+        entry_bg=ui.entry_surface();header_bg=ui.header_surface()
+        max_bg=ui.maximized_surface()
+        border=ui.TOKENS['glass_border_alpha']
+        highlight=ui.TOKENS['glass_highlight_alpha']
+    except Exception:
+        outer_bg=(f'linear-gradient(128deg,rgba(52,96,190,{outer}),'
+                  f'rgba(30,58,140,{outer}),rgba(52,66,160,{outer}))')
+        inner_bg=(f'linear-gradient(128deg,rgba(52,96,190,{inner}),'
+                  f'rgba(30,58,140,{inner}),rgba(52,66,160,{inner}))')
+        entry_bg=(f'linear-gradient(128deg,rgba(52,96,190,{entry}),'
+                  f'rgba(30,58,140,{entry}),rgba(52,66,160,{entry}))')
+        header_bg=(f'linear-gradient(145deg,rgba(16,34,84,.42),rgba(10,22,60,.42)),'
+                   f'linear-gradient(128deg,rgba(52,96,190,{head}),'
+                   f'rgba(30,58,140,{head}),rgba(52,66,160,{head}))')
+        max_bg='rgba(7,14,48,.94)';border=.30;highlight=.22
     css = Gtk.CssProvider()
     css.load_from_data(CSS + f"""
-window {{background-image:linear-gradient(128deg,rgba(24,58,118,{outer}),rgba(7,14,48,{outer}),rgba(24,34,92,{outer}));border:1px solid rgba(120,220,255,.26);border-radius:24px;}}
-headerbar {{background-image:linear-gradient(128deg,rgba(28,64,124,{head}),rgba(8,18,58,{head}));border:0;border-bottom:1px solid rgba(120,200,255,.14);border-radius:24px 24px 0 0;box-shadow:none;}}
+window {{background-image:{outer_bg};border:1px solid rgba(69,200,242,{border});border-radius:24px;box-shadow:inset 0 1px 0 rgba(190,240,255,{highlight});}}
+headerbar {{background-image:{header_bg};border:0;border-bottom:1px solid rgba(69,200,242,.14);border-radius:24px 24px 0 0;box-shadow:inset 0 1px 0 rgba(190,240,255,{highlight});}}
 #tools {{background:transparent;background-image:none;}}
-button {{background-image:linear-gradient(115deg,rgba(34,59,113,{inner}),rgba(12,23,57,{inner}));border:1px solid rgba(120,200,255,.22);}}
-button:hover {{background-image:linear-gradient(135deg,rgba(70,140,230,{entry}),rgba(20,50,130,{entry}));}}
+button {{background-image:{inner_bg};border:1px solid rgba(140,205,255,.20);}}
+button:hover {{background-image:{entry_bg};}}
 headerbar button {{background:transparent;background-image:none;border:0;box-shadow:none;}}
 #tools button#save {{background-image:linear-gradient(110deg,#385ce2,#7933d4);color:white;}}
 textview, textview text {{background-image:linear-gradient(125deg,rgba(33,26,76,.58),rgba(19,30,67,.58),rgba(16,38,72,.58));color:#eef5ff;text-shadow:none;}}
 #paper {{border:1px solid rgba(120,200,255,.17);border-radius:12px;background:transparent;}}
-entry, combobox button {{background-image:linear-gradient(160deg,rgba(52,88,160,{entry}),rgba(8,18,58,{entry}));border:1px solid rgba(120,200,255,.22);color:white;}}
+entry, combobox button {{background-image:{entry_bg};border:1px solid rgba(92,140,205,{border});color:white;}}
 label {{text-shadow:0 1px 3px rgba(0,4,24,.55);}}
 .dim-label,label:disabled {{color:#e6f0ff;}}
-window.maximized,window.fullscreen {{background-color:rgba(7,14,48,.94);border:0;border-radius:0;box-shadow:none;}}
+window.maximized,window.fullscreen {{background-color:{max_bg};border:0;border-radius:0;box-shadow:none;}}
 window.maximized headerbar,window.fullscreen headerbar {{border-radius:0;}}
 """.encode())
     Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(), css, 740)

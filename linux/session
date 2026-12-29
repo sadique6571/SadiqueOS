@@ -23,15 +23,75 @@ paint_root
 if command -v plymouth >/dev/null 2>&1; then
     plymouth quit --retain-splash 2>/dev/null &
 fi
-# Only set a mode when no connected output is already driving one:
-# an unconditional xrandr --auto blanks the screen for a mode-set on
-# every login even when the greeter already chose the right mode.
-if ! xrandr --query 2>/dev/null | grep -q '\*'; then
-    out=$(xrandr --query | awk '$2=="connected"{print $1;exit}')
-    if [ -n "$out" ]; then
-        xrandr --output "$out" --auto
-        paint_root
+# Select the output's preferred/best mode when needed.  A mode-set can
+# blank the X root for a frame, so only change away from an already
+# optimal mode (greeter/display-setup usually chose it already) and
+# repaint the wallpaper afterwards.
+select_display() {
+    command -v xrandr >/dev/null 2>&1 || return 1
+    query=$(xrandr --query 2>/dev/null) || return 1
+    [ -n "$query" ] || return 1
+    out=$(printf '%s\n' "$query" | awk '
+        /^[^ ]/ {
+            if ($2=="connected") {
+                if (first=="") first=$1
+                if ($0 ~ / primary / || $3=="primary") prim=$1
+            }
+        }
+        END { if (prim!="") print prim; else if (first!="") print first }')
+    [ -n "$out" ] || return 1
+    current=$(printf '%s\n' "$query" | awk -v o="$out" '
+        $1==o && $2=="connected" {
+            for (i=1;i<=NF;i++)
+                if ($i ~ /^[0-9]+x[0-9]+i?\+[0-9]+\+[0-9]+$/) {
+                    split($i,a,"+"); print a[1]; exit
+                }
+        }')
+    chosen=$(printf '%s\n' "$query" | awk -v o="$out" '
+        $1==o && $2=="connected" {active=1; next}
+        active && /^[^ ]/ {exit}
+        active {
+            name=$1
+            if (name !~ /^[0-9]+x[0-9]+i?$/) next
+            line=$0
+            pref=(line ~ /\+/)
+            inter=(name ~ /i$/)
+            split(name,a,"x")
+            w=a[1]+0; h=a[2]+0
+            if (inter) h=h+0
+            area=w*h
+            if (pref) {
+                if (!have_pref || area > pref_area ||
+                    (area == pref_area && !inter && pref_inter)) {
+                    have_pref=1; pref_name=name; pref_area=area; pref_inter=inter
+                }
+            }
+            if (!have_best || area > best_area ||
+                (area == best_area && !inter && best_inter)) {
+                have_best=1; best_name=name; best_area=area; best_inter=inter
+            }
+        }
+        END {
+            if (have_pref) print pref_name
+            else if (have_best) print best_name
+        }')
+    if [ -n "$chosen" ] && [ "$chosen" != "$current" ]; then
+        if xrandr --output "$out" --mode "$chosen" 2>/dev/null; then
+            return 0
+        fi
+        xrandr --output "$out" --auto 2>/dev/null && return 0
+        return 1
     fi
+    if [ -z "$current" ]; then
+        xrandr --output "$out" --auto 2>/dev/null && return 0
+        return 1
+    fi
+    return 2
+}
+_rc=0
+select_display || _rc=$?
+if [ "$_rc" -eq 0 ]; then
+    paint_root
 fi
 mkdir -p "$HOME"/Documents "$HOME"/Downloads "$HOME"/Music "$HOME"/Pictures "$HOME"/Videos
 mkdir -p "$HOME"/PDF "$HOME"/Games "$HOME"/.local/share/Trash/files
@@ -39,7 +99,8 @@ if [ ! -f "$HOME/.config/openbox/rc.xml" ]; then
     mkdir -p "$HOME/.config/openbox"
     sed '/<keyboard>/a\
     <keybind key="C-A-m"><action name="Execute"><command>pkill -USR1 -x sadique-shell</command></action></keybind>\
-    <keybind key="C-A-c"><action name="Execute"><command>pkill -USR2 -x sadique-shell</command></action></keybind>\
+    <keybind key="C-A-c"><action name="Execute"><command>pkill -RTMIN+8 -x sadique-shell</command></action></keybind>\
+    <keybind key="C-A-n"><action name="Execute"><command>pkill -RTMIN+9 -x sadique-shell</command></action></keybind>\
     <keybind key="C-A-t"><action name="Execute"><command>sadique-center Tasks</command></action></keybind>\
     <keybind key="C-A-p"><action name="Execute"><command>sadique-center Power</command></action></keybind>\
     <keybind key="C-A-a"><action name="Execute"><command>sadique-center Store</command></action></keybind>\
@@ -56,7 +117,7 @@ fi
 # python skip ho jata tha aur W-Right/W-Up/W-Down/A-S-Tab kabhi
 # lagtay hi nahi thay (keybind gap).
 _sadique_binds_ok=1
-for _k in W-space A-F10 A-Tab A-S-Tab W-Tab W-S-Tab Print W-t C-A-f C-A-m C-A-c C-A-t C-A-p C-A-a C-A-w C-A-x C-A-v C-A-i C-A-s W-Left W-Right W-Up W-Down; do
+for _k in W-space A-F10 A-Tab A-S-Tab W-Tab W-S-Tab Print W-t C-A-c C-A-n C-A-f C-A-m C-A-t C-A-p C-A-a C-A-w C-A-x C-A-v C-A-i C-A-s W-Left W-Right W-Up W-Down; do
     grep -qs "key=\"$_k\"" "$HOME/.config/openbox/rc.xml" || _sadique_binds_ok=0
 done
 grep -qs '<name>Midnight</name>' "$HOME/.config/openbox/rc.xml" || _sadique_binds_ok=0
@@ -80,10 +141,11 @@ forced=[
     ('Print','pkill -RTMIN+3 -x sadique-shell'),    # screenshot + preview
     ('W-space','pkill -RTMIN+6 -x sadique-shell'),  # command bar
     ('W-t','pkill -RTMIN+7 -x sadique-shell'),      # tile windows
+    ('C-A-c','pkill -RTMIN+8 -x sadique-shell'),    # clipboard history
+    ('C-A-n','pkill -RTMIN+9 -x sadique-shell'),    # notification center
 ]
 optional=[
     ('C-A-m','pkill -USR1 -x sadique-shell'),
-    ('C-A-c','pkill -USR2 -x sadique-shell'),
     ('C-A-t','sadique-center Tasks'),
     ('C-A-p','sadique-center Power'),
     ('C-A-a','sadique-center Store'),

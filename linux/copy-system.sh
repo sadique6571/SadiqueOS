@@ -577,7 +577,7 @@ GRUB_TIMEOUT=5
 GRUB_CMDLINE_LINUX="$extra_cmdline"
 GRUB_CMDLINE_LINUX_DEFAULT="quiet splash loglevel=3 systemd.show_status=false systemd.gpt_auto=no"
 GRUB_DISABLE_OS_PROBER=$([[ $os_prober == true ]] && echo false || echo true)
-GRUB_GFXMODE=1920x1080,1280x720,1024x768,auto
+GRUB_GFXMODE=3840x2160,2560x1440,1920x1080,1680x1050,1440x900,1280x1024,1280x720,1024x768,800x600,auto
 GRUB_GFXPAYLOAD_LINUX=keep
 GRUB_THEME=/boot/grub/themes/midnight/theme.txt
 GRUB

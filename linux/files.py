@@ -70,20 +70,20 @@ Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(),style,675)
 # search alphas from the midnight API; sidebar flush with only a right
 # divider and the outer bottom-left corner, no inset double frame.
 _glass(f'''
-#filesWindow {{background-image:linear-gradient(128deg,rgba(24,58,118,{OUTER}),rgba(7,14,48,{OUTER}),rgba(24,34,92,{OUTER}));border:1px solid rgba(120,220,255,.26);border-radius:{ref_px(24)}px;box-shadow:inset 0 1px 0 rgba(210,245,255,.14),0 0 14px rgba(0,190,255,.10);}}
-#filesWindow headerbar {{background-image:linear-gradient(128deg,rgba(28,64,124,{HEAD_A}),rgba(8,18,58,{HEAD_A}));border:0;border-bottom:1px solid rgba(120,200,255,.14);border-radius:{ref_px(24)}px {ref_px(24)}px 0 0;box-shadow:none;}}
+#filesWindow {{background-image:{ui.outer_surface()};border:1px solid rgba(69,200,242,{ui.TOKENS['glass_border_alpha']});border-radius:{ref_px(24)}px;box-shadow:inset 0 1px 0 rgba(190,240,255,{ui.TOKENS['glass_highlight_alpha']}),0 0 12px rgba(0,174,255,{ui.TOKENS['glass_glow_alpha']});}}
+#filesWindow headerbar {{background-image:{ui.header_surface()};border:0;border-bottom:1px solid rgba(69,200,242,.14);border-radius:{ref_px(24)}px {ref_px(24)}px 0 0;box-shadow:inset 0 1px 0 rgba(190,240,255,{ui.TOKENS['glass_highlight_alpha']});}}
 #filesWindow label {{text-shadow:0 1px 3px rgba(0,4,24,.55);}}
-#side {{background-image:linear-gradient(160deg,rgba(44,90,158,{SIDE_A}),rgba(24,48,110,{SIDE_A}));border:0;border-right:1px solid rgba(120,200,255,.20);border-radius:0 0 0 {ref_px(24)}px;box-shadow:none;padding:{px(14)}px {px(12)}px;}}
+#side {{background-image:{ui.sidebar_surface()};border:0;border-right:1px solid rgba(120,200,255,.20);border-radius:0 0 0 {ref_px(24)}px;box-shadow:none;padding:{px(14)}px {px(12)}px;}}
 #side button {{background:transparent;background-image:none;border:1px solid transparent;box-shadow:none;}}
-#side button:hover {{background-image:linear-gradient(160deg,rgba(86,138,215,{INNER}),rgba(20,45,110,{INNER}));border-color:rgba(155,222,255,.22);box-shadow:none;}}
+#side button:hover {{background-image:{ui.inner_surface()};border-color:rgba(155,222,255,.35);box-shadow:none;}}
 #side button#selected {{background-image:linear-gradient(160deg,#35c4ff,#0098ff 44%,#0a72e8);border-color:rgba(200,250,255,.82);color:white;}}
-#drive {{background-image:linear-gradient(160deg,rgba(62,102,178,{INNER}),rgba(16,34,92,{INNER}) 50%,rgba(10,24,72,{INNER}));border:1px solid rgba(155,222,255,.20);box-shadow:inset 0 1px 0 rgba(210,245,255,.12);}}
-#path,#filesWindow entry {{background-image:linear-gradient(160deg,rgba(52,88,160,{ENTRY}),rgba(8,18,58,{ENTRY}) 52%,rgba(10,24,72,{ENTRY}));border:1px solid rgba(155,222,255,.22);box-shadow:inset 0 1px 0 rgba(210,245,255,.12);}}
-#navbtn,#filesWindow headerbar button.titlebutton {{background-image:linear-gradient(160deg,rgba(86,138,215,{INNER}),rgba(30,56,125,{INNER}) 48%,rgba(13,26,72,{INNER}));border:1px solid rgba(155,222,255,.24);box-shadow:inset 0 1px 0 rgba(210,245,255,.14);}}
-#navbtn:hover {{background-image:linear-gradient(160deg,rgba(110,165,240,{ENTRY}),rgba(40,75,160,{ENTRY}));}}
-#shortcutTile:hover {{background-image:linear-gradient(160deg,rgba(86,138,215,{INNER}),rgba(20,45,110,{INNER}));}}
+#drive {{background-image:{ui.inner_surface()};border:1px solid rgba(140,205,255,.20);box-shadow:inset 0 1px 0 rgba(190,240,255,{ui.TOKENS['glass_highlight_alpha']});}}
+#path,#filesWindow entry {{background-image:{ui.entry_surface()};border:1px solid rgba(92,140,205,{ui.TOKENS['glass_border_alpha']});box-shadow:inset 0 1px 0 rgba(190,240,255,{ui.TOKENS['glass_highlight_alpha']});}}
+#navbtn,#filesWindow headerbar button.titlebutton {{background-image:{ui.inner_surface()};border:1px solid rgba(140,205,255,.24);box-shadow:inset 0 1px 0 rgba(190,240,255,{ui.TOKENS['glass_highlight_alpha']});}}
+#navbtn:hover {{background-image:{ui.entry_surface()};}}
+#shortcutTile:hover {{background-image:{ui.inner_surface()};}}
 #muted,.dim-label,label:disabled {{color:#e6f0ff;}}
-#filesWindow.maximized,#filesWindow.fullscreen {{background-color:rgba(7,14,48,.94);border:0;border-radius:0;box-shadow:none;}}
+#filesWindow.maximized,#filesWindow.fullscreen {{background-color:{ui.maximized_surface()};border:0;border-radius:0;box-shadow:none;}}
 #filesWindow.maximized headerbar,#filesWindow.fullscreen headerbar,#filesWindow.maximized #side,#filesWindow.fullscreen #side {{border-radius:0;}}
 ''')
 header=Gtk.HeaderBar(show_close_button=True)
@@ -150,6 +150,7 @@ icons.set_item_width(px(94))
 icons.set_column_spacing(px(9))
 icons.set_item_padding(px(4))
 icons.set_columns(-1)
+icons.set_selection_mode(Gtk.SelectionMode.MULTIPLE)
 icons.set_row_spacing(px(8))
 scroll=Gtk.ScrolledWindow()
 scroll.add(icons)
@@ -296,6 +297,33 @@ def toggle(btn):
     icons.set_item_orientation(Gtk.Orientation.HORIZONTAL if listing else Gtk.Orientation.VERTICAL)
     btn.set_label('Grid' if listing else 'List')
     render_home()
+def bulk_rename(_=None):
+    selected=icons.get_selected_items()
+    if not selected:
+        show_error('Select one or more files before renaming.')
+        return
+    dlg=Gtk.Dialog(title='Bulk rename',transient_for=win,modal=True)
+    dlg.add_buttons('Cancel',0,'Rename',1)
+    box=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=px(8),border_width=px(16))
+    pattern=Gtk.Entry(placeholder_text='Pattern, for example: Photo-{n}',text='File-{n}')
+    box.add(Gtk.Label(label='Use {n} for sequence number',xalign=0,name='muted'))
+    box.add(pattern);dlg.get_content_area().add(box);dlg.show_all()
+    if dlg.run()!=1:
+        dlg.destroy();return
+    pattern_text=pattern.get_text().strip();dlg.destroy()
+    if not pattern_text or '{n}' not in pattern_text:
+        show_error('Pattern must contain {n}.')
+        return
+    for number,tree_path in enumerate(selected,1):
+        row=model[tree_path]
+        source=Path(row[2]);suffix='' if source.is_dir() else source.suffix
+        target=source.with_name(pattern_text.format(n=number)+suffix)
+        if target.exists():continue
+        try:source.rename(target)
+        except OSError as exc:
+            show_error(exc);break
+    visit(current)
+
 def import_file(_):
     dlg=Gtk.FileChooserDialog(title='Import file',transient_for=win,action=Gtk.FileChooserAction.OPEN)
     dlg.add_buttons('Cancel',0,'Import',1)
@@ -313,7 +341,7 @@ extra.add(ui.symbol('open-menu'))
 popover=Gtk.Popover.new(extra)
 actions=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=px(4),border_width=px(8))
 popover.add(actions)
-for title,action in [('List',toggle),('A–Z',sort),('Import',import_file),('New folder',new_folder),('New sheet',lambda _:subprocess.Popen(['sadique-office','sheets'])),('New document',lambda _:subprocess.Popen(['sadique-office','writer']))]:
+for title,action in [('List',toggle),('A–Z',sort),('Import',import_file),('Bulk rename',bulk_rename),('New folder',new_folder),('New sheet',lambda _:subprocess.Popen(['sadique-office','sheets'])),('New document',lambda _:subprocess.Popen(['sadique-office','writer']))]:
     btn=Gtk.Button(label=title)
     btn.connect('clicked',lambda b,f=action:(popover.popdown(),f(b)))
     actions.add(btn)

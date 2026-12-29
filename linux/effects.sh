@@ -4,6 +4,7 @@
 # Full quality GLX when a GPU is present; xrender fallback without GL;
 # clean no-op when picom is missing or effects are turned off in Settings.
 set -u
+umask 077
 action=${1:-start}
 prefs="$HOME/.config/sadique/appearance.json"
 config=/usr/local/share/sadique/picom.conf
@@ -36,6 +37,7 @@ EOF
 make_config() {
     # $1 = backend. Runtime config with the user's glass-blur slider;
     # xrender gets kernel blur (dual_kawase needs GLX, silently no-ops).
+    # $2 = noblur disables blur for the safest last-resort fallback.
     strength=$(blur_strength)
     # Box radius for xrender (17 -> 7, i.e. 15x15); 0 means no blur.
     size=$((strength * 7 / 17))
@@ -48,15 +50,37 @@ make_config() {
         sed -e "s/^blur-strength = .*/blur-strength = $strength;/" \
             "$config" > "$out" 2>/dev/null || { echo "$config"; return; }
     fi
+    if [ "$strength" -le 0 ] || [ "${2:-}" = noblur ]; then
+        # Slider at 0 (or fallback mode): keep shadows/animations but skip
+        # blur so no backend wastes work on a disabled glass effect.
+        sed -e 's/^blur-background = true;/blur-background = false;/' \
+            -e 's/^blur-background-frame = true;/blur-background-frame = false;/' \
+            -e 's/^blur-background-fixed = true;/blur-background-fixed = false;/' \
+            "$out" > "$out.tmp" && mv -f "$out.tmp" "$out"
+    fi
     echo "$out"
 }
 
 stop_picom() {
     if [ -f "$pidfile" ]; then
-        kill "$(cat "$pidfile")" 2>/dev/null || true
+        pid=$(cat "$pidfile" 2>/dev/null || true)
+        if [ -n "$pid" ]; then
+            kill "$pid" 2>/dev/null || true
+        fi
         rm -f "$pidfile"
     fi
     pkill -x picom 2>/dev/null || true
+    # Wait briefly so a restart cannot race the old compositor for the
+    # X selection/overlay window (which caused a one-frame flash).
+    i=0
+    while pgrep -x picom >/dev/null 2>&1 && [ "$i" -lt 20 ]; do
+        sleep 0.05
+        i=$((i+1))
+    done
+    if pgrep -x picom >/dev/null 2>&1; then
+        pkill -9 -x picom 2>/dev/null || true
+    fi
+    return 0
 }
 
 start_picom() {
@@ -84,16 +108,18 @@ start_picom() {
     run_config=$(make_config "$backend")
     picom --config "$run_config" --backend "$backend" --daemon \
         --write-pid-path "$pidfile" 2>/dev/null && return 0
-    # GLX failed (driver/VM): retry once with xrender kernel blur, then
-    # plain xrender, else stay off cleanly.
+    # GLX failed (driver/VM): retry once with xrender kernel blur.
+    # If the box blur config still fails on this picom/X server, fall
+    # back to shadows + animations with blur disabled, else stay off.
     if [ "$backend" = glx ]; then
         echo "glx failed, falling back to xrender"
         run_config=$(make_config xrender)
         picom --config "$run_config" --backend xrender --daemon \
             --write-pid-path "$pidfile" 2>/dev/null && return 0
-        picom --config "$config" --backend xrender --daemon \
-            --write-pid-path "$pidfile" 2>/dev/null && return 0
     fi
+    run_config=$(make_config xrender noblur)
+    picom --config "$run_config" --backend xrender --daemon \
+        --write-pid-path "$pidfile" 2>/dev/null && return 0
     echo "picom could not start, continuing without effects"
     return 0
 }

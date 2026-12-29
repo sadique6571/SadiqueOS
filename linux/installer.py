@@ -99,22 +99,22 @@ Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(),style,677)
 # check via ui.themed_dialog) are opaque glass so text behind them can
 # never overlap the dialog text.
 _glass(f'''
-window {{background-image:linear-gradient(128deg,rgba(24,58,118,{OUTER}),rgba(7,14,48,{OUTER}),rgba(24,34,92,{OUTER}));}}
+window {{background-image:{ui.outer_surface()};}}
 label {{text-shadow:0 1px 3px rgba(0,4,24,.55);}}
-#side {{background-image:linear-gradient(160deg,rgba(44,90,158,{SIDE_A}),rgba(24,48,110,{SIDE_A}));border:0;border-right:1px solid rgba(120,200,255,.20);border-radius:{ref_px(24)}px 0 0 {ref_px(24)}px;box-shadow:none;}}
+#side {{background-image:{ui.sidebar_surface()};border:0;border-right:1px solid rgba(120,200,255,.20);border-radius:{ref_px(24)}px 0 0 {ref_px(24)}px;box-shadow:none;}}
 #side #rail,#side #done {{background:transparent;background-image:none;border:0;box-shadow:none;}}
-#drive,#driveSelected,#detailsCard,#partScroll {{background-image:linear-gradient(115deg,rgba(30,56,110,{INNER}),rgba(13,24,60,{INNER}) 55%,rgba(20,40,92,{INNER}));border:1px solid rgba(120,200,255,.32);box-shadow:inset 0 1px 0 rgba(210,245,255,.20);}}
+#drive,#driveSelected,#detailsCard,#partScroll {{background-image:{ui.inner_surface()};border:1px solid rgba(140,205,255,.24);box-shadow:inset 0 1px 0 rgba(190,240,255,{ui.TOKENS['glass_highlight_alpha']});}}
 #driveSelected {{border-color:rgba(38,234,255,.95);}}
 #partTable {{background:rgba(10,20,52,{INNER});background-image:none;color:#eef5ff;}}
 #partTable.view:selected,#partTable.view:selected:backdrop {{background-image:none;background-color:transparent;color:white;}}
 #save:disabled,#navBack:disabled {{background-image:linear-gradient(145deg,rgba(52,66,104,.55),rgba(30,40,72,.60));background-color:rgba(52,66,104,.55);color:#8d9cb8;border-color:rgba(92,110,155,.45);box-shadow:none;}}
-#partTable header button {{background-image:linear-gradient(145deg,rgba(38,66,124,{ENTRY}),rgba(14,28,72,{ENTRY}));color:#e8f4ff;}}
+#partTable header button {{background-image:{ui.entry_surface()};color:#e8f4ff;}}
 #partTable header button label {{color:#e8f4ff;}}
-#toolbox button,#navBack {{background-image:linear-gradient(145deg,rgba(38,66,124,{INNER}),rgba(14,28,72,{INNER}));border:1px solid rgba(120,200,255,.38);}}
-entry {{background-image:linear-gradient(160deg,rgba(52,88,160,{ENTRY}),rgba(8,18,58,{ENTRY}));border:1px solid rgba(120,200,255,.38);color:white;}}
+#toolbox button,#navBack {{background-image:{ui.inner_surface()};border:1px solid rgba(140,205,255,.30);}}
+entry {{background-image:{ui.entry_surface()};border:1px solid rgba(92,140,205,{ui.TOKENS['glass_border_alpha']});color:white;}}
 #warning,#warningCompact {{background-image:linear-gradient(100deg,rgba(92,58,14,.58),rgba(40,30,20,.58) 60%,rgba(24,22,40,.58));}}
-#pmWindow {{background-image:linear-gradient(128deg,rgba(24,58,118,{OUTER}),rgba(7,14,48,{OUTER}),rgba(24,34,92,{OUTER}));}}
-#sadiqueDialog {{background-image:linear-gradient(140deg,rgba(22,52,112,.97),rgba(7,14,48,.97) 55%,rgba(20,32,92,.97));border:1px solid rgba(140,225,255,.55);border-radius:{ref_px(24)}px;box-shadow:inset 0 1px 0 rgba(220,250,255,.35),0 18px 48px rgba(0,0,0,.55);}}
+#pmWindow {{background-image:{ui.outer_surface()};}}
+#sadiqueDialog {{background-image:{ui.glass_gradient(False,ui.dialog_alpha())};border:1px solid rgba(140,225,255,.55);border-radius:{ref_px(24)}px;box-shadow:inset 0 1px 0 rgba(220,250,255,.35),0 18px 48px rgba(0,0,0,.55);}}
 #avatarBtn,#avatarBtn:hover,#presetBtn,#presetBtn:hover {{background:transparent;background-image:none;border:0;box-shadow:none;padding:0;}}
 #acctEntry {{min-height:{ref_px(36)}px;padding-top:{ref_px(3)}px;padding-bottom:{ref_px(3)}px;}}
 ''')

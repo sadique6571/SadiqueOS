@@ -26,6 +26,7 @@ import unicodedata
 from pathlib import Path
 
 import gi
+import json
 gi.require_version("Gtk", "3.0")
 gi.require_version("Pango", "1.0")
 from gi.repository import Gtk, Gdk, GLib, Pango
@@ -902,6 +903,8 @@ class TerminalApp(Gtk.Window):
         self.active_tab = None
         self.active_session = None
         self.search_from = 0
+        self.closed_tabs=[]
+        self.session_file=Path.home()/'.config/sadique/terminal-session.json'
 
         self.set_decorated(False)
         self._round_edges()
@@ -1010,7 +1013,28 @@ class TerminalApp(Gtk.Window):
         OUTER,INNER,ENTRY,HEAD_A=(alphas['glass_alpha'],alphas['inner_alpha'],
                                   alphas['entry_alpha'],alphas['header_alpha'])
         # midnight.py already returns the approved light levels; no
-        # second scale-down here.
+        # second scale-down here.  Shared surfaces also carry contrast
+        # and frost parity with the shell.
+        try:
+            outer_bg=_ui.outer_surface();inner_bg=_ui.inner_surface()
+            entry_bg=_ui.entry_surface();header_bg=_ui.header_surface()
+            dialog_bg=_ui.glass_gradient(False,_ui.dialog_alpha())
+            max_bg=_ui.maximized_surface()
+            border=_ui.TOKENS['glass_border_alpha']
+            highlight=_ui.TOKENS['glass_highlight_alpha']
+            glow=_ui.TOKENS['glass_glow_alpha']
+        except Exception:
+            outer_bg=(f'linear-gradient(128deg,rgba(52,96,190,{OUTER}),'
+                      f'rgba(30,58,140,{OUTER}),rgba(52,66,160,{OUTER}))')
+            inner_bg=(f'linear-gradient(128deg,rgba(52,96,190,{INNER}),'
+                      f'rgba(30,58,140,{INNER}),rgba(52,66,160,{INNER}))')
+            entry_bg=(f'linear-gradient(128deg,rgba(52,96,190,{ENTRY}),'
+                      f'rgba(30,58,140,{ENTRY}),rgba(52,66,160,{ENTRY}))')
+            header_bg=(f'linear-gradient(145deg,rgba(16,34,84,.42),rgba(10,22,60,.42)),'
+                       f'linear-gradient(128deg,rgba(52,96,190,{HEAD_A}),'
+                       f'rgba(30,58,140,{HEAD_A}),rgba(52,66,160,{HEAD_A}))')
+            dialog_bg='linear-gradient(128deg,rgba(52,96,190,.92),rgba(30,58,140,.92),rgba(52,66,160,.92))'
+            max_bg='rgba(7,14,48,.94)';border=.30;highlight=.22;glow=.08
         s = self.scale
         def px(v):
             return str(round(v * s))
@@ -1089,23 +1113,25 @@ class TerminalApp(Gtk.Window):
         menuitem {{ border-radius:{px(11)}px; padding:{px(8)}px {px(14)}px; color:white; }}
         menuitem:hover {{ background:linear-gradient(130deg,#008fd2,#00c8ec); }}
         /* Glass family (see _install_css): outer/header/inner/entry. */
-        window {{ background-image:linear-gradient(128deg,rgba(24,58,118,{OUTER}),rgba(7,14,48,{OUTER}) 55%,rgba(24,34,92,{OUTER}));
-          border:1px solid rgba(120,220,255,.26); }}
-        #header {{ background-image:linear-gradient(128deg,rgba(28,64,124,{HEAD_A}),rgba(8,18,58,{HEAD_A}));
-          border-radius:{px(24)}px {px(24)}px 0 0; }}
+        window {{ background-image:{outer_bg};
+          border:1px solid rgba(69,200,242,{border}); }}
+        #header {{ background-image:{header_bg};
+          border-radius:{px(24)}px {px(24)}px 0 0;
+          box-shadow:inset 0 1px 0 rgba(190,240,255,{highlight}); }}
         label {{ text-shadow:0 1px 3px rgba(0,4,24,.55); }}
-        #chip, #tab {{ background-image:linear-gradient(145deg,rgba(44,74,140,{INNER}),rgba(18,32,78,{INNER}));
-          border:1px solid rgba(120,200,255,.22); box-shadow:inset 0 1px 0 rgba(210,245,255,.12); }}
-        button.sqbtn {{ background-image:linear-gradient(145deg,rgba(52,82,146,{INNER}),rgba(20,32,76,{INNER}));
-          border:1px solid rgba(120,200,255,.22); }}
-        button.sqbtn:hover {{ background-image:linear-gradient(145deg,rgba(70,140,230,{ENTRY}),rgba(20,50,130,{ENTRY})); }}
-        #bodyWrap {{ background-image:linear-gradient(160deg,rgba(10,20,58,{INNER}),rgba(4,8,34,{INNER}) 70%);
-          border:1px solid rgba(120,200,255,.17); }}
-        #searchbar {{ background-image:linear-gradient(145deg,rgba(36,62,122,{INNER}),rgba(14,26,66,{INNER})); }}
-        #searchbar entry {{ background-image:linear-gradient(160deg,rgba(52,88,160,{ENTRY}),rgba(8,18,58,{ENTRY}));
-          border:1px solid rgba(120,200,255,.22); color:white; }}
-        menu {{ background-image:linear-gradient(135deg,rgba(16,39,94,.96),rgba(6,13,43,.96)); }}
-        window.maximized, window.fullscreen {{ background-color:rgba(7,14,48,.94);border:0;border-radius:0;box-shadow:none; }}
+        #chip, #tab {{ background-image:{inner_bg};
+          border:1px solid rgba(140,205,255,.20);
+          box-shadow:inset 0 1px 0 rgba(190,240,255,{highlight}); }}
+        button.sqbtn {{ background-image:{inner_bg};
+          border:1px solid rgba(140,205,255,.20); }}
+        button.sqbtn:hover {{ background-image:{entry_bg}; }}
+        #bodyWrap {{ background-image:{inner_bg};
+          border:1px solid rgba(140,205,255,.20); }}
+        #searchbar {{ background-image:{inner_bg}; }}
+        #searchbar entry {{ background-image:{entry_bg};
+          border:1px solid rgba(92,140,205,{border}); color:white; }}
+        menu {{ background-image:{dialog_bg}; }}
+        window.maximized, window.fullscreen {{ background-color:{max_bg};border:0;border-radius:0;box-shadow:none; }}
         window.maximized #header, window.fullscreen #header {{ border-radius:0; }}
         """
         provider = Gtk.CssProvider()
@@ -1256,6 +1282,10 @@ class TerminalApp(Gtk.Window):
         tab.session.view.grab_focus()
 
     def close_tab(self, tab):
+        cwds=[session.cwd for session in tab.sessions if session.cwd]
+        if cwds:
+            self.closed_tabs.insert(0,cwds[0])
+            del self.closed_tabs[10:]
         for session in tab.sessions:
             session.kill()
         self.tabs.remove(tab)
@@ -1459,7 +1489,12 @@ class TerminalApp(Gtk.Window):
         searching = self.searchbar.get_visible() and self.search_entry.has_focus()
 
         if ctrl and shift and key in (Gdk.KEY_T, Gdk.KEY_t):
-            self.new_tab(self._current_cwd()); return True
+            if getattr(self,'closed_tabs',[]):
+                cwd=self.closed_tabs.pop(0)
+                self.new_tab(cwd if Path(cwd).is_dir() else str(Path.home()))
+            else:
+                self.new_tab(self._current_cwd())
+            return True
         if ctrl and shift and key in (Gdk.KEY_W, Gdk.KEY_w):
             if self.active_tab:
                 self.close_tab(self.active_tab)

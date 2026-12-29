@@ -1,10 +1,10 @@
 #!/usr/bin/python3
 """SadiqueOS login and lock screen. Authentication stays with LightDM/PAM.
 
-Layout measurements are taken from the 1672x941 login reference artwork
-(20-Login.jpg) and scaled with ref_px(), so the brand, clock, glass card,
-avatar, password pill and bottom controls keep the demo proportions on
-every display size.
+Layout is derived from the 1672x941 login reference artwork and scaled
+adaptively for the live display: the brand, clock, glass card, avatar,
+password pill and bottom controls keep the demo proportions on every
+size, with a readable floor and content-sized card on small displays.
 
 PIN sign-in: the 4-digit PIN is sent to PAM exactly like a password
 (the greeter never stores or compares it).  A PAM helper on the
@@ -22,7 +22,8 @@ import time as _time  # plain `time` is the clock label below
 from pathlib import Path
 gi.require_version('Gtk','3.0')
 gi.require_version('LightDM','1')
-from gi.repository import Gtk, Gdk, LightDM, GLib
+gi.require_version('Pango','1.0')
+from gi.repository import Gtk, Gdk, LightDM, GLib, Pango
 import midnight as ui
 from zoneinfo import ZoneInfo
 
@@ -98,13 +99,166 @@ def _alpha(name,fallback):
     except Exception:return fallback
 OUTER=_alpha('glass_alpha',.40);INNER=_alpha('inner_alpha',.16)
 ENTRY=_alpha('entry_alpha',.22);SIDE_A=_alpha('sidebar_alpha',.12);HEAD_A=_alpha('header_alpha',.14);LOGIN_A=_alpha('login_alpha',.44)
+_glass_provider=[None]
 def _glass(css):
-    provider=Gtk.CssProvider();provider.load_from_data(css.encode())
-    Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(),provider,740)
-geom=Gdk.Display.get_default().get_primary_monitor()
-geom=(geom or Gdk.Display.get_default().get_monitor(0)).get_geometry()
+    text=css.encode()
+    if _glass_provider[0] is None:
+        provider=Gtk.CssProvider();provider.load_from_data(text)
+        Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(),provider,740)
+        _glass_provider[0]=provider
+    else:
+        _glass_provider[0].load_from_data(text)
+def _monitor_geom():
+    display=Gdk.Display.get_default()
+    monitor=display.get_primary_monitor() or display.get_monitor(0)
+    return monitor.get_geometry()
+def _motion_on():
+    return bool(ui.options.get('motion',True)) and \
+        bool(ui.options.get('effects',True))
+def _set_icon(image,name,size):
+    """Re-rasterise an icon after a resolution change so it stays sharp."""
+    try:
+        try:
+            factor=max(1,Gdk.Display.get_default().get_monitor(0)
+                       .get_scale_factor())
+        except Exception:
+            factor=1
+        image.set_from_pixbuf(ui.pix(name,round(size*factor)))
+        image.set_pixel_size(size)
+    except Exception:
+        pass
+geom=_monitor_geom()
 w,h=geom.width,geom.height
-def r(n):return ui.ref_px(n,w,h)
+
+def _layout_scale(width,height):
+    """Reference scale with a readable floor on small displays.
+
+    At 800x600 the old 0.478 reference scale shrank labels to 8px while
+    the CSS minimums stayed at 13-15px, so the card children overflowed.
+    Keep at least 60% units down to 800x600 and shrink that floor below
+    it, so the card always fits both the screen and its content.
+    """
+    s=ui.reference_scale(width,height)
+    floor=min(.60,.60*width/800.0,.60*height/600.0)
+    return max(s,floor)
+
+_large_text=[False]
+def layout_metrics(width,height,large=None):
+    """All greeter geometry derived from the live display size.
+
+    ``large`` is the accessibility large-text mode: type grows while the
+    card height, row and wrapped-link allowance grow with it, instead of
+    CSS font overrides spilling out of the fixed card.
+    """
+    if large is None:large=_large_text[0]
+    s=_layout_scale(width,height)
+    def m(v):return max(1,int(round(v*s)))
+    pad_x,pad_top,pad_bottom=m(51),m(44),m(28)
+    link_pad_x=max(4,m(8))
+    avatar=m(172)
+    account_font=max(13,m(40))
+    label_font=max(11,m(16))
+    entry_font=max(13,m(27))
+    pin_font=max(15,m(34))
+    link_font=max(11,m(17))
+    if large:
+        account_font=int(round(account_font*1.16))
+        label_font=int(round(label_font*1.16))
+        entry_font=int(round(entry_font*1.16))
+        pin_font=int(round(pin_font*1.12))
+        link_font=int(round(link_font*1.16))
+    account_line=int(round(account_font*1.28))
+    account_margin=max(6,m(14))
+    label_line=int(round(label_font*1.35))
+    label_margin=max(8,m(20))
+    pass_pad=max(3,m(5))
+    eye_size=max(24,m(56))
+    eye_icon=max(16,m(34))
+    go_w=max(30,m(66))
+    go_h=max(26,m(58))
+    row_h=max(m(70),go_h+2*pass_pad+2,eye_size+2*pass_pad+2,
+              int(round(entry_font*1.35))+2*pass_pad+2)
+    entry_min_h=max(8,row_h-2*pass_pad-2)
+    divider_h=max(12,m(40))
+    row_gap=max(4,m(8))
+    link_line=int(round(link_font*1.35))
+    link_pad_y=max(2,m(4))
+    link_gap=m(18)
+    max_card_w=max(180,width-2*max(12,m(24)))
+    max_card_h=max(140,height-2*max(12,m(24)))
+    card_w=min(m(558),max_card_w)
+    # Size request covers the 1px card border too.
+    inner_w=max(80,card_w-2*pad_x-2)
+    mode_w=max(m(58),int(round(12*link_font*.58))+2*link_pad_x)
+    # Links row = mode button + gap + hints button; hint button also
+    # carries its own horizontal padding, so reserve all of it to keep
+    # the natural card width inside the requested width at every size.
+    hint_w=max(40,inner_w-mode_w-link_gap-2*link_pad_x-2)
+    hint_chars=max(8,int(hint_w/max(1.0,link_font*.58)))
+    # Longest current hint/message wraps inside the card; reserve enough
+    # link rows that even the longest one fits without overflow.
+    max_message_chars=38
+    link_lines=max(2,(max_message_chars+hint_chars-1)//hint_chars)
+    links_h=link_lines*link_line+2*link_pad_y
+    account_chars=max(8,int((inner_w-m(14))/max(1.0,account_font*.60)))
+    label_chars=max(8,int(inner_w/max(1.0,label_font*.60)))
+    card_h=max(m(476),pad_top+avatar+account_margin+account_line+
+               label_margin+label_line+row_gap+row_h+links_h+pad_bottom+2)
+    card_h=min(card_h,max_card_h)
+    card_x=max(0,(width-card_w)//2)
+    card_y=max(0,(height-card_h)//2)
+    brand_x,brand_y=m(48),m(34)
+    brand_logo=max(16,m(60))
+    brand_gap=max(4,m(10))
+    brand_font=max(13,m(31))
+    time_x,time_y=m(52),m(112)
+    time_font=max(20,m(78))
+    time_line=int(round(time_font*1.12))
+    date_x=m(56)
+    date_y=max(m(202),time_y+time_line+m(4))
+    date_font=max(11,m(25))
+    tool_widths=[m(58),m(80),m(58),m(58)]
+    tool_gap=m(15)
+    tool_icon=max(14,m(28))
+    tool_h=max(m(52),tool_icon+2)
+    tool_font=max(11,m(19))
+    sep_h=max(12,m(30))
+    controls_w=sum(tool_widths)+3+6*tool_gap
+    controls_h=tool_h
+    controls_margin=max(12,m(44))
+    controls_x=max(0,width-controls_w-controls_margin)
+    controls_y=max(0,height-controls_h-controls_margin)
+    return {
+        's':s,'w':width,'h':height,'large':bool(large),
+        'pad_x':pad_x,'pad_top':pad_top,'pad_bottom':pad_bottom,
+        'avatar':avatar,'account_font':account_font,
+        'account_line':account_line,'account_margin':account_margin,
+        'account_chars':account_chars,
+        'label_font':label_font,'label_line':label_line,
+        'label_margin':label_margin,'label_chars':label_chars,
+        'entry_font':entry_font,'pin_font':pin_font,'pass_pad':pass_pad,
+        'eye_size':eye_size,'eye_icon':eye_icon,'go_w':go_w,'go_h':go_h,
+        'row_h':row_h,'entry_min_h':entry_min_h,'divider_h':divider_h,
+        'row_gap':row_gap,'link_font':link_font,'link_line':link_line,
+        'link_pad_y':link_pad_y,'link_pad_x':link_pad_x,
+        'link_gap':link_gap,'links_h':links_h,
+        'card_w':card_w,'card_h':card_h,'card_x':card_x,'card_y':card_y,
+        'brand_x':brand_x,'brand_y':brand_y,'brand_logo':brand_logo,
+        'brand_gap':brand_gap,'brand_font':brand_font,
+        'time_x':time_x,'time_y':time_y,'time_font':time_font,
+        'date_x':date_x,'date_y':date_y,'date_font':date_font,
+        'tool_widths':tool_widths,'tool_gap':tool_gap,'tool_icon':tool_icon,
+        'tool_h':tool_h,'tool_font':tool_font,'sep_h':sep_h,
+        'controls_w':controls_w,'controls_h':controls_h,
+        'controls_x':controls_x,'controls_y':controls_y,
+        'hint_chars':hint_chars,'link_lines':link_lines,
+        'entry_pad_left':m(22),'pin_pad_left':m(18),'save_font':m(30),
+    }
+
+S=_layout_scale(w,h)
+def r(n):return max(1,int(round(n*S)))
+M=layout_metrics(w,h)
+card_x,card_y=M['card_x'],M['card_y']
 win=Gtk.Window(name='login',decorated=False)
 win.move(geom.x,geom.y)
 win.set_default_size(w,h)
@@ -116,16 +270,35 @@ win.add(canvas)
 # image, which is why login used to sit on flat indigo.  An opaque
 # wallpaper child under the translucent glass card keeps the silk
 # visible through the card and guarantees no black first frame.
-_wall_pixbuf=None
 try:
     from gi.repository import GdkPixbuf as _Pixbuf
-    _src=_Pixbuf.Pixbuf.new_from_file(str(ui.assets/'wall.jpg'))
-    _scale=max(w/_src.get_width(),h/_src.get_height())
-    _wall_pixbuf=_src.scale_simple(round(_src.get_width()*_scale),
-                                   round(_src.get_height()*_scale),
-                                   _Pixbuf.InterpType.BILINEAR)
 except Exception:
-    _wall_pixbuf=None
+    _Pixbuf=None
+_wall_src=None
+def _load_wallpaper(width,height):
+    global _wall_src
+    if _Pixbuf is None:return None
+    try:
+        if _wall_src is None:
+            _wall_src=_Pixbuf.Pixbuf.new_from_file(str(ui.assets/'wall.jpg'))
+        scale=max(width/_wall_src.get_width(),height/_wall_src.get_height())
+        return _wall_src.scale_simple(round(_wall_src.get_width()*scale),
+                                      round(_wall_src.get_height()*scale),
+                                      _Pixbuf.InterpType.BILINEAR)
+    except Exception:
+        return None
+def _make_card_blur(wall,width,height,x,y,cw,ch):
+    if wall is None:return None
+    try:
+        bw,bh=max(1,int(cw)),max(1,int(ch))
+        crop=wall.new_subpixbuf(
+            max(0,(wall.get_width()-width)//2+x),
+            max(0,(wall.get_height()-height)//2+y),bw,bh)
+        return crop.scale_simple(max(8,bw//30),max(8,bh//30),2)\
+            .scale_simple(bw,bh,2)
+    except Exception:
+        return None
+_wall_pixbuf=_load_wallpaper(w,h)
 wallpaper=Gtk.DrawingArea()
 wallpaper.set_size_request(w,h)
 def draw_wallpaper(widget,cr):
@@ -141,16 +314,17 @@ wallpaper.connect('draw',draw_wallpaper)
 canvas.put(wallpaper,0,0)
 
 # Brand, top-left: gradient S mark beside the wordmark.
-brand=Gtk.Box(spacing=r(10),valign=Gtk.Align.CENTER)
-brand.add(ui.icon('logo',r(60)))
+brand=Gtk.Box(spacing=M['brand_gap'],valign=Gtk.Align.CENTER)
+brand_logo=ui.icon('logo',M['brand_logo'])
+brand.add(brand_logo)
 brand.add(Gtk.Label(label='SadiqueOS',name='brand',valign=Gtk.Align.CENTER))
-canvas.put(brand,r(48),r(34))
+canvas.put(brand,M['brand_x'],M['brand_y'])
 
 # Clock and date under the brand.
 time=Gtk.Label(name='time',xalign=0)
 day=Gtk.Label(name='date',xalign=0)
-canvas.put(time,r(52),r(112))
-canvas.put(day,r(56),r(202))
+canvas.put(time,M['time_x'],M['time_y'])
+canvas.put(day,M['date_x'],M['date_y'])
 def tick():
     now=datetime.datetime.now(ZoneInfo('Asia/Karachi'))
     time.set_text(now.strftime('%I:%M %p'))
@@ -161,64 +335,67 @@ tick()
 
 # Centered glass card.
 card=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,name='loginbox',spacing=0)
-card.set_size_request(r(558),r(476))
-card_x,card_y=(w-r(558))//2,(h-r(476))//2
+card.set_size_request(M['card_w'],M['card_h'])
 # Frosted card backdrop: blurred wallpaper card ke peeche, taake
 # streak card ke andar sharp na guzre aur text saaf parha jaye.
 # Card ka apna alpha (login_alpha) is ke oopar rehta hai.
-_card_blur=None
-if _wall_pixbuf is not None:
-    try:
-        _bw,_bh=r(558),r(476)
-        _crop=_wall_pixbuf.new_subpixbuf(
-            max(0,( _wall_pixbuf.get_width()-w)//2+card_x),
-            max(0,(_wall_pixbuf.get_height()-h)//2+card_y),_bw,_bh)
-        _card_blur=_crop.scale_simple(max(8,_bw//30),max(8,_bh//30),2)\
-            .scale_simple(_bw,_bh,2)
-    except Exception:
-        _card_blur=None
+_card_blur=_make_card_blur(_wall_pixbuf,w,h,card_x,card_y,
+                           M['card_w'],M['card_h'])
+_blur_area=None
 if _card_blur is not None:
-    _blur_area=Gtk.DrawingArea();_blur_area.set_size_request(r(558),r(476))
+    _blur_area=Gtk.DrawingArea();_blur_area.set_size_request(M['card_w'],M['card_h'])
     def _draw_card_blur(widget,cr):
         import cairo as _cairo
         _w,_h=widget.get_allocated_width(),widget.get_allocated_height()
-        _rad=r(34)
+        _rad=max(6,r(34))
         cr.save()
         cr.new_path()
         cr.arc(_w-_rad,_rad,_rad,-1.5708,0);cr.arc(_w-_rad,_h-_rad,_rad,0,1.5708)
         cr.arc(_rad,_h-_rad,_rad,1.5708,3.1416);cr.arc(_rad,_rad,_rad,3.1416,4.7124)
         cr.close_path();cr.clip()
-        _pb=_card_blur if (_w,_h)==(_card_blur.get_width(),_card_blur.get_height()) else _card_blur.scale_simple(_w,_h,2)
-        Gdk.cairo_set_source_pixbuf(cr,_pb,0,0);cr.paint()
+        _pb=_card_blur if (_card_blur is not None and
+            (_w,_h)==(_card_blur.get_width(),_card_blur.get_height())) else (
+            _card_blur.scale_simple(_w,_h,2) if _card_blur is not None else None)
+        if _pb is not None:
+            Gdk.cairo_set_source_pixbuf(cr,_pb,0,0);cr.paint()
         cr.restore();return False
     _blur_area.connect('draw',_draw_card_blur)
-    if ui.options.get('motion',True):_blur_area.set_opacity(0.0)
+    if _motion_on():_blur_area.set_opacity(0.0)
     canvas.put(_blur_area,card_x,card_y)
 canvas.put(card,card_x,card_y)
-shaking=False
+_shaking=[False]
+_shake_source=[None]
+def _cancel_shake():
+    sid=_shake_source[0];_shake_source[0]=None
+    if sid is not None:
+        try:GLib.source_remove(sid)
+        except Exception:pass
+    _shaking[0]=False
 def shake():
     # Wrong-password shake; skipped entirely when motion is reduced.
-    global shaking
-    if shaking or not ui.options.get('motion',True):return
-    shaking=True
+    if _shaking[0] or not _motion_on():return
+    _shaking[0]=True
     offsets=[r(12),-r(12),r(9),-r(9),r(5),-r(5),0]
     def step(index=0):
-        global shaking
-        canvas.move(card,card_x+offsets[index],card_y)
-        if _card_blur is not None:canvas.move(_blur_area,card_x+offsets[index],card_y)
+        if not _shaking[0]:return False
+        offset=offsets[index]
+        canvas.move(card,card_x+offset,card_y)
+        if _blur_area is not None:canvas.move(_blur_area,card_x+offset,card_y)
         if index+1<len(offsets):
-            GLib.timeout_add(45,step,index+1)
+            _shake_source[0]=GLib.timeout_add(45,step,index+1)
         else:
-            shaking=False
+            _shaking[0]=False;_shake_source[0]=None
+            canvas.move(card,card_x,card_y)
+            if _blur_area is not None:canvas.move(_blur_area,card_x,card_y)
         return False
     step()
 
 # Circular avatar: the account picture chosen at install time when
 # AccountsService has one, otherwise a gradient disc with the initial.
 avatar=Gtk.Box(name='avatar',halign=Gtk.Align.CENTER)
-avatar.set_size_request(r(172),r(172))
+avatar.set_size_request(M['avatar'],M['avatar'])
 avatar_draw=Gtk.DrawingArea()
-avatar_draw.set_size_request(r(172),r(172))
+avatar_draw.set_size_request(M['avatar'],M['avatar'])
 _avatar_pixbuf=None
 if user_image:
     try:
@@ -238,8 +415,11 @@ def draw_avatar(widget,cr):
         cr.scale(scale,scale);Gdk.cairo_set_source_pixbuf(cr,_avatar_pixbuf,0,0)
         cr.paint();cr.restore()
     else:
-        grad=cairo.LinearGradient(0,0,size,size)
-        grad.add_color_stop_rgb(0,.05,.35,.85);grad.add_color_stop_rgb(1,.10,.75,.95)
+        grad=cairo.RadialGradient(cx+size*.20,cy-size*.24,size*.03,
+                                   cx,cy,size*.78)
+        grad.add_color_stop_rgb(0,.33,.11,.76)
+        grad.add_color_stop_rgb(.58,.08,.09,.36)
+        grad.add_color_stop_rgb(1,.047,.196,.388)
         cr.set_source(grad);cr.paint()
         cr.set_source_rgba(1,1,1,.92)
         cr.select_font_face('Lato',cairo.FONT_SLANT_NORMAL,cairo.FONT_WEIGHT_BOLD)
@@ -249,34 +429,46 @@ def draw_avatar(widget,cr):
         cr.move_to(cx-ext.width/2-ext.x_bearing,cy-ext.height/2-ext.y_bearing)
         cr.show_text(initial)
     cr.reset_clip();cr.new_path()
-    cr.set_line_width(1.5);cr.set_source_rgba(.45,.75,1,.55)
+    cr.set_line_width(max(1.5,size*.012));cr.set_source_rgba(.55,.82,1,.66)
     cr.arc(cx,cy,radius-1,0,6.2832);cr.stroke()
     return False
 avatar_draw.connect('draw',draw_avatar)
 avatar.pack_start(avatar_draw,True,True,0)
 card.add(avatar)
-card.add(Gtk.Label(label=display_name,name='account',margin_top=r(14)))
+account_label=Gtk.Label(label=display_name,name='account',xalign=.5,
+                        margin_top=M['account_margin'])
+account_label.set_ellipsize(Pango.EllipsizeMode.END)
+account_label.set_max_width_chars(M['account_chars'])
+card.add(account_label)
 
 # Mode label above the pill: a focused Gtk.Entry hides its
 # placeholder, so the placeholder alone cannot tell PIN from password.
 entry_label=Gtk.Label(label='Password',name='entrylabel',xalign=0,
-                      margin_top=r(20),margin_left=r(6))
+                      margin_top=M['label_margin'],margin_left=max(3,r(6)))
+entry_label.set_ellipsize(Pango.EllipsizeMode.END)
+entry_label.set_max_width_chars(M['label_chars'])
 card.add(entry_label)
 # Password pill: dots, divider, eye toggle, cyan arrow button.
-row=Gtk.Box(name='passrow',spacing=0,margin_top=r(8),valign=Gtk.Align.CENTER)
-row.set_size_request(-1,r(70))
+row=Gtk.Box(name='passrow',spacing=0,margin_top=M['row_gap'],valign=Gtk.Align.CENTER)
+row.set_size_request(-1,M['row_h'])
 card.add(row)
 password=Gtk.Entry(visibility=False,placeholder_text='Password',width_chars=10,max_length=256)
 password.set_input_purpose(Gtk.InputPurpose.PASSWORD)
 password.set_invisible_char('•')
 password.set_sensitive(False)
 row.pack_start(password,True,True,0)
+def _row_focus(focused):
+    ctx=row.get_style_context()
+    ctx.add_class('focus') if focused else ctx.remove_class('focus')
+    return False
+password.connect('focus-in-event',lambda *_: _row_focus(True))
+password.connect('focus-out-event',lambda *_: _row_focus(False))
 divider=Gtk.Separator(orientation=Gtk.Orientation.VERTICAL,name='passdivider',valign=Gtk.Align.CENTER)
-divider.set_size_request(1,r(40))
+divider.set_size_request(1,M['divider_h'])
 row.add(divider)
 eye=Gtk.Button(name='eye',tooltip_text='Show password',valign=Gtk.Align.CENTER)
-eye.set_size_request(r(56),r(56))
-eye_image=ui.icon('login-eye',r(34))
+eye.set_size_request(M['eye_size'],M['eye_size'])
+eye_image=ui.icon('login-eye',M['eye_icon'])
 eye_image.set_halign(Gtk.Align.CENTER);eye_image.set_valign(Gtk.Align.CENTER)
 eye.add(eye_image)
 eye.get_accessible().set_name('Show password')
@@ -288,13 +480,13 @@ def toggle_eye(btn):
 eye.connect('clicked',toggle_eye)
 row.add(eye)
 go=Gtk.Button(label='→',name='save',sensitive=False,valign=Gtk.Align.CENTER)
-go.set_size_request(r(66),r(58))
+go.set_size_request(M['go_w'],M['go_h'])
 go.get_accessible().set_name('Log in')
 row.add(go)
 
 # Caps Lock gets its own line under the pill; it never replaces the
 # Forgot password link or an error message.
-caps=Gtk.Label(label='Caps Lock is on',name='caps',margin_top=r(10))
+caps=Gtk.Label(label='Caps Lock is on',name='caps',margin_top=max(4,r(10)))
 caps.set_no_show_all(True)
 caps.hide()
 card.add(caps)
@@ -303,27 +495,54 @@ card.add(caps)
 # password-verified PIN reset (reset-password -> reset-pin -> confirm).
 mode='password';purpose='login';pending_secret=None;prompt_ready=False
 new_pin_first=None
-links=Gtk.Box(spacing=r(18),halign=Gtk.Align.CENTER)
+links=Gtk.Box(spacing=M['link_gap'],halign=Gtk.Align.CENTER)
 mode_btn=Gtk.Button(label='Use PIN',name='help')
 mode_btn.set_no_show_all(not pin_available)
 hint=Gtk.Button(label='Forgot password?',name='help')
+hint_label=hint.get_child()
+hint_label.set_line_wrap(True)
+hint_label.set_justify(Gtk.Justification.CENTER)
+hint_label.set_max_width_chars(M['hint_chars'])
 def set_hint(text,underline=False):
     if underline:
         hint.get_child().set_markup('<u>'+GLib.markup_escape_text(text)+'</u>')
     else:
         hint.set_label(text)
 set_hint('Forgot password?',underline=True)
+_error_source=[None]
+_error_active=[False]
+def _clear_error_classes():
+    _error_source[0]=None
+    if not _error_active[0]:return False
+    _error_active[0]=False
+    for widget in (password,row):
+        try:widget.get_style_context().remove_class('error')
+        except Exception:pass
+    return False
+def clear_error():
+    sid=_error_source[0];_error_source[0]=None
+    if sid is not None:
+        try:GLib.source_remove(sid)
+        except Exception:pass
+    _clear_error_classes()
+def mark_error():
+    clear_error()
+    _error_active[0]=True
+    for widget in (password,row):
+        try:widget.get_style_context().add_class('error')
+        except Exception:pass
+    _error_source[0]=GLib.timeout_add(1600,_clear_error_classes)
 def hint_clicked(_btn):
     if mode=='pin':
         set_mode('reset-password')
     elif mode=='password':
-        set_hint('Ask your administrator to reset it.')
+        set_hint('Ask your administrator to reset.')
 hint.connect('clicked',hint_clicked)
 def mode_clicked(_btn):
     if mode=='password':
         remaining=pin_lock_remaining()
         if remaining:
-            set_hint('PIN locked. Try again in %d min, or use your password.'
+            set_hint('PIN locked for %d min. Use password.'
                      %max(1,round(remaining/60)))
             return
         set_mode('pin')
@@ -338,14 +557,14 @@ card.pack_end(links,False,False,0)
 
 # Bottom-right controls: accessibility | EN | Wi-Fi | power, separated
 # by thin vertical rules exactly like the reference.
-controls=Gtk.Box(spacing=r(15),valign=Gtk.Align.CENTER)
+controls=Gtk.Box(spacing=M['tool_gap'],valign=Gtk.Align.CENTER)
 # Put the controls at their final bottom-right spot up front: moving a
 # Gtk.Fixed child from inside its own size-allocate handler is ignored
 # (the allocation in progress overwrites it), which left the icons
 # stuck in the top-left corner.  Width: 58+80+58+58 buttons, three 1px
 # separators and six 15px gaps = 347 reference px, height 52.
-controls.set_size_request(r(347),r(52))
-canvas.put(controls,w-r(347)-r(44),h-r(52)-r(44))
+controls.set_size_request(M['controls_w'],M['controls_h'])
+canvas.put(controls,M['controls_x'],M['controls_y'])
 def power_menu(btn):
     dialog=Gtk.MessageDialog(transient_for=win,modal=True,text='Power',secondary_text='Restart or shut down the computer?',buttons=Gtk.ButtonsType.CANCEL)
     dialog.add_button('Restart',1)
@@ -357,58 +576,87 @@ def power_menu(btn):
             (LightDM.restart if result==1 else LightDM.shutdown)()
         except GLib.Error:set_hint('Power controls unavailable.')
     password.grab_focus()
+tool_widgets=[]
+tool_separators=[]
 def tool(icon_name,tooltip,callback,width=58):
     b=Gtk.Button(name='tool',tooltip_text=tooltip,valign=Gtk.Align.CENTER)
+    image=None
     if icon_name=='EN':
         b.set_label('EN ▾')
     else:
-        image=ui.icon(icon_name,r(28))
+        image=ui.icon(icon_name,M['tool_icon'])
         image.set_halign(Gtk.Align.CENTER);image.set_valign(Gtk.Align.CENTER)
         b.add(image)
     b.get_accessible().set_name(tooltip)
-    b.set_size_request(r(width),r(52))
+    slot=0 if icon_name=='login-accessibility' else (
+        1 if icon_name=='EN' else (2 if icon_name=='wifi' else 3))
+    b.set_size_request(M['tool_widths'][slot],M['tool_h'])
     b.connect('clicked',callback)
     controls.add(b)
+    tool_widgets.append((b,image,slot,None if icon_name=='EN' else icon_name))
     return b
 def separator():
     sep=Gtk.Separator(orientation=Gtk.Orientation.VERTICAL,name='toolsep',valign=Gtk.Align.CENTER)
-    sep.set_size_request(1,r(30))
+    sep.set_size_request(1,M['sep_h'])
     controls.add(sep)
+    tool_separators.append(sep)
 # Accessibility menu: large text, high contrast, on-screen keyboard.
-# Glass is the default; high contrast replaces it only while on.
-access_state={'large':False,'contrast':False,'providers':{}}
-def _access_provider(key,css):
-    screen=Gdk.Screen.get_default()
-    old=access_state['providers'].pop(key,None)
-    if old is not None:
-        Gtk.StyleContext.remove_provider_for_screen(screen,old)
-        return False
-    provider=Gtk.CssProvider();provider.load_from_data(css.encode())
-    Gtk.StyleContext.add_provider_for_screen(screen,provider,795)
-    access_state['providers'][key]=provider
-    return True
-def toggle_large_text(_item):
-    access_state['large']=_access_provider('large',f'''
-#login entry {{font-size:{r(34)}px;min-height:{r(64)}px;}}
-#account {{font-size:{r(48)}px;}}
-#help {{font-size:{max(15,r(21))}px;}}
-#entrylabel {{font-size:{max(15,r(20))}px;}}
-#time {{font-size:{r(88)}px;}}
-#date {{font-size:{r(30)}px;}}
-''')
-    set_hint('Large text on.' if access_state['large'] else 'Large text off.')
-    password.grab_focus()
-def toggle_high_contrast(_item):
-    access_state['contrast']=_access_provider('contrast','''
+# Glass is the default; large text reshapes the layout adaptively and
+# high contrast replaces the glass material only while on.
+access_state={'contrast':False,'providers':{}}
+def _access_css(key):
+    return """
 #login {background:#000000;background-image:none;color:#ffffff;}
 #loginbox {background:#000000;background-image:none;border:3px solid #ffffff;box-shadow:none;}
 #passrow {background:#000000;background-image:none;border:2px solid #ffffff;}
+#passrow.focus {border:3px solid #7ff7ff;box-shadow:none;}
+#passrow.error {border:3px solid #ffe600;box-shadow:none;}
 #login entry {background:#000000;color:#ffffff;caret-color:#ffe600;}
+#login entry selection {background:#ffe600;color:#000000;}
 #login entry placeholder {color:#e8e8e8;opacity:1;}
-#help,#entrylabel,#account,#brand,#time,#date {color:#ffffff;}
+#passrow.error entry placeholder {color:#ffe600;}
+#help,#entrylabel,#account,#brand,#time,#date,#caps {color:#ffffff;}
+#help:hover {color:#ffe600;}
+#eye {background:#000000;background-image:none;border:2px solid #ffffff;color:#ffffff;}
 #tool {background:#000000;background-image:none;border:2px solid #ffffff;color:#ffffff;}
-#login #save {background:#ffe600;color:#000000;border:2px solid #ffffff;box-shadow:none;}
-''')
+#tool:hover,#eye:hover {background:#222222;background-image:none;border-color:#ffe600;}
+#login #save {background:#ffe600;background-image:none;color:#000000;border:2px solid #ffffff;box-shadow:none;}
+#login #save:disabled {background:#000000;color:#ffe600;border:2px solid #ffe600;}
+#toolsep {background:#ffffff;}
+"""
+def _install_access_provider(key):
+    screen=Gdk.Screen.get_default()
+    old=access_state['providers'].pop(key,None)
+    if old is not None:Gtk.StyleContext.remove_provider_for_screen(screen,old)
+    provider=Gtk.CssProvider();provider.load_from_data(_access_css(key).encode())
+    Gtk.StyleContext.add_provider_for_screen(screen,provider,795)
+    access_state['providers'][key]=provider
+    access_state[key]=True
+    if key=='contrast':
+        try:wallpaper.set_opacity(0.0)
+        except Exception:pass
+        if _blur_area is not None:
+            try:_blur_area.set_opacity(0.0)
+            except Exception:pass
+def _remove_access_provider(key):
+    screen=Gdk.Screen.get_default()
+    old=access_state['providers'].pop(key,None)
+    if old is not None:Gtk.StyleContext.remove_provider_for_screen(screen,old)
+    access_state[key]=False
+    if key=='contrast':
+        try:wallpaper.set_opacity(1.0)
+        except Exception:pass
+        if _blur_area is not None:
+            try:_blur_area.set_opacity(1.0)
+            except Exception:pass
+def toggle_large_text(_item):
+    _large_text[0]=not _large_text[0]
+    relayout(geom)
+    set_hint('Large text on.' if _large_text[0] else 'Large text off.')
+    password.grab_focus()
+def toggle_high_contrast(_item):
+    if 'contrast' in access_state['providers']:_remove_access_provider('contrast')
+    else:_install_access_provider('contrast')
     set_hint('High contrast on.' if access_state['contrast']
              else 'High contrast off.')
     password.grab_focus()
@@ -418,7 +666,7 @@ def open_keyboard(_item):
         subprocess.Popen(['onboard'])
         set_hint('On-screen keyboard opened.')
     else:
-        set_hint('On-screen keyboard (onboard) is not in this image yet.')
+        set_hint('On-screen keyboard unavailable.')
     password.grab_focus()
 def accessibility_menu(btn):
     menu=Gtk.Menu()
@@ -445,7 +693,7 @@ def accessibility_menu(btn):
     menu.connect('map',shape_menu)
     menu.connect('size-allocate',lambda w,a:shape_menu(w))
     for label,active,fn in [
-            ('Large text',access_state['large'],toggle_large_text),
+            ('Large text',_large_text[0],toggle_large_text),
             ('High contrast',access_state['contrast'],toggle_high_contrast)]:
         item=Gtk.CheckMenuItem(label=label,active=active)
         item.connect('toggled',fn)
@@ -482,56 +730,84 @@ def wifi(btn):
 tool('wifi','Wi-Fi on/off',wifi)
 separator()
 tool('login-power','Restart or shut down',power_menu)
-# Final exact placement from the real preferred size (before show_all,
-# so the controls never appear in the top-left corner even for a frame).
-_min_w,_nat_w=controls.get_preferred_width()
-_min_h,_nat_h=controls.get_preferred_height()
-canvas.move(controls,w-max(_nat_w,r(347))-r(44),h-max(_nat_h,r(52))-r(44))
 
-css=Gtk.CssProvider()
-css.load_from_data(f"""
+def _main_css():
+    return f"""
 #login {{background-color:#060d2b;background-image:url("{(ui.assets/'wall.jpg').as_uri()}"),linear-gradient(150deg,#10275e,#060d2b 60%,#1a1450);background-size:cover;background-position:center;border:0;color:white;font-family:Lato;}}
-#brand {{font-size:{r(31)}px;font-weight:600;color:white;}}
-#time {{font-size:{r(78)}px;font-weight:300;color:white;}}
-#date {{font-size:{r(25)}px;font-weight:400;color:#eef4ff;}}
-#loginbox {{background:linear-gradient(150deg,rgba(20,92,172,.55),rgba(5,12,48,.74) 55%,rgba(36,26,112,.56));border:1px solid #2ea8d8;border-radius:{r(34)}px;box-shadow:0 0 {r(34)}px rgba(0,150,255,.28),inset 0 1px 0 rgba(140,225,255,.55),inset 0 0 {r(42)}px rgba(30,110,230,.22);padding:{r(44)}px {r(51)}px {r(28)}px;}}
-#avatar {{background:radial-gradient(circle at 35% 30%,#1d4f92,#0a1238 72%);border:1px solid #3d7fb8;border-radius:{r(999)}px;box-shadow:inset 0 0 {r(26)}px rgba(40,140,255,.35),0 0 {r(18)}px rgba(0,160,255,.22);}}
-#account {{font-size:{r(40)}px;font-weight:600;color:white;}}
-#passrow {{background:linear-gradient(120deg,rgba(16,38,96,.72),rgba(8,18,58,.78));border:1px solid #2c4f9e;border-radius:{r(15)}px;padding:{r(5)}px;box-shadow:inset 0 1px 8px rgba(90,170,255,.18);}}
-#login entry {{border-radius:{r(11)}px;background:transparent;border:0;box-shadow:none;color:white;font-size:{r(27)}px;min-height:{r(54)}px;letter-spacing:{r(3)}px;padding-left:{r(22)}px;caret-color:#7ee7ff;}}
-#login entry.large {{font-size:{r(30)}px;}}
-#login entry.pin {{font-size:{r(34)}px;letter-spacing:{r(18)}px;padding-left:{r(18)}px;}}
+#brand {{font-size:{M['brand_font']}px;font-weight:600;color:white;}}
+#time {{font-size:{M['time_font']}px;font-weight:300;color:white;}}
+#date {{font-size:{M['date_font']}px;font-weight:400;color:#eef4ff;}}
+#loginbox {{background:linear-gradient(150deg,rgba(20,92,172,.55),rgba(5,12,48,.74) 55%,rgba(36,26,112,.56));border:1px solid #2ea8d8;border-radius:{r(34)}px;box-shadow:0 0 {r(34)}px rgba(0,150,255,.28),inset 0 1px 0 rgba(140,225,255,.55),inset 0 0 {r(42)}px rgba(30,110,230,.22);padding:{M['pad_top']}px {M['pad_x']}px {M['pad_bottom']}px;}}
+#avatar {{background:radial-gradient(ellipse at 65% 25%,#541dc2,#101656 64%,#0c3263);border:1px solid rgba(130,210,255,.55);border-radius:{r(999)}px;box-shadow:inset 2px 1px {r(15)}px rgba(17,185,255,.74),0 0 {r(20)}px rgba(104,46,255,.33);}}
+#account {{font-size:{M['account_font']}px;font-weight:600;color:white;}}
+#passrow {{background:linear-gradient(120deg,rgba(16,38,96,.72),rgba(8,18,58,.78));border:1px solid #2c4f9e;border-radius:{r(15)}px;padding:{M['pass_pad']}px;box-shadow:inset 0 1px 8px rgba(90,170,255,.18);transition:border-color 160ms ease-out,box-shadow 160ms ease-out;}}
+#passrow.focus {{border-color:#4fa9e8;box-shadow:0 0 0 1px rgba(110,215,255,.35),0 0 14px rgba(0,170,255,.28),inset 0 1px 8px rgba(90,170,255,.22);}}
+#passrow.error {{border-color:#ff5a7a;box-shadow:0 0 0 1px rgba(255,90,122,.55),0 0 16px rgba(255,60,100,.55),inset 0 1px 8px rgba(90,170,255,.18);}}
+#passrow.error entry placeholder {{color:#ffb3c1;}}
+#passrow.error entry {{caret-color:#ff9db0;}}
+#login entry {{border-radius:{r(11)}px;background:transparent;border:0;box-shadow:none;color:white;font-size:{M['entry_font']}px;font-weight:500;min-height:{M['entry_min_h']}px;letter-spacing:{r(3)}px;padding:0 {M['entry_pad_left']}px;caret-color:#7ee7ff;transition:color 140ms ease-out;}}
+#login entry:disabled {{color:rgba(255,255,255,.72);}}
+#login entry.pin {{font-size:{M['pin_font']}px;letter-spacing:{r(18)}px;padding-left:{M['pin_pad_left']}px;}}
 #login entry placeholder {{color:#a9c2e8;opacity:1;}}
-#login entry.error {{border:2px solid #ff5a7a;box-shadow:0 0 14px rgba(255,60,100,.65);}}
+#login entry selection {{background-color:rgba(0,196,245,.55);color:white;}}
 #passdivider {{background:rgba(190,215,255,.38);min-width:1px;}}
-#eye {{background:transparent;border:0;box-shadow:none;padding:0;}}
-#eye:hover {{background:rgba(90,170,255,.14);border-radius:{r(11)}px;}}
-#login #save {{padding:0;background:linear-gradient(135deg,#00dcf5,#00a4e8);color:white;font-size:{r(30)}px;font-weight:600;min-width:{r(66)}px;min-height:{r(58)}px;border:1px solid #54e9ff;border-radius:{r(12)}px;box-shadow:0 0 {r(16)}px rgba(0,200,255,.45);}}
-#login #save:disabled {{background:linear-gradient(135deg,#00dcf5,#00a4e8);color:white;opacity:.85;}}
-#caps {{font-size:{max(12,r(15))}px;color:#ffd23d;}}
-#entrylabel {{font-size:{max(13,r(16))}px;font-weight:600;color:#c9dcfa;}}
-#help {{background:transparent;border:0;box-shadow:none;color:#eef4ff;font-size:{max(13,r(17))}px;padding:{r(4)}px;}}
-#tool {{background:linear-gradient(150deg,rgba(20,48,110,.62),rgba(6,12,42,.72));border:1px solid #35619f;border-radius:{r(14)}px;box-shadow:inset 0 1px 0 rgba(140,205,255,.35);color:white;font-size:{r(19)}px;font-weight:600;padding:0;}}
+#eye {{background:transparent;border:0;box-shadow:none;padding:0;transition:background-color 140ms ease-out,box-shadow 140ms ease-out,border-color 140ms ease-out;}}
+#eye:hover {{background:rgba(90,170,255,.16);border-radius:{r(11)}px;}}
+#eye:focus {{border:1px solid #8ef0ff;border-radius:{r(11)}px;box-shadow:0 0 0 2px rgba(110,225,255,.45),0 0 {r(12)}px rgba(0,190,255,.35);}}
+#login #save {{padding:0;background:linear-gradient(110deg,#037abe,#4533da,#7122c7);color:white;font-size:{M['save_font']}px;font-weight:600;min-width:{max(0,M['go_w']-2)}px;min-height:{max(0,M['go_h']-2)}px;border:1px solid rgba(130,200,255,.72);border-radius:{r(12)}px;box-shadow:inset 0 1px 4px rgba(119,255,255,.95),inset 0 -3px 5px rgba(8,14,72,.35),0 8px 22px rgba(40,20,130,.45),0 0 18px rgba(80,60,240,.35);transition:background-image 140ms ease-out,border-color 140ms ease-out,box-shadow 140ms ease-out;}}
+#login #save:hover {{background:linear-gradient(110deg,#0a8fd8,#5544ee,#8232dc);border-color:#a8e6ff;box-shadow:inset 0 1px 4px rgba(160,255,255,.98),inset 0 -3px 5px rgba(8,14,72,.30),0 10px 26px rgba(40,20,150,.50),0 0 24px rgba(100,70,255,.48);}}
+#login #save:active {{background:linear-gradient(110deg,#02649e,#3527b8,#55189f);box-shadow:inset 0 2px 8px rgba(4,10,54,.55),0 4px 12px rgba(40,20,130,.35);}}
+#login #save:focus {{border-color:#9ff4ff;box-shadow:0 0 0 2px rgba(110,225,255,.55),inset 0 1px 4px rgba(140,255,255,.95),0 0 20px rgba(90,70,255,.48);}}
+#login #save:disabled {{background:linear-gradient(110deg,#2a4d78,#3a357e,#46307c);color:#d8e4ff;border-color:#5a6d9d;box-shadow:none;opacity:.88;}}
+#caps {{font-size:{max(10,r(15))}px;color:#ffd23d;}}
+#entrylabel {{font-size:{M['label_font']}px;font-weight:600;color:#c9dcfa;}}
+#help {{background:transparent;border:0;box-shadow:none;color:#eef4ff;font-size:{M['link_font']}px;padding:{M['link_pad_y']}px {M['link_pad_x']}px;transition:color 140ms ease-out,box-shadow 140ms ease-out;}}
+#help:hover {{color:#8ef0ff;}}
+#help:focus {{color:#8ef0ff;box-shadow:0 0 0 1px rgba(110,225,255,.45);border-radius:{r(8)}px;}}
+#tool {{background:linear-gradient(150deg,rgba(20,48,110,.62),rgba(6,12,42,.72));border:1px solid #35619f;border-radius:{r(14)}px;box-shadow:inset 0 1px 0 rgba(140,205,255,.35);color:white;font-size:{M['tool_font']}px;font-weight:600;padding:0;transition:background-image 140ms ease-out,border-color 140ms ease-out,box-shadow 140ms ease-out;}}
 #tool:hover {{background:linear-gradient(150deg,rgba(30,70,150,.7),rgba(10,20,64,.78));border-color:#4da3dd;}}
+#tool:active {{background:linear-gradient(150deg,rgba(12,32,80,.82),rgba(4,9,30,.86));}}
+#tool:focus {{border-color:#8ef0ff;box-shadow:inset 0 1px 0 rgba(190,240,255,.35),0 0 0 2px rgba(110,225,255,.50);}}
 #toolsep {{background:rgba(210,230,255,.38);min-width:1px;}}
-""".encode())
-Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(),css,720)
-# Login glass family (740 > midnight 730): card at login_alpha (~0.44),
-# password row at entry_alpha, tools at inner_alpha.  Forgot password is
-# plain text -- midnight's shared button glass used to paint a pill
-# behind it.  Wallpaper above is wall.jpg (sharp silk); lock.jpg is a
-# deliberately blurred derivative and must not be used here.
-_glass(f'''
-#loginbox {{background-image:linear-gradient(150deg,rgba(20,92,172,{LOGIN_A}),rgba(5,12,48,{LOGIN_A}) 55%,rgba(36,26,112,{LOGIN_A}));border:1px solid rgba(90,200,240,.55);box-shadow:0 0 {r(34)}px rgba(0,150,255,.24),inset 0 1px 0 rgba(190,240,255,.40);}}
-#passrow {{background-image:linear-gradient(120deg,rgba(16,38,96,{ENTRY}),rgba(8,18,58,{ENTRY}));border:1px solid rgba(120,200,255,.38);}}
+"""
+def _glass_css():
+    return f"""
+#loginbox {{background-image:radial-gradient(circle at 18% 0%,rgba(150,220,255,.16),transparent 46%),linear-gradient(150deg,rgba(20,92,172,{LOGIN_A}),rgba(5,12,48,{LOGIN_A}) 55%,rgba(36,26,112,{LOGIN_A}));border:1px solid rgba(90,200,240,.55);box-shadow:0 {r(12)}px {r(38)}px rgba(0,2,22,.52),0 0 {r(30)}px rgba(0,150,255,.22),inset 0 1px 0 rgba(190,240,255,.45),inset 0 0 {r(34)}px rgba(50,130,255,.20);}}
+#passrow {{background-image:linear-gradient(120deg,rgba(16,38,96,{ENTRY}),rgba(8,18,58,{ENTRY}));border:1px solid rgba(120,200,255,.38);box-shadow:inset 0 1px 8px rgba(90,170,255,.18),inset 0 -1px 0 rgba(0,5,30,.25);}}
+#login #save {{background-image:linear-gradient(110deg,#037abe,#4533da,#7122c7);border-color:rgba(130,200,255,.72);box-shadow:inset 0 1px 4px rgba(119,255,255,.95),inset 0 -3px 5px rgba(8,14,72,.35),0 8px 22px rgba(40,20,130,.45),0 0 18px rgba(80,60,240,.35);}}
+#login #save:hover {{background-image:linear-gradient(110deg,#0a8fd8,#5544ee,#8232dc);border-color:#a8e6ff;box-shadow:inset 0 1px 4px rgba(160,255,255,.98),inset 0 -3px 5px rgba(8,14,72,.30),0 10px 26px rgba(40,20,150,.50),0 0 24px rgba(100,70,255,.48);}}
+#login #save:active {{background-image:linear-gradient(110deg,#02649e,#3527b8,#55189f);box-shadow:inset 0 2px 8px rgba(4,10,54,.55),0 4px 12px rgba(40,20,130,.35);}}
+#login #save:focus {{background-image:linear-gradient(110deg,#037abe,#4533da,#7122c7);border-color:#9ff4ff;box-shadow:0 0 0 2px rgba(110,225,255,.55),inset 0 1px 4px rgba(140,255,255,.95),0 0 20px rgba(90,70,255,.48);}}
+#login #save:disabled {{background-image:linear-gradient(110deg,#2a4d78,#3a357e,#46307c);color:#d8e4ff;border-color:#5a6d9d;box-shadow:none;opacity:.88;}}
+#passrow.focus {{border-color:#7cd7ff;}}
+#passrow.error {{border-color:#ff5a7a;}}
 #login entry {{background:transparent;background-image:none;border:0;box-shadow:none;}}
-#help,#help:hover,#help:active {{background:transparent;background-image:none;border:0;box-shadow:none;color:#eef4ff;padding:{r(4)}px;}}
+#help,#help:hover,#help:active {{background:transparent;background-image:none;border:0;box-shadow:none;color:#eef4ff;padding:{M['link_pad_y']}px {M['link_pad_x']}px;}}
+#help:focus {{background:transparent;border:0;color:#8ef0ff;box-shadow:0 0 0 1px rgba(110,225,255,.45);border-radius:{r(8)}px;}}
+#help:hover,#help:active {{color:#8ef0ff;}}
 #eye,#eye:hover {{background:transparent;background-image:none;border:0;box-shadow:none;}}
+#eye:hover {{background:rgba(90,170,255,.16);border-radius:{r(11)}px;}}
+#eye:focus {{background:transparent;border:1px solid #8ef0ff;border-radius:{r(11)}px;box-shadow:0 0 0 2px rgba(110,225,255,.45),0 0 {r(12)}px rgba(0,190,255,.35);}}
 #tool {{background-image:linear-gradient(150deg,rgba(20,48,110,{INNER}),rgba(6,12,42,{INNER}));border:1px solid rgba(120,200,255,.38);box-shadow:inset 0 1px 0 rgba(190,240,255,.28);}}
-#tool:hover {{background-image:linear-gradient(150deg,rgba(30,70,150,{ENTRY}),rgba(10,20,64,{ENTRY}));}}
+#tool:hover {{background-image:linear-gradient(150deg,rgba(30,70,150,{ENTRY}),rgba(10,20,64,{ENTRY}));border-color:#4da3dd;}}
+#tool:active {{background-image:linear-gradient(150deg,rgba(12,32,80,.82),rgba(4,9,30,.86));}}
+#tool:focus {{border-color:#8ef0ff;box-shadow:inset 0 1px 0 rgba(190,240,255,.28),0 0 0 2px rgba(110,225,255,.50);}}
 #login label {{text-shadow:0 1px 4px rgba(0,4,24,.65);}}
 #login entry placeholder {{color:#c9dcfa;opacity:1;}}
-''')
+"""
+css=Gtk.CssProvider()
+_css_registered=[False]
+def apply_styles():
+    css.load_from_data(_main_css().encode())
+    if not _css_registered[0]:
+        Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(),css,720)
+        _css_registered[0]=True
+    _glass(_glass_css())
+    for key in list(access_state['providers']):
+        _install_access_provider(key)
+apply_styles()
+if ui.options.get('contrast',False):
+    _install_access_provider('contrast')
 
 def set_mode(new_mode):
     global mode,new_pin_first
@@ -553,7 +829,7 @@ def set_mode(new_mode):
     password.set_alignment(0.5 if pin_mode else 0.0)
     ctx=password.get_style_context()
     ctx.add_class('pin') if pin_mode else ctx.remove_class('pin')
-    ctx.remove_class('error')
+    clear_error()
     eye.set_visible(not pin_mode)
     mode_btn.set_label({'password':'Use PIN','pin':'Use password',
                         'reset-password':'Back to PIN','reset-pin':'Cancel',
@@ -581,17 +857,30 @@ def prompt(g,caption,kind):
     password.set_sensitive(True)
     go.set_sensitive(True)
     password.grab_focus()
+_fade_generation=[0]
+_fade_source=[None]
 def fade_card(target,duration=260):
     # Crossfade helper: card opacity eases to target (submit -> dimmed
-    # while PAM checks, failure -> back).  Motion off = instant.
-    if not ui.options.get('motion',True):
+    # while PAM checks, failure -> back).  Motion off = instant.  A new
+    # fade cancels any older fade so success/dim callbacks cannot fight.
+    if _entrance_running[0]:_finish_entrance()
+    gen=_fade_generation[0]+1;_fade_generation[0]=gen
+    sid=_fade_source[0];_fade_source[0]=None
+    if sid is not None:
+        try:GLib.source_remove(sid)
+        except Exception:pass
+    if not _motion_on():
         card.set_opacity(target);return
     start=card.get_opacity();steps=max(1,duration//16);state=[0]
     def step():
-        state[0]+=1;t=state[0]/steps
+        if _fade_generation[0]!=gen:return False
+        state[0]+=1;t=min(1.0,state[0]/steps)
         card.set_opacity(start+(target-start)*(1-(1-t)**3))
-        return state[0]<steps
-    GLib.timeout_add(16,step)
+        if t>=1.0:
+            _fade_source[0]=None
+            return False
+        return True
+    _fade_source[0]=GLib.timeout_add(16,step)
 def send_secret(secret):
     global pending_secret
     fade_card(.55)
@@ -613,7 +902,7 @@ def submit(*_):
             set_hint('PIN must be exactly 4 digits.');password.grab_focus();return
         if mode=='reset-pin':
             if text in WEAK_PINS:
-                set_hint('That PIN is too easy to guess. Choose another.')
+                set_hint('PIN too easy. Choose another.')
                 password.set_text('');password.grab_focus();return
             new_pin_first=text
             set_mode('reset-pin2')
@@ -622,12 +911,12 @@ def submit(*_):
         if text!=new_pin_first:
             new_pin_first=None
             set_mode('reset-pin')
-            set_hint('PINs did not match. Choose a new PIN.')
+            set_hint('PINs did not match. Try again.')
             return
         try:
             write_pin_record(text)
         except OSError:
-            set_hint('Could not save the new PIN. Sign in with your password.')
+            set_hint('Could not save PIN. Use password.')
             cancel_reset(to_password=True)
             return
         record_pin_success()
@@ -643,7 +932,7 @@ def submit(*_):
         remaining=pin_lock_remaining()
         if remaining:
             set_mode('password')
-            set_hint('PIN locked. Try again in %d min, or use your password.'
+            set_hint('PIN locked for %d min. Use password.'
                      %max(1,round(remaining/60)))
             return
         if not (len(text)==4 and text.isdigit()):
@@ -670,7 +959,7 @@ def complete(g):
             # the new PIN first (cancel_reset / submit finish the flow).
             fade_card(1.0)
             set_mode('reset-pin')
-            set_hint('Password confirmed. Choose a new 4-digit PIN.')
+            set_hint('Password confirmed. Choose new PIN.')
             return
         if mode=='pin':record_pin_success()
         try:
@@ -678,25 +967,28 @@ def complete(g):
         except GLib.Error:pass
         fade_card(1.0)
         set_hint('Could not start your session.')
+        password.set_sensitive(True);go.set_sensitive(True)
+        password.grab_focus()
     else:
         fade_card(1.0)
         if purpose=='reset':
-            set_hint('Incorrect password. PIN not reset.')
             set_mode('reset-password')
+            set_hint('Incorrect password. PIN not reset.')
         elif mode=='pin':
             remaining=record_pin_failure()
             if remaining:
                 set_mode('password')
-                set_hint('Too many wrong PINs. PIN locked for %d min; '
-                         'use your password.'%max(1,round(remaining/60)))
+                set_hint('PIN locked for %d min. Use password.'
+                         %max(1,round(remaining/60)))
             else:
                 set_hint('Incorrect PIN. Try again.')
         else:
             set_hint('Incorrect password. Try again.')
         purpose='login'
-        password.get_style_context().add_class('error')
+        password.set_sensitive(True);go.set_sensitive(True)
+        password.grab_focus()
+        mark_error()
         shake()
-        GLib.timeout_add(1400,lambda:password.get_style_context().remove_class('error') or False)
     GLib.timeout_add(350,begin)
 def begin():
     global prompt_ready
@@ -711,7 +1003,7 @@ def caps_check(*_):
         caps.hide()
     return False
 def entry_changed(field):
-    field.get_style_context().remove_class('error')
+    if _error_active[0]:clear_error()
     if mode in ('pin','reset-pin','reset-pin2'):
         text=field.get_text();clean=''.join(c for c in text if c.isdigit())[:4]
         if clean!=text:
@@ -730,40 +1022,182 @@ try:
     if not connect():raise RuntimeError('LightDM connection unavailable')
 except (GLib.Error,RuntimeError):
     os.execlp('lightdm-gtk-greeter','lightdm-gtk-greeter')
-win.show_all()
-caps.hide()
-# Entrance: the card scales 94% -> 100% (size request + recentre on
-# the Gtk.Fixed canvas) while the silk wallpaper is opaque from the
-# very first frame -- fading the whole window in from transparent was
-# the black gap between Plymouth and login.  Motion off shows the
-# final state immediately.  Note: a true crossfade into the desktop
-# is not possible from the greeter -- LightDM replaces this process when
-# the session starts; submit therefore crossfades the card itself.
-if ui.options.get('motion',True):
+_entrance_running=[False]
+_entrance_source=[None]
+def _finish_entrance():
+    """Stop the entrance timeline and snap every layer to its final state."""
+    sid=_entrance_source[0];_entrance_source[0]=None
+    if sid is not None:
+        try:GLib.source_remove(sid)
+        except Exception:pass
+    _entrance_running[0]=False
+    card.set_size_request(M['card_w'],M['card_h'])
+    canvas.move(card,card_x,card_y)
+    card.set_opacity(1.0)
+    if _blur_area is not None:
+        _blur_area.set_size_request(M['card_w'],M['card_h'])
+        canvas.move(_blur_area,card_x,card_y)
+        _blur_area.set_opacity(0.0 if access_state.get('contrast') else 1.0)
+    for widget,x,y in ((brand,M['brand_x'],M['brand_y']),
+                       (time,M['time_x'],M['time_y']),
+                       (day,M['date_x'],M['date_y']),
+                       (controls,M['controls_x'],M['controls_y'])):
+        widget.set_opacity(1.0);canvas.move(widget,x,y)
+    return False
+def _start_entrance():
+    if not _motion_on():
+        _finish_entrance();return
     card.set_opacity(0.0)
-    _entrance=[0]
-    def _enter():
-        _entrance[0]+=1;t=min(1.0,_entrance[0]/22);ease=1-(1-t)**3
-        card.set_opacity(ease)
-        scale=.94+.06*ease
-        cw,ch=round(r(558)*scale),round(r(476)*scale)
-        card.set_size_request(cw,ch)
-        canvas.move(card,(w-cw)//2,(h-ch)//2)
-        _ba=globals().get('_blur_area')
-        if _ba is not None:
-            _ba.set_opacity(ease);_ba.set_size_request(cw,ch)
-            canvas.move(_ba,(w-cw)//2,(h-ch)//2)
+    for widget in (brand,time,day,controls):widget.set_opacity(0.0)
+    if _blur_area is not None:_blur_area.set_opacity(0.0)
+    started=_time.monotonic();duration=.42
+    _entrance_running[0]=True
+    def seg(t,a,b):
+        if t<=a:return 0.0
+        if t>=b:return 1.0
+        x=(t-a)/(b-a)
+        return 1-(1-x)**3
+    def step():
+        if not _entrance_running[0]:return False
+        t=min(1.0,(_time.monotonic()-started)/duration)
+        ce=seg(t,0.0,0.78)
+        settle=seg(t,0.0,0.82)
+        rise=round(r(16)*(1-settle))
+        card.set_opacity(ce)
+        canvas.move(card,card_x,card_y+rise)
+        if _blur_area is not None:
+            canvas.move(_blur_area,card_x,card_y+rise)
+            _blur_area.set_opacity(0.0 if access_state.get('contrast') else ce)
+        be=seg(t,0.08,0.62)
+        brand.set_opacity(be)
+        canvas.move(brand,M['brand_x']-round(r(12)*(1-be)),M['brand_y'])
+        te=seg(t,0.14,0.72)
+        time.set_opacity(te)
+        canvas.move(time,M['time_x'],M['time_y']+round(r(9)*(1-te)))
+        de=seg(t,0.20,0.78)
+        day.set_opacity(de)
+        canvas.move(day,M['date_x'],M['date_y']+round(r(9)*(1-de)))
+        coe=seg(t,0.28,1.0)
+        controls.set_opacity(coe)
+        canvas.move(controls,M['controls_x'],M['controls_y']+round(r(10)*(1-coe)))
         if t>=1.0:
-            card.set_size_request(r(558),r(476));canvas.move(card,card_x,card_y)
-            card.set_opacity(1.0)
-            _ba=globals().get('_blur_area')
-            if _ba is not None:
-                _ba.set_opacity(1.0);_ba.set_size_request(r(558),r(476))
-                canvas.move(_ba,card_x,card_y)
+            _entrance_source[0]=None
+            _finish_entrance()
             return False
         return True
-    GLib.timeout_add(16,_enter)
+    _entrance_source[0]=GLib.timeout_add(16,step)
+
+_relayout_pending=[False]
+def _on_display_changed(*_):
+    if _relayout_pending[0]:return False
+    _relayout_pending[0]=True
+    def _run():
+        _relayout_pending[0]=False
+        try:
+            new_geom=_monitor_geom()
+            if ((new_geom.width,new_geom.height)!=(w,h) or
+                    (new_geom.x,new_geom.y)!=(geom.x,geom.y)):
+                relayout(new_geom)
+        except Exception:
+            pass
+        return False
+    GLib.timeout_add(80,_run)
+    return False
+
+def relayout(new_geom):
+    """Recompute every size/position after a monitor/resolution change."""
+    global geom,w,h,S,M,card_x,card_y,_wall_pixbuf,_card_blur
+    if _shaking[0]:_cancel_shake()
+    if _entrance_running[0]:_finish_entrance()
+    old_w,old_h=w,h
+    geom=new_geom
+    w,h=geom.width,geom.height
+    S=_layout_scale(w,h)
+    M=layout_metrics(w,h)
+    card_x,card_y=M['card_x'],M['card_y']
+    win.set_default_size(w,h)
+    if (old_w,old_h)!=(w,h):
+        try:win.resize(w,h)
+        except Exception:pass
+    win.move(geom.x,geom.y)
+    _wall_pixbuf=_load_wallpaper(w,h)
+    wallpaper.set_size_request(w,h);wallpaper.queue_resize()
+    _set_icon(brand_logo,'logo',M['brand_logo'])
+    brand.set_spacing(M['brand_gap'])
+    canvas.move(brand,M['brand_x'],M['brand_y'])
+    canvas.move(time,M['time_x'],M['time_y'])
+    canvas.move(day,M['date_x'],M['date_y'])
+    card.set_size_request(M['card_w'],M['card_h'])
+    canvas.move(card,card_x,card_y)
+    avatar.set_size_request(M['avatar'],M['avatar'])
+    avatar_draw.set_size_request(M['avatar'],M['avatar'])
+    avatar_draw.queue_draw()
+    account_label.set_margin_top(M['account_margin'])
+    try:account_label.set_max_width_chars(M['account_chars'])
+    except Exception:pass
+    entry_label.set_margin_top(M['label_margin'])
+    entry_label.set_margin_left(max(3,r(6)))
+    try:entry_label.set_max_width_chars(M['label_chars'])
+    except Exception:pass
+    row.set_margin_top(M['row_gap'])
+    row.set_size_request(-1,M['row_h'])
+    divider.set_size_request(1,M['divider_h'])
+    eye.set_size_request(M['eye_size'],M['eye_size'])
+    _set_icon(eye_image,'login-eye',M['eye_icon'])
+    go.set_size_request(M['go_w'],M['go_h'])
+    caps.set_margin_top(max(4,r(10)))
+    links.set_spacing(M['link_gap'])
+    try:
+        hint_label.set_max_width_chars(M['hint_chars'])
+        hint.queue_resize();links.queue_resize()
+    except Exception:pass
+    controls.set_spacing(M['tool_gap'])
+    controls.set_size_request(M['controls_w'],M['controls_h'])
+    canvas.move(controls,M['controls_x'],M['controls_y'])
+    for button,image,slot,icon_name in tool_widgets:
+        button.set_size_request(M['tool_widths'][slot],M['tool_h'])
+        if image is not None and icon_name:
+            _set_icon(image,icon_name,M['tool_icon'])
+    for sep in tool_separators:sep.set_size_request(1,M['sep_h'])
+    _card_blur=_make_card_blur(_wall_pixbuf,w,h,card_x,card_y,
+                               M['card_w'],M['card_h'])
+    if _blur_area is not None:
+        _blur_area.set_size_request(M['card_w'],M['card_h'])
+        canvas.move(_blur_area,card_x,card_y)
+        _blur_area.queue_draw()
+    apply_styles()
+    wallpaper.queue_draw();canvas.queue_draw();win.queue_draw()
+
+_screen=Gdk.Screen.get_default()
+for _signal in ('size-changed','monitors-changed'):
+    try:_screen.connect(_signal,_on_display_changed)
+    except Exception:pass
+
+_initial_motion=_motion_on()
+if _initial_motion:
+    card.set_opacity(0.0)
+    for _widget in (brand,time,day,controls):_widget.set_opacity(0.0)
+    if _blur_area is not None:_blur_area.set_opacity(0.0)
+win.show_all()
+caps.hide()
+# Entrance: the card rises a few pixels while it fades in and the silk
+# wallpaper is opaque from the very first frame -- fading the whole window
+# in from transparent was the black gap between Plymouth and login.
+# Brand, clock/date and controls stagger in with a small slide so the
+# screen feels alive without moving settled text.  Motion off shows the
+# final state immediately.  Note: a true crossfade into the desktop is
+# not possible from the greeter -- LightDM replaces this process when the
+# session starts; submit therefore crossfades the card itself.
+if _initial_motion:
+    _start_entrance()
 if pin_available and not pin_lock_remaining():
     set_mode('pin')
+else:
+    set_mode('password')
+    if pin_available:
+        _remaining=pin_lock_remaining()
+        if _remaining:
+            set_hint('PIN locked for %d min. Use password.'
+                     %max(1,round(_remaining/60)))
 begin()
 Gtk.main()

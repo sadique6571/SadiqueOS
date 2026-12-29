@@ -2,6 +2,7 @@
 """One mpv backend, one queue and transport for both music and video."""
 import gi, os, sys, subprocess, tempfile, socket, json, threading, queue as fifo
 from pathlib import Path
+from pathlib import Path
 gi.require_version('Gtk','3.0')
 gi.require_version('GdkX11','3.0')
 from gi.repository import Gtk,Gdk,GdkX11,GLib,GdkPixbuf
@@ -144,6 +145,8 @@ stack.add_named(brand,'home')
 surface=Gtk.DrawingArea()
 stack.add_named(surface,'play')
 queue=Gtk.ListBox()
+queue_history_file=Path.home()/'.config/sadique/player-history.json'
+queue_paths=[]
 side=Gtk.ScrolledWindow()
 side.set_overlay_scrolling(False)
 side.set_policy(Gtk.PolicyType.NEVER,Gtk.PolicyType.AUTOMATIC)
@@ -185,18 +188,18 @@ Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(),playlist_style
 # wallpaper streak can never cut through the title/details text, and
 # there is no hard-edged panel either.  Queue sidebar is flush right.
 _glass(f'''
-window#playerWin {{background-image:linear-gradient(128deg,rgba(24,58,118,{OUTER}),rgba(7,14,48,{OUTER}),rgba(24,34,92,{OUTER}));border:1px solid rgba(120,220,255,.26);box-shadow:inset 0 1px 0 rgba(210,245,255,.14),0 0 14px rgba(0,190,255,.10);}}
-#playerWin headerbar {{background-image:linear-gradient(128deg,rgba(28,64,124,{HEAD_A}),rgba(8,18,58,{HEAD_A}));border:0;border-bottom:1px solid rgba(120,200,255,.14);box-shadow:none;}}
+window#playerWin {{background-image:{ui.outer_surface()};border:1px solid rgba(69,200,242,{ui.TOKENS['glass_border_alpha']});box-shadow:inset 0 1px 0 rgba(190,240,255,{ui.TOKENS['glass_highlight_alpha']}),0 0 12px rgba(0,174,255,{ui.TOKENS['glass_glow_alpha']});}}
+#playerWin headerbar {{background-image:{ui.header_surface()};border:0;border-bottom:1px solid rgba(69,200,242,.14);box-shadow:inset 0 1px 0 rgba(190,240,255,{ui.TOKENS['glass_highlight_alpha']});}}
 #playerWin label {{text-shadow:0 1px 3px rgba(0,4,24,.60);}}
 #nowPlaying {{background-image:radial-gradient(ellipse at 38% 42%,rgba(16,38,96,{min(1,INNER+.22)}) 0%,rgba(10,24,68,{INNER}) 52%,rgba(10,24,68,0) 78%);border:0;box-shadow:none;padding:{px(18)}px {px(26)}px {px(18)}px {px(18)}px;border-radius:{ref_px(24)}px;}}
-#queue {{background-image:linear-gradient(200deg,rgba(44,90,158,{SIDE_A}),rgba(24,48,110,{SIDE_A}));border:0;border-left:1px solid rgba(120,200,255,.20);border-radius:0;box-shadow:none;}}
-#queue list row {{background-image:linear-gradient(145deg,rgba(24,44,92,{INNER}),rgba(10,20,50,{INNER}));border:1px solid rgba(120,190,255,.17);box-shadow:inset 0 1px 0 rgba(210,245,255,.10);}}
+#queue {{background-image:{ui.sidebar_surface()};border:0;border-left:1px solid rgba(120,200,255,.20);border-radius:0;box-shadow:none;}}
+#queue list row {{background-image:{ui.inner_surface()};border:1px solid rgba(140,205,255,.20);box-shadow:inset 0 1px 0 rgba(190,240,255,{ui.TOKENS['glass_highlight_alpha']});}}
 #queue list row:selected {{background-image:linear-gradient(145deg,rgba(14,83,144,.92),rgba(10,40,90,.92));border:1px solid #45c8f2;border-radius:{ref_px(16)}px;box-shadow:0 0 0 1px rgba(69,200,242,.35),inset 0 1px 0 rgba(220,252,255,.35);}}
-#transport {{background-image:linear-gradient(160deg,rgba(20,48,110,{INNER}),rgba(6,14,48,{INNER}));border:1px solid rgba(120,200,255,.17);border-radius:{ref_px(18)}px;padding:{px(8)}px {px(12)}px;}}
+#transport {{background-image:{ui.inner_surface()};border:1px solid rgba(140,205,255,.20);border-radius:{ref_px(18)}px;padding:{px(8)}px {px(12)}px;}}
 #movieCaption {{background-image:radial-gradient(ellipse at 30% 50%,rgba(8,18,56,.66) 0%,rgba(8,18,56,0) 75%);border:0;box-shadow:none;padding:{px(14)}px {px(24)}px;border-radius:{ref_px(24)}px;}}
 #playerWin #muted,#playerWin .dim-label,#playerWin label:disabled {{color:#e6f0ff;}}
-#queueEmpty {{background-image:linear-gradient(145deg,rgba(24,44,92,{INNER}),rgba(10,20,50,{INNER}));border:1px solid rgba(120,190,255,.17);border-radius:{ref_px(16)}px;padding:{px(18)}px {px(14)}px;}}
-window#playerWin.maximized,window#playerWin.fullscreen {{background-color:rgba(7,14,48,.94);border:0;border-radius:0;box-shadow:none;}}
+#queueEmpty {{background-image:{ui.inner_surface()};border:1px solid rgba(140,205,255,.20);border-radius:{ref_px(16)}px;padding:{px(18)}px {px(14)}px;}}
+window#playerWin.maximized,window#playerWin.fullscreen {{background-color:{ui.maximized_surface()};border:0;border-radius:0;box-shadow:none;}}
 window#playerWin.maximized headerbar,window#playerWin.fullscreen headerbar {{border-radius:0;}}
 ''')
 playlist.add(Gtk.Label(label='Up Next',name='heading',xalign=0))
@@ -407,6 +410,24 @@ def play(i):
     threading.Thread(target=observe,args=(player,ipc),daemon=True).start()
     transport(True)
 
+def save_queue_history():
+    try:
+        queue_history_file.parent.mkdir(parents=True,exist_ok=True)
+        payload={'paths':queue_paths,'current':index if 0<=index<len(queue_paths) else 0}
+        tmp=queue_history_file.with_suffix('.tmp')
+        tmp.write_text(json.dumps(payload),encoding='utf-8')
+        tmp.replace(queue_history_file)
+    except (OSError,TypeError,ValueError):pass
+
+def restore_queue_history():
+    try:
+        payload=json.loads(queue_history_file.read_text(encoding='utf-8'))
+        paths=[str(Path(p)) for p in payload.get('paths',[]) if Path(p).exists()]
+        if paths:
+            enqueue(paths)
+            if payload.get('current',0) < len(tracks):play(int(payload['current']))
+    except (OSError,json.JSONDecodeError,TypeError,ValueError):pass
+
 def enqueue(paths):
     queue_empty.hide();queue_empty.set_no_show_all(True)
     first=len(tracks)
@@ -437,6 +458,8 @@ def enqueue(paths):
             except Exception:pass
         threading.Thread(target=probe,daemon=True).start()
     queue.show_all()
+    queue_paths[:]=[str(p) for p in tracks]
+    save_queue_history()
     play(first)
 
 def choose():
@@ -807,5 +830,9 @@ win.connect('destroy',lambda *_:(close_control(),stop(),Gtk.main_quit()))
 win.show_all()
 pause.grab_focus()
 GLib.timeout_add(550,poll)
-if len(sys.argv)>1:enqueue(sys.argv[1:])
+GLib.timeout_add_seconds(10,lambda:(save_queue_history(),True)[1])
+if len(sys.argv)>1:
+    enqueue(sys.argv[1:])
+else:
+    restore_queue_history()
 Gtk.main()

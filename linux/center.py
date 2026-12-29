@@ -119,18 +119,18 @@ Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(),style,661)
 # rounded card, no double frame -- only a right divider and the outer
 # window's bottom-left corner.
 _glass(f'''
-window {{background-image:linear-gradient(128deg,rgba(24,58,118,{OUTER}),rgba(7,14,48,{OUTER}),rgba(24,34,92,{OUTER}));}}
-headerbar {{background-image:linear-gradient(128deg,rgba(28,64,124,{HEAD_A}),rgba(8,18,58,{HEAD_A}),rgba(28,42,102,{HEAD_A}));border:0;border-bottom:1px solid rgba(120,200,255,.14);border-radius:{ref_px(24)}px {ref_px(24)}px 0 0;box-shadow:none;}}
+window {{background-image:{ui.outer_surface()};}}
+headerbar {{background-image:{ui.header_surface()};border:0;border-bottom:1px solid rgba(69,200,242,.14);border-radius:{ref_px(24)}px {ref_px(24)}px 0 0;box-shadow:inset 0 1px 0 rgba(190,240,255,{ui.TOKENS['glass_highlight_alpha']});}}
 label {{text-shadow:0 1px 3px rgba(0,4,24,.55);}}
-#side {{background-image:linear-gradient(160deg,rgba(44,90,158,{SIDE_A}),rgba(24,48,110,{SIDE_A}));border:0;border-right:1px solid rgba(120,200,255,.20);border-radius:0 0 0 {ref_px(24)}px;box-shadow:none;padding:{px(14)}px {px(12)}px;}}
+#side {{background-image:{ui.sidebar_surface()};border:0;border-right:1px solid rgba(120,200,255,.20);border-radius:0 0 0 {ref_px(24)}px;box-shadow:none;padding:{px(14)}px {px(12)}px;}}
 #side.tasks {{padding:{px(14)}px {px(12)}px;}}
 #side button {{background-image:none;background:transparent;border:1px solid transparent;box-shadow:none;}}
-#side button:hover {{background-image:linear-gradient(155deg,rgba(43,74,143,{INNER}),rgba(13,25,65,{INNER}));border-color:rgba(120,200,255,.18);}}
+#side button:hover {{background-image:{ui.inner_surface()};border-color:rgba(140,205,255,.35);}}
 #side button#selected {{background-image:linear-gradient(130deg,#0098d8,#00c8ec 55%,#18dcf2);border-color:#7ff4ff;color:white;}}
-#side entry, headerbar entry {{background-image:linear-gradient(160deg,rgba(43,74,143,{ENTRY}),rgba(10,20,56,{ENTRY}));border:1px solid rgba(120,200,255,.22);box-shadow:inset 0 1px 0 rgba(210,245,255,.12);}}
-#card,#homeCard,#tasktable,#market,#segmented,#pointerPreview {{background-image:linear-gradient(155deg,rgba(43,74,143,{INNER}),rgba(13,25,65,{INNER}) 55%,rgba(20,32,84,{INNER}));border:1px solid rgba(120,200,255,.17);box-shadow:inset 0 1px 0 rgba(210,245,255,.10);}}
-#action,#cancel {{background-image:linear-gradient(160deg,rgba(56,96,172,{INNER}),rgba(17,36,88,{INNER}) 55%,rgba(10,21,62,{INNER}));border:1px solid rgba(140,215,255,.24);}}
-#action:hover,#cancel:hover {{background-image:linear-gradient(160deg,rgba(76,122,205,{ENTRY}),rgba(24,52,118,{ENTRY}));border-color:#7fe9ff;}}
+#side entry, headerbar entry {{background-image:{ui.entry_surface()};border:1px solid rgba(92,140,205,{ui.TOKENS['glass_border_alpha']});box-shadow:inset 0 1px 0 rgba(190,240,255,{ui.TOKENS['glass_highlight_alpha']});}}
+#card,#homeCard,#tasktable,#market,#segmented,#pointerPreview {{background-image:{ui.inner_surface()};border:1px solid rgba(140,205,255,.20);box-shadow:inset 0 1px 0 rgba(190,240,255,{ui.TOKENS['glass_highlight_alpha']});}}
+#action,#cancel {{background-image:{ui.inner_surface()};border:1px solid rgba(140,205,255,.24);}}
+#action:hover,#cancel:hover {{background-image:{ui.entry_surface()};border-color:#7fe9ff;}}
 #powerWin {{border:1px solid rgba(120,220,255,.45);box-shadow:inset 0 1px 0 rgba(210,245,255,.30),0 0 22px rgba(0,190,255,.22);}}
 #process,#process.view {{background:transparent;background-image:none;}}
 #process header button {{background:transparent;background-image:none;color:white;}}
@@ -138,7 +138,7 @@ label {{text-shadow:0 1px 3px rgba(0,4,24,.55);}}
 #muted,.dim-label,label:disabled {{color:#e6f0ff;}}
 entry placeholder {{color:#dbe9ff;opacity:1;}}
 /* Maximized: solid backing, square corners, no glass strip. */
-window.maximized,window.fullscreen {{background-color:rgba(7,14,48,.94);border:0;border-radius:0;box-shadow:none;}}
+window.maximized,window.fullscreen {{background-color:{ui.maximized_surface()};border:0;border-radius:0;box-shadow:none;}}
 window.maximized headerbar,window.fullscreen headerbar,window.maximized #side,window.fullscreen #side {{border-radius:0;}}
 ''')
 win.add(root)
@@ -505,6 +505,22 @@ def system():
     card(f'Display    {screen.width} × {screen.height}',button('Configure',lambda:launch('arandr') if shutil.which('arandr') else launch('xterm','-hold','-e','xrandr')))
     card('Sound',button('Mixer',lambda:launch('xterm','-e','alsamixer')))
     card('Processes and memory',button('Task Manager',lambda:launch('sadique-center','Tasks')))
+    device_label=label('Devices: checking storage and hardware…')
+    def refresh_devices():
+        import threading
+        def work():
+            disk=shutil.disk_usage('/')
+            used=disk.used/10**9
+            total=disk.total/10**9
+            usb='USB data available' if shutil.which('lsusb') else 'USB status unavailable'
+            text=f'Device storage: {used:.1f} GB used of {total:.1f} GB  •  {usb}'
+            GLib.idle_add(device_label.set_text,text)
+        threading.Thread(target=work,daemon=True).start()
+    device_row=box(False);device_row.set_name('card')
+    device_row.pack_start(device_label,True,True,0)
+    device_row.add(button('Review',lambda:launch('xterm','-hold','-e','sh','-c','lsblk -o NAME,SIZE,FSTYPE,FSVER,MODEL,MOUNTPOINTS; echo; if command -v smartctl >/dev/null; then sudo smartctl -H /dev/sda 2>&1; fi')))
+    device_row.add(button('Refresh',refresh_devices))
+    page.add(device_row);refresh_devices()
     card('Power',button('Options',lambda:launch('sadique-center','Power')))
     card('Disk setup',button('Review disks',lambda:launch('sadique-installer')))
 
@@ -548,13 +564,15 @@ def updates():
         threading.Thread(target=work,daemon=True).start()
     snap_row=box(False);snap_row.set_name('card')
     snap_row.pack_start(snap_label,True,True,0)
-    snap_row.add(button('Create before update',lambda:launch(
-        'xterm','-hold','-e','sh','-c',
-        'sudo sadique-snapshot create "Before update"')))
-    snap_row.add(button('Rollback…',lambda:launch(
-        'xterm','-hold','-e','sh','-c',
-        'sadique-snapshot list; echo; printf "Restore point name: "; '
-        'read name; sudo sadique-snapshot rollback "$name"')))
+    def create_restore_point():
+        if confirm('Create a restore point before updating?'):
+            launch('xterm','-hold','-e','sh','-c','sudo sadique-snapshot create "Before update"')
+    def rollback_restore_point():
+        if confirm('Start restore-point rollback? A reboot or live-USB step may be required.'):
+            launch('xterm','-hold','-e','sh','-c','sadique-snapshot list; echo; printf "Restore point name: "; read name; sudo sadique-snapshot rollback "$name"')
+    snap_row.add(button('Create before update',create_restore_point))
+    snap_row.add(button('Rollback…',rollback_restore_point))
+    snap_row.add(button('Refresh',refresh_snapshots))
     page.add(snap_row)
     refresh_snapshots()
     # Firmware updates via fwupd/LVFS: check first, install only after
@@ -869,6 +887,11 @@ def privacy():
     card('Recent files',button('Clear history',clear))
     card('Review network connections',button('Network',lambda:show('Network')))
     card('Review your running applications',button('Task Manager',lambda:launch('sadique-center','Tasks')))
+    card('Camera / microphone',label('Camera and mic permissions depend on app access. System indicators show active use.'),
+         button('Review devices',lambda:launch('xterm','-hold','-e','sh','-c','ls -l /dev/video* /dev/snd 2>/dev/null || echo No camera or microphone devices found')))
+    card('USB devices',button('Review USB',lambda:launch('xterm','-hold','-e','sh','-c','lsusb 2>/dev/null || echo No USB controller data found')))
+    card('App permissions',label('No broad app-store sandbox is active. Review commands and devices for desktop apps.'),
+         button('Audit running apps',lambda:launch('sadique-center','Tasks')))
 
 def keyboard():
     current=ui.options.get('keyboard','us')

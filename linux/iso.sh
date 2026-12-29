@@ -28,7 +28,7 @@ set timeout=5
 insmod all_video
 insmod gfxterm
 insmod jpeg
-set gfxmode=1920x1080,1280x720,1024x768,auto
+set gfxmode=3840x2160,2560x1440,1920x1080,1680x1050,1440x900,1280x1024,1280x720,1024x768,800x600,auto
 if loadfont unicode; then
   terminal_output gfxterm
   insmod png
@@ -52,26 +52,34 @@ function sadique_loading {
   fi
 }
 set menu_color_normal=white/black
-set menu_color_highlight=light-cyan/blue
-menuentry "SadiqueOS Live Desktop" {
+set menu_color_highlight=yellow/black
+menuentry "SadiqueOS  ·  Try Live Desktop" --hotkey=l {
  sadique_loading
  linux /casper/vmlinuz boot=casper noswap systemd.gpt_auto=no systemd.swap=no username=sadique hostname=sadiqueos noprompt ignore_uuid quiet splash loglevel=3 systemd.show_status=false ---
  initrd /casper/initrd
 }
-menuentry "Install SadiqueOS" --hotkey=i {
+menuentry "SadiqueOS  ·  Install" --hotkey=i {
  sadique_loading
  linux /casper/vmlinuz boot=casper noswap systemd.gpt_auto=no systemd.swap=no username=sadique hostname=sadiqueos noprompt ignore_uuid quiet splash sadique.install=1 ---
  initrd /casper/initrd
 }
-menuentry "SadiqueOS Basic Graphics" {
+menuentry "SadiqueOS  ·  Basic / Safe Graphics" --hotkey=b {
  sadique_loading
  linux /casper/vmlinuz boot=casper noswap systemd.gpt_auto=no systemd.swap=no username=sadique hostname=sadiqueos noprompt ignore_uuid nomodeset ---
  initrd /casper/initrd
 }
+menuentry "SadiqueOS  ·  Memory Test" --hotkey=m {
+  linux16 /boot/memtest86+.bin
+}
+menuentry "SadiqueOS  ·  Recovery Environment" --hotkey=r {
+  sadique_loading
+  linux /casper/vmlinuz boot=casper noswap systemd.gpt_auto=no systemd.swap=no username=sadique hostname=sadiqueos noprompt ignore_uuid sadique.recovery=1 quiet splash loglevel=3 systemd.show_status=false
+  initrd /casper/initrd
+}
 if [ "$grub_platform" = efi ]; then
-menuentry "UEFI Firmware Settings" { fwsetup }
+menuentry "UEFI  ·  Firmware Settings" --hotkey=f { fwsetup }
 fi
-menuentry "Restart" { reboot }
+menuentry "Restart Computer" --hotkey=x { reboot }
 EOF
 grub-script-check "$iso/boot/grub/grub.cfg"
 du -sb "$root" | cut -f1 > "$iso/casper/filesystem.size"

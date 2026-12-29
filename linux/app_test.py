@@ -129,6 +129,54 @@ if mode=='shell':
     assert ui.TOKENS['glass_entry_alpha']==.22 and ui.TOKENS['glass_sidebar_alpha']==.12
     assert ui.TOKENS['glass_header_alpha']==.14 and ui.TOKENS['glass_login_alpha']==.44
     assert ui.TOKENS['glass_blur']==17
+    # New shell/app integrations are drift guarded in static CI.
+    _integration_files=(
+        ('/usr/local/bin/sadique-shell','open_clipboard'),
+        ('/usr/local/bin/sadique-shell','open_notification_center'),
+        ('/usr/local/bin/sadique-files','bulk_rename'),
+        ('/usr/local/bin/sadique-terminal','closed_tabs'),
+        ('/usr/local/bin/sadique-office','office-history'),
+        ('/usr/local/bin/sadique-player','player-history.json'))
+    for _path,_needle in _integration_files:
+        _file=Path(_path)
+        if _file.exists():assert _needle in _file.read_text(),(_path,_needle)
+    # Browser, Notepad and shell shortcuts drift guards.
+    _source_checks=(
+        ('linux/browser.py','restore_session'),
+        ('linux/notepad.py','_poll_recovery'),
+        ('linux/session','RTMIN+8'),
+        ('linux/session','RTMIN+9'))
+    for _source,_needle in _source_checks:
+        _file=Path(_source)
+        if _file.exists():assert _needle in _file.read_text(),(_source,_needle)
+    # Frost wash scales with the Appearance glass slider and shared
+    # light/contrast layers cover app-local 740 surfaces.
+    _saved=(ui.options['glass'],ui.options['theme'],ui.options['contrast'])
+    try:
+        ui.options['glass']=30
+        assert abs(ui.frost_alpha()-.315)<.002,ui.frost_alpha()
+        ui.options['glass']=95
+        assert abs(ui.frost_alpha()-.609)<.002,ui.frost_alpha()
+        ui.options['glass']=70
+        assert abs(ui.frost_alpha()-.42)<.002,ui.frost_alpha()
+        ui.options['theme']=1
+        assert ui.daylight()
+        _day=ui.daylight_css()
+        assert '#142651' in _day and 'background-image' in _day
+        assert 'rgba(233,243,255,0.420)' in ui.header_surface()
+        assert 'rgba(233,243,255,0.420)' in ui.sidebar_surface()
+        assert 'rgba(233,243,255,0.400)' in ui.outer_surface()
+        ui.options['contrast']=True
+        assert not ui.daylight()
+        _con=ui.contrast_css()
+        for _sel in ('#card','#queue','#transport','#formula','#tabs',
+                     '#foot','#partTable','#nowPlaying','#ribbon','#chip',
+                     '#dockGlass','#panel'):
+            assert _sel in _con,_sel
+        assert '#ffe600' in _con and 'text-shadow: none' in _con
+        assert ui.daylight_css().startswith('/* daylight off */')
+    finally:
+        ui.options['glass'],ui.options['theme'],ui.options['contrast']=_saved
     # Picom/effects mapping token se match kare (drift guard).
     import re as _re
     _pc=Path('/usr/local/share/sadique/picom.conf')
