@@ -1759,8 +1759,8 @@ try:
         # hai. Har secret se pehle entry click lazmi hai.
         def _greeter_mode(name):
             frame=shot(name);w,h=frame.size
-            pts=[x for y in range(int(h*.55),int(h*.605))
-                 for x in range(int(w*.34),int(w*.66))
+            pts=[x for y in range(int(h*.558),int(h*.590))
+                 for x in range(int(w*.34),int(w*.55))
                  if sum(frame.getpixel((x,y)))>510]
             width=(max(pts)-min(pts))/w if pts else 0
             mode=('pin' if width<.025 else
