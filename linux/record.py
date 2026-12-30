@@ -661,8 +661,15 @@ def tray_popup_tour():
     live=mode=='live'
     # Win11 taskbar: tray right side par hai, live/installed dono mein
     # aik hi jagah (apps centre mein hain, Install se tray nahi hilta).
-    # 1672ref hisaab: wifi .764, volume .798, y .970.
-    points={'wifi':(.764,.970),'volume':(.798,.970)}
+    # Measured 1920 frame (run 195 local harness): wifi glyph
+    # centre .751, volume .787, switches .820, pitch .035.
+    # Purane fixed .764/.798 cell (width .027) ke right kinare par
+    # thay; VM mein clock/font shift se click gap/volume par gir
+    # gaya aur wifi popup proof sirf .46 aya. Tray clusters
+    # wallpaper streak se merge ho kar aik run (.772) ban jate
+    # hain, is liye cluster route aksar fail hota hai aur fixed
+    # points hi asal rasta hain -- woh centre par honay chahiye.
+    points={'wifi':(.751,.970),'volume':(.787,.970)}
     baseline=shot('tour-tray-measure')
     apps,tray=_dock_clusters(baseline)
     # Tray clusters (x>.70) pehle do wifi/volume hain jab spacing
@@ -676,7 +683,7 @@ def tray_popup_tour():
             en=[w for w in ocr_words('tour-tray-en') if w[0]=='en' and w[2]>.85]
             if en:
                 ex=en[0][1]+en[0][3]/2
-                points={'wifi':(ex-.101,.970),'volume':(ex-.067,.970)}
+                points={'wifi':(ex-.104,.970),'volume':(ex-.068,.970)}
                 print('tray points from EN',round(ex,3),points,flush=True)
             else:
                 print('tray fixed points',points,'clusters',tray,flush=True)
@@ -722,22 +729,37 @@ def tray_popup_tour():
         result='';hits=[];opened=False;stats=None
         for attempt,dx in enumerate((0,-.008,.008)):
             click(points[name][0]+dx,points[name][1])
-            for poll in range(8):
-                record(1.1)
+            # Tez poll + best frame (run 194 control wala sabak):
+            # popup focus kho kar jaldi band ho sakta hai, 1.1s
+            # poll woh lamha miss karke proof .46 de gaya (run 195
+            # wifi). Best frame khulne ka saboot hai; band frame
+            # ka best mean chhota rehta hai. OCR sirf khulay
+            # frame par, warna har poll mehnga parhta hai.
+            best=None;best_stats=None
+            for poll in range(16):
+                record(.3)
                 frame=shot('tour-'+name+'-popup')
                 opened,closed,stats=proof(name,frame)
-                result=_ocr_popup_variants(
-                    'tour-'+name+'-popup',frame,boxes[name])
-                hits=[term for term in terms if _phrase_matches(result,term)]
-                print(name,'tray attempt',attempt,'poll',poll,
-                      'centre',tuple(round(v,3) for v in points[name]),
-                      'proof',stats,'open',opened,'hits',hits,flush=True)
-                if opened and len(hits)>=minimum:break
-                if opened and poll>=3:
-                    # Panel + slider/text pixel proof maujood hai,
-                    # OCR phir bhi miss kare to click toggle nahi
-                    # hoga; yehi content proof kaafi hai.
+                if best_stats is None or stats[0]>best_stats[0]:
+                    best,best_stats=frame,stats
+                if opened:
+                    result=_ocr_popup_variants(
+                        'tour-'+name+'-popup',frame,boxes[name])
+                    hits=[term for term in terms
+                          if _phrase_matches(result,term)]
+                    print(name,'tray attempt',attempt,'poll',poll,
+                          'centre',tuple(round(v,3) for v in points[name]),
+                          'proof',stats,'open',opened,'hits',hits,flush=True)
                     break
+                if poll%4==3:
+                    print(name,'tray attempt',attempt,'poll',poll,
+                          'centre',tuple(round(v,3) for v in points[name]),
+                          'proof',stats,'open',opened,flush=True)
+            else:
+                opened,closed,stats=proof(name,best)
+                stats=best_stats
+                print(name,'tray attempt',attempt,'best proof',stats,
+                      'open',opened,flush=True)
             if opened:
                 break
         if not opened:
@@ -1127,9 +1149,9 @@ def tour_app(shortcut,name,escape=False):
         _apps,_tray=_dock_clusters(before)
         # Tray glyph clusters split ho sakte hain (volume do hisso
         # mein), is liye teesra cluster switches nahi hota. Wifi
-        # pehla cluster hai, switches us se do pitch (.073) aagay.
-        control_centre=((_tray[0][0]+.073,.970) if _tray
-                        else (.832,.970))
+        # pehla cluster hai, switches us se do pitch (.069) aagay.
+        control_centre=((_tray[0][0]+.069,.970) if _tray
+                        else (.820,.970))
     if already_open:
         print(name,'already open before tour, shortcut focus',flush=True)
     best=None;best_mean=-1
@@ -1728,6 +1750,14 @@ try:
             ready_measure=_installer_stage('account-ready-stage')
             ready=(_phrase_matches(page,'account ready')
                    or (ready_measure['stage']=='account'
+                       and ready_measure['nav']
+                       and ready_measure['nav'][6]>3000)
+                   # Stage measure None aye (sidebar pill shift/
+                   # fade, run 195 review) lekin account OCR aur
+                   # cyan nav dono hon to ready hai; warna loop
+                   # advance kiye baghair khatam ho jata tha.
+                   or (ready_measure['stage'] is None
+                       and account_visible(page)
                        and ready_measure['nav']
                        and ready_measure['nav'][6]>3000))
             print('account attempt',attempt,'ready',ready,
