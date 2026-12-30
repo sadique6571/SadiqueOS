@@ -214,7 +214,7 @@ tabs=[]          # dicts: button, label, page (stack child), view, uri, title
 closed_tabs=[]
 session_file=Path.home()/'.config/sadique/browser-session.json'
 current=[None]
-stack=Gtk.Stack(transition_type=Gtk.StackTransitionType.CROSSFADE if ui.options.get('motion',True) else Gtk.StackTransitionType.NONE,transition_duration=120 if ui.options.get('motion',True) else 0)
+stack=Gtk.Stack(transition_type=Gtk.StackTransitionType.CROSSFADE if ui.options.get('motion',True) and ui.options.get('effects',True) else Gtk.StackTransitionType.NONE,transition_duration=120 if ui.options.get('motion',True) and ui.options.get('effects',True) else 0)
 tabbar=Gtk.Box(spacing=px(8),valign=Gtk.Align.CENTER)
 
 def square_button(glyph,tooltip,size=54,icon_size=28):

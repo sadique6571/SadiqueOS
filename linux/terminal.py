@@ -1221,7 +1221,7 @@ class TerminalApp(Gtk.Window):
         self.stack = Gtk.Stack()
         try:
             import midnight as _motion_ui
-            _motion=bool(_motion_ui.options.get('motion',True))
+            _motion=bool(_motion_ui.options.get('motion',True)) and bool(_motion_ui.options.get('effects',True))
         except Exception:
             _motion=True
         self.stack.set_transition_type(Gtk.StackTransitionType.CROSSFADE if _motion else Gtk.StackTransitionType.NONE)

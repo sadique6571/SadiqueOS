@@ -203,13 +203,13 @@ style.load_from_data(f"""
 #desktopIcon label {{font-size:{ref_px(15)}px;font-weight:600;color:white;text-shadow:0 1px 6px rgba(0,5,35,.65);}}
 #time {{font-family:Lato;font-weight:300;font-size:{ref_px(67)}px;}}
 #date {{font-size:{ref_px(23)}px;}}
-#dock {{background:transparent;background-image:none;border:0;box-shadow:none;}}
-#dockGlass {{background-image:linear-gradient(150deg,rgba(24,68,150,.72),rgba(8,24,74,.82));border:1px solid rgba(100,210,255,.48);border-radius:{px(18)}px;box-shadow:inset 0 1px 0 rgba(210,250,255,.22),0 10px 28px rgba(0,0,0,.38),0 0 16px rgba(0,190,255,.20);}}
+#dock {{background:transparent;background-image:none;border:0;box-shadow:none;}} #taskbarTime {{font-size:{ref_px(13)}px;font-weight:700;color:white;}} #taskbarDate {{font-size:{ref_px(10)}px;color:#dceaff;}} #dockBtn {{min-width:{ref_px(52)}px;min-height:{ref_px(52)}px;padding:0;}}
+#dockGlass {{background-image:linear-gradient(150deg,rgba(24,68,150,.72),rgba(8,24,74,.82));border:1px solid rgba(100,210,255,.48);border-radius:{px(10)}px {px(10)}px 0 0;box-shadow:inset 0 1px 0 rgba(210,250,255,.22),0 -4px 18px rgba(0,0,0,.32),0 0 14px rgba(0,190,255,.16);}}
 #dock #dockCell, #dock #trayCell {{background:transparent;background-image:none;border:0;box-shadow:none;}}
 #dock.dockGlow #dockGlass {{border-color:rgba(170,248,255,.85);}}
 tooltip {{background-image:linear-gradient(128deg,rgba(52,96,190,{glass_a:.3f}),rgba(30,58,140,{glass_a:.3f}),rgba(52,66,160,{glass_a:.3f}));border:1px solid rgba(170,248,255,.42);border-radius:{ref_px(14)}px;color:white;box-shadow:0 10px 26px rgba(0,0,0,.40),0 0 16px rgba(0,205,255,.25);}} tooltip label {{color:white;background:transparent;}}
 #dock separator {{background:#527399;min-width:1px;}}
-#dock button {{padding:0;border-radius:{ref_px(16)}px;background:transparent;border:1px solid transparent;box-shadow:none;}} #dock separator {{min-width:1px;}} #dock button image, #dock button label {{margin:0;padding:0;}} #runDot {{color:#19f6ff;font-size:10px;text-shadow:0 0 6px #19f6ff;}} #dock button:hover {{background:transparent;background-image:none;border-color:transparent;box-shadow:none;}}
+#dock button {{padding:0;border-radius:{ref_px(16)}px;background:transparent;border:1px solid transparent;box-shadow:none;}} #dock separator {{min-width:1px;}} #dock button image, #dock button label {{margin:0;padding:0;}} #runDot {{color:#19f6ff;font-size:{ref_px(9)}px;font-weight:700;text-shadow:0 0 6px #19f6ff;}} #dockBtn {{}} #dockBtn.running {{border-bottom:2px solid rgba(25,246,255,.78);}} #dockBtn.focused {{background:linear-gradient(150deg,rgba(45,138,226,.52),rgba(10,45,110,.42));border-bottom:3px solid #19f6ff;}} #dock button:hover {{background:transparent;background-image:none;border-color:transparent;box-shadow:none;}}
 #launcher, #panel {{background-image:{ui.outer_surface()};}}
 #app {{padding:{ref_px(4)}px;background:transparent;border:1px solid transparent;box-shadow:none;}}
 #launcher #app:hover {{background:rgba(37,92,154,.32);border-color:#298fd4;}}
@@ -253,7 +253,7 @@ button:focus, entry:focus {{outline:none;border-color:#19f6ff;box-shadow:0 0 0 1
 #launcher #recentApp {{padding:{px(4)}px {px(10)}px;border-radius:{px(12)}px;background:rgba(37,92,154,.30);border:1px solid rgba(90,140,205,.5);}}
 #launcher #recentApp:hover {{background:rgba(39,103,188,.5);border-color:#19f6ff;}}
 #shotPreview {{background:linear-gradient(125deg,rgba(52,96,190,{glass_a:.3f}),rgba(30,58,140,{glass_a:.3f}),rgba(52,66,160,{glass_a:.3f}));border:1px solid #3e82bb;border-radius:{px(18)}px;color:white;}}
-#clipboardHistory, #notificationCenter {{background-image:{ui.outer_surface()};border:1px solid rgba(170,248,255,.42);border-radius:{px(22)}px;color:white;box-shadow:0 18px 48px rgba(0,0,0,.48),0 0 16px rgba(0,225,255,.18);}}
+#clipboardHistory, #notificationCenter {{background-image:linear-gradient(145deg,rgba(38,82,168,.92),rgba(10,28,78,.94) 58%,rgba(24,35,112,.92));border:1px solid rgba(127,244,255,.55);border-radius:{px(18)}px;color:white;box-shadow:inset 0 1px 0 rgba(210,250,255,.28),0 14px 34px rgba(0,0,0,.46),0 0 18px rgba(0,190,255,.22);}}
 #clipboardHistory label, #notificationCenter label {{color:white;}}
 #clipboardCard, #notificationCard {{background-image:{ui.inner_surface()};border:1px solid rgba(140,205,255,.26);border-radius:{px(14)}px;padding:{px(4)}px;}}
 #clipboardCard:hover, #notificationCard:hover {{background-image:{ui.entry_surface()};border-color:#19f6ff;}}
@@ -339,9 +339,9 @@ dock.set_skip_taskbar_hint(True)
 dock.set_skip_pager_hint(True)
 dock.stick()
 dock_overlay=False  # True while auto-hidden/revealed over a fullscreen/maximized app
-dock_bottom_margin=18  # ref px under the dock; fixed bottom taskbar
+dock_bottom_margin=0  # full-width fixed taskbar; no floating bottom gap
 # Maximize target dock ke oopar rukay, strip na banay, dock neeche rahay.
-ui.dock_bottom_reserve=ref_px(78+dock_bottom_margin)
+ui.dock_bottom_reserve=ref_px(56+dock_bottom_margin)
 # Magnification headroom: the dock WINDOW is taller than the glass box
 # by this much transparent space, so a 2.0x icon can rise above the
 # glass.  The glass box itself never grows (user correction).
@@ -351,13 +351,13 @@ ui.dock_bottom_reserve=ref_px(78+dock_bottom_margin)
 # leaves a 10 ref px margin at the highest bounce frame; the glass
 # box, strut and dock_top() all derive from this, so nothing else
 # moves.
-DOCK_HEADROOM=112  # ref px
+DOCK_HEADROOM=0  # Windows-style taskbar has no macOS magnification headroom
 
 def dock_top():
     # Top of the GLASS box, not the window (window includes the
     # transparent magnification headroom above the glass).
     height=dock.get_size()[1] if dock.get_visible() else 0
-    if height<10:height=ref_px(94+DOCK_HEADROOM)
+    if height<10:height=ref_px(56+DOCK_HEADROOM)
     return (rect.y+rect.height-ref_px(dock_bottom_margin)-height
             +ref_px(DOCK_HEADROOM))
 def place_panel(win,width,height,x,y,max_bottom=None):
@@ -404,7 +404,7 @@ def dock_strut(*_):
     # Geometry from position()'s formula, not get_position(): at realize /
     # size-allocate time the WM has not moved the dock yet, so the live
     # position is stale (0,0) and would reserve the whole screen height.
-    x=max(0,rect.x+(rect.width-width)//2)
+    x=max(0,rect.x)  # full-width taskbar, centre floating nahi
     # In overlay (auto-hide) mode reserve nothing, so the maximized app can
     # use the full height and revealing the dock on hover never resizes it.
     # Revealed over a maximized app the strut comes back, so the WM
@@ -412,7 +412,7 @@ def dock_strut(*_):
     # content, never over it (run 131 reveal covered the bottom rows).
     # Hidden (or fullscreen) the strut drops and the app expands.
     revealed=bool(globals().get('dock_revealed',[False])[0])
-    bottom=0 if (dock_overlay and not revealed) else min(rect.height,max(ref_px(78),height-ref_px(DOCK_HEADROOM)+ref_px(dock_bottom_margin)))
+    bottom=0 if (dock_overlay and not revealed) else min(rect.height,height-ref_px(DOCK_HEADROOM)+ref_px(dock_bottom_margin))
     # _NET_WM_STRUT_PARTIAL: left,right,top,bottom, then start/end pairs;
     # the bottom strip spans only the dock's own x range.
     values=[0,0,0,bottom,0,0,0,0,0,0,x,x+width-1]
@@ -428,13 +428,24 @@ dock.connect('configure-event',dock_strut)
 dock.connect('map-event',dock_strut)
 # Demo ratios (01-Desktop, 1672 ref): dock 992x94, app centres 91 apart,
 # icon 58 (62% of dock height), tray centres 58 apart, glyph 34.
-row=Gtk.Box(spacing=ref_px(18),border_width=0,valign=Gtk.Align.CENTER)
-row.set_margin_start(ref_px(32));row.set_margin_end(ref_px(23));row.set_margin_top(ref_px(9));row.set_margin_bottom(ref_px(9))
+row=Gtk.Box(spacing=0,border_width=0,valign=Gtk.Align.CENTER)
+row.set_margin_start(ref_px(8));row.set_margin_end(ref_px(8));row.set_margin_top(ref_px(2));row.set_margin_bottom(ref_px(2))
+# Win11-style taskbar: S icon apps ke saath bilkul centre mein.
+# Left spacer tray jitna chaura rakha jata hai (position() mein
+# mirror hota hai) taake app group screen ke asal centre par rahe,
+# tray ke bojh se left na khiske. Alag Start button nahi hai:
+# apps ki pehli entry hi SadiqueOS S icon (launcher) hai.
+left_spacer=Gtk.Box()
+app_zone=Gtk.Box(spacing=ref_px(4),valign=Gtk.Align.CENTER,halign=Gtk.Align.CENTER)
+row.pack_start(left_spacer,False,False,0)
+row.pack_start(app_zone,True,True,0)
 # Glass box wraps the row; transparent headroom above it is window
 # space only, so magnified icons rise over the wallpaper, not glass.
 dock_glass=Gtk.Box(name='dockGlass')
+dock_glass.set_size_request(rect.width,-1)  # taskbar full-width, natural size par na rukay
+dock.set_default_size(rect.width,ref_px(56))
 dock_glass.set_margin_top(ref_px(DOCK_HEADROOM))
-dock_glass.add(row)
+dock_glass.pack_start(row,True,True,0)  # full-width taskbar: row poori chauraai le
 def _dock_glass_draw(widget,cr):
     # Bina compositor frosted backdrop: blurred wallpaper glass ke
     # peeche, streak halki nazar aye, solid navy slab nahi.  Compositor
@@ -479,9 +490,8 @@ def dock_icon_rect(entry):
     a=button.get_allocation()
     size=ref_px(entry['size'])
     cx=dx+a.width/2+ref_px(entry.get('offset',0))
-    bottom=(dy+a.height-ref_px(9)
-            -ref_px(entry.get('lift',0)+entry.get('wave_lift',0)))
-    return (cx-size/2,bottom-size,size,size)
+    cy=dy+a.height/2-ref_px(entry.get('lift',0)+entry.get('wave_lift',0))
+    return (cx-size/2,cy-size/2,size,size)
 def draw_dock_icons(area,cr):
     # Icon ke gird koi backdrop/backing/tile NAHI (user correction
     # 2026-12-26: "black icon ke ird gird hai").  Pehle magnified icon
@@ -517,11 +527,11 @@ def dock_update_shape():
     # Glass box rounded hai: shape bhi rounded, warna right/left
     # corners par kaala backing square nazar ata tha.  2px strips.
     import math as _math2
-    gy=ref_px(DOCK_HEADROOM);gh=height-gy;radius=px(22)
+    gy=ref_px(DOCK_HEADROOM);gh=height-gy;radius=px(10)
     region=_cairo.Region()
     for strip_y in range(gy,gy+gh,2):
         centre=strip_y+1
-        dy=min(centre-gy,gy+gh-centre)
+        dy=centre-gy  # taskbar neeche flush hai, sirf top corners gol
         inset=round(radius-_math2.sqrt(max(0,radius*radius-(radius-dy)**2))) if dy<radius else 0
         region.union(_cairo.RectangleInt(inset,strip_y,max(1,width-2*inset),min(2,gy+gh-strip_y)))
     for entry in globals().get('dock_anim',[]):
@@ -1842,26 +1852,31 @@ def dock_factor():
     try:value=float(ui.options.get('dock',44))
     except (TypeError,ValueError):value=44.0
     return max(.82,min(1.18,value/44.0))
+def taskbar_height_ref():
+    # Dock size setting (36/44/52) taskbar ki height bhi badalti hai:
+    # compact 46, medium 56, large 66 ref px. Cell/icon isi ke andar
+    # rehte hain, kuch kat-ta nahi.
+    return round(56*dock_factor())
 def apply_dock_size(force=False):
-    """Apply the persisted Dock size option (36 compact / 44 medium / 52
-    large) to the fixed dock layout. Default 44 keeps every approved
-    reference dimension byte-for-byte unchanged."""
+    """Dock size option ko Win11 taskbar par lagao. Medium (44) par
+    bar 56ref, cell 52ref, icon 32ref (S icon 30ref)."""
     value=ui.options.get('dock',44)
     if not force and value==dock_applied_value[0]:return
     initial=dock_applied_value[0] is None
     dock_applied_value[0]=value
     factor=dock_factor();dock_factor_value[0]=factor
-    cell=round(ref_px(76)*factor)
-    row.set_spacing(round(ref_px(18)*factor))
-    row.set_margin_start(round(ref_px(32)*factor))
-    row.set_margin_end(round(ref_px(23)*factor))
-    row.set_margin_top(round(ref_px(9)*factor))
-    row.set_margin_bottom(round(ref_px(9)*factor))
+    cell=round(ref_px(52)*factor)
+    row.set_spacing(0)
+    row.set_margin_start(round(ref_px(8)*factor))
+    row.set_margin_end(round(ref_px(8)*factor))
+    row.set_margin_top(round(ref_px(2)*factor))
+    row.set_margin_bottom(round(ref_px(2)*factor))
+    app_zone.set_spacing(round(ref_px(4)*factor))
     for button,body in dock_cells:
         button.set_size_request(cell,cell);body.set_size_request(cell,cell)
     targets=[]
     for entry in dock_anim:
-        base=round((54 if entry['name']=='logo' else 58)*factor)
+        base=round((30 if entry['name']=='logo' else 32)*factor)
         entry['base']=base;targets.append(base)
     if dock_anim:
         if initial:
@@ -1869,18 +1884,20 @@ def apply_dock_size(force=False):
                 entry['size']=base;entry['offset']=0;entry['wave_lift']=0
                 entry['target']=(float(base),0.0,0.0)
                 entry['pos']=[float(base),0.0,0.0];entry['vel']=[0.0,0.0,0.0]
-            # initial already exact, no spring needed
         else:
             dock_animate_sizes(targets,160,[0]*len(dock_anim),[0]*len(dock_anim))
     tray_cell=round(ref_px(52)*factor)
     for body,button,glyph,asset in tray_cells:
         body.set_size_request(tray_cell,tray_cell)
         button.set_size_request(tray_cell,tray_cell)
-        glyph.set_size_request(round(ref_px(34)*factor),round(ref_px(34)*factor))
-        glyph.set_from_pixbuf(ui.centered_pix(asset,round(ref_px(34)*factor)))
+        glyph.set_size_request(round(ref_px(30)*factor),round(ref_px(30)*factor))
+        glyph.set_from_pixbuf(ui.centered_pix(asset,round(ref_px(30)*factor)))
     if 'kb_indicator' in globals():
         kb_indicator.set_size_request(tray_cell,tray_cell)
-    tray_row.set_spacing(round(ref_px(6)*max(.88,min(1.1,factor))))
+    for _extra in globals().get('tray_extra_buttons',[]):
+        _extra.set_size_request(tray_cell,tray_cell)
+    tray_row.set_spacing(round(ref_px(4)*factor))
+    ui.dock_bottom_reserve=ref_px(taskbar_height_ref())
     if 'dock' in globals() and dock.get_visible():
         position()
         try:dock_strut()
@@ -1952,48 +1969,11 @@ def dock_animate_sizes(targets,duration=140,offsets=None,lifts=None):
     src=GLib.timeout_add(16,tick)
     for entry in dock_anim:entry['src']=src
 def dock_magnify(index):
-    # macOS wave (approved v2): centre 2.0x, neighbours 1.55x, next
-    # 1.25x, then 1.08x.  Glass box fixed hai; sirf icons barte,
-    # uthte aur halka sa phailte hain taake aik doosre ke oopar na
-    # charhen.  Cell centres 94 ref-px apart hain lekin centre+parosi
-    # ki half-widths 103 banti hain, is liye parosi ko bahir ki taraf
-    # offset dena lazmi hai (warna 9px overlap hota tha).
-    wave={0:2.0,1:1.55,2:1.25,3:1.08}
-    lift_wave={0:10,1:6,2:3,3:1}
-    targets=[];lifts=[]
-    for i,entry in enumerate(dock_anim):
-        base=entry['base']
-        if index is None:
-            targets.append(base);lifts.append(0)
-        else:
-            distance=abs(i-index)
-            targets.append(round(base*wave.get(distance,1.0)))
-            lifts.append(lift_wave.get(distance,0))
-    offsets=[0]*len(dock_anim)
-    if index is not None:
-        pitch=94  # 76px cell + 18px row spacing, ref px
-        gap=6     # do baray icons ke darmiyan saaf faasla
-        positions=[i*pitch for i in range(len(dock_anim))]
-        # Centre se bahir ki taraf har joray ka faasla pakka karo.
-        for i in range(index+1,len(dock_anim)):
-            need=(targets[i-1]+targets[i])/2+gap
-            positions[i]=max(positions[i],positions[i-1]+need)
-        for i in range(index-1,-1,-1):
-            need=(targets[i]+targets[i+1])/2+gap
-            positions[i]=min(positions[i],positions[i+1]-need)
-        # Kinare wali wave glass ke andar rakho: right icon tray/
-        # divider par, left icon glass se bahir na jaye.  Poori wave
-        # aik saath shift hoti hai, gaps waisay ke waisay rehte hain.
-        left_edge=positions[0]-targets[0]/2
-        right_edge=positions[-1]+targets[-1]/2
-        shift=0
-        if right_edge>(len(dock_anim)-1)*pitch+50:
-            shift=(len(dock_anim)-1)*pitch+50-right_edge
-        if left_edge+shift<-62:
-            shift=-62-left_edge
-        offsets=[round(positions[i]+shift-i*pitch)
-                 for i in range(len(dock_anim))]
-    dock_animate_sizes(targets,180,offsets,lifts)
+    # Win11 taskbar mein magnification nahi hoti. Hover par icon
+    # apnay base size par hi rehta hai (preview/tooltip alag se
+    # chalta hai); headroom 0 hai is liye bara icon kat jata.
+    dock_animate_sizes([e['base'] for e in dock_anim],140,
+                       [0]*len(dock_anim),[0]*len(dock_anim))
 def dock_press(index,button):
     # Click: maujooda (magnified) size se halka dip, phir wapas usi
     # size par.  Pehle base-6 target tha: 2x bara icon press par
@@ -2037,17 +2017,19 @@ def _dock_context_menu(button,title,action,event):
     menu.connect('hide',lambda *_:menu.destroy())
     return True
 
+# Koi alag Start button nahi: S icon apps ke centre group ki pehli
+# entry hai (apps[0] logo -> menu/launcher), Win11 ki tarah.
 for name,title,action in apps:
     button=Gtk.Button(tooltip_text=title,name='dockBtn')
-    button.set_size_request(ref_px(76),ref_px(76));button.set_halign(Gtk.Align.CENTER);button.set_valign(Gtk.Align.CENTER)
+    button.set_size_request(ref_px(52),ref_px(52));button.set_halign(Gtk.Align.CENTER);button.set_valign(Gtk.Align.CENTER)
     # Fixed 76px cell; icon dock_icon_layer par DRAW hota hai (poori
     # window, headroom समेत) centred/bottom-anchored, is liye 2.0x par
     # oopar clip nahi hota.  Layout kabhi nahi badalta: dock box fixed,
     # sirf icon barta hai, parosi wave ke saath (approved v2).
     dock_icons.append((name,dock_icon_layer))
     entry={'name':name,'icon':dock_icon_layer,'button':button,
-           'base':54 if name=='logo' else 58,
-           'size':54 if name=='logo' else 58,'src':None,'lift':0,
+           'base':30 if name=='logo' else 32,
+           'size':30 if name=='logo' else 32,'src':None,'lift':0,
            'offset':0,'wave_lift':0}
     dock_anim.append(entry)
     index=len(dock_anim)-1
@@ -2059,7 +2041,9 @@ for name,title,action in apps:
     button.connect('leave-notify-event',hover)
     def _dock_press(b,e,i=index,t=title,f=action):
         if e.button==3:return _dock_context_menu(b,t,f,e)
-        dock_press(i,b);return False
+        if ui.options.get('motion',True):
+            dock_press(i,b)
+        return False
     button.connect('button-press-event',_dock_press)
     if title=='Files':
         files_button=button
@@ -2069,7 +2053,7 @@ for name,title,action in apps:
     # Overlay: icon stays exactly centered; running dot floats at bottom
     # edge instead of pushing the icon above center.
     cell=Gtk.Overlay(name='dockCell',halign=Gtk.Align.CENTER,valign=Gtk.Align.CENTER)
-    cell.set_size_request(ref_px(76),ref_px(76))
+    cell.set_size_request(ref_px(52),ref_px(52))
     cell.add(Gtk.Box(name='dockCell'))  # icon overlay layer par hai
     dot=Gtk.Label(label='●',name='runDot')
     dot.set_halign(Gtk.Align.CENTER);dot.set_valign(Gtk.Align.END);dot.set_margin_bottom(ref_px(1));dot.set_opacity(0)
@@ -2079,7 +2063,7 @@ for name,title,action in apps:
     dock_cells.append((button,cell))
     button.add(cell)
     button.connect('clicked',lambda b,f=action,t=title:(hide_preview(),dock_click(t,f,b)))
-    row.pack_start(button,False,False,0)
+    app_zone.pack_start(button,False,False,0)
 _was_running=set()
 def refresh_dots():
     cmds=[]
@@ -2098,12 +2082,17 @@ def refresh_dots():
                             for info in _matching_dock_windows(title))
             except Exception:
                 focused=False
+        matches=_matching_dock_windows(title)
+        running=bool(matches) or needle in joined
+        focused=any(info.get('active') and not info.get('minimized') for info in matches)
         dock_dots[title].set_opacity(1 if focused else .55 if running else 0)
+        dock_dots[title].set_text('●' if len(matches)<=1 else f'{len(matches)}')
         button=dock_buttons.get(title)
         if button is not None:
             ctx=button.get_style_context()
             (ctx.add_class if running else ctx.remove_class)('running')
             (ctx.add_class if focused else ctx.remove_class)('focused')
+            button.set_tooltip_text(title + (f' · {len(matches)} windows' if len(matches)>1 else ''))
         if title in _was_running and not running and ui.options.get('motion',True):
             titles=[t for _,t,_ in apps]
             if title in titles:
@@ -2875,7 +2864,7 @@ def dock_launch_bounce(title):
                 pass
         if t>=2400:return stop()
         hop=t%400/400
-        height=(52,46,40,34,28,22)[min(5,int(t//400))]
+        height=(8,7,6,5,4,3)[min(5,int(t//400))]  # taskbar ke andar chhota hop, icon katay nahi
         entry['lift']=round(height*_math.sin(_math.pi*hop))
         dock_icon_layer.queue_draw();dock_update_shape()
         return True
@@ -2906,6 +2895,12 @@ def dock_click(title,action,button=None):
     if best is None:
         dock_launch_bounce(title)
         action()
+    elif len(matches)>1:
+        active_index=next((i for i,m in enumerate(matches) if m.get('active')),0)
+        if matches[active_index].get('active') and not matches[active_index].get('minimized'):
+            minimize_window(matches[active_index],origin)
+        else:
+            activate_window(matches[(active_index+1)%len(matches)])
     elif best['active'] and not best['minimized']:
         minimize_window(best,origin)
     else:
@@ -3596,7 +3591,7 @@ def control(button=None):
     w.set_focus(None)
     return w
 sep=Gtk.Separator(orientation=Gtk.Orientation.VERTICAL,valign=Gtk.Align.CENTER)
-sep.set_size_request(1,ref_px(56))
+sep.set_size_request(1,ref_px(36))
 row.pack_start(sep,False,False,0)
 popup=None
 def close_popup():
@@ -3711,15 +3706,15 @@ def wifi_popup(button):
     box.add(Gtk.Label(label=devices or 'No Bluetooth device connected',xalign=0,wrap=True))
     w.show_all();w.present()
 tray_buttons={}
-tray_row=Gtk.Box(spacing=ref_px(6),valign=Gtk.Align.CENTER)
-row.pack_start(tray_row,False,False,0)
+tray_row=Gtk.Box(spacing=max(2,ref_px(4)),valign=Gtk.Align.CENTER)
+row.pack_end(tray_row,False,False,0)
 for asset,tip,action in [('wifi','Wi-Fi & Bluetooth',wifi_popup),('volume','Volume',volume_popup),('switches','Control Center',lambda b:control(b))]:
     button=Gtk.Button(tooltip_text=tip,name='dockBtn')
     button.set_size_request(ref_px(52),ref_px(52));button.set_halign(Gtk.Align.CENTER);button.set_valign(Gtk.Align.CENTER)
     tile=Gtk.Box(name='trayCell',halign=Gtk.Align.CENTER,valign=Gtk.Align.CENTER)
     tile.set_size_request(ref_px(52),ref_px(52))
-    glyph=Gtk.Image.new_from_pixbuf(ui.centered_pix(asset,ref_px(34)))
-    glyph.set_size_request(ref_px(34),ref_px(34))
+    glyph=Gtk.Image.new_from_pixbuf(ui.centered_pix(asset,ref_px(30)))
+    glyph.set_size_request(ref_px(30),ref_px(30))
     glyph.set_halign(Gtk.Align.CENTER);glyph.set_valign(Gtk.Align.CENTER);glyph.set_margin_start(0);glyph.set_margin_end(0);glyph.set_margin_top(0);glyph.set_margin_bottom(0)
     tile.pack_start(glyph,True,False,0);button.add(tile)
     button.connect('clicked',lambda _,a=action,b=button:a(b))
@@ -3736,7 +3731,7 @@ for asset,tip,action in [('wifi','Wi-Fi & Bluetooth',wifi_popup),('volume','Volu
     def tray_hover(btn,event,g=glyph,a=asset):
         if event.detail==Gdk.NotifyType.INFERIOR:return False
         if ui.options.get('motion',True):
-            size=(38 if event.type==Gdk.EventType.ENTER_NOTIFY else 34)*dock_factor_value[0]
+            size=(33 if event.type==Gdk.EventType.ENTER_NOTIFY else 30)*dock_factor_value[0]
             g.set_from_pixbuf(ui.centered_pix(a,round(ref_px(size))))
         return False
     button.connect('enter-notify-event',tray_hover)
@@ -3757,6 +3752,49 @@ def toggle_keyboard(*_):
     launch('setxkbmap','-layout','pk,us' if urdu else 'us,pk','-variant','urd-phonetic,' if urdu else ',urd-phonetic','-option','grp:alt_shift_toggle')
 kb_indicator.connect('clicked',toggle_keyboard)
 tray_row.pack_start(kb_indicator,False,False,0)
+# Quick tray actions: clipboard and notification center.
+tray_extra_buttons=[]
+for _tip,_glyph,_fn in (
+    ('Clipboard','clipboard','open_clipboard'),
+    ('Notifications','notifications-disabled','open_notification_center')):
+    # open_clipboard/open_notification_center abhi defined nahi hain
+    # (neeche aatay hain): naam rakho, click par globals se uthao,
+    # warna shell load hotay hi NameError.
+    _button=Gtk.Button(name='dockBtn',tooltip_text=_tip)
+    _button.set_size_request(ref_px(52),ref_px(52));_button.set_halign(Gtk.Align.CENTER);_button.set_valign(Gtk.Align.CENTER)
+    _button.add(ui.symbol(_glyph,ref_px(24)))
+    _button.connect('clicked',lambda _b,n=_fn:globals()[n]())
+    tray_extra_buttons.append(_button)
+    tray_row.pack_start(_button,False,False,0)
+# Windows-style live clock and date, compact and fixed in the right tray.
+taskbar_clock=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=0,
+                      valign=Gtk.Align.CENTER,halign=Gtk.Align.END,
+                      margin_start=ref_px(8),margin_end=ref_px(4))
+taskbar_time=Gtk.Label(name='taskbarTime',xalign=1)
+taskbar_date=Gtk.Label(name='taskbarDate',xalign=1)
+taskbar_clock.add(taskbar_time);taskbar_clock.add(taskbar_date)
+try:
+    if rect.width<=960:
+        taskbar_date.set_visible(False)
+        taskbar_clock.set_margin_start(ref_px(4))
+except Exception:
+    pass
+tray_row.pack_start(taskbar_clock,False,False,0)
+def update_taskbar_clock():
+    now=datetime.datetime.now(zone)
+    taskbar_time.set_text(now.strftime('%I:%M %p'))
+    taskbar_date.set_text(now.strftime('%d %b %Y'))
+    return True
+update_taskbar_clock();GLib.timeout_add_seconds(1,update_taskbar_clock)
+# Refresh tray tooltips/status without recreating widgets.
+def refresh_tray_status():
+    for asset in ('wifi','volume','switches'):
+        button=tray_buttons.get(asset)
+        if button is not None:
+            button.set_tooltip_text(control_tooltip(asset))
+    return True
+GLib.timeout_add_seconds(30,refresh_tray_status)
+
 def weather():
     def fetch():
         global forecast
@@ -3790,7 +3828,7 @@ entry_running=[False]
 dock_slide={'src':None,'target':None}
 def _dock_hidden_offset():
     height=dock.get_size()[1]
-    if height<10:height=ref_px(94)
+    if height<10:height=ref_px(56)
     return height+ref_px(dock_bottom_margin)+ref_px(24)
 def dock_slide_to(show,done=None):
     # Dock hide/reveal 320ms slow ease-in-out: slide + fade + halka
@@ -3860,10 +3898,22 @@ def dock_slide_to(show,done=None):
     dock_slide['src']=GLib.timeout_add(16,tick)
     return True
 def position(*_):
-    width,height=dock.get_size()
-    dock.move(rect.x+(rect.width-width)//2,
-              rect.y+rect.height-height-ref_px(dock_bottom_margin)
+    _taskbar_h=ref_px(taskbar_height_ref())
+    width=rect.width
+    # Full-width fixed taskbar spanning the workarea.
+    dock.resize(width,_taskbar_h+ref_px(DOCK_HEADROOM))
+    dock.move(rect.x,
+              rect.y+rect.height-_taskbar_h-ref_px(dock_bottom_margin)
               +entry_dock_offset[0])
+    dock_glass.set_margin_top(ref_px(DOCK_HEADROOM))
+    dock_glass.set_margin_start(0);dock_glass.set_margin_end(0)
+    # Left spacer tray jitna: app group (S icon समेत) asal centre par.
+    try:
+        _tray_w=tray_row.get_allocation().width
+        if _tray_w>10 and abs(left_spacer.get_size_request()[0]-_tray_w)>2:
+            left_spacer.set_size_request(_tray_w,-1)
+    except Exception:
+        pass
     dock_strut()
 # No round_edges(dock): it paints the window background, which would
 # fill the transparent magnification headroom with glass.
@@ -4744,10 +4794,14 @@ def open_clipboard():
     w.set_keep_above(True);w.set_skip_taskbar_hint(True)
     w.set_skip_pager_hint(True)
     ui.round_edges(w,px(22))
-    popup_transition_200(w,direction='down')
+    popup_transition_200(w,origin=None,direction='up',max_bottom=dock_top()-ref_px(24))
     dismiss_when_unfocused(w)
-    body=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=px(10),border_width=px(14))
-    body.set_size_request(min(rect.width-px(32),px(520)),min(rect.height-px(120),px(620)))
+    body=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=px(8),border_width=px(14))
+    pw=min(ref_px(503),rect.width-px(32))
+    ph=min(ref_px(560),rect.height-px(120))
+    place_panel(w,pw,ph,rect.x+rect.width-pw-ref_px(12),dock_top()-ref_px(24)-ph,
+                max_bottom=dock_top()-ref_px(24))
+    body.set_size_request(pw-px(28),ph-px(28))
     w.add(body)
     head=Gtk.Box(spacing=px(10));head.pack_start(Gtk.Label(label='Clipboard',name='heading',xalign=0),True,True,0)
     pause=Gtk.Button(label='Resume' if _clipboard_watch_paused else 'Pause')
@@ -4853,10 +4907,14 @@ def open_notification_center():
     w.set_wmclass('sadique-shell','sadique-shell')
     w.set_keep_above(True);w.set_skip_taskbar_hint(True);w.set_skip_pager_hint(True)
     ui.round_edges(w,px(22))
-    popup_transition_200(w,direction='down')
+    popup_transition_200(w,origin=None,direction='up',max_bottom=dock_top()-ref_px(24))
     dismiss_when_unfocused(w)
-    body=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=px(10),border_width=px(14))
-    body.set_size_request(min(rect.width-px(32),px(520)),min(rect.height-px(120),px(620)))
+    body=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=px(8),border_width=px(14))
+    pw=min(ref_px(503),rect.width-px(32))
+    ph=min(ref_px(560),rect.height-px(120))
+    place_panel(w,pw,ph,rect.x+rect.width-pw-ref_px(12),dock_top()-ref_px(24)-ph,
+                max_bottom=dock_top()-ref_px(24))
+    body.set_size_request(pw-px(28),ph-px(28))
     w.add(body)
     head=Gtk.Box(spacing=px(10));head.pack_start(Gtk.Label(label='Notifications',name='heading',xalign=0),True,True,0)
     clear=Gtk.Button(label='Clear all');head.pack_end(clear,False,False,0);body.add(head)
@@ -4929,7 +4987,9 @@ def open_notification_center():
     w.connect('destroy',lambda *_:globals().update(notification_center_win=None) if notification_center_win is w else None)
     w.connect('key-press-event',nav_keys)
     fill()
-    w.connect('size-allocate',lambda win,a:win.move(rect.x+rect.width-a.width-px(18),rect.y+px(170)))
+    w.connect('size-allocate',lambda win,a:win.move(
+        rect.x+rect.width-a.width-ref_px(12),
+        max(rect.y+ref_px(8),dock_top()-a.height-ref_px(24))))
     w.show_all();w.present()
     return True
 

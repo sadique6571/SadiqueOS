@@ -130,6 +130,28 @@ if mode=='shell':
         assert abs((iy+ialloc.height/2)-(ty+talloc.height/2))<=1,(label,'icon y centre',iy,ialloc.height,ty,talloc.height)
     for title,button in data['dock_buttons'].items():assert_square_centred(button,title)
     for asset in ('wifi','volume','switches'):assert_square_centred(data['tray_buttons'][asset],asset)
+    # Win11 taskbar geometry: full-width bottom bar, S icon apps ke
+    # saath centre mein, alag Start button nahi.
+    assert 'start_button' not in data and 'start_zone' not in data
+    dock_w,dock_h=data['dock'].get_size()
+    dx,dy=data['dock'].get_position()
+    assert dock_w>=Gdk.Screen.width()-2,(dock_w,Gdk.Screen.width())
+    assert ui.ref_px(40,Gdk.Screen.width(),Gdk.Screen.height())<=dock_h<=ui.ref_px(80,Gdk.Screen.width(),Gdk.Screen.height()),dock_h
+    assert dx<=2,(dx)
+    assert dy+dock_h>=Gdk.Screen.height()-2,(dy,dock_h,Gdk.Screen.height())
+    # App group ka centre screen centre ke qareeb (tray mirror spacer).
+    _btns=[data['dock_buttons'][t] for t in
+           ('SadiqueOS','Files','Browser','Photos','Store','Writer',
+            'Player','Settings') if t in data['dock_buttons']]
+    _first,_last=_btns[0],_btns[-1]
+    _fx=_first.translate_coordinates(data['dock'],0,0)[0]
+    _lx=_last.translate_coordinates(data['dock'],0,0)[0]+_last.get_allocation().width
+    assert abs((_fx+_lx)/2-Gdk.Screen.width()/2)<=ui.ref_px(24,Gdk.Screen.width(),Gdk.Screen.height()),((_fx+_lx)/2,Gdk.Screen.width()/2)
+    # Clipboard/notification panel taskbar se 24ref gap par, right side.
+    _shell=Path('linux/shell.py').read_text() if Path('linux/shell.py').exists() else ''
+    if _shell:
+        assert 'pw=min(ref_px(503),rect.width-px(32))' in _shell
+        assert 'dock_top()-ref_px(24)-ph' in _shell
     # One glass level + black-snapshot guard.
     assert abs(ui.glass_alpha()-.40)<.02,ui.glass_alpha()
     assert ui.TOKENS['glass_alpha']==.40 and ui.TOKENS['glass_inner_alpha']==.16

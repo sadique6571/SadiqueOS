@@ -540,7 +540,7 @@ def _desktop_visible(frame):
 def _dock_diff(frame):
     if dock_reference[0] is None:
         return 999,1.0
-    return _frame_diff(dock_reference[0],frame,(.32,.865,.68,.99))
+    return _frame_diff(dock_reference[0],frame,(.30,.935,.70,1.0))
 def _saturated(pixel):
     # Build 149: Midnight Indigo wallpaper ki blue/purple streak
     # khud saturated hai. Glass Files maximized mein streak dock
@@ -585,8 +585,8 @@ def _dock_icon_score(frame):
         runs=[];start=None
         for x in range(w+1):
             column=(sum(_saturated(reference.getpixel((x,y)))
-                        for y in range(int(h*.89),int(h*.945)))
-                    /max(1,int(h*.945)-int(h*.89))) if x<w else 0
+                        for y in range(int(h*.945),int(h*.995)))
+                    /max(1,int(h*.995)-int(h*.945))) if x<w else 0
             if column>.25 and start is None:
                 start=x
             elif column<=.25 and start is not None:
@@ -598,14 +598,14 @@ def _dock_icon_score(frame):
         folder=runs[0]
         index=2 if mode=='live' else 1
         count=9 if mode=='live' else 8
-        _dock_icon_centres_cache[0]=[folder+(i-index)*.0573
+        _dock_icon_centres_cache[0]=[folder+(i-index)*.0335
                                      for i in range(count)]
     centres=_dock_icon_centres_cache[0]
     def cell(image,centre):
         w,h=image.size
-        x,y=int(w*centre),int(h*.917)
+        x,y=int(w*centre),int(h*.970)
         return list(image.convert('RGB').crop(
-            (x-28,y-28,x+28,y+28)).resize((28,28)).getdata())
+            (x-20,y-20,x+20,y+20)).resize((28,28)).getdata())
     matched=0
     for centre in centres:
         want,seen=cell(reference,centre),cell(frame,centre)
@@ -642,45 +642,27 @@ def tray_popup_tour():
     """Click the real dock Wi-Fi and Volume buttons and prove popup content."""
     mark('dock tray popups')
     live=mode=='live'
-    # Measured live frame: the EN indicator widened the dock, tray
-    # centres are wifi x=1365/1920=.711, volume 1433=.746. The old
-    # .687 point sat on the divider and the -.018 retry clicked the
-    # Settings gear, opening Settings over the popup. Installed has
-    # no Install icon, so the tray sits ~.023 left of live.
-    points={'wifi':(.711,.917) if live else (.688,.917),
-            'volume':(.746,.917) if live else (.720,.917)}
-    # EN indicator ki OCR jagah se tray derive karo: dock chaura/
-    # tang ho to fixed x divider ya parosi icon par par sakta hai.
-    # Measured live frame: EN centre .818, wifi .711, volume .746.
-    # Tray glyph clusters frame se measured (run 121: wifi .713,
-    # volume .743, control .790); EN OCR sirf fallback hai.
+    # Win11 taskbar: tray right side par hai, live/installed dono mein
+    # aik hi jagah (apps centre mein hain, Install se tray nahi hilta).
+    # 1672ref hisaab: wifi .764, volume .798, y .970.
+    points={'wifi':(.764,.970),'volume':(.798,.970)}
     baseline=shot('tour-tray-measure')
     apps,tray=_dock_clusters(baseline)
-    # Run 176: nayi halki glass/streak ki wajah se tray glyph
-    # clusters shift ho gaye, volume point .684 (asal Wi-Fi) par
-    # gaya aur Wi-Fi popup khulta raha. Tray cluster par andha
-    # bharosa khatam: pehla app (Launcher) streak se door hai aur
-    # hamesha saaf cluster banta hai, tray usi se measured offset
-    # par hai (installed launcher .222 -> wifi .684/volume .715;
-    # live .193 -> .713/.743). Tray clusters sirf tab jab spacing
-    # aur jagah dono measured range mein hon.
-    if apps and .17<apps[0][0]<.25:
-        off=.520 if live else .462
-        points={'wifi':(apps[0][0]+off,.917),
-                'volume':(apps[0][0]+off+.031,.917)}
-        print('tray points from launcher anchor',points,
-              'tray clusters',tray,flush=True)
-    elif (len(tray)>=2 and .024<tray[1][0]-tray[0][0]<.038
-          and abs(tray[0][0]-points['wifi'][0])<.02):
-        points={'wifi':tray[0],'volume':tray[1]}
+    # Tray clusters (x>.70) pehle do wifi/volume hain jab spacing
+    # measured range mein ho; warna EN OCR se derive, warna fixed.
+    if (len(tray)>=2 and .025<tray[1][0]-tray[0][0]<.042
+          and abs(tray[0][0]-points['wifi'][0])<.025):
+        points={'wifi':(tray[0][0],.970),'volume':(tray[1][0],.970)}
         print('tray points from clusters',points,flush=True)
     else:
         try:
             en=[w for w in ocr_words('tour-tray-en') if w[0]=='en' and w[2]>.85]
             if en:
                 ex=en[0][1]+en[0][3]/2
-                points={'wifi':(ex-.104,.917),'volume':(ex-.069,.917)}
+                points={'wifi':(ex-.101,.970),'volume':(ex-.067,.970)}
                 print('tray points from EN',round(ex,3),points,flush=True)
+            else:
+                print('tray fixed points',points,'clusters',tray,flush=True)
         except Exception as error:
             print('tray EN derive failed, fixed points:',error,flush=True)
     checks={
@@ -697,15 +679,15 @@ def tray_popup_tour():
     # bright 3199 slider-cyan 2259; band frame diff 0 bright 0.
     # Panel open prove ho jaye to retry click kabhi nahi, sirf
     # targeted OCR variants poll hotay hain.
-    boxes={'wifi':(.48,.03,.84,.75),'volume':(.48,.50,.84,.84)}
+    boxes={'wifi':(.60,.25,.95,.91),'volume':(.58,.55,.97,.91)}
     def proof(name,frame):
         w,h=frame.size
         mean,changed=_frame_diff(baseline,frame,boxes[name])
         bright=sum(1 for y in range(int(h*boxes[name][1]),int(h*boxes[name][3]))
-                   for x in range(int(w*.50),int(w*.82))
+                   for x in range(int(w*.62),int(w*.94))
                    if min(frame.getpixel((x,y)))>165)
-        cyan=sum(1 for y in range(int(h*.68),int(h*.74))
-                 for x in range(int(w*.55),int(w*.75))
+        cyan=sum(1 for y in range(int(h*.74),int(h*.88))
+                 for x in range(int(w*.66),int(w*.92))
                  if (lambda p:p[2]>170 and p[1]>100 and p[0]<120)(
                      frame.getpixel((x,y)))) if name=='volume' else 0
         opened=(mean>2.5 and changed>.04 and bright>1200
@@ -790,34 +772,30 @@ def _dock_files_centre(frame):
     baanto, pehla bara cluster Files hai, us ka bbox centre lo.
     """
     w,h=frame.size
-    pts=[(x,y) for y in range(int(h*.86),int(h*.97))
-         for x in range(int(w*.12),int(w*.50))
+    pts=[(x,y) for y in range(int(h*.94),int(h*.995))
+         for x in range(int(w*.30),int(w*.58))
          if (lambda q:q[0]>205 and 110<q[1]<233 and q[2]<95)(frame.getpixel((x,y)))]
-    if len(pts)<200:return None
+    if len(pts)<120:return None
     pts.sort()
     clusters=[[pts[0]]]
     for pt in pts[1:]:
         if pt[0]-clusters[-1][-1][0]>24:clusters.append([])
         clusters[-1].append(pt)
     for cluster in clusters:
-        if len(cluster)>=200:
+        if len(cluster)>=120:
             xs=[q[0] for q in cluster];ys=[q[1] for q in cluster]
             return ((min(xs)+max(xs))/2/w,(min(ys)+max(ys))/2/h)
     return None
 def _dock_clusters(frame):
-    """Dock icon/tray centres asal frame ke pixel clusters se.
+    """Taskbar icon/tray centres asal frame ke pixel clusters se.
 
-    Run 121: fixed/pitch-derived centres par bharosa khatam. Dock
-    glass (gehra navy) ke muqable icon pixels roshan/saturated hain;
-    column score se runs bante hain. Measured run 121 live frame:
-    9 app clusters width 45-67, centres .193/.250/.308/.365/.422/
-    .480/.537/.594/.651; tray glyphs width 15-20, centres .713/
-    .743/.790. Installed (run 114) 8 app centres .222-.622, tray
-    .684/.715/.761. Width hi app (bare icon) aur tray (chhota
-    glyph) ko alag karta hai, fixed x kabhi nahi.
+    Win11 taskbar: bar neeche full-width 56ref, apps centre mein
+    (x .35-.65, pitch .0335), tray right par (x>.70). Icon 32ref,
+    tray glyph 24-30ref, width se alag mushkil hai is liye x zone
+    se alag karte hain. Band y .945-.995 (bar ke andar).
     """
     w,h=frame.size;runs=[];start=None
-    y0,y1=int(h*.885),int(h*.955)
+    y0,y1=int(h*.945),int(h*.995)
     for x in range(w+1):
         if x<w:
             count=0
@@ -829,11 +807,11 @@ def _dock_clusters(frame):
         else:score=0
         if score>.08 and start is None:start=x
         elif score<=.08 and start is not None:
-            if x-start>=12 and start/w>.12:
-                runs.append(((start+x)/2/w,.916,(x-start)/w))
+            if x-start>=10 and start/w>.30:
+                runs.append(((start+x)/2/w,.970,(x-start)/w))
             start=None
-    apps=[(x,y) for x,y,width in runs if width>=.020]
-    tray=[(x,y) for x,y,width in runs if width<.020]
+    apps=[(x,y) for x,y,width in runs if x<.68]
+    tray=[(x,y) for x,y,width in runs if x>=.70]
     return apps,tray
 def _dock_app_centre(frame,name):
     """Naam se dock app centre, cluster order se (live Install समेत)."""
@@ -937,12 +915,12 @@ def _dock_icon_centres(frame):
     w,h=frame.size;runs=[];start=None
     for x in range(w+1):
         column=(sum(_saturated(frame.getpixel((x,y)))
-                    for y in range(int(h*.89),int(h*.945)))
-                /max(1,int(h*.945)-int(h*.89))) if x<w else 0
+                    for y in range(int(h*.945),int(h*.995)))
+                /max(1,int(h*.995)-int(h*.945))) if x<w else 0
         if column>.25 and start is None:start=x
         elif column<=.25 and start is not None:
             if x-start>=max(12,w//100) and start/w>=.12:
-                runs.append(((start+x)/2/w,.917))
+                runs.append(((start+x)/2/w,.970))
             start=None
     return runs
 def dock_closed_hover_tour():
@@ -968,17 +946,17 @@ def dock_closed_hover_tour():
     # Centre ke gird chhotay offsets bhi try karo: button allocation
     # icon se chaura hai lekin kinare par pointer enter/leave churn
     # kar sakta hai (run 120 pointer kinare par tha, diff 0).
-    for attempt,(dx,ty) in enumerate(((0,.916),(-.012,.910),(.012,.922),(0,.905))):
+    for attempt,(dx,ty) in enumerate(((0,.970),(-.010,.964),(.010,.976),(0,.958))):
         move(.5,.45);record(1.4)
         baseline=shot('tour-dock-closed-baseline')
-        centre=_dock_app_centre(baseline,'files') or _dock_files_centre(baseline) or centre or (.307 if mode=='live' else .250,.916)
+        centre=_dock_app_centre(baseline,'files') or _dock_files_centre(baseline) or centre or (.400 if mode=='live' else .417,.970)
         x,y=centre[0]+dx,ty
-        box=(max(0,centre[0]-.16),.60,min(1,centre[0]+.16),.89)
+        box=(max(0,centre[0]-.16),.58,min(1,centre[0]+.16),.935)
         # Oopar se ahista chhotay steps mein button par aao: aik hi
         # teleport jump par enter-notify miss/churn ho sakta hai,
         # asal mouse ki tarah boundary cross karo.
         move(x,.80);record(.3)
-        for yy in (.84,.865,.885,.900,y):
+        for yy in (.88,.92,.945,y):
             move(x,yy);record(.22)
         record(1.8)   # TOOLTIP_MS 267 + fade 267 + settle
         hits=[]
@@ -987,7 +965,7 @@ def dock_closed_hover_tour():
             mean,changed=_frame_diff(baseline,frame,box)
             result=_ocr_popup_variants('tour-dock-closed-popup',frame,box)
             hits=[t for t in terms if _phrase_matches(result,t)]
-            dock_mean,dock_changed=_frame_diff(baseline,frame,(.12,.86,.88,.99))
+            dock_mean,dock_changed=_frame_diff(baseline,frame,(.30,.935,.70,1.0))
             print('dock closed hover attempt',attempt,'poll',poll,
                   'centre',tuple(round(v,3) for v in centre),
                   'pointer',(round(x,3),round(y,3)),
@@ -1012,8 +990,8 @@ def dock_closed_hover_tour():
     # pixels gin kar print karo, run 123 frame par left 0 right 6.
     frame=shot('tour-dock-closed-popup')
     w,h=frame.size;cx=int(centre[0]*w)
-    for label,box in (('left',(cx-190,int(h*.815),cx-70,int(h*.865))),
-                      ('right',(cx+70,int(h*.815),cx+190,int(h*.865)))):
+    for label,box in (('left',(cx-110,int(h*.885),cx-30,int(h*.935))),
+                      ('right',(cx+30,int(h*.885),cx+110,int(h*.935)))):
         crop=frame.crop(box)
         black=sum(1 for q in crop.getdata() if max(q)<18)
         print('dock neighbour black',label,black,'/',crop.width*crop.height,
@@ -1041,15 +1019,15 @@ def cursor_sweep():
         if files:
             index=2 if mode=='live' else 1
             count=9 if mode=='live' else 8
-            centres=[files[0]+(i-index)*.0573 for i in range(count)]
+            centres=[files[0]+(i-index)*.0335 for i in range(count)]
         else:
-            centres=[.193,.250,.307,.365,.422,.479,.537,.594,.651]
+            centres=[.366,.400,.433,.467,.500,.534,.567,.601,.634] if mode=='live' else [.383,.417,.450,.484,.517,.551,.584,.618]
     print('dock sweep centres',[round(c,3) for c in centres],flush=True)
     x=.5
     for pause,order in ((.55,centres),(.3,list(reversed(centres)))):
         for target in order:
             for i in range(1,7):
-                move(x+(target-x)*i/6,.917)
+                move(x+(target-x)*i/6,.970)
                 record(.06)
             x=target
             record(pause)
@@ -1076,7 +1054,7 @@ def tour_app(shortcut,name,escape=False):
         if launch==0 and dock_centre and not already_open:
             x,y=dock_centre
             move(x,.80);record(.3)
-            for yy in (.85,.885,y):
+            for yy in (.88,.92,.945,y):
                 move(x,yy);record(.25)
             record(.8)  # magnification settle, button centre fixed
             click(x,y)
