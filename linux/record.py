@@ -367,51 +367,22 @@ def drive_selected_band(frame):
                    if (lambda p:p[0]<90 and p[1]>100 and p[2]>140)(frame.getpixel((x,y))))
                for y in range(int(h*.35),int(h*.43)))*32
 def next_button_pixels(frame):
-    # Sensitive Next is a cyan pill in the installer footer.  Scan the
-    # whole footer band right of the sidebar, not the old narrow
-    # .75-.87/.76-.83 box: with the always-visible taskbar the window
-    # can settle lower in the work area and the pill then falls partly
-    # below .83 while still sitting clear above the taskbar (top
-    # ~.941), so the narrow box scored a plainly cyan Next as
-    # insensitive (run 189, OCR only showing the taskbar clock).
-    # The band still excludes the selected drive row/slider (above
-    # .72), the sidebar pill (left of .65) and the taskbar itself
-    # (below .90): measured run 181 frames score cyan Next 15648,
-    # grey Next/Review 1.
+    # Sensitive Next is a cyan pill bottom-right (run 103: 11962).
     w,h=frame.size
-    return sum(1 for y in range(int(h*.72),int(h*.90)) for x in range(int(w*.65),int(w*.92))
+    return sum(1 for y in range(int(h*.76),int(h*.83)) for x in range(int(w*.75),int(w*.87))
                if (lambda p:p[0]<90 and p[1]>100 and p[2]>140)(frame.getpixel((x,y))))
 def drive_page_proven(frame,text):
-    # Pixel trio hi proof hai: selected band + visible size slider +
+    # Pixel AND OCR: heading + selected band + visible size slider +
     # sensitive Next. Run 110 scored band=28096 slider=.744
-    # next=9548. OCR heading gate run 199 mein khatarnak sabit huwa:
-    # pixels theek hon lekin heading OCR miss ho jaye to tour
-    # selection gestures shuru kar deta tha, aur wohi gestures plan
-    # deselect kar sakte thay (band=28320 slider=0 next=0: row
-    # highlighted, options chhupe, Next grey). Band+slider+next
-    # desktop (band 15) aur review (band 50, slider 0) dono ko
-    # exclude karte hain, heading ki zaroorat nahi.
-    return (drive_selected_band(frame)>8000
+    # next=9548 with the heading read, but OCR missed the disk row
+    # text ('blank disk'/'vda') on the cyan selected row, so that
+    # token is no longer required: the wide selected band can only
+    # be the disk row, and band+slider+next+heading together still
+    # exclude desktop (band 15) and review (band 50, slider 0).
+    return (_phrase_matches(text,'choose a drive')
+            and drive_selected_band(frame)>8000
             and slider_filled(frame)>.5
             and next_button_pixels(frame)>3000)
-def drive_row_point(frame,x=.42):
-    # Selected row ka asal y measured, click hamesha safe Device
-    # cell (x~.42) par: Mount point (.72) / Format (.83) cells
-    # dropdown kholte hain aur 'Do not use' plan deselect kar deta
-    # hai. Purana _cyan_bbox centre scrollbar ki wajah se row se
-    # neeche (.408) girta tha, khaali table par click selection
-    # wapas nahi laata tha. Scrollbar x~.86 hai, is liye scan
-    # x .39-.80 tak hai.
-    w,h=frame.size
-    rows=[(sum(1 for px in range(int(w*.39),int(w*.80))
-               if (lambda p:p[0]<90 and p[1]>100 and p[2]>140)(frame.getpixel((px,y)))),y)
-          for y in range(int(h*.30),int(h*.50))]
-    count=max(r[0] for r in rows)
-    if count<=w*.2:return (x,.378)
-    # Row ka centre: aadhi se zyada cyan wali rows ka darmiyan,
-    # best row aksar neeche wala border hota hai.
-    ys=[y for c,y in rows if c>count//2]
-    return (x,(min(ys)+max(ys))/2/h)
 def slider_filled(frame):
     # Scan a band of rows, not one pixel line: the track centre moved
     # a few px with the glass layout and a single row at .565 scored
@@ -583,34 +554,13 @@ def _saturated(pixel):
     return (max(pixel)-min(pixel)>55 and max(pixel)>85
             and not (b>r+40 and b>g+20))
 _dock_icon_centres_cache=[None]
-def _maximized(frame,normal=None):
+def _maximized(frame):
     """True when a window covers both screen edges. A normal window keeps
-    the wallpaper visible there, so those strips still match the desktop.
-
-    Run 198 tasks: normal->maximized diff 28.56/0.383 (window asal
-    bara huwa) lekin reference-edge proof fail huwa -- reference
-    frame tray ke baad refresh hota hai, us ke kinare par popup/
-    dark glass reh jaye to tasks jaisi dark sidebar us se milti
-    julti hai aur edge diff 6 se neeche reh jata hai. Normal frame
-    is app ka apna sach hai: maximized window dono kinare dhakti
-    hai jo normal mein desktop thay, is liye normal->frame edge
-    diff bhi proof hai. Window maximize na huwa ho to dono raste
-    fail rehte hain; ek kinara dhakna kaafi nahi."""
-    boxes=((0,.12,.04,.78),(.96,.12,1,.78))
+    the wallpaper visible there, so those strips still match the desktop."""
     reference=dock_reference[0]
     if reference is None:return True
-    if all(_frame_diff(reference,frame,box)[0]>=6 for box in boxes):
-        return True
-    return normal is not None and all(
-        _frame_diff(normal,frame,box)[0]>=6 for box in boxes)
-def _edge_diffs(frame,normal=None):
-    boxes=((0,.12,.04,.78),(.96,.12,1,.78))
-    reference=dock_reference[0]
-    ref=[round(_frame_diff(reference,frame,box)[0],2) for box in boxes] \
-        if reference is not None else None
-    norm=[round(_frame_diff(normal,frame,box)[0],2) for box in boxes] \
-        if normal is not None else None
-    return ref,norm
+    return all(_frame_diff(reference,frame,box)[0]>=6
+               for box in ((0,.12,.04,.78),(.96,.12,1,.78)))
 def _dock_icon_score(frame):
     """Dock icons template match se ginno, rang se nahi.
 
@@ -628,14 +578,6 @@ def _dock_icon_score(frame):
     reference=dock_reference[0]
     if reference is None:
         return 0,0
-    if _dock_icon_centres_cache[0] is None:
-        count=9 if mode=='live' else 8
-        # Pehle asal icon clusters: tadaad bilkul expected ho to
-        # yehi centres sab se durust hain. Streak merge par count
-        # ghalat hota hai, tab neeche wala folder-run rasta hai.
-        apps,_tray=_dock_clusters(reference)
-        if len(apps)==count:
-            _dock_icon_centres_cache[0]=[x for x,_y in apps]
     if _dock_icon_centres_cache[0] is None:
         # Folder (peela) run ka centre saturated columns se lo,
         # phir pitch par saaray icon centres derive karo.
@@ -655,6 +597,7 @@ def _dock_icon_score(frame):
             return 0,0
         folder=runs[0]
         index=2 if mode=='live' else 1
+        count=9 if mode=='live' else 8
         _dock_icon_centres_cache[0]=[folder+(i-index)*.0335
                                      for i in range(count)]
     centres=_dock_icon_centres_cache[0]
@@ -701,41 +644,22 @@ def tray_popup_tour():
     live=mode=='live'
     # Win11 taskbar: tray right side par hai, live/installed dono mein
     # aik hi jagah (apps centre mein hain, Install se tray nahi hilta).
-    # Measured 1920 frame (run 195 local harness): wifi glyph
-    # centre .751, volume .787, switches .820, pitch .035.
-    # Purane fixed .764/.798 cell (width .027) ke right kinare par
-    # thay; VM mein clock/font shift se click gap/volume par gir
-    # gaya aur wifi popup proof sirf .46 aya. Tray clusters
-    # wallpaper streak se merge ho kar aik run (.772) ban jate
-    # hain, is liye cluster route aksar fail hota hai aur fixed
-    # points hi asal rasta hain -- woh centre par honay chahiye.
-    points={'wifi':(.751,.970),'volume':(.787,.970)}
-    # Run 197: EN OCR derive volume ko .780 par le gaya (asal
-    # measured centre .787) aur volume popup nahi khula, wifi
-    # pass ho gaya. EN ka OCR bbox centre chand px idhar udhar
-    # ho sakta hai, lekin tray right-anchored hai aur clock ki
-    # chauraai se asal shift chand px hi hota hai. Is liye
-    # cluster/EN derive ko measured fixed centre ke +-0.004
-    # ke andar clamp karo; us se bahar derive ghalat hai.
-    def _clamp_tray(name,x):
-        fixed=points[name][0]
-        return min(fixed+.004,max(fixed-.004,x))
+    # 1672ref hisaab: wifi .764, volume .798, y .970.
+    points={'wifi':(.764,.970),'volume':(.798,.970)}
     baseline=shot('tour-tray-measure')
     apps,tray=_dock_clusters(baseline)
     # Tray clusters (x>.70) pehle do wifi/volume hain jab spacing
     # measured range mein ho; warna EN OCR se derive, warna fixed.
     if (len(tray)>=2 and .025<tray[1][0]-tray[0][0]<.042
           and abs(tray[0][0]-points['wifi'][0])<.025):
-        points={'wifi':(_clamp_tray('wifi',tray[0][0]),.970),
-                'volume':(_clamp_tray('volume',tray[1][0]),.970)}
+        points={'wifi':(tray[0][0],.970),'volume':(tray[1][0],.970)}
         print('tray points from clusters',points,flush=True)
     else:
         try:
             en=[w for w in ocr_words('tour-tray-en') if w[0]=='en' and w[2]>.85]
             if en:
                 ex=en[0][1]+en[0][3]/2
-                points={'wifi':(_clamp_tray('wifi',ex-.104),.970),
-                        'volume':(_clamp_tray('volume',ex-.068),.970)}
+                points={'wifi':(ex-.101,.970),'volume':(ex-.067,.970)}
                 print('tray points from EN',round(ex,3),points,flush=True)
             else:
                 print('tray fixed points',points,'clusters',tray,flush=True)
@@ -779,47 +703,24 @@ def tray_popup_tour():
     for name in ('wifi','volume'):
         terms,minimum=checks[name]
         result='';hits=[];opened=False;stats=None
-        for attempt,dx in enumerate((0,.008,-.008,.016,-.016)):
-            if attempt:
-                # Retry se pehle Esc: pehli click agar parosi
-                # popup (wifi/volume/switches) khol gayi ho to
-                # agli tray click make_popup toggle se usay band
-                # kar degi aur asal popup kabhi nahi khulega
-                # (run 197 volume .780, phir .772/.788). Esc ke
-                # baad har attempt saaf desktop se shuru hota hai.
-                key('esc');record(.8)
+        for attempt,dx in enumerate((0,-.008,.008)):
             click(points[name][0]+dx,points[name][1])
-            # Tez poll + best frame (run 194 control wala sabak):
-            # popup focus kho kar jaldi band ho sakta hai, 1.1s
-            # poll woh lamha miss karke proof .46 de gaya (run 195
-            # wifi). Best frame khulne ka saboot hai; band frame
-            # ka best mean chhota rehta hai. OCR sirf khulay
-            # frame par, warna har poll mehnga parhta hai.
-            best=None;best_stats=None
-            for poll in range(16):
-                record(.3)
+            for poll in range(8):
+                record(1.1)
                 frame=shot('tour-'+name+'-popup')
                 opened,closed,stats=proof(name,frame)
-                if best_stats is None or stats[0]>best_stats[0]:
-                    best,best_stats=frame,stats
-                if opened:
-                    result=_ocr_popup_variants(
-                        'tour-'+name+'-popup',frame,boxes[name])
-                    hits=[term for term in terms
-                          if _phrase_matches(result,term)]
-                    print(name,'tray attempt',attempt,'poll',poll,
-                          'centre',tuple(round(v,3) for v in points[name]),
-                          'proof',stats,'open',opened,'hits',hits,flush=True)
+                result=_ocr_popup_variants(
+                    'tour-'+name+'-popup',frame,boxes[name])
+                hits=[term for term in terms if _phrase_matches(result,term)]
+                print(name,'tray attempt',attempt,'poll',poll,
+                      'centre',tuple(round(v,3) for v in points[name]),
+                      'proof',stats,'open',opened,'hits',hits,flush=True)
+                if opened and len(hits)>=minimum:break
+                if opened and poll>=3:
+                    # Panel + slider/text pixel proof maujood hai,
+                    # OCR phir bhi miss kare to click toggle nahi
+                    # hoga; yehi content proof kaafi hai.
                     break
-                if poll%4==3:
-                    print(name,'tray attempt',attempt,'poll',poll,
-                          'centre',tuple(round(v,3) for v in points[name]),
-                          'proof',stats,'open',opened,flush=True)
-            else:
-                opened,closed,stats=proof(name,best)
-                stats=best_stats
-                print(name,'tray attempt',attempt,'best proof',stats,
-                      'open',opened,flush=True)
             if opened:
                 break
         if not opened:
@@ -945,10 +846,7 @@ def _cyan_bbox(frame,box):
     pts=[(x,y) for y in range(int(h*box[1]),int(h*box[3]))
          for x in range(int(w*box[0]),int(w*box[2]))
          if (lambda q:q[0]<90 and q[1]>100 and q[2]>140)(frame.getpixel((x,y)))]
-    # Threshold frame size ke hisaab se: 800 asal 1920x1080 par tha,
-    # chhoti resolution par wahi pill kam pixel deta hai aur nav/
-    # sidebar None ho jata tha (run 190 dono None).
-    if len(pts)<max(150,800*w*h//(1920*1080)):return None
+    if len(pts)<800:return None
     xs=[q[0] for q in pts];ys=[q[1] for q in pts]
     return ((min(xs)+max(xs))/2/w,(min(ys)+max(ys))/2/h,
             min(xs)/w,min(ys)/h,max(xs)/w,max(ys)/h,len(pts))
@@ -963,35 +861,19 @@ def _installer_measure(frame):
     'next'/'installation' heading/status mein bhi mil sakta hai,
     cyan pill kabhi nahi.
     """
-    # Footer band taskbar top (~.941) se oopar rakho: window work
-    # area mein neeche settle ho to pill .88 se neeche ja sakta hai,
-    # lekin taskbar ke tray/clock (.941 ke neeche) kabhi nav nahi.
-    # Nav pill bhi row cluster se: poori band ka bbox wallpaper
-    # streak ke cyan column se khinch kar centre pill se bahar le
-    # jata tha (run 181 frame centre y .852, pill bottom .843).
-    w,h=frame.size;nav_clusters=[];nav_current=[]
-    for y in range(int(h*.72),int(h*.93)):
-        count=sum(1 for x in range(int(w*.65),int(w*.92))
-                  if (lambda q:q[0]<90 and q[1]>100 and q[2]>140)(frame.getpixel((x,y))))
-        if count>max(20,60*w//1920):nav_current.append(y)
-        elif nav_current:nav_clusters.append(nav_current);nav_current=[]
-    if nav_current:nav_clusters.append(nav_current)
-    nav=None
-    if nav_clusters:
-        rows=max(nav_clusters,key=len)
-        nav=_cyan_bbox(frame,(.65,rows[0]/h-.005,.92,rows[-1]/h+.005))
+    nav=_cyan_bbox(frame,(.65,.72,.92,.88))
     # Sidebar current pill: cyan rows ka sab se bara cluster.
-    clusters=[];current=[]
-    for y in range(int(h*.12),int(h*.78)):
-        count=sum(1 for x in range(int(w*.17),int(w*.37))
+    w,h=frame.size;clusters=[];current=[]
+    for y in range(int(h*.15),int(h*.75)):
+        count=sum(1 for x in range(int(w*.19),int(w*.35))
                   if (lambda q:q[0]<90 and q[1]>100 and q[2]>140)(frame.getpixel((x,y))))
-        if count>max(15,50*w//1920):current.append(y)
+        if count>80:current.append(y)
         elif current:clusters.append(current);current=[]
     if current:clusters.append(current)
     sidebar=None
     if clusters:
         rows=max(clusters,key=len)
-        sidebar=_cyan_bbox(frame,(.15,rows[0]/h-.01,.37,rows[-1]/h+.01))
+        sidebar=_cyan_bbox(frame,(.15,rows[0]/h-.01,.35,rows[-1]/h+.01))
     # Sidebar current pill ka centre hi page ka pixel proof hai
     # (run 128: Disk .440, Account .516; baqi rows .077 ke faslay par).
     # OCR heading miss kar de to bhi page pehchana jata hai, aur
@@ -1001,25 +883,9 @@ def _installer_measure(frame):
         for name,centre in [('welcome',.286),('language',.363),
                             ('disk',.440),('account',.516),
                             ('review',.594),('install',.671)]:
-            # Rows .077 apart hain: nearest centre .038 tak mehfooz hai.
-            # Window work area mein shift ho to pill centre .025 se
-            # bahar ja kar stage None deta tha (run 193 account).
-            if abs(sidebar[1]-centre)<=.038:stage=name
+            if abs(sidebar[1]-centre)<=.025:stage=name
     print('installer measure nav',nav,'sidebar',sidebar,'stage',stage,flush=True)
     return {'nav':nav,'sidebar':sidebar,'stage':stage}
-def _installer_stage(name):
-    """Stage settled frame se, None aye to dobara measure.
-
-    Transition/fade ke darmiyan sidebar pill ka cyan threshold se
-    neeche reh jata hai aur stage None aata hai (run 192 account/
-    review measure None), halanke settled frame par wahi measure
-    sahi stage deta hai (run 181 frames par verify)."""
-    measure=_installer_measure(_settled(name))
-    for _ in range(3):
-        if measure['stage']:break
-        record(1.2)
-        measure=_installer_measure(_settled(name))
-    return measure
 def _click_installer_forward(name,attempt):
     """Advance ke teen independent tareeqay rotate karo.
 
@@ -1196,27 +1062,8 @@ def tour_app(shortcut,name,escape=False):
     # (run126 show-desktop ke baad Files khula reh gaya tha).
     # Aisi haalat mein shortcut se focus/raise karo, dock click nahi.
     already_open=_window_visible(before)
-    # Launcher shortcut focus/timing par gum ho sakta hai (run 190
-    # diff .11 har attempt, panel khula hi nahi). Measured S icon
-    # centre pehle se nikaal rakho, fallback click ke liye.
-    s_centre=_dock_app_centre(before,'launcher') if name=='launcher' else None
-    # Control Center: C-A-c asal mein clipboard (RTMIN+8) hai, asal
-    # Control Center tray ke switches button par hai. Shortcut se
-    # panel na khulay (run 192 diff .39) to measured tray cluster
-    # (wifi, volume ke baad teesra) click fallback hai.
-    control_centre=None
-    if name=='control-center':
-        _apps,_tray=_dock_clusters(before)
-        # Tray glyph clusters split ho sakte hain (volume do hisso
-        # mein), is liye teesra cluster switches nahi hota. Wifi
-        # pehla cluster hai, switches us se do pitch (.069) aagay.
-        # Cluster derive bhi measured .820 ke +-0.004 mein clamp
-        # (run 197 EN/cluster derive volume ko .780 le gaya tha).
-        control_centre=((min(.824,max(.816,_tray[0][0]+.069)),.970)
-                        if _tray else (.820,.970))
     if already_open:
         print(name,'already open before tour, shortcut focus',flush=True)
-    best=None;best_mean=-1
     for launch in range(4):
         if launch==0 and dock_centre and not already_open:
             x,y=dock_centre
@@ -1227,53 +1074,12 @@ def tour_app(shortcut,name,escape=False):
             click(x,y)
             print(name,'dock click launch at',
                   tuple(round(v,3) for v in dock_centre),flush=True)
-        elif name=='launcher' and launch%2==1 and s_centre:
-            # Shortcut fail huwa aur lamba poll prove kar chuka hai
-            # ke panel band hai, tab hi S icon click -- toggle se
-            # khula panel band honay ka khatra nahi.
-            click(s_centre[0],s_centre[1])
-            print(name,'S icon click launch at',
-                  tuple(round(v,3) for v in s_centre),flush=True)
-        elif name=='control-center' and control_centre:
-            # Shortcut C-A-c clipboard hai, Control Center nahi:
-            # har attempt tray switches click hi hai (run 194 mein
-            # shortcut/tray alternating se clipboard/control toggle
-            # hotay rahe, diff 2.55/1.57/2.40/1.42).
-            click(control_centre[0],control_centre[1])
-            print(name,'tray switches click launch at',
-                  tuple(round(v,3) for v in control_centre),flush=True)
         else:
             key('ctrl','alt',shortcut)
-        if escape:
-            # Toggle panel (launcher/clipboard/power) pehli dafa fresh
-            # ISO par sust banta hai: launcher ke icons cold cache se
-            # bante hain aur panel 2.4s ke baad bhi nazar nahi aata
-            # (build 187 diff .21, desktop-diff 1.16 har attempt).
-            # Itni jaldi dobara shortcut dabana queued signal se khulay
-            # panel ko band kar deta hai, phir har attempt band frame
-            # hi milta hai. Dobara dabane se pehle panel ke aanay ka
-            # lamba intezaar karo; proof waisa hi sakht rehta hai.
-            # Tez poll + best frame: VM mein panel focus kho kar
-            # dismiss_when_unfocused se jaldi band ho sakta hai
-            # (run 194 control-center diff 2.55/1.57 alternating,
-            # settled frame tak panel ghayb). 1.2s poll woh lamha
-            # miss kar deta tha. Best frame hi khulne ka saboot hai;
-            # band desktop ka best diff chhota rehta hai.
-            best=None;best_mean=-1
-            for _wait in range(40):
-                record(.3)
-                frame=shot('tour-'+name)
-                fmean,_fchanged=_frame_diff(before,frame,(.08,.05,.92,.85))
-                if fmean>best_mean:best,best_mean=frame,fmean
-                if _window_visible(frame) or (fmean>=2 and not _desktop_visible(frame)):
-                    break
-        else:
-            record(2.4)
+        record(2.4)
         # Settled frame only: a mid-genie normal shot makes the maximize
         # diff measure animation, not stacking (run 102 show-desktop).
-        # Toggle panel par best poll frame settled se zyada sach hai:
-        # panel band ho chuka ho to settled desktop hi milega.
-        normal=best if escape and best is not None and best_mean>=2 else _settled('tour-'+name)
+        normal=_settled('tour-'+name)
         mean,changed=_frame_diff(before,normal,(.08,.05,.92,.85))
         dmean,dchanged=_desktop_diff(normal)
         print(name,'launch attempt',launch,'diff',round(mean,2),round(changed,3),
@@ -1287,12 +1093,7 @@ def tour_app(shortcut,name,escape=False):
         # dobara shortcut dabana toggle se panel band kar deta tha
         # (run 177 diff 2.92/0.15 alternating). Bara diff + desktop
         # na hona hi khulne ka proof hai.
-        # Run 194 control-center: khula panel diff 2.55/2.40, band
-        # 1.57/1.42 -- mean>=2 hi asal discriminator hai. Halki
-        # glass par desktop-diff 3.2 se neeche aur changed .025 se
-        # kam reh kar _desktop_visible sach ho jata tha, is liye
-        # dmean>=1.8 bhi proof hai (band desktop dmean ~1.16).
-        panel_open=(mean>=2 and (not _desktop_visible(normal) or dmean>=1.8))
+        panel_open=(mean>=2 and not _desktop_visible(normal))
         if (_window_visible(normal) or panel_open) and (already_open or mean>=2 or changed>=.02):break
         record(1.0)
     else:
@@ -1326,13 +1127,10 @@ def tour_app(shortcut,name,escape=False):
             record(2.2)
             maximized=_settled('tour-'+name+'-maximized')
             mean,changed=_frame_diff(normal,maximized)
-            print(name,'maximize attempt',attempt,'diff',
-                  round(mean,2),round(changed,3),'edges ref/normal',
-                  _edge_diffs(maximized,normal),flush=True)
-            if mean>=3 and changed>=.05 and _maximized(maximized,normal):
+            if mean>=3 and changed>=.05 and _maximized(maximized):
                 break
         print(name,'maximize diff',round(mean,2),round(changed,3),flush=True)
-        if mean<3 or changed<.05 or not _maximized(maximized,normal):
+        if mean<3 or changed<.05 or not _maximized(maximized):
             raise RuntimeError(name+' did not maximize: '+str((mean,changed)))
         # Taskbar hamesha visible ka proof: icon template score.
         # Focused app ka highlight/underline us ka cell reference
@@ -1413,26 +1211,12 @@ def show_desktop_tour():
             record(1.0)
         if _white_fraction(minimized)<.05:break
         move(.5,.4);record(1.0)
-    if _white_fraction(minimized)>=.05:
-        raise RuntimeError('show desktop button did not minimize windows')
-    # Taskbar proof tour_app jaisa: pointer strip se hatao (hover
-    # tooltip/highlight saaf), phir poll karo. Files+Writer running
-    # highlight 2 cell reference se mukhtalif kar sakta hai, is
-    # liye total-2; taskbar ghayb ho to score 0-1 rehta hai.
-    # Build 188 mein score 0/0 aya tha: reference frame tour ke
-    # shuru mein shell fade-in ke darmiyan bana tha, icon centres
-    # derive hi nahi huwe. Reference ab tray ke baad settled
-    # desktop par refresh hota hai (full_tour).
-    move(.5,.45)
-    dock_icons,dock_total=0,0
-    for _ in range(6):
-        record(1.0)
-        minimized=shot('tour-show-desktop-minimized')
-        dock_icons,dock_total=_dock_icon_score(minimized)
-        if dock_total and dock_icons>=dock_total-2:break
+    dock_icons,dock_total=_dock_icon_score(minimized)
     print('show desktop minimized white',round(_white_fraction(minimized),3),
           'dock icons',dock_icons,'/',dock_total,flush=True)
-    if not dock_total or dock_icons<dock_total-2:
+    if _white_fraction(minimized)>=.05:
+        raise RuntimeError('show desktop button did not minimize windows')
+    if not dock_total or dock_icons<dock_total-1:
         raise RuntimeError('taskbar not visible after show desktop click')
     # Dobara click: sirf tab jab frame khaali desktop prove kare.
     back=None
@@ -1441,19 +1225,14 @@ def show_desktop_tour():
         click(.996,.970);record(2.2)
         for _poll in range(6):
             back=_settled('tour-show-desktop-restored')
-            # Restore par Files (dark glass) Writer ke aagay aa sakta
-            # hai: white 0 lekin desktop-diff 12.31 (run 193). Window
-            # visible hi restore ka proof hai, white lazmi nahi.
-            # Aisi frame par dobara click toggle se minimize kar
-            # dega, is liye yahin rukna hai.
-            if _window_visible(back):break
+            if _white_fraction(back)>=.20 and _window_visible(back):break
             if _white_fraction(back)<.05 and _desktop_visible(back):break
             record(1.0)
-        if _window_visible(back):break
+        if _white_fraction(back)>=.20 and _window_visible(back):break
         move(.5,.4);record(1.0)
     print('show desktop restore white',round(_white_fraction(back),3),
           'desktop-diff',tuple(round(v,3) for v in _desktop_diff(back)),flush=True)
-    if not _window_visible(back):
+    if _white_fraction(back)<.20 or not _window_visible(back):
         raise RuntimeError('show desktop button did not restore windows')
     # Writer ke peeche Files bhi khula hai: sirf white khatam
     # honay par rukna Files ko aglay tour ke liye chhor deta tha
@@ -1470,25 +1249,12 @@ def show_desktop_tour():
         raise RuntimeError('show desktop cleanup did not reach empty desktop')
 
 def full_tour():
-    # Reference settled frame se: shell fade-in ke darmiyan liya
-    # gaya frame dim icons rakhta hai, template match phir kabhi
-    # nahi hota (build 188 score 0/0, centres derive hi nahi huwe).
-    dock_reference[0]=_settled('tour-desktop-dock-reference')
+    dock_reference[0]=shot('tour-desktop-dock-reference')
     cursor_sweep()
     dock_closed_hover_tour()
     tour_app('m','launcher',escape=True)
     tour_app('c','control-center',escape=True)
     tray_popup_tour()
-    # Tray ke baad desktop khaali aur icons full opacity par hain:
-    # reference yahan refresh karo taake show-desktop aur baad ke
-    # taskbar proofs asal settled icons se match karein. Taskbar
-    # is lamhay ghayb ho to centres derive nahi honge aur agla
-    # proof 0/0 par fail hoga, proof kamzor nahi huwa.
-    move(.5,.45);record(.8)
-    dock_reference[0]=_settled('tour-desktop-dock-reference-settled')
-    _dock_icon_centres_cache[0]=None
-    print('dock reference refreshed icons',
-          _dock_icon_score(dock_reference[0]),flush=True)
     show_desktop_tour()
     for shortcut,name in [('f','files'),('w','writer'),('x','sheets'),('v','player'),('s','settings'),('a','store'),('t','tasks')]:
         tour_app(shortcut,name)
@@ -1545,7 +1311,7 @@ try:
             # account-fill disk page par click/type kar deta hai.
             for attempt in range(6):
                 page=ocr('dual-account-check')
-                stage=_installer_stage('dual-account-stage')['stage']
+                stage=_installer_measure(shot('dual-account-stage'))['stage']
                 if stage in ('account','review') or any(
                         _phrase_matches(page,t) for t in
                         ('create your account','full name','optional pin')):
@@ -1584,7 +1350,7 @@ try:
                 # is never clicked back off (row click re-choose()
                 # would also reset the size).
                 diag=[]
-                for attempt in range(10):
+                for attempt in range(8):
                     frame,text=size_state(f'drive-attempt{attempt}')
                     diag.append(f"drive{attempt} band={drive_selected_band(frame)} "
                                 f"slider={slider_filled(frame):.3f} next={next_button_pixels(frame)} "
@@ -1607,20 +1373,28 @@ try:
                                    ['encrypt this disk','encrypt'],
                                    region=(.34,.55,.80,.75))
                         record(1.0);continue
-                    # Har gesture safe Device cell par measured row
-                    # y se: Down/Tab focus kahin bhi ho sakta hai,
-                    # click_text Mount cell par ja sakta hai, aur
-                    # bbox centre scrollbar se row ke neeche girta
-                    # tha (run 199 deselect kabhi wapas nahi aya).
-                    # Row click plan_index>=0 par select.set_active
-                    # karta hai, yani deselected plan wapas aata hai.
-                    if attempt==4:
-                        click(.419,.810)  # Refresh drives, phir reselect
+                    if attempt==0:
+                        band=_cyan_bbox(frame,(.34,.33,.90,.46))
+                        click(band[0],band[1]) if band else click(.55,.347)
+                    elif attempt==1:
+                        key('down')  # installer navigate(): select first plan
+                    elif attempt==2:
+                        click_text(f'drive-attempt{attempt}-row',['blank','vda'],
+                                   region=(.34,.30,.90,.42),fallback=(.43,.347))
+                    elif attempt==3:
+                        band=_cyan_bbox(frame,(.34,.33,.90,.46))
+                        click(band[0],band[1]) if band else click(.43,.347)
+                    elif attempt==4:
+                        click(.419,.810)  # Refresh drives, then reselect
                         record(1.5)
-                        frame=shot('drive-refresh-measure')
-                    click(*drive_row_point(frame,(.42,.46,.50,.42,.42,
-                                                 .38,.46,.42,.50,.42)[attempt]))
-                    record(1.2)
+                        band=_cyan_bbox(shot('drive-refresh-measure'),(.34,.33,.90,.46))
+                        click(band[0],band[1]) if band else click(.55,.347)
+                    elif attempt==5:
+                        key('tab');key('down')
+                    else:
+                        band=_cyan_bbox(frame,(.34,.33,.90,.46))
+                        click(band[0],band[1]) if band else click(.55,.347)
+                    record(.8)
                 raise RuntimeError('Drive plan not selected: '+' | '.join(diag))
             ensure_drive_page()
             result='';diagnostics=[]
@@ -1672,24 +1446,13 @@ try:
                                ('create your account','full name','optional pin','new password'))):
                     break
                 if next_button_pixels(frame)<3000:
-                    # Aik frame par foran fail mat karo (run 189):
-                    # size proof ke baad validate/paint settle hotay
-                    # huwe Next aik poll grey dikh sakta hai, aur
-                    # account page par land ho chuka advance bhi
-                    # yahan grey Next deta hai.  Agli attempts mein
-                    # stage/OCR dobara check hoga; grey pill par
-                    # click aur Alt+N dono no-op hain, is liye retry
-                    # mehfooz hai.  Saari attempts grey rahein to
-                    # neeche wala else asal error dega.
-                    print('next not sensitive yet attempt',attempt,
-                          'next',next_button_pixels(frame),flush=True)
-                    record(1.0);continue
+                    raise RuntimeError(f'Next not sensitive after size proof: '
+                                       f'next={next_button_pixels(frame)} ocr={text[:160]!r}')
                 _click_installer_forward(f'next-attempt{attempt}',attempt)
                 record(1.0)
             else:
                 frame,text=size_state('next-failed')
-                raise RuntimeError('Next not sensitive after size proof: '
-                                   f'next={next_button_pixels(frame)} ocr={text[:300]!r}')
+                raise RuntimeError('Next did not reach account page: '+text[:300])
             record(.7)
         record(.8)
         shot('account')
@@ -1768,13 +1531,9 @@ try:
             if picture_dialog_visible(ocr('account')):
                 key('esc');record(1.2)
         page=''
-        # Run 192/193/195/198 dual installer review par atka:
-        # account loop khatam ho jata tha aur review proof fail.
-        # Zyada attempts sirf fail hoti haalat mein lagte hain,
-        # pass honay par loop pehle hi break ho jata hai.
-        for attempt in range(10):
+        for attempt in range(7):
             page=ocr('account')
-            stage=_installer_stage('account-stage')['stage']
+            stage=_installer_measure(shot('account-stage'))['stage']
             if stage=='review' or review_visible(page):break
             if picture_dialog_visible(page):
                 print('choose-picture dialog open, closing it',flush=True)
@@ -1808,17 +1567,9 @@ try:
             # credentials ready honay par cyan/sensitive hota hai
             # (khali account par cyan 0, run 128 attempt1). OCR
             # 'account ready' miss kar de to bhi advance rukta nahi.
-            ready_measure=_installer_stage('account-ready-stage')
+            ready_measure=_installer_measure(shot('account-ready-stage'))
             ready=(_phrase_matches(page,'account ready')
                    or (ready_measure['stage']=='account'
-                       and ready_measure['nav']
-                       and ready_measure['nav'][6]>3000)
-                   # Stage measure None aye (sidebar pill shift/
-                   # fade, run 195 review) lekin account OCR aur
-                   # cyan nav dono hon to ready hai; warna loop
-                   # advance kiye baghair khatam ho jata tha.
-                   or (ready_measure['stage'] is None
-                       and account_visible(page)
                        and ready_measure['nav']
                        and ready_measure['nav'][6]>3000))
             print('account attempt',attempt,'ready',ready,
@@ -1832,22 +1583,12 @@ try:
             _click_installer_forward('account-next',attempt)
             record(1.6)
             page=ocr('account-after-next')
-            if (_installer_stage('account-after-stage')['stage']=='review'
+            if (_installer_measure(shot('account-after-stage'))['stage']=='review'
                     or review_visible(page)):break
         page=ocr('review-proof')
-        if (_installer_stage('review-stage')['stage']!='review'
+        if (_installer_measure(shot('review-stage'))['stage']!='review'
                 and not review_visible(page)):
-            # Aakhri koshish: account page par cyan nav ready ho to
-            # measured forward click dobara, phir review proof.
-            # Account ready na ho to click grey pill par no-op hai.
-            for extra in range(3):
-                _click_installer_forward('account-next-final',extra)
-                record(1.6)
-                page=ocr('review-proof')
-                if (_installer_stage('review-stage')['stage']=='review'
-                        or review_visible(page)):break
-            else:
-                raise RuntimeError('Review page did not appear after account: '+page[:440])
+            raise RuntimeError('Review page did not appear after account: '+page[:440])
         shot('review')
         # Measured review frames (1920x1080): live box centre
         # x=704.5, dual x=673.5; live backup y=641 (.594), confirm y=689 (.638),
@@ -1902,7 +1643,7 @@ try:
         key('alt','i');record(2)
         probe=ocr('confirmation-after-alt-i')
         if dialog_visible(probe):
-            click_text('confirmation-click',['install'],region=(.45,.45,.95,.93))
+            click_text('confirmation-click',['install'],region=(.45,.45,.95,.95))
             record(2)
         # Prove we left the review page; fuzzy, polled, so one OCR
         # misread of 'installing' cannot fail a started install.
