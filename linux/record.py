@@ -692,7 +692,12 @@ def tray_popup_tour():
                      frame.getpixel((x,y)))) if name=='volume' else 0
         opened=(mean>2.5 and changed>.04 and bright>1200
                 and (name=='wifi' or cyan>800))
-        closed=(mean<1 and changed<.02 and bright<300
+        # Build 185: popup band tha (changed .015, bright 59,
+        # cyan 0) lekin mean 1.04 aya, threshold 1 se sirf .04
+        # oopar, baseline drift (clock/weather) ki wajah se.
+        # Open proof mean>2.5 mangta hai, is liye close mean<1.5
+        # par bhi khula/band frame saaf alag rehta hai.
+        closed=(mean<1.5 and changed<.02 and bright<300
                 and (name=='wifi' or cyan<100))
         return opened,closed,(round(mean,2),round(changed,3),bright,cyan)
     for name in ('wifi','volume'):
@@ -728,13 +733,22 @@ def tray_popup_tour():
         # Close bhi pixel proof se: Esc ke baad panel band prove
         # ho to tray click nahi (woh dobara khol dega). Sirf
         # open prove honay par aik toggle click.
-        key('esc');record(.9)
-        frame=shot('tour-'+name+'-popup-closed')
-        opened,closed,stats=proof(name,frame)
-        if opened and not closed:
-            click(*points[name]);record(.9)
+        key('esc')
+        # Close animation/baseline drift settle honay tak poll
+        # karo; toggle click sirf tab jab panel waqai khula prove
+        # ho, warna woh band popup ko dobara khol dega.
+        for _ in range(4):
+            record(.9)
             frame=shot('tour-'+name+'-popup-closed')
             opened,closed,stats=proof(name,frame)
+            if closed or opened:break
+        if opened and not closed:
+            click(*points[name])
+            for _ in range(4):
+                record(.9)
+                frame=shot('tour-'+name+'-popup-closed')
+                opened,closed,stats=proof(name,frame)
+                if closed:break
         print(name,'close proof',stats,'closed',closed,flush=True)
         if not closed:
             raise RuntimeError(name+' popup did not close: proof='+str(stats))
