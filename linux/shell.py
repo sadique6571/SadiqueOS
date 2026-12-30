@@ -152,6 +152,36 @@ if live_session:
     install_icon.add(cell)
     install_icon.set_size_request(ref_px(118),ref_px(118))
     fixed.put(install_icon,rect.width-ref_px(154),ref_px(36))
+# Default desktop shortcuts: My Computer and Trash.  They share the same
+# glass button language as the live Install shortcut and stay hidden when a
+# maximized app covers the desktop (sync_desktop handles that).
+desktop_icon_buttons=[]
+def _desktop_icon(label,art,handler,column):
+    button=Gtk.Button(name='desktopIcon',tooltip_text=label)
+    button.get_accessible().set_name(label)
+    cell=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=ref_px(7),
+                 halign=Gtk.Align.CENTER,valign=Gtk.Align.CENTER)
+    glyph=Gtk.Image.new_from_pixbuf(ui.centered_pix(art,ref_px(62)))
+    glyph.set_halign(Gtk.Align.CENTER)
+    cell.add(glyph)
+    caption=Gtk.Label(label=label,justify=Gtk.Justification.CENTER,
+                      halign=Gtk.Align.CENTER,ellipsize=3,max_width_chars=12)
+    cell.add(caption)
+    button.add(cell)
+    button.set_size_request(ref_px(118),ref_px(118))
+    button.connect('clicked',handler)
+    fixed.put(button,ref_px(26),ref_px(350)+column*ref_px(128))
+    desktop_icon_buttons.append(button)
+    return button
+def _open_computer(button):
+    launch('sadique-files',str(Path.home()),origin=widget_rect(button))
+def _open_trash(button):
+    trash=Path.home()/'.local/share/Trash/files'
+    try:trash.mkdir(parents=True,exist_ok=True)
+    except OSError:pass
+    launch('sadique-files','--trash',origin=widget_rect(button))
+_desktop_icon('My Computer','computer',_open_computer,0)
+_desktop_icon('Trash','trash',_open_trash,1)
 def tick():
     now=datetime.datetime.now(zone)
     clock.set_text(now.strftime('%I:%M %p'))
@@ -167,10 +197,14 @@ style.load_from_data(f"""
 #installIcon {{padding:{ref_px(10)}px;border-radius:{ref_px(20)}px;color:white;background:linear-gradient(165deg,rgba(86,138,215,.55),rgba(28,52,118,.62) 46%,rgba(12,24,68,.78));border:1px solid rgba(155,222,255,.62);box-shadow:inset 0 2px 0 rgba(230,250,255,.62),inset 0 -12px 20px rgba(0,5,35,.58),0 8px 22px rgba(0,0,0,.48),0 0 18px rgba(0,200,255,.30);}}
 #installIcon:hover {{border-color:rgba(190,242,255,.95);box-shadow:inset 0 2px 0 rgba(245,253,255,.8),inset 0 -12px 20px rgba(0,5,35,.5),0 10px 26px rgba(0,0,0,.5),0 0 28px rgba(0,220,255,.55);}}
 #installIcon label {{font-size:{ref_px(16)}px;font-weight:600;color:white;}}
+#desktopIcon {{padding:{ref_px(10)}px;border-radius:{ref_px(20)}px;color:white;background:linear-gradient(165deg,rgba(86,138,215,.40),rgba(28,52,118,.48) 46%,rgba(12,24,68,.60));border:1px solid rgba(155,222,255,.46);box-shadow:inset 0 2px 0 rgba(230,250,255,.46),inset 0 -12px 20px rgba(0,5,35,.46),0 8px 22px rgba(0,0,0,.38),0 0 16px rgba(0,200,255,.20);{"transition:all 180ms ease-out;" if ui.options.get('motion',True) else ""}}}
+#desktopIcon:hover {{border-color:rgba(190,242,255,.95);background:linear-gradient(165deg,rgba(110,165,240,.60),rgba(40,75,160,.62) 46%,rgba(17,35,92,.70));box-shadow:inset 0 2px 0 rgba(245,253,255,.78),inset 0 -12px 20px rgba(0,5,35,.46),0 10px 26px rgba(0,0,0,.46),0 0 26px rgba(0,220,255,.48);}}
+#desktopIcon:active {{box-shadow:inset 0 4px 14px rgba(0,5,35,.62),inset 0 -2px 0 rgba(200,240,255,.40),0 4px 12px rgba(0,0,0,.42);}}
+#desktopIcon label {{font-size:{ref_px(15)}px;font-weight:600;color:white;text-shadow:0 1px 6px rgba(0,5,35,.65);}}
 #time {{font-family:Lato;font-weight:300;font-size:{ref_px(67)}px;}}
 #date {{font-size:{ref_px(23)}px;}}
 #dock {{background:transparent;background-image:none;border:0;box-shadow:none;}}
-#dockGlass {{background-image:{ui.outer_surface()};border:1px solid rgba(170,248,255,.38);border-radius:{px(22)}px;box-shadow:none;}}
+#dockGlass {{background-image:linear-gradient(150deg,rgba(24,68,150,.72),rgba(8,24,74,.82));border:1px solid rgba(100,210,255,.48);border-radius:{px(18)}px;box-shadow:inset 0 1px 0 rgba(210,250,255,.22),0 10px 28px rgba(0,0,0,.38),0 0 16px rgba(0,190,255,.20);}}
 #dock #dockCell, #dock #trayCell {{background:transparent;background-image:none;border:0;box-shadow:none;}}
 #dock.dockGlow #dockGlass {{border-color:rgba(170,248,255,.85);}}
 tooltip {{background-image:linear-gradient(128deg,rgba(52,96,190,{glass_a:.3f}),rgba(30,58,140,{glass_a:.3f}),rgba(52,66,160,{glass_a:.3f}));border:1px solid rgba(170,248,255,.42);border-radius:{ref_px(14)}px;color:white;box-shadow:0 10px 26px rgba(0,0,0,.40),0 0 16px rgba(0,205,255,.25);}} tooltip label {{color:white;background:transparent;}}
@@ -272,6 +306,10 @@ def _preview_css():
    glass_css (730) ke hover/focus tile se oopar hai. */
 #installIcon {{background-image:{install_bg};border:1px solid {border};box-shadow:inset 0 2px 0 rgba(245,253,255,.8),0 10px 26px rgba(0,5,35,.32);}}
 #installIcon label {{color:{text};font-weight:700;text-shadow:none;}}
+#desktopIcon {{background-image:{install_bg};border:1px solid {border};}}
+#desktopIcon:hover {{background-image:{ui.entry_surface(light)};border-color:rgba(127,233,255,.9);box-shadow:inset 0 2px 0 rgba(245,253,255,.78),inset 0 -12px 20px rgba(0,5,35,.46),0 10px 26px rgba(0,0,0,.46),0 0 26px rgba(0,220,255,.48);}}
+#desktopIcon:active {{box-shadow:inset 0 4px 14px rgba(0,5,35,.62),inset 0 -2px 0 rgba(200,240,255,.40);}}
+#desktopIcon label {{color:{text};text-shadow:none;}}
 #dock button, #dock button:hover, #dock button:focus,
 #dock button:active, #dock button.running, #dock button.focused,
 #dock button.dockRing {{background:transparent;background-image:none;border:1px solid transparent;box-shadow:none;outline:none;}}
@@ -301,9 +339,9 @@ dock.set_skip_taskbar_hint(True)
 dock.set_skip_pager_hint(True)
 dock.stick()
 dock_overlay=False  # True while auto-hidden/revealed over a fullscreen/maximized app
-dock_bottom_margin=31  # ref px under the dock; position() must use the same value
+dock_bottom_margin=18  # ref px under the dock; fixed bottom taskbar
 # Maximize target dock ke oopar rukay, strip na banay, dock neeche rahay.
-ui.dock_bottom_reserve=ref_px(94+dock_bottom_margin)
+ui.dock_bottom_reserve=ref_px(78+dock_bottom_margin)
 # Magnification headroom: the dock WINDOW is taller than the glass box
 # by this much transparent space, so a 2.0x icon can rise above the
 # glass.  The glass box itself never grows (user correction).
@@ -374,7 +412,7 @@ def dock_strut(*_):
     # content, never over it (run 131 reveal covered the bottom rows).
     # Hidden (or fullscreen) the strut drops and the app expands.
     revealed=bool(globals().get('dock_revealed',[False])[0])
-    bottom=0 if (dock_overlay and not revealed) else min(rect.height,height-ref_px(DOCK_HEADROOM)+ref_px(dock_bottom_margin))
+    bottom=0 if (dock_overlay and not revealed) else min(rect.height,max(ref_px(78),height-ref_px(DOCK_HEADROOM)+ref_px(dock_bottom_margin)))
     # _NET_WM_STRUT_PARTIAL: left,right,top,bottom, then start/end pairs;
     # the bottom strip spans only the dock's own x range.
     values=[0,0,0,bottom,0,0,0,0,0,0,x,x+width-1]
@@ -1796,6 +1834,57 @@ dock_icons=[]
 dock_dots={}
 dock_buttons={}
 dock_anim=[]
+dock_cells=[]
+tray_cells=[]
+dock_applied_value=[None]
+dock_factor_value=[1.0]
+def dock_factor():
+    try:value=float(ui.options.get('dock',44))
+    except (TypeError,ValueError):value=44.0
+    return max(.82,min(1.18,value/44.0))
+def apply_dock_size(force=False):
+    """Apply the persisted Dock size option (36 compact / 44 medium / 52
+    large) to the fixed dock layout. Default 44 keeps every approved
+    reference dimension byte-for-byte unchanged."""
+    value=ui.options.get('dock',44)
+    if not force and value==dock_applied_value[0]:return
+    initial=dock_applied_value[0] is None
+    dock_applied_value[0]=value
+    factor=dock_factor();dock_factor_value[0]=factor
+    cell=round(ref_px(76)*factor)
+    row.set_spacing(round(ref_px(18)*factor))
+    row.set_margin_start(round(ref_px(32)*factor))
+    row.set_margin_end(round(ref_px(23)*factor))
+    row.set_margin_top(round(ref_px(9)*factor))
+    row.set_margin_bottom(round(ref_px(9)*factor))
+    for button,body in dock_cells:
+        button.set_size_request(cell,cell);body.set_size_request(cell,cell)
+    targets=[]
+    for entry in dock_anim:
+        base=round((54 if entry['name']=='logo' else 58)*factor)
+        entry['base']=base;targets.append(base)
+    if dock_anim:
+        if initial:
+            for entry,base in zip(dock_anim,targets):
+                entry['size']=base;entry['offset']=0;entry['wave_lift']=0
+                entry['target']=(float(base),0.0,0.0)
+                entry['pos']=[float(base),0.0,0.0];entry['vel']=[0.0,0.0,0.0]
+            # initial already exact, no spring needed
+        else:
+            dock_animate_sizes(targets,160,[0]*len(dock_anim),[0]*len(dock_anim))
+    tray_cell=round(ref_px(52)*factor)
+    for body,button,glyph,asset in tray_cells:
+        body.set_size_request(tray_cell,tray_cell)
+        button.set_size_request(tray_cell,tray_cell)
+        glyph.set_size_request(round(ref_px(34)*factor),round(ref_px(34)*factor))
+        glyph.set_from_pixbuf(ui.centered_pix(asset,round(ref_px(34)*factor)))
+    if 'kb_indicator' in globals():
+        kb_indicator.set_size_request(tray_cell,tray_cell)
+    tray_row.set_spacing(round(ref_px(6)*max(.88,min(1.1,factor))))
+    if 'dock' in globals() and dock.get_visible():
+        position()
+        try:dock_strut()
+        except Exception:pass
 def dock_set_size(entry,size,offset=None,wave_lift=None):
     entry['size']=size
     if offset is not None:entry['offset']=offset
@@ -1987,6 +2076,7 @@ for name,title,action in apps:
     cell.add_overlay(dot)
     dock_dots[title]=dot
     dock_buttons[title]=button
+    dock_cells.append((button,cell))
     button.add(cell)
     button.connect('clicked',lambda b,f=action,t=title:(hide_preview(),dock_click(t,f,b)))
     row.pack_start(button,False,False,0)
@@ -2965,52 +3055,193 @@ def dock_autohide():
     return True
 # --- Screenshot modes (Print key / command bar) -----------------------------
 shot_win=None
-def take_screenshot(mode='full'):
-    global shot_win
-    try:
-        root=root_window()
-        if mode=='window':
-            active=Gdk.Screen.get_default().get_active_window()
-            if active is not None:
-                g=active.get_geometry()
-                pix=Gdk.pixbuf_get_from_window(root,g.x,g.y,g.width,g.height)
-            else:
-                pix=Gdk.pixbuf_get_from_window(root,rect.x,rect.y,rect.width,rect.height)
-        elif mode=='region':
-            # GTK/X region selection stays in the same no-root-helper path.
-            # Real mouse drag selection is provided by the Openbox keybind
-            # launcher if `gnome-screenshot --area` is available.
-            helper=shutil.which('gnome-screenshot')
-            if helper:
-                subprocess.Popen([helper,'--area'])
-                return True
-            pix=Gdk.pixbuf_get_from_window(root,rect.x,rect.y,rect.width,rect.height)
-        else:
-            pix=Gdk.pixbuf_get_from_window(root,rect.x,rect.y,rect.width,rect.height)
-    except (TypeError,ValueError,GLib.Error,AttributeError):
-        pix=None
-    if not pix:return True
+
+def _save_screenshot_pix(pix,path=None):
     pictures=Path.home()/'Pictures'
     try:
         pictures.mkdir(parents=True,exist_ok=True)
-        stamp=datetime.datetime.now(zone).strftime('%Y%m%d-%H%M%S')
-        path=pictures/f'Screenshot-{stamp}.png'
+        if path is None:
+            stamp=datetime.datetime.now(zone).strftime('%Y%m%d-%H%M%S')
+            path=pictures/f'Screenshot-{stamp}.png'
+            n=1
+            while path.exists():
+                path=pictures/f'Screenshot-{stamp}-{n}.png';n+=1
         pix.savev(str(path),'png',[],[])
+        return path,pictures
     except (OSError,GLib.Error):
+        return None,None
+
+def _annotate_pixbuf(pix,strokes,color=(1,.25,.25,1)):
+    import cairo
+    sw,sh=pix.get_width(),pix.get_height()
+    surface=cairo.ImageSurface(cairo.FORMAT_ARGB32,sw,sh)
+    cr=cairo.Context(surface)
+    Gdk.cairo_set_source_pixbuf(cr,pix,0,0);cr.paint()
+    for stroke in strokes:
+        if len(stroke)<2:continue
+        cr.set_source_rgba(*stroke.get('color',color))
+        cr.set_line_width(max(2,stroke.get('width',max(3,sw//320))))
+        cr.set_line_cap(cairo.LINE_CAP_ROUND);cr.set_line_join(cairo.LINE_JOIN_ROUND)
+        cr.move_to(*stroke['points'][0])
+        for point in stroke['points'][1:]:cr.line_to(*point)
+        cr.stroke()
+    surface.flush()
+    return Gdk.pixbuf_get_from_surface(surface,0,0,sw,sh)
+
+def open_screenshot_annotator(path,pix):
+    sw,sh=pix.get_width(),pix.get_height()
+    max_w=min(rect.width-px(120),px(980));max_h=min(rect.height-px(180),px(650))
+    scale=min(max_w/max(1,sw),max_h/max(1,sh),1.0)
+    dw=max(1,round(sw*scale));dh=max(1,round(sh*scale))
+    w=Gtk.Window(title='Annotate screenshot',name='shotAnnotate')
+    w.set_default_size(dw+px(40),dh+px(110))
+    box=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=px(8),border_width=px(12))
+    w.add(box)
+    toolbar=Gtk.Box(spacing=px(8))
+    colors=[('Red',(1,.22,.28,1)),('Yellow',(1,.86,.20,1)),('Cyan',(0.1,.85,1,1))]
+    current={'color':colors[0][1]};strokes=[];active={'stroke':None}
+    for name,color in colors:
+        b=Gtk.Button(label=name)
+        b.connect('clicked',lambda _b,c=color:current.__setitem__('color',c))
+        toolbar.add(b)
+    clearb=Gtk.Button(label='Clear')
+    def clear_strokes(*_):
+        strokes.clear();area.queue_draw()
+    clearb.connect('clicked',clear_strokes);toolbar.add(clearb)
+    def finish_annotation(*_):
+        try:
+            annotated=_annotate_pixbuf(pix,strokes)
+            stamp=datetime.datetime.now(zone).strftime('%Y%m%d-%H%M%S')
+            pictures=Path.home()/'Pictures';pictures.mkdir(parents=True,exist_ok=True)
+            out=pictures/f'Screenshot-{stamp}-annotated.png';n=1
+            while out.exists():out=pictures/f'Screenshot-{stamp}-annotated-{n}.png';n+=1
+            annotated.savev(str(out),'png',[],[])
+            status.set_text('Saved   ·   '+out.name)
+            show_screenshot_preview(out,annotated)
+        except Exception as exc:status.set_text('Could not save annotation: '+str(exc))
+    saveb=Gtk.Button(label='Save copy');saveb.connect('clicked',finish_annotation);toolbar.add(saveb)
+    closeb=Gtk.Button(label='Close');closeb.connect('clicked',lambda *_:w.destroy());toolbar.add(closeb)
+    box.add(toolbar)
+    area=Gtk.DrawingArea();area.set_size_request(dw,dh)
+    box.add(area)
+    status=Gtk.Label(label='Drag on the image to draw',name='muted',xalign=0)
+    box.add(status)
+    def draw(widget,cr):
+        cr.set_source_rgb(.02,.04,.12);cr.paint()
+        scaled=pix.scale_simple(dw,dh,GdkPixbuf.InterpType.BILINEAR)
+        Gdk.cairo_set_source_pixbuf(cr,scaled,0,0);cr.paint()
+        cr.save();cr.scale(scale,scale)
+        for stroke in strokes:
+            if len(stroke['points'])<2:continue
+            cr.set_source_rgba(*stroke['color']);cr.set_line_width(stroke['width'])
+            cr.set_line_cap(1);cr.set_line_join(1)
+            cr.move_to(*stroke['points'][0])
+            for p in stroke['points'][1:]:cr.line_to(*p)
+            cr.stroke()
+        cr.restore()
+        return False
+    area.connect('draw',draw)
+    def to_image(x,y):return (x/scale,y/scale)
+    def press(_w,event):
+        if event.button!=1:return False
+        p=to_image(event.x,event.y)
+        stroke={'points':[p],'color':current['color'],'width':max(4,sw//240)}
+        strokes.append(stroke);active['stroke']=stroke
         return True
-    if shot_win:shot_win.destroy()
+    def motion(_w,event):
+        stroke=active['stroke']
+        if stroke is None or not (event.state & Gdk.ModifierType.BUTTON1_MASK):return False
+        stroke['points'].append(to_image(event.x,event.y));area.queue_draw();return True
+    def release(_w,event):
+        active['stroke']=None;return True
+    area.add_events(Gdk.EventMask.BUTTON_PRESS_MASK|Gdk.EventMask.BUTTON1_MOTION_MASK|Gdk.EventMask.BUTTON_RELEASE_MASK)
+    area.connect('button-press-event',press)
+    area.connect('motion-notify-event',motion)
+    area.connect('button-release-event',release)
+    w.show_all();w.present()
+
+def _region_selection(callback):
+    """Native fullscreen region selector. callback((x,y,w,h)) on success,
+    callback(None) on cancel, callback('unavailable') if selector failed."""
+    try:
+        overlay=Gtk.Window(type=Gtk.WindowType.POPUP,name='shotRegion')
+        overlay.set_decorated(False);overlay.set_resizable(False)
+        overlay.set_skip_taskbar_hint(True);overlay.set_skip_pager_hint(True)
+        overlay.set_keep_above(True);overlay.set_app_paintable(True)
+        overlay.set_opacity(.38)
+        overlay.move(rect.x,rect.y);overlay.set_default_size(rect.width,rect.height)
+        state={'start':None,'end':None}
+        def draw(widget,cr):
+            cr.set_source_rgba(.02,.08,.22,.35);cr.paint()
+            if state['start'] and state['end']:
+                x1,y1=state['start'];x2,y2=state['end']
+                rx,ry=min(x1,x2),min(y1,y2);rw,rh=abs(x2-x1),abs(y2-y1)
+                cr.set_source_rgba(0.1,0.9,1,.22);cr.rectangle(rx,ry,rw,rh);cr.fill()
+                cr.set_source_rgba(1,1,1,.95);cr.set_line_width(2);cr.rectangle(rx+.5,ry+.5,max(0,rw-1),max(0,rh-1));cr.stroke()
+            cr.set_source_rgba(1,1,1,.95)
+            cr.select_font_face('Sans');cr.set_font_size(max(15,rect.width//55))
+            cr.move_to(rect.width/2-max(160,rect.width//12),max(36,rect.height//12))
+            cr.show_text('Drag to select a region  ·  Esc to cancel')
+            return False
+        area=Gtk.DrawingArea();area.set_size_request(rect.width,rect.height)
+        area.connect('draw',draw);overlay.add(area)
+        def press(_w,event):
+            if event.button==1:
+                state['start']=(event.x,event.y);state['end']=(event.x,event.y);area.queue_draw()
+            return True
+        def motion(_w,event):
+            if state['start'] and (event.state & Gdk.ModifierType.BUTTON1_MASK):
+                state['end']=(max(0,min(rect.width,event.x)),max(0,min(rect.height,event.y)));area.queue_draw()
+            return True
+        def done():
+            selected=None
+            if state['start'] and state['end']:
+                x1,y1=state['start'];x2,y2=state['end']
+                rx,ry=min(x1,x2),min(y1,y2);rw,rh=abs(x2-x1),abs(y2-y1)
+                if rw>=4 and rh>=4:selected=(int(rx),int(ry),int(rw),int(rh))
+            overlay.destroy()
+            callback(selected)
+        def release(_w,event):
+            if event.button==1:done()
+            return True
+        def key(_w,event):
+            if event.keyval==Gdk.KEY_Escape:
+                overlay.destroy();callback(None);return True
+            return False
+        area.add_events(Gdk.EventMask.BUTTON_PRESS_MASK|Gdk.EventMask.BUTTON1_MOTION_MASK|Gdk.EventMask.BUTTON_RELEASE_MASK|Gdk.EventMask.KEY_PRESS_MASK)
+        area.connect('button-press-event',press)
+        area.connect('motion-notify-event',motion)
+        area.connect('button-release-event',release)
+        area.connect('key-press-event',key)
+        overlay.connect('key-press-event',key)
+        overlay.show_all();overlay.present();area.grab_focus()
+        try:
+            display=Gdk.Display.get_default();seat=display.get_default_seat()
+            if seat is not None:
+                seat.grab(overlay.get_window(),Gdk.SeatCapabilities.POINTER,True,None,None,None)
+        except Exception:
+            pass
+        return True
+    except Exception:
+        callback('unavailable')
+        return False
+
+def show_screenshot_preview(path,pix,note=''):
+    global shot_win
+    if shot_win:
+        try:shot_win.destroy()
+        except Exception:pass
     w=Gtk.Window(name='shotPreview',decorated=False,resizable=False)
     shot_win=w
     ui.round_edges(w,px(18))
     w.set_keep_above(True)
-    w.set_skip_taskbar_hint(True)
     w.set_skip_pager_hint(True)
     w.connect('key-press-event',lambda _,e:w.destroy() if e.keyval==Gdk.KEY_Escape else False)
     w.connect('destroy',lambda *_:globals().update(shot_win=None) if shot_win is w else None)
     dismiss_when_unfocused(w)
     box=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=px(8),border_width=px(14))
     w.add(box)
-    box.add(Gtk.Label(label='Screenshot saved',name='heading',xalign=0))
+    box.add(Gtk.Label(label='Screenshot saved' if not note else 'Screenshot saved  ·  '+note,name='heading',xalign=0))
     thumb_width=px(300)
     thumb_height=max(1,round(pix.get_height()*thumb_width/max(1,pix.get_width())))
     box.add(Gtk.Image.new_from_pixbuf(pix.scale_simple(thumb_width,thumb_height,
@@ -3018,21 +3249,99 @@ def take_screenshot(mode='full'):
     name_label=Gtk.Label(label=path.name,name='muted',xalign=0,ellipsize=3)
     name_label.set_max_width_chars(42)
     box.add(name_label)
-    buttons=Gtk.Box(spacing=px(8),homogeneous=True)
-    open_folder=Gtk.Button(label='Open folder')
-    open_folder.connect('clicked',lambda _:(launch('sadique-files',str(pictures)),w.destroy()))
-    close=Gtk.Button(label='Close')
-    close.connect('clicked',lambda _:w.destroy())
-    buttons.add(open_folder);buttons.add(close)
+    def act_copy(*_):
+        try:Gtk.Clipboard.get(Gdk.SELECTION_CLIPBOARD).set_image(pix)
+        except Exception:pass
+        name_label.set_text('Copied to clipboard  ·  '+path.name)
+    def act_viewer(*_):
+        launch('sadique-viewer',str(path))
+    def act_save_as(*_):
+        dlg=Gtk.FileChooserDialog(title='Save screenshot as',transient_for=w,action=Gtk.FileChooserAction.SAVE)
+        dlg.add_buttons('Cancel',0,'Save',1);dlg.set_current_name(path.name)
+        dlg.set_current_folder(str(path.parent))
+        if dlg.run()==1:
+            target=Path(dlg.get_filename())
+            if not target.name.lower().endswith('.png'):target=target.with_name(target.name+'.png')
+            try:shutil.copyfile(path,target);name_label.set_text('Saved   ·   '+target.name)
+            except OSError as exc:name_label.set_text('Could not save: '+str(exc))
+        dlg.destroy()
+    buttons=Gtk.Box(spacing=px(6),homogeneous=True)
+    for label,fn in [('Open in Viewer',act_viewer),('Copy',act_copy),('Open folder',lambda *_:launch('sadique-files',str(path.parent)))]:
+        b=Gtk.Button(label=label);b.connect('clicked',fn);buttons.add(b)
     box.add(buttons)
+    buttons2=Gtk.Box(spacing=px(6),homogeneous=True)
+    for label,fn in [('Save As…',act_save_as),('Annotate',lambda *_:open_screenshot_annotator(path,pix)),('Close',lambda *_:w.destroy())]:
+        b=Gtk.Button(label=label);b.connect('clicked',fn);buttons2.add(b)
+    box.add(buttons2)
     w.connect('size-allocate',lambda win,a:win.move(
         rect.x+rect.width-a.width-px(18),rect.y+rect.height-a.height-px(120)))
+    w.add_events(Gdk.EventMask.ENTER_NOTIFY_MASK|Gdk.EventMask.LEAVE_NOTIFY_MASK)
+    hover={'inside':False};deadline=[time.monotonic()+10]
+    def enter(*_):
+        hover['inside']=True;deadline[0]=time.monotonic()+10;return False
+    def leave(*_):
+        hover['inside']=False;deadline[0]=time.monotonic()+10;return False
+    w.connect('enter-notify-event',enter);w.connect('leave-notify-event',leave)
+    w.connect('focus-in-event',lambda *_:deadline.__setitem__(0,time.monotonic()+10) or False)
     w.show_all();w.present()
     def auto_close():
-        if shot_win is w:w.destroy()
-        return False
-    GLib.timeout_add_seconds(10,auto_close)
+        if shot_win is not w:return False
+        try:active=w.is_active()
+        except Exception:active=False
+        if hover['inside'] or active:
+            deadline[0]=time.monotonic()+10;return True
+        if time.monotonic()>=deadline[0]:
+            w.destroy();return False
+        return True
+    GLib.timeout_add(500,auto_close)
+
+def take_screenshot(mode='full'):
+    global shot_win
+    if mode=='region':
+        helper=shutil.which('gnome-screenshot')
+        if helper:
+            subprocess.Popen([helper,'--area'])
+            return True
+        def selected(region):
+            if region is None:return
+            if region=='unavailable':
+                _capture_screen(None,note='Region selector unavailable — full screen captured')
+                return
+            x,y,w,h=region
+            try:
+                root=root_window()
+                pix=Gdk.pixbuf_get_from_window(root,rect.x+x,rect.y+y,w,h)
+            except Exception:
+                pix=None
+            if pix is None:
+                _capture_screen(None,note='Could not crop region — full screen captured')
+            else:
+                _capture_screen(pix)
+        _region_selection(selected)
+        return True
+    _capture_screen(None,mode=mode)
     return True
+
+def _capture_screen(pix=None,mode='full',note=''):
+    try:
+        if pix is None:
+            root=root_window()
+            if mode=='window':
+                active=Gdk.Screen.get_default().get_active_window()
+                if active is not None:
+                    g=active.get_geometry()
+                    pix=Gdk.pixbuf_get_from_window(root,g.x,g.y,g.width,g.height)
+                else:
+                    pix=Gdk.pixbuf_get_from_window(root,rect.x,rect.y,rect.width,rect.height)
+            else:
+                pix=Gdk.pixbuf_get_from_window(root,rect.x,rect.y,rect.width,rect.height)
+    except (TypeError,ValueError,GLib.Error,AttributeError):
+        pix=None
+    if not pix:return
+    path,pictures=_save_screenshot_pix(pix)
+    if path is None:return
+    show_screenshot_preview(path,pix,note=note)
+
 # --- Battery / network hover tooltips for dock control buttons --------------
 def battery_text():
     base=Path('/sys/class/power_supply')
@@ -3427,14 +3736,15 @@ for asset,tip,action in [('wifi','Wi-Fi & Bluetooth',wifi_popup),('volume','Volu
     def tray_hover(btn,event,g=glyph,a=asset):
         if event.detail==Gdk.NotifyType.INFERIOR:return False
         if ui.options.get('motion',True):
-            size=38 if event.type==Gdk.EventType.ENTER_NOTIFY else 34
-            g.set_from_pixbuf(ui.centered_pix(a,ref_px(size)))
+            size=(38 if event.type==Gdk.EventType.ENTER_NOTIFY else 34)*dock_factor_value[0]
+            g.set_from_pixbuf(ui.centered_pix(a,round(ref_px(size))))
         return False
     button.connect('enter-notify-event',tray_hover)
     button.connect('leave-notify-event',tray_hover)
     button.set_margin_start(0);button.set_margin_end(0)
     cell=Gtk.Box(halign=Gtk.Align.CENTER,valign=Gtk.Align.CENTER)
     cell.set_size_request(ref_px(52),ref_px(52));cell.add(button)
+    tray_cells.append((cell,button,glyph,asset))
     tray_row.pack_start(cell,False,False,0)
 kb_indicator=Gtk.Button(name='dockBtn',tooltip_text='Keyboard: English / Urdu Phonetic (Alt+Shift)')
 kb_label=Gtk.Label(label='UR' if ui.options.get('keyboard')=='urd-phonetic' else 'EN')
@@ -3490,6 +3800,10 @@ def dock_slide_to(show,done=None):
         return False
     if dock_slide['target'] is bool(show) and dock_slide['src']:
         return False  # wahi animation pehle se chal rahi hai
+    if dock_slide['target'] is not None and dock_slide['target'] is not bool(show) and dock_slide['src']:
+        try:GLib.source_remove(dock_slide['src'])
+        except Exception:pass
+        dock_slide['src']=None
     if show and dock.get_visible() and entry_dock_offset[0]==0 \
             and dock.get_opacity()>=1:
         dock_slide['target']=True
@@ -3557,7 +3871,9 @@ dock.connect('size-allocate',position)
 def refresh_theme(force=False):
     before=ui.options['wallpaper']
     was_light=desk.get_style_context().has_class('light')
-    if ui.read() or force or was_light!=ui.daylight():
+    changed_read=ui.read()
+    if changed_read or force or was_light!=ui.daylight():
+        apply_dock_size()
         if not force:ui.apply()
         if force or before!=ui.options['wallpaper'] or was_light!=ui.daylight():wallpaper()
         if ui.daylight():dock.get_style_context().add_class('light')
@@ -3638,11 +3954,15 @@ def refresh_theme(force=False):
           ';color:'+text+';border:1px solid '+border+';} '
           '#launcher #hint, #commandbar #cmdSub {color:'+muted+';} '
           '#installIcon {background-image:'+inner_bg+';border:1px solid '+border+';} '
-          '#installIcon label {color:'+text+';text-shadow:none;}'
+          '#installIcon label {color:'+text+';text-shadow:none;} '
+          '#desktopIcon {background-image:'+inner_bg+';border:1px solid '+border+';} '
+          '#desktopIcon label {color:'+text+';text-shadow:none;} '#dockGlass {background-image:linear-gradient(150deg,rgba(24,68,150,.72),rgba(8,24,74,.82));border-color:rgba(100,210,255,.48);}'
           ).encode())
         preview_style.load_from_data(_preview_css().encode())
     return True
+apply_dock_size(True)
 refresh_theme(True)
+apply_dock_size()
 dock.show_all()
 position()
 def entry_animation():
@@ -3669,6 +3989,7 @@ def entry_animation():
     # karne se peechay black backing dikhta tha.  Desktop transparent hai.
     wallpaper_image.set_opacity(1)
     for widget,_,_ in homes:widget.set_opacity(0)
+    for widget in desktop_icon_buttons:widget.set_opacity(0)
     if install_icon is not None:install_icon.set_opacity(0)
     icons=list(dock_buttons.values())
     tray=[c for c in tray_row.get_children()]
@@ -3717,6 +4038,8 @@ def entry_animation():
             widget.set_opacity(phase(elapsed,60+i*14,440))
         if install_icon is not None:
             install_icon.set_opacity(phase(elapsed,200,450))
+        for i,widget in enumerate(desktop_icon_buttons):
+            widget.set_opacity(phase(elapsed,180+i*55,460))
         # Bina compositor ke (VM/Xvfb) dock window move honay par
         # peechay icon trails reh jate thay aur dock neeche cut
         # lagta tha: desktop ke woh hisse dobara paint karo jahan
@@ -3743,6 +4066,7 @@ def entry_animation():
         dock_icon_layer.set_opacity(1)
         for widget in icons+tray:widget.set_opacity(1)
         if install_icon is not None:install_icon.set_opacity(1)
+        for widget in desktop_icon_buttons:widget.set_opacity(1)
         dock_animate_sizes([e['base'] for e in dock_anim],1,
                            [0]*len(dock_anim),[0]*len(dock_anim))
         entry_running[0]=False
@@ -3788,6 +4112,8 @@ def sync_desktop():
                            and ui.options.get('desktop_weather',True))
     if install_icon is not None:
         set_visible_if_changed(install_icon,not covered)
+    for widget in desktop_icon_buttons:
+        set_visible_if_changed(widget,not covered)
     if not covered:
         # Peek/minimize snapshot ke liye desktop (branding/time/
         # weather samet) cache rakho: maximized ke peeche widgets
@@ -4266,6 +4592,78 @@ GLib.timeout_add(60,_snap_poll)
 _clipboard_history=[]
 _clipboard_history_w=None
 _clipboard_watcher_last=None
+_clipboard_watch_paused=False
+clipboard_history_file=Path.home()/'.config/sadique'/'clipboard-history.json'
+notifications_file=Path.home()/'.config/sadique'/'notifications.json'
+
+def _write_state_file(path,payload):
+    try:
+        path.parent.mkdir(parents=True,exist_ok=True)
+        tmp=path.with_suffix('.tmp')
+        tmp.write_text(json.dumps(payload))
+        tmp.replace(path)
+    except (OSError,TypeError,ValueError):
+        pass
+
+def save_clipboard_history():
+    if not ui.options.get('clipboard_history',True):
+        try:clipboard_history_file.unlink(missing_ok=True)
+        except OSError:pass
+        try:clipboard_watch.file_mtime=0
+        except Exception:pass
+        return
+    rows=[]
+    for text,source,stamp in _clipboard_history[:20]:
+        try:when=stamp.isoformat()
+        except AttributeError:when=str(stamp)
+        rows.append({'text':text,'source':source,'time':when})
+    _write_state_file(clipboard_history_file,rows)
+    try:clipboard_watch.file_mtime=clipboard_history_file.stat().st_mtime
+    except (OSError,NameError):pass
+
+def load_clipboard_history():
+    _clipboard_history[:]=[]
+    if not ui.options.get('clipboard_history',True):return
+    try:data=json.loads(clipboard_history_file.read_text())
+    except (OSError,ValueError,TypeError):return
+    if not isinstance(data,list):return
+    for row in data[:20]:
+        if not isinstance(row,dict):continue
+        text=row.get('text')
+        if not isinstance(text,str) or not text:continue
+        try:
+            stamp=datetime.datetime.fromisoformat(str(row.get('time','')))
+            if stamp.tzinfo is None:stamp=stamp.replace(tzinfo=zone)
+        except (ValueError,TypeError):stamp=datetime.datetime.now(zone)
+        _clipboard_history.append((text,str(row.get('source') or 'Clipboard'),stamp))
+
+def load_notifications():
+    _notification_history[:]=[]
+    if not ui.options.get('notifications_history',True):return
+    try:data=json.loads(notifications_file.read_text())
+    except (OSError,ValueError,TypeError):return
+    if not isinstance(data,list):return
+    for row in data[:30]:
+        if not isinstance(row,dict):continue
+        title=row.get('title')
+        if not isinstance(title,str) or not title:continue
+        try:
+            stamp=datetime.datetime.fromisoformat(str(row.get('time','')))
+            if stamp.tzinfo is None:stamp=stamp.replace(tzinfo=zone)
+        except (ValueError,TypeError):stamp=datetime.datetime.now(zone)
+        _notification_history.append((title,str(row.get('body') or ''),stamp,None))
+
+def save_notifications():
+    if not ui.options.get('notifications_history',True):
+        try:notifications_file.unlink(missing_ok=True)
+        except OSError:pass
+        return
+    rows=[]
+    for title,body,stamp,action in _notification_history[:30]:
+        try:when=stamp.isoformat()
+        except AttributeError:when=str(stamp)
+        rows.append({'title':title,'body':body,'time':when})
+    _write_state_file(notifications_file,rows)
 
 def clipboard_text():
     try:
@@ -4277,20 +4675,42 @@ def clipboard_text():
 def clipboard_add(text,source='Clipboard'):
     global _clipboard_watcher_last
     if not text:return
+    if not ui.options.get('clipboard_history',True):
+        _clipboard_history[:]=[]
+        save_clipboard_history()
+        return
     text=text.strip('\n')
     if not text or len(text)>50000:return
     text=text[:50000]
-    key=(text[:512],source)
     for i,(old_text,old_source,stamp) in enumerate(list(_clipboard_history)):
         if old_text[:512]==text[:512]:
             _clipboard_history.pop(i)
             break
-    _clipboard_history.insert(0,(text,source,datetime.datetime.now(zone)))
-    del _clipboard_history[20:]
+    now=datetime.datetime.now(zone)
+    _clipboard_history.insert(0,(text,source,now))
+    cutoff=now-datetime.timedelta(days=7)
+    _clipboard_history[:]=[row for row in _clipboard_history[:20] if row[2]>=cutoff]
     _clipboard_watcher_last=text[:512]
+    save_clipboard_history()
 
 def clipboard_watch():
     global _clipboard_watcher_last
+    if not ui.options.get('clipboard_history',True):
+        if _clipboard_history:_clipboard_history[:]=[]
+        _clipboard_watcher_last=None
+        try:clipboard_history_file.unlink(missing_ok=True)
+        except OSError:pass
+        clipboard_watch.file_mtime=0
+        return True
+    try:mtime=clipboard_history_file.stat().st_mtime
+    except OSError:mtime=0
+    if not mtime:
+        if _clipboard_history:_clipboard_history[:]=[]
+        clipboard_watch.file_mtime=0
+    elif mtime!=getattr(clipboard_watch,'file_mtime',0):
+        clipboard_watch.file_mtime=mtime
+        load_clipboard_history()
+    if _clipboard_watch_paused:return True
     text=clipboard_text()
     if text:
         key=text[:512]
@@ -4298,14 +4718,26 @@ def clipboard_watch():
             clipboard_add(text)
     return True
 
+if not ui.options.get('clipboard_history',True):
+    _clipboard_history[:]=[]
+    try:clipboard_history_file.unlink(missing_ok=True)
+    except OSError:pass
+else:
+    load_clipboard_history()
+if _clipboard_history:_clipboard_watcher_last=_clipboard_history[0][0][:512]
 GLib.timeout_add(700,clipboard_watch)
 
 def open_clipboard():
     global _clipboard_history_w
     if _clipboard_history_w is not None:
         popup_close_200(_clipboard_history_w);return True
-    text=clipboard_text()
-    if text:clipboard_add(text)
+    if ui.options.get('clipboard_history',True):
+        text=clipboard_text()
+        if text and not _clipboard_watch_paused:clipboard_add(text)
+    else:
+        _clipboard_history[:]=[]
+        try:clipboard_history_file.unlink(missing_ok=True)
+        except OSError:pass
     w=Gtk.Window(name='clipboardHistory',decorated=False,resizable=False)
     _clipboard_history_w=w
     w.set_wmclass('sadique-shell','sadique-shell')
@@ -4318,7 +4750,9 @@ def open_clipboard():
     body.set_size_request(min(rect.width-px(32),px(520)),min(rect.height-px(120),px(620)))
     w.add(body)
     head=Gtk.Box(spacing=px(10));head.pack_start(Gtk.Label(label='Clipboard',name='heading',xalign=0),True,True,0)
-    clear=Gtk.Button(label='Clear');head.pack_end(clear,False,False,0);body.add(head)
+    pause=Gtk.Button(label='Resume' if _clipboard_watch_paused else 'Pause')
+    clear=Gtk.Button(label='Clear')
+    head.pack_end(clear,False,False,0);head.pack_end(pause,False,False,0);body.add(head)
     search=Gtk.Entry(placeholder_text='Search clipboard history');body.pack_start(search,False,False,0)
     sc=Gtk.ScrolledWindow();sc.set_policy(Gtk.PolicyType.NEVER,Gtk.PolicyType.AUTOMATIC)
     sc.set_overlay_scrolling(False);sc.set_propagate_natural_height(False)
@@ -4329,33 +4763,74 @@ def open_clipboard():
         global _clipboard_history_w
         _clipboard_history_w=None
         popup_close_200(w)
+    def remove_item(item,stamp):
+        for i,(old_text,old_source,old_stamp) in enumerate(list(_clipboard_history)):
+            if old_text==item and old_stamp==stamp:
+                _clipboard_history.pop(i);break
+        save_clipboard_history();fill()
     def fill(*_):
         for child in rows.get_children():rows.remove(child)
+        state['cards']=[]
         query=search.get_text().casefold().strip()
-        cards=[]
-        for item,source,stamp in _clipboard_history:
+        for item,source,stamp in list(_clipboard_history):
             if query and query not in item.casefold():continue
+            holder=Gtk.Box(spacing=px(4))
             card=Gtk.Button(name='clipboardCard')
             line=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=px(4),margin=px(10))
             preview=' '.join(item.replace('\r',' ').replace('\n',' ').split())
             preview=preview[:240]+('…' if len(preview)>240 else '')
-            line.add(Gtk.Label(label=preview,xalign=0,wrap=True,max_width_chars=54))
+            line.add(Gtk.Label(label=preview,xalign=0,wrap=True,max_width_chars=50))
             line.add(Gtk.Label(label=f'{source} · {stamp.strftime("%H:%M")}',name='muted',xalign=0))
             card.add(line)
             def copy(_b,item=item):
+                global _clipboard_watcher_last
                 Gtk.Clipboard.get(Gdk.SELECTION_CLIPBOARD).set_text(item,-1)
+                _clipboard_watcher_last=item[:512]
                 close()
-            card.connect('clicked',copy);rows.add(card);cards.append(card)
-        if not cards:
+            card.connect('clicked',copy)
+            remove=Gtk.Button(label='×',tooltip_text='Remove from history',name='navbtn')
+            remove.set_size_request(ref_px(40),ref_px(40))
+            def delete(_b,item=item,stamp=stamp):remove_item(item,stamp)
+            remove.connect('clicked',delete)
+            holder.pack_start(card,True,True,0);holder.add(remove)
+            rows.add(holder);state['cards'].append((card,item,stamp,remove))
+        state['rows']=[c for c in rows.get_children()]
+        if not state['cards']:
             rows.add(Gtk.Label(label='Clipboard history is empty',name='muted',halign=Gtk.Align.CENTER,margin_top=px(30)))
+        if state['cards']:
+            state['cards'][0][0].grab_focus()
         rows.show_all()
+    def toggle_pause(*_):
+        global _clipboard_watch_paused
+        _clipboard_watch_paused=not _clipboard_watch_paused
+        pause.set_label('Resume' if _clipboard_watch_paused else 'Pause')
+    pause.connect('clicked',toggle_pause)
     def clear_all(*_):
         _clipboard_history[:]=[]
-        fill()
+        save_clipboard_history();fill()
     clear.connect('clicked',clear_all)
     search.connect('changed',fill)
+    def nav_keys(_w,event):
+        key=event.keyval
+        if key==Gdk.KEY_Escape:close();return True
+        if key==Gdk.KEY_Down or key==Gdk.KEY_Up:
+            cards=state['cards']
+            if not cards:
+                return True
+            focus=w.get_focus()
+            idx=0
+            for i,(card,item,stamp,remove) in enumerate(cards):
+                if focus in (card,remove):idx=i;break
+            idx=(idx+(1 if key==Gdk.KEY_Down else -1))%len(cards)
+            cards[idx][0].grab_focus();return True
+        if key in (Gdk.KEY_Delete,Gdk.KEY_BackSpace):
+            focus=w.get_focus()
+            for card,item,stamp,remove in state['cards']:
+                if focus in (card,remove):
+                    remove_item(item,stamp);return True
+        return False
     w.connect('destroy',lambda *_:globals().update(_clipboard_history_w=None) if _clipboard_history_w is w else None)
-    w.connect('key-press-event',lambda _,e:close() if e.keyval==Gdk.KEY_Escape else False)
+    w.connect('key-press-event',nav_keys)
     fill()
     w.connect('size-allocate',lambda win,a:win.move(rect.x+(rect.width-a.width)//2,rect.y+(rect.height-a.height)//2))
     w.show_all();w.present();search.grab_focus()
@@ -4369,6 +4844,10 @@ def open_notification_center():
     global notification_center_win
     if notification_center_win is not None:
         popup_close_200(notification_center_win);return True
+    if not ui.options.get('notifications_history',True):
+        if _notification_history:_notification_history[:]=[]
+        try:notifications_file.unlink(missing_ok=True)
+        except OSError:pass
     w=Gtk.Window(name='notificationCenter',decorated=False,resizable=False)
     notification_center_win=w
     w.set_wmclass('sadique-shell','sadique-shell')
@@ -4381,34 +4860,74 @@ def open_notification_center():
     w.add(body)
     head=Gtk.Box(spacing=px(10));head.pack_start(Gtk.Label(label='Notifications',name='heading',xalign=0),True,True,0)
     clear=Gtk.Button(label='Clear all');head.pack_end(clear,False,False,0);body.add(head)
+    dnd_note=Gtk.Label(label='Do Not Disturb is on — popups are silent',name='muted',xalign=0)
+    dnd_note.set_no_show_all(True)
+    if ui.options.get('dnd',False):dnd_note.show()
+    body.add(dnd_note)
+    search=Gtk.Entry(placeholder_text='Search notifications');body.pack_start(search,False,False,0)
     sc=Gtk.ScrolledWindow();sc.set_policy(Gtk.PolicyType.NEVER,Gtk.PolicyType.AUTOMATIC)
     sc.set_overlay_scrolling(False);body.pack_start(sc,True,True,0)
     rows=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=px(8));sc.add(rows)
-    def fill():
-        for child in rows.get_children():rows.remove(child)
-        if not _notification_history:
-            rows.add(Gtk.Label(label='No notifications',name='muted',halign=Gtk.Align.CENTER,margin_top=px(30)))
-        else:
-            for record in list(_notification_history):
-                title,body_text,stamp,action=_record=record
-                card=Gtk.Button(name='notificationCard')
-                line=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=px(4),margin=px(10))
-                line.add(Gtk.Label(label=title,name='heading',xalign=0))
-                if body_text:line.add(Gtk.Label(label=body_text,xalign=0,wrap=True,max_width_chars=54))
-                line.add(Gtk.Label(label=stamp.strftime('%H:%M'),name='muted',xalign=0))
-                card.add(line)
-                if callable(action):card.connect('clicked',lambda _b,a=action:(a(),close_notification_center()))
-                rows.add(card)
-        rows.show_all()
-    def clear_all(*_):
-        _notification_history[:]=[];fill()
+    state={'cards':[]}
     def close_notification_center(*_):
         global notification_center_win
         notification_center_win=None
         popup_close_200(w)
+    def remove_record(record):
+        try:_notification_history.remove(record)
+        except ValueError:pass
+        save_notifications();fill()
+    def fill(*_):
+        for child in rows.get_children():rows.remove(child)
+        state['cards']=[]
+        query=search.get_text().casefold().strip()
+        for record in list(_notification_history):
+            title,body_text,stamp,action=record
+            if query and query not in (title+' '+body_text).casefold():continue
+            holder=Gtk.Box(spacing=px(4))
+            card=Gtk.Button(name='notificationCard')
+            line=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=px(4),margin=px(10))
+            line.add(Gtk.Label(label=title,name='heading',xalign=0))
+            if body_text:line.add(Gtk.Label(label=body_text,xalign=0,wrap=True,max_width_chars=48))
+            line.add(Gtk.Label(label=stamp.strftime('%H:%M'),name='muted',xalign=0))
+            card.add(line)
+            if callable(action):
+                card.connect('clicked',lambda _b,a=action,r=record:(remove_record(r),a(),close_notification_center()))
+            else:
+                card.connect('clicked',lambda _b,r=record:remove_record(r))
+            remove=Gtk.Button(label='×',tooltip_text='Dismiss notification',name='navbtn')
+            remove.set_size_request(ref_px(40),ref_px(40))
+            remove.connect('clicked',lambda _b,r=record:remove_record(r))
+            holder.pack_start(card,True,True,0);holder.add(remove)
+            rows.add(holder);state['cards'].append((card,remove,record))
+        if not state['cards']:
+            rows.add(Gtk.Label(label='No notifications',name='muted',halign=Gtk.Align.CENTER,margin_top=px(30)))
+        else:
+            state['cards'][0][0].grab_focus()
+        rows.show_all()
+    def clear_all(*_):
+        _notification_history[:]=[]
+        save_notifications();fill()
     clear.connect('clicked',clear_all)
+    search.connect('changed',fill)
+    def nav_keys(_w,event):
+        key=event.keyval
+        if key==Gdk.KEY_Escape:close_notification_center();return True
+        if key in (Gdk.KEY_Down,Gdk.KEY_Up):
+            cards=state['cards']
+            if not cards:return True
+            focus=w.get_focus();idx=0
+            for i,(card,remove,record) in enumerate(cards):
+                if focus in (card,remove):idx=i;break
+            idx=(idx+(1 if key==Gdk.KEY_Down else -1))%len(cards)
+            cards[idx][0].grab_focus();return True
+        if key in (Gdk.KEY_Delete,Gdk.KEY_BackSpace):
+            focus=w.get_focus()
+            for card,remove,record in state['cards']:
+                if focus in (card,remove):remove_record(record);return True
+        return False
     w.connect('destroy',lambda *_:globals().update(notification_center_win=None) if notification_center_win is w else None)
-    w.connect('key-press-event',lambda _,e:close_notification_center() if e.keyval==Gdk.KEY_Escape else False)
+    w.connect('key-press-event',nav_keys)
     fill()
     w.connect('size-allocate',lambda win,a:win.move(rect.x+rect.width-a.width-px(18),rect.y+px(170)))
     w.show_all();w.present()
@@ -4418,12 +4937,18 @@ def show_notification(title,body='',action=None):
     # DND: popup suppress hota hai, lekin notification center history
     # mein preserved rehta hai, taake muted alerts missing na hon.
     stamp=datetime.datetime.now(zone)
-    for i,(old_title,old_body,old_stamp,old_action) in enumerate(list(_notification_history)):
-        if old_title==title:
-            _notification_history.pop(i)
-            break
-    _notification_history.insert(0,(title,body,stamp,action))
-    del _notification_history[30:]
+    if ui.options.get('notifications_history',True):
+        for i,row in enumerate(list(_notification_history)):
+            if row[0]==title:
+                _notification_history.pop(i)
+                break
+        _notification_history.insert(0,(title,body,stamp,action if callable(action) else None))
+        del _notification_history[30:]
+        save_notifications()
+    else:
+        if _notification_history:_notification_history[:]=[]
+        try:notifications_file.unlink(missing_ok=True)
+        except OSError:pass
     if ui.options.get('dnd',False):return None
     for old in list(_notifications):
         if getattr(old,'_sadique_title',None)==title:
@@ -4498,6 +5023,13 @@ def show_notification(title,body='',action=None):
         return False
     GLib.timeout_add_seconds(5,expire)
     return win
+
+if not ui.options.get('notifications_history',True):
+    _notification_history[:]=[]
+    try:notifications_file.unlink(missing_ok=True)
+    except OSError:pass
+else:
+    load_notifications()
 
 # --- Desktop context menu --------------------------------------------------
 def _desktop_context_menu(event):

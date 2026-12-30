@@ -110,6 +110,12 @@ switch slider {min-width:28px;min-height:28px;}
 #accessScale trough,#accessScale highlight {min-height:10px;}
 #accessScale slider {min-width:24px;min-height:24px;margin:-7px;}
 #side button image {margin-right:24px;}
+#dockChoice {border-radius:999px;padding:8px 18px;}
+#dockChoice#selected {background-image:linear-gradient(130deg,#0098d8,#00c8ec 55%,#18dcf2);border-color:#7ff4ff;color:white;}
+#displayDialog {background-image:linear-gradient(155deg,rgba(43,74,143,.55),rgba(13,25,65,.72));border:1px solid #3d6db3;border-radius:20px;}
+#searchResult {padding:12px 16px;border-radius:14px;}
+#revertBanner {border:1px solid #ffb84d;border-radius:14px;padding:10px 14px;background:rgba(80,45,5,.55);color:#ffe1a8;}
+#card,#homeCard,#searchResult,#side button,#action,#cancel,button,#dockChoice {transition:background-image 170ms ease-out,border-color 170ms ease-out,box-shadow 170ms ease-out;}
 ''')
 Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(),style,661)
 # Approved glass family (outer .40 / inner .16 / search .22 / sidebar .12 / header .14
@@ -203,7 +209,14 @@ def card2(title,subtitle,extra=None,glyph=None):
 
 def toggle(title,key,subtitle=''):
     s=Gtk.Switch(active=ui.options[key],valign=Gtk.Align.CENTER)
-    s.connect('notify::active',lambda w,_:ui.change(key,w.get_active()))
+    def changed(w,_):
+        value=w.get_active()
+        ui.change(key,value)
+        if not value and key in ('clipboard_history','notifications_history'):
+            name='clipboard-history.json' if key=='clipboard_history' else 'notifications.json'
+            try:(Path.home()/'.config/sadique'/name).unlink(missing_ok=True)
+            except OSError:pass
+    s.connect('notify::active',changed)
     if subtitle:card2(title,subtitle,s)
     else:card(title,s)
 
@@ -297,8 +310,20 @@ def appearance():
     toggle('Window tiling','tiling','Super+T tiles open windows; Command Bar can tile too')
     toggle('Visual effects','effects','Blur, shadows, fade and rounded corners (picom)')
     toggle('Reduce motion','motion','Limit animations and transitions across SadiqueOS')
-    dockbtn=button('Centered, medium size   ›',lambda:None,'dockpill')
-    card('Dock',dockbtn)
+    dock_choices=[]
+    dock_values=[('Compact',36),('Medium',44),('Large',52)]
+    dock_row=Gtk.Box(spacing=px(8),valign=Gtk.Align.CENTER)
+    def choose_dock(value):
+        ui.change('dock',value)
+        for idx,(_,v) in enumerate(dock_values):
+            dock_choices[idx].set_name('selected' if v==value else 'dockChoice')
+    for idx,(title,value) in enumerate(dock_values):
+        db=button(title,lambda v=value:choose_dock(v),'selected' if ui.options.get('dock',44)==value else 'dockChoice')
+        db.get_style_context().add_class('dockChoice')
+        dock_row.add(db);dock_choices.append(db)
+    card('Dock',dock_row)
+    dock_hint=label('Dock size is saved and applied live by the desktop shell.','tag')
+    page.add(dock_hint)
 
 def accessibility():
     page.set_spacing(ref_px(13))
@@ -446,6 +471,19 @@ def banner_pc():
     banner.pack_start(desc,True,True,0)
     page.add(banner)
 
+def _update_status_async(callback):
+    def work():
+        count=0
+        if shutil.which('apt'):
+            output=call('apt','list','--upgradable')
+            count=sum(1 for row in output.splitlines() if '[upgradable from' in row)
+        GLib.idle_add(callback,count)
+    try:
+        import threading
+        threading.Thread(target=work,daemon=True).start()
+    except Exception:
+        callback(0)
+
 def home():
     banner_pc()
     total,used,free=shutil.disk_usage(Path.home())
@@ -463,6 +501,7 @@ def home():
         ('Power','Sleep, screen, power mode','power',lambda:launch('sadique-center','Power')),
         ('Storage',storage_caption,'drive',lambda:launch('sadique-files')),
         ('System updates','✓ Up to date','update',lambda:show('Updates'))]
+    update_captions={}
     for i,(title,caption,art,fn) in enumerate(cards):
         b=Gtk.Button()
         b.connect('clicked',lambda _,f=fn:f())
@@ -477,7 +516,9 @@ def home():
         caption_name='tag'
         if title=='Storage' and disk_fraction>0.90:caption_name='diskFullLabel'
         elif title=='Storage' and disk_fraction>0.75:caption_name='diskWarnLabel'
-        details.add(label(caption,caption_name))
+        caption_label=label(caption,caption_name)
+        details.add(caption_label)
+        if title=='System updates':update_captions['label']=caption_label
         if title=='Storage':
             bar_name='diskFull' if disk_fraction>0.90 else 'diskWarn' if disk_fraction>0.75 else 'diskbar'
             details.add(Gtk.ProgressBar(fraction=disk_fraction,name=bar_name))
@@ -486,6 +527,183 @@ def home():
         b.add(line)
         b.set_size_request(-1,px(72))
         grid.attach(b,i%2,i//2,1,1)
+    def update_home_status(count):
+        target=update_captions.get('label')
+        if target is not None:
+            target.set_text('✓ Up to date' if count<=0 else f'{count} update{"s" if count!=1 else ""} available')
+        return False
+    _update_status_async(update_home_status)
+
+def _display_outputs():
+    """Parse connected xrandr outputs and modes without trusting shell text."""
+    raw=call('xrandr','--query')
+    outputs=[]
+    for line in raw.splitlines():
+        if not line or line.startswith('Screen ') or line.startswith(' '):continue
+        parts=line.split()
+        if len(parts)<2 or parts[1]!='connected':continue
+        item={'name':parts[0],'primary':len(parts)>2 and parts[2]=='primary',
+              'geometry':None,'rotation':'normal','modes':[],'rates':[],'x':0,'y':0}
+        import re as _re
+        m=_re.search(r'(\d+)x(\d+)\+(\d+)\+(\d+)',line)
+        if m:
+            item['geometry']=(int(m.group(1)),int(m.group(2)))
+            item['x'],item['y']=int(m.group(3)),int(m.group(4))
+        for rot in ('normal','left','inverted','right'):
+            if '('+rot+')' in line:item['rotation']=rot
+        for mode in _re.findall(r'\b(\d{3,5}x\d{3,5})\b',line):
+            if mode not in item['modes']:item['modes'].append(mode)
+        for rate in _re.findall(r'\b(\d{2,3}\.\d+)\*?\b',line):
+            val=float(rate)
+            if 20<=val<=240 and val not in item['rates']:item['rates'].append(val)
+        outputs.append(item)
+    return outputs
+
+def display_settings():
+    """Native display configuration with a 15 second safe revert."""
+    outputs=_display_outputs()
+    dlg=Gtk.Dialog(title='Display',transient_for=win,modal=True)
+    dlg.set_name('displayDialog')
+    dlg.set_default_size(ref_px(640),-1)
+    dlg.add_buttons('Close',0)
+    content=dlg.get_content_area()
+    wrapper=box();wrapper.set_border_width(px(16));wrapper.set_spacing(px(10))
+    content.add(wrapper)
+    if not outputs:
+        wrapper.add(label('No connected display was reported by xrandr. The display service may be unavailable.'))
+        dlg.show_all()
+        dlg.run();dlg.destroy();return
+    wrappers=[]
+    timers=[None]
+    previous_config=[None]
+    banner=label('','revertBanner');banner.set_no_show_all(True);banner.hide()
+    wrapper.add(banner)
+    buttons=Gtk.Box(spacing=px(8))
+    apply_btn=button('Apply',lambda:None,'save');apply_btn.set_sensitive(False)
+    keep_btn=button('Keep changes',lambda:None,'save');keep_btn.set_no_show_all(True);keep_btn.hide()
+    revert_btn=button('Revert now',lambda:None);revert_btn.set_no_show_all(True);revert_btn.hide()
+    buttons.add(apply_btn);buttons.pack_end(revert_btn,False,False,0);buttons.pack_end(keep_btn,False,False,0)
+    wrapper.add(buttons)
+    for out in outputs:
+        frame=box(False);frame.set_name('card');frame.set_spacing(px(8))
+        frame.add(label(out['name'],'appname'))
+        res=Gtk.ComboBoxText()
+        for mode in out['modes']:res.append(mode,mode)
+        if out['geometry']:
+            geo=f"{out['geometry'][0]}x{out['geometry'][1]}"
+            if geo not in out['modes']:res.append(geo,geo)
+            res.set_active_id(geo)
+        elif out['modes']:
+            res.set_active(0)
+        rate=Gtk.ComboBoxText()
+        for r in out['rates'] or [60.0]:rate.append_text(f'{r:.2f}')
+        rate.set_active(0)
+        rot=Gtk.ComboBoxText()
+        for value,title in [('normal','Normal'),('left','90° left'),('right','90° right'),('inverted','180°')]:
+            rot.append(value,title)
+        rot.set_active_id(out['rotation'])
+        scale_btn=Gtk.ComboBoxText()
+        for value in ('1.0','1.25','1.5','1.75','2.0'):scale_btn.append_text(value)
+        scale_btn.set_active(0)
+        pos_x=Gtk.SpinButton.new_with_range(0,16384,1);pos_x.set_value(out['x'])
+        pos_y=Gtk.SpinButton.new_with_range(0,16384,1);pos_y.set_value(out['y'])
+        for title,ctrl in [('Resolution',res),('Refresh',rate),('Rotation',rot),('Scale',scale_btn),('X',pos_x),('Y',pos_y)]:
+            row=Gtk.Box(spacing=px(8));lbl=Gtk.Label(label=title,xalign=0,name='muted');lbl.set_size_request(px(86),-1)
+            row.pack_start(lbl,False,False,0);ctrl.set_hexpand(True);row.add(ctrl);frame.add(row)
+        wrappers.append((out,res,rate,rot,scale_btn,pos_x,pos_y))
+        wrapper.add(frame)
+    note=label('Changes are applied only through xrandr and automatically revert after 15 seconds unless you keep them.','tag')
+    wrapper.add(note)
+    def command_for(out,res,rate,rot,scale_btn,pos_x,pos_y):
+        width,height=(res.get_active_text() or '').split('x') if res.get_active_text() else ('', '')
+        if not width.isdigit() or not height.isdigit():return None
+        args=['xrandr','--output',out['name'],'--mode',f'{width}x{height}']
+        if rate.get_active_text():
+            args+=['--rate',rate.get_active_text()]
+        args+=['--rotate',rot.get_active_id() or 'normal']
+        args+=['--scale',scale_btn.get_active_text() or '1.0']
+        args+=['--pos',f'{int(pos_x.get_value())}x{int(pos_y.get_value())}']
+        return args
+    def revert_all():
+        for t in timers:
+            if t:
+                try:GLib.source_remove(t)
+                except Exception:pass
+        timers[0]=None
+        prev=previous_config[0]
+        if prev:
+            for args in prev:
+                try:subprocess.run(args,capture_output=True,timeout=4)
+                except Exception:pass
+            previous_config[0]=None
+    def stop_timer(*_):
+        if timers[0]:
+            try:GLib.source_remove(timers[0])
+            except Exception:pass
+        timers[0]=None
+    def keep(*_):
+        stop_timer();previous_config[0]=None
+        banner.hide();keep_btn.hide();revert_btn.hide();apply_btn.set_sensitive(True)
+    def revert_clicked(*_):
+        revert_all()
+        banner.set_text('Reverted to the previous display configuration.');banner.show()
+        keep_btn.hide();revert_btn.hide();apply_btn.set_sensitive(True)
+    def apply(*_):
+        original=_display_outputs()
+        prev_cmds=[]
+        for out in original:
+            if out['geometry']:
+                w,h=out['geometry']
+                args=['xrandr','--output',out['name'],'--mode',f'{w}x{h}','--rotate',out['rotation'] or 'normal','--pos',f"{out['x']}x{out['y']}"]
+                if out['rates']:
+                    args+=['--rate',f"{out['rates'][0]:.2f}"]
+                prev_cmds.append(args)
+        commands=[]
+        for out,res,rate,rot,scale_btn,pos_x,pos_y in wrappers:
+            cmd=command_for(out,res,rate,rot,scale_btn,pos_x,pos_y)
+            if cmd:commands.append(cmd)
+        failed=None
+        for cmd in commands:
+            if not shutil.which('xrandr'):
+                failed='xrandr is not installed.';break
+            result=subprocess.run(cmd,capture_output=True,text=True,timeout=6)
+            if result.returncode!=0:
+                failed=(result.stderr or result.stdout or 'xrandr rejected the configuration').strip();break
+        if failed:
+            for cmd in prev_cmds:
+                try:subprocess.run(cmd,capture_output=True,timeout=4)
+                except Exception:pass
+            banner.set_text('Display change failed: '+failed);banner.show();return
+        previous_config[0]=prev_cmds
+        apply_btn.set_sensitive(False);keep_btn.show();revert_btn.show()
+        remaining=[15]
+        def tick():
+            remaining[0]-=1
+            if remaining[0]<=0:
+                revert_all()
+                banner.set_text('No confirmation received; previous display restored.');banner.show()
+                keep_btn.hide();revert_btn.hide();apply_btn.set_sensitive(True)
+                return False
+            banner.set_text(f'Keep this display setting? Reverting in {remaining[0]}s.')
+            banner.show()
+            return True
+        banner.set_text('Apply complete. Keep this display setting? Reverting in 15s.')
+        banner.set_no_show_all(False);banner.show_all()
+        timers[0]=GLib.timeout_add_seconds(1,tick)
+    apply_btn.connect('clicked',apply)
+    keep_btn.connect('clicked',keep)
+    revert_btn.connect('clicked',revert_clicked)
+    display_closed=[False]
+    def close_display(*_):
+        if display_closed[0]:return
+        display_closed[0]=True
+        if previous_config[0]:revert_all()
+        else:stop_timer()
+        dlg.destroy()
+    dlg.connect('response',close_display)
+    dlg.connect('delete-event',lambda *_:(close_display(),True)[1])
+    dlg.show_all();banner.hide();keep_btn.hide();revert_btn.hide()
+    dlg.run()
 
 def system():
     card('SadiqueOS PC    •    '+os.uname().machine+'    •    Linux '+os.uname().release,ui.icon('logo',42))
@@ -502,7 +720,7 @@ def system():
     idle_row.pack_start(idle_label,True,True,0)
     idle_row.add(button('Measure',measure_idle))
     page.add(idle_row)
-    card(f'Display    {screen.width} × {screen.height}',button('Configure',lambda:launch('arandr') if shutil.which('arandr') else launch('xterm','-hold','-e','xrandr')))
+    card(f'Display    {screen.width} × {screen.height}',button('Configure',display_settings))
     card('Sound',button('Mixer',lambda:launch('xterm','-e','alsamixer')))
     card('Processes and memory',button('Task Manager',lambda:launch('sadique-center','Tasks')))
     device_label=label('Devices: checking storage and hardware…')
@@ -538,10 +756,18 @@ def updates():
     icon=ui.icon('update',ref_px(118));icon.set_halign(Gtk.Align.CENTER);page.add(icon)
     result=Gtk.Label(label='You\u2019re up to date',name='result',halign=Gtk.Align.CENTER)
     page.add(result)
+    def show_update_status(count):
+        if count>0:
+            result.set_text(f'{count} update{"s" if count!=1 else ""} available')
+        else:
+            result.set_text('You\u2019re up to date')
+        return False
+    _update_status_async(show_update_status)
     check=button('Check for updates',lambda:launch('xterm','-hold','-e','sh','-c','sudo apt-get update && apt list --upgradable'),'save')
     check.set_halign(Gtk.Align.CENTER);check.set_size_request(ref_px(270),ref_px(50))
     page.add(check)
-    auto=Gtk.Switch(active=True,valign=Gtk.Align.CENTER)
+    auto=Gtk.Switch(active=bool(ui.options.get('auto_updates',True)),valign=Gtk.Align.CENTER)
+    auto.connect('notify::active',lambda w,_:ui.change('auto_updates',w.get_active()))
     card2('Automatic updates','Download and install updates automatically',auto,'preferences-system')
     # Snapshot before updating + rollback plan.  The helper is honest
     # about ext4 (restore point) vs btrfs (bootable snapshot); full OS
@@ -885,6 +1111,23 @@ def privacy():
     def clear():
         if confirm('Remove the recent file list? Files on disk will remain.'):mgr.purge_items()
     card('Recent files',button('Clear history',clear))
+    toggle('Remember clipboard history','clipboard_history',
+           'Save up to 20 clipboard items in ~/.config/sadique/; turning it off clears saved history')
+    toggle('Remember notifications','notifications_history',
+           'Keep notification history in ~/.config/sadique/; turning it off clears saved history')
+    toggle('Do Not Disturb','dnd','Silence notification popups while keeping them in the notification center')
+    def clear_saved_history(name,title):
+        if confirm('Clear saved '+title+'?'):
+            try:(Path.home()/'.config/sadique'/name).unlink(missing_ok=True)
+            except OSError:pass
+    clip_row=box(False);clip_row.set_name('card')
+    clip_row.pack_start(label('Saved clipboard history'),True,True,0)
+    clip_row.add(button('Clear',lambda:clear_saved_history('clipboard-history.json','clipboard history')))
+    page.add(clip_row)
+    note_row=box(False);note_row.set_name('card')
+    note_row.pack_start(label('Saved notification history'),True,True,0)
+    note_row.add(button('Clear',lambda:clear_saved_history('notifications.json','notification history')))
+    page.add(note_row)
     card('Review network connections',button('Network',lambda:show('Network')))
     card('Review your running applications',button('Task Manager',lambda:launch('sadique-center','Tasks')))
     card2('Camera / microphone','Camera and mic permissions depend on app access. System indicators show active use.',
@@ -968,7 +1211,11 @@ def printers():
 pages={'Home':home,'System':system,'Network':network,'Bluetooth':bluetooth,'Appearance':appearance,
        'Apps':store,'Accounts':accounts,'Language':keyboard,'Printers':printers,'Accessibility':accessibility,'Privacy':privacy,'Updates':updates}
 links={}
+active_page=[mode]
 def show(name):
+    if name not in pages:
+        name='Home'
+    active_page[0]=name
     for child in page.get_children():child.destroy()
     for key,b in links.items():b.set_name('selected' if key==name else 'section')
     page.set_spacing(px(9))
@@ -978,6 +1225,32 @@ def show(name):
     pages[name]()
     page.show_all()
 
+SETTINGS_INDEX=[
+    ('Home','Display','resolution scale brightness'),('Home','Wi-Fi','network internet connections'),
+    ('Home','Sound','audio volume output input'),('Home','Power','sleep battery mode'),
+    ('Home','Storage','disk drive files space'),('Home','System updates','updates apt automatic'),
+    ('System','Display','resolution rotation refresh arrangement scale xrandr'),
+    ('System','Idle performance','cpu memory measure'),('System','Sound','mixer'),
+    ('System','Processes and memory','task manager processes'),
+    ('System','Devices and drives','storage usb hardware review'),('System','Power','options'),
+    ('System','Disk setup','disks installer partition'),
+    ('Network','Wi-Fi and wired connections','network nmtui interfaces'),
+    ('Bluetooth','Bluetooth devices','pair devices'),('Bluetooth','Wireless adapters','rfkill'),
+    ('Accounts','Accounts','user password login'),('Appearance','Wallpaper','background theme indigo midnight violet'),
+    ('Appearance','Theme','dark light auto'),('Appearance','Accent color','colors swatch'),
+    ('Appearance','Glass tint','transparency glass blur'),
+    ('Appearance','Glass blur','transparency blur effects'),('Appearance','Desktop weather','clock weather card'),
+    ('Appearance','Window tiling','tiles super+t'),('Appearance','Visual effects','compositor blur shadows'),
+    ('Appearance','Reduce motion','animations transitions motion'),
+    ('Appearance','Dock','dock size compact medium large'),
+    ('Apps','App Store','apps install store'),('Language','Keyboard','language keyboard layout input'),
+    ('Printers','Printers','print queue cups paper margins'),
+    ('Accessibility','Accessibility','text size pointer sticky keys screen reader on-screen keyboard animations contrast'),
+    ('Privacy','Privacy','firewall location clear history'),('Updates','Automatic updates','updates apt automatic'),
+    ('Updates','Check for updates','updates apt'),('Updates','Restore points','snapshot rollback backup'),
+    ('Updates','Firmware','fwupd lvfs updates'),('Updates','Driver updates','drivers hardware'),
+    ('Updates','Update history','apt log changes'),('Updates','Recovery','reset advanced startup'),
+]
 def settings():
     nav=box()
     nav.set_name('side')
@@ -985,15 +1258,71 @@ def settings():
     nav.set_spacing(px(4))
     search=Gtk.SearchEntry(placeholder_text='Search settings')
     nav.add(search)
+    searching=[False]
+    def open_page(k):
+        active_page[0]=k
+        if search.get_text():
+            searching[0]=True
+            search.set_text('')
+            searching[0]=False
+        show(k)
     for key,icon in zip(pages,['settings-home','settings-system','settings-network','settings-bluetooth','settings-appearance','settings-apps','settings-accounts','settings-language','settings-system','settings-accessibility','settings-privacy','settings-updates']):
-        links[key]=button(key,lambda k=key:show(k))
+        links[key]=button(key,lambda k=key:open_page(k))
         links[key].set_image(ui.icon(icon,ref_px(34)))
         links[key].set_size_request(-1,ref_px(47))
         links[key].set_always_show_image(True)
         links[key].set_alignment(0,.5)
         nav.add(links[key])
+    def find_matches(query):
+        q=query.casefold().strip()
+        if not q:return []
+        words=[w for w in q.split() if w]
+        hits=[]
+        for page_key,setting,keywords in SETTINGS_INDEX:
+            hay=(page_key+' '+setting+' '+keywords).casefold()
+            if all(w in hay for w in words):hits.append((page_key,setting))
+        return hits
+    def scroll_to_setting(setting):
+        def walk(widget):
+            yield widget
+            if isinstance(widget,Gtk.Container):
+                for child in widget.get_children():yield from walk(child)
+        for widget in walk(page):
+            if isinstance(widget,Gtk.Label) and widget.get_text()==setting:
+                try:
+                    x,y=widget.translate_coordinates(page,0,0)
+                    adj=page_view.get_vadjustment()
+                    adj.set_value(max(0,min(adj.get_upper()-adj.get_page_size(),y-px(24))))
+                    widget.grab_focus()
+                except Exception:pass
+                break
+    def jump(page_key,setting):
+        open_page(page_key)
+        GLib.idle_add(lambda:(scroll_to_setting(setting),False)[1])
+    def render_search(query):
+        hits=find_matches(query)
+        for child in page.get_children():child.destroy()
+        page.set_spacing(px(9));page.add(label('Settings search','brandline'))
+        if not hits:
+            page.add(label('No matching settings','muted'))
+        seen=set()
+        for page_key,setting in hits:
+            if (page_key,setting) in seen:continue
+            seen.add((page_key,setting))
+            b=button(page_key+'   ›   '+setting,lambda p=page_key,s=setting:jump(p,s),'card')
+            b.set_name('searchResult')
+            page.add(b)
+        page.show_all()
     def filter_pages(entry):
-        for k,b in links.items():b.set_visible(entry.get_text().casefold() in k.casefold())
+        if searching[0]:return
+        query=entry.get_text().strip()
+        if not query:
+            for b in links.values():b.set_visible(True)
+            show(active_page[0]);return
+        matched_pages={p for p,_ in find_matches(query)}
+        for k,b in links.items():
+            b.set_visible(k in matched_pages or query.casefold() in k.casefold())
+        render_search(query)
     search.connect('search-changed',filter_pages)
     root.set_border_width(0);root.set_spacing(0)
     nav_view=scroll(root,nav)

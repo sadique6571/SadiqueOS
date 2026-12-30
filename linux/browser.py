@@ -1,7 +1,7 @@
 #!/usr/bin/python3
 """Sadique Browser. WebKit tabs in the Midnight Indigo glass style."""
 from pathlib import Path
-import json, shutil, subprocess, sys
+import json, shutil, subprocess, sys, time
 from urllib.parse import quote_plus
 import gi
 gi.require_version('Gtk','3.0')
@@ -44,6 +44,14 @@ EMBOSS=("background:linear-gradient(160deg,rgba(86,138,215,.68),rgba(30,56,125,.
         "inset 0 -10px 16px rgba(0,5,35,.56),0 6px 16px rgba(0,0,0,.46),0 0 12px rgba(0,190,255,.16);")
 EMBOSS_HOVER=("background:linear-gradient(160deg,rgba(110,165,240,.78),rgba(40,75,160,.82) 48%,rgba(17,35,92,.90));"
               "border-color:rgba(190,242,255,.82);")
+def confirm(message):
+    d=Gtk.MessageDialog(transient_for=win,modal=True,text=message,buttons=Gtk.ButtonsType.OK_CANCEL)
+    d.set_default_response(Gtk.ResponseType.CANCEL)
+    ok=d.run()==Gtk.ResponseType.OK
+    d.destroy()
+    return ok
+motion_css=('#browserWindow button {transition:background-image 170ms ease-out,border-color 170ms ease-out,box-shadow 170ms ease-out;}'
+            if ui.options.get('motion',True) else '')
 style=Gtk.CssProvider()
 style.load_from_data(f"""
 #browserWindow {{border:2px solid rgba(170,248,255,.30);border-radius:{ref_px(24)}px;box-shadow:inset 0 2px 0 rgba(240,255,255,.28),inset 0 -2px 0 rgba(200,250,255,.22),inset 2px 0 0 rgba(220,255,255,.22),inset -2px 0 0 rgba(220,255,255,.22),inset 6px 6px 6px rgba(0,235,255,.12),inset -6px 6px 6px rgba(0,235,255,.12),inset 6px -6px 6px rgba(0,235,255,.11),inset -6px -6px 6px rgba(0,235,255,.11),0 0 12px rgba(0,225,255,.15),0 0 4px rgba(190,250,255,.19);}}
@@ -74,6 +82,14 @@ style.load_from_data(f"""
 #ntpSearch entry {{background:transparent;border:0;box-shadow:none;padding:0;font-size:{px(18)}px;}}
 #ntpTitle {{font-size:{px(34)}px;font-weight:bold;color:white;}}
 #ntpSub {{font-size:{px(16)}px;color:#c3d6f9;}}
+#historyRow {{padding:10px 14px;border-radius:14px;text-align:left;}}
+#menuPanel {{padding:8px;}}
+#menuItem {{padding:10px 16px;border-radius:12px;}}
+#menuItem:hover {{background-image:{ui.entry_surface()};}}
+#findBar {{border-radius:14px;border:1px solid rgba(155,222,255,.45);padding:6px 10px;background:linear-gradient(160deg,rgba(43,74,143,.58),rgba(10,20,56,.72));}}
+#errorTitle {{font-size:{px(26)}px;font-weight:bold;color:white;}}
+#errorBody {{font-size:{px(15)}px;color:#d7e6ff;}}
+{motion_css}
 """.encode())
 Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(),style,675)
 # Glass family override: outer/header/inner/search from midnight API.
@@ -119,6 +135,73 @@ def save_bookmarks():
     except OSError:
         pass
 
+history_file=Path.home()/'.config/sadique/browser-history.json'
+downloads_file=Path.home()/'.config/sadique/browser-downloads.json'
+def load_list(path):
+    try:
+        data=json.loads(path.read_text())
+        return data if isinstance(data,list) else []
+    except (OSError,ValueError,TypeError):
+        return []
+def save_list(path,data):
+    try:
+        path.parent.mkdir(parents=True,exist_ok=True)
+        path.write_text(json.dumps(data[:300]))
+    except OSError:pass
+history=load_list(history_file)
+downloads=load_list(downloads_file)
+
+def _download_started(_context,download):
+    try:
+        suggested=download.get_suggested_filename() or 'download'
+        target=Path.home()/'Downloads';target.mkdir(parents=True,exist_ok=True)
+        dest=target/suggested
+        n=1
+        while dest.exists():
+            dest=target/(Path(suggested).stem+f' ({n})'+Path(suggested).suffix);n+=1
+        uri=dest.as_uri()
+        try:
+            if hasattr(download,'set_destination'):
+                download.set_destination(uri)
+            elif hasattr(download,'set_destination_uri'):
+                download.set_destination_uri(uri)
+        except (AttributeError,TypeError,GLib.Error):
+            pass
+        url=''
+        try:url=download.get_request().get_uri() or ''
+        except Exception:pass
+        entry={'filename':suggested,'destination':str(dest),'url':url,'status':'Downloading'}
+        downloads.append(entry)
+        save_list(downloads_file,downloads)
+        def mark(status):
+            entry['status']=status
+            save_list(downloads_file,downloads)
+        try:download.connect('finished',lambda *_:mark('Completed'))
+        except Exception:pass
+        try:download.connect('failed',lambda *_:mark('Failed'))
+        except Exception:pass
+    except Exception:
+        pass
+    return True
+if WebKit2 is not None:
+    try:WebKit2.WebContext.get_default().connect('download-started',_download_started)
+    except Exception:pass
+def record_history(url,title=''):
+    if not url or url.startswith(('about:','chrome:','sadique:')):return
+    now=int(time.time())
+    if history and history[0].get('url')==url:
+        if title:history[0]['title']=title
+        history[0]['time']=now
+    else:
+        history.insert(0,{'url':url,'title':title or url,'time':now})
+    del history[200:]
+    save_list(history_file,history)
+def update_history_title(url,title):
+    for item in history:
+        if item.get('url')==url:
+            item['title']=title;break
+    save_list(history_file,history)
+
 def normalize(text):
     text=text.strip()
     if not text:return None
@@ -131,7 +214,7 @@ tabs=[]          # dicts: button, label, page (stack child), view, uri, title
 closed_tabs=[]
 session_file=Path.home()/'.config/sadique/browser-session.json'
 current=[None]
-stack=Gtk.Stack(transition_type=Gtk.StackTransitionType.CROSSFADE,transition_duration=120)
+stack=Gtk.Stack(transition_type=Gtk.StackTransitionType.CROSSFADE if ui.options.get('motion',True) else Gtk.StackTransitionType.NONE,transition_duration=120 if ui.options.get('motion',True) else 0)
 tabbar=Gtk.Box(spacing=px(8),valign=Gtk.Align.CENTER)
 
 def square_button(glyph,tooltip,size=54,icon_size=28):
@@ -170,6 +253,167 @@ def print_page(*_):
         op.run_dialog(win)
 print_btn.connect('clicked',print_page)
 navbar.add(print_btn);navbar.add(star)
+
+zoom_level=[1.0]
+find_bar=Gtk.Box(name='findBar',spacing=px(8),valign=Gtk.Align.CENTER)
+find_entry=Gtk.Entry(placeholder_text='Find in page',width_chars=24)
+find_bar.add(find_entry)
+find_status=Gtk.Label(label='',name='muted');find_bar.add(find_status)
+find_prev=Gtk.Button(label='↑',tooltip_text='Previous match')
+find_next=Gtk.Button(label='↓',tooltip_text='Next match')
+find_close=Gtk.Button(label='Close')
+for b in (find_prev,find_next,find_close):find_bar.add(b)
+find_bar.set_no_show_all(True);find_bar.hide()
+def _find_js(text,forward=True):
+    import json as _json
+    tab=current[0]
+    view=tab.get('view') if tab else None
+    if view is None or WebKit2 is None or not text:return
+    js=('window.getSelection().removeAllRanges();'
+        'window.find('+_json.dumps(text)+',false,'+('true' if forward else 'false')+',true);')
+    try:
+        if hasattr(view,'evaluate_javascript'):
+            view.evaluate_javascript(js,-1,None,None,None,None,None)
+            return
+    except Exception:
+        pass
+    try:
+        view.run_javascript(js,None,None,None)
+    except Exception:
+        try:view.run_javascript(js,None,None)
+        except Exception:pass
+def find_in_page(forward=True):
+    text=find_entry.get_text()
+    if not text:return
+    find_bar.show_all()
+    _find_js(text,forward)
+    find_status.set_text('Found' if not forward else '')
+find_entry.connect('changed',lambda *_:find_in_page(True))
+find_entry.connect('activate',lambda *_:find_in_page(True))
+find_next.connect('clicked',lambda *_:find_in_page(True))
+find_prev.connect('clicked',lambda *_:find_in_page(False))
+find_close.connect('clicked',lambda *_:(find_bar.hide(),find_entry.set_text('')))
+def show_find(*_):
+    tab=current[0]
+    if tab and tab.get('view') is None:return
+    find_bar.show_all();find_entry.grab_focus();find_entry.select_region(0,-1)
+
+def show_history(*_):
+    dlg=Gtk.Dialog(title='History',transient_for=win,modal=True)
+    dlg.set_default_size(ref_px(620),ref_px(480))
+    dlg.add_buttons('Close',0)
+    body=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=px(8),border_width=px(14))
+    dlg.get_content_area().add(body)
+    search=Gtk.SearchEntry(placeholder_text='Search history')
+    body.add(search)
+    scroll=Gtk.ScrolledWindow();scroll.set_vexpand(True);body.add(scroll)
+    listing=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=px(4));scroll.add(listing)
+    def fill():
+        for child in listing.get_children():child.destroy()
+        q=search.get_text().casefold().strip()
+        count=0
+        for item in history:
+            text=(item.get('title','')+' '+item.get('url','')).casefold()
+            if q and q not in text:continue
+            if count==0:
+                def clear_history():
+                    dlg.destroy()
+                    if confirm('Clear all browsing history?'):
+                        history.clear();save_list(history_file,history)
+                listing.add(button('Clear history',clear_history))
+            when=time.strftime('%Y-%m-%d %H:%M',time.localtime(int(item.get('time',0))))
+            row=Gtk.Button(name='historyRow')
+            col=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=px(2))
+            col.add(Gtk.Label(label=item.get('title') or item.get('url',''),xalign=0,ellipsize=3))
+            col.add(Gtk.Label(label=(item.get('url','')+'   ·   '+when),xalign=0,name='muted',ellipsize=3))
+            row.add(col)
+            row.connect('clicked',lambda _b,u=item.get('url'):(dlg.destroy(),go(current[0],u)))
+            listing.add(row);count+=1
+        if count==0:listing.add(Gtk.Label(label='No history entries match.',name='muted'))
+        listing.show_all()
+    search.connect('changed',lambda *_:fill())
+    fill();dlg.show_all();dlg.run();dlg.destroy()
+
+def show_downloads(*_):
+    dlg=Gtk.Dialog(title='Downloads',transient_for=win,modal=True)
+    dlg.set_default_size(ref_px(560),ref_px(420))
+    dlg.add_buttons('Close',0)
+    body=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=px(8),border_width=px(14))
+    dlg.get_content_area().add(body)
+    if not downloads:
+        body.add(Gtk.Label(label='No downloads yet.',xalign=0,name='muted'))
+    else:
+        sc=Gtk.ScrolledWindow();sc.set_vexpand(True);body.add(sc)
+        listing=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=px(4));sc.add(listing)
+        for item in downloads[-40:][::-1]:
+            row=Gtk.Box(spacing=px(8))
+            col=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=px(2))
+            col.pack_start(Gtk.Label(label=item.get('filename') or item.get('url',''),xalign=0,ellipsize=3),True,True,0)
+            col.pack_start(Gtk.Label(label=item.get('destination') or item.get('status','') or item.get('url',''),xalign=0,name='muted',ellipsize=3),True,True,0)
+            row.pack_start(col,True,True,0)
+            path=item.get('destination') or ''
+            if path and Path(path).exists():
+                openb=Gtk.Button(label='Open')
+                openb.connect('clicked',lambda _b,p=Path(path):(dlg.destroy(),subprocess.Popen(['xdg-open',str(p)])))
+                folder=Gtk.Button(label='Folder')
+                folder.connect('clicked',lambda _b,p=Path(path):(dlg.destroy(),subprocess.Popen(['sadique-files',str(p.parent)])))
+                row.add(openb);row.add(folder)
+            listing.add(row)
+    clear=Gtk.Button(label='Clear downloads list')
+    def clear_dl(*_):
+        if confirm('Clear the downloads list?'):
+            downloads.clear();save_list(downloads_file,downloads);dlg.destroy()
+    clear.connect('clicked',clear_dl);body.add(clear)
+    dlg.show_all();dlg.run();dlg.destroy()
+
+def set_zoom(value):
+    zoom_level[0]=max(.25,min(5.0,value))
+    tab=current[0]
+    view=tab.get('view') if tab else None
+    if view is not None:
+        try:view.set_zoom_level(zoom_level[0])
+        except Exception:pass
+
+def show_clear_data(*_):
+    if not confirm('Clear browsing history, downloads list, cookies, and cached files? Bookmarks are kept.'):
+        return
+    history.clear();downloads.clear()
+    save_list(history_file,history);save_list(downloads_file,downloads)
+    try:session_file.unlink(missing_ok=True)
+    except OSError:pass
+    try:
+        context=WebKit2.WebContext.get_default() if WebKit2 is not None else None
+        if context is not None:
+            manager=context.get_website_data_manager()
+            if hasattr(manager,'clear'):
+                manager.clear(WebKit2.WebsiteDataTypes.ALL,0,None,None)
+    except Exception:
+        pass
+
+menu_btn=square_button('open-menu','Menu',44,24)
+header.pack_end(menu_btn)
+menu_popover=Gtk.Popover.new(menu_btn)
+menu_box=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=px(3),border_width=px(6),name='menuPanel')
+menu_popover.add(menu_box)
+def menu_action(fn):
+    def run(_b):
+        menu_popover.popdown();fn()
+    return run
+for label,fn in [
+        ('New tab',lambda:new_tab()),
+        ('History',show_history),
+        ('Downloads',show_downloads),
+        ('Find in page',show_find),
+        ('Zoom in',lambda:set_zoom(zoom_level[0]+.1)),
+        ('Zoom out',lambda:set_zoom(zoom_level[0]-.1)),
+        ('Reset zoom',lambda:set_zoom(1.0)),
+        ('Print',print_page),
+        ('Clear browsing data…',show_clear_data)]:
+    b=Gtk.Button(label=label,name='menuItem')
+    b.connect('clicked',menu_action(fn))
+    menu_box.add(b)
+menu_box.show_all();menu_btn.set_popover(menu_popover)
+
 bookmark_bar=Gtk.Box(spacing=px(8),valign=Gtk.Align.CENTER)
 
 SHORTCUTS=[('Google','https://www.google.com/','G','#4285f4'),
@@ -255,7 +499,33 @@ def make_view(tab):
     view.connect('load-changed',lambda *_:refresh_chrome())
     view.connect('create',lambda _v,_a:new_tab())
     view.connect('decide-policy',decide_policy)
+    try:view.connect('load-failed',lambda v,load_event,failed_uri,error:show_load_error(tab,failed_uri,error) or True)
+    except Exception:pass
     return view
+
+def show_load_error(tab,uri,error):
+    if tab not in tabs:return False
+    box=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=px(14),valign=Gtk.Align.CENTER,halign=Gtk.Align.CENTER)
+    box.add(ui.icon('browser',ref_px(86)))
+    box.add(Gtk.Label(label='This page could not be loaded',name='errorTitle'))
+    detail=str(error or 'The server did not respond.')
+    if uri:detail+='\n'+uri
+    msg=Gtk.Label(label=detail,name='errorBody',justify=Gtk.Justification.CENTER,wrap=True,max_width_chars=60)
+    box.add(msg)
+    buttons=Gtk.Box(spacing=px(10),halign=Gtk.Align.CENTER)
+    retry=Gtk.Button(label='Try again')
+    retry.connect('clicked',lambda _b:(go(tab,uri) if uri else go_home()))
+    homeb=Gtk.Button(label='Home')
+    homeb.connect('clicked',lambda _b:go_home())
+    buttons.add(retry);buttons.add(homeb);box.add(buttons)
+    if tab['page'] is not None:
+        try:stack.remove(tab['page'])
+        except Exception:pass
+    tab['page']=box
+    stack.add_named(box,tab['id']+'-error')
+    stack.set_visible_child(box)
+    box.show_all()
+    return True
 
 def decide_policy(view,decision,decision_type):
     if decision_type==WebKit2.PolicyDecisionType.NEW_WINDOW_ACTION:
@@ -269,9 +539,11 @@ def tab_title(tab,title):
     if title:
         tab['title']=title
         tab['label'].set_text(title)
+        if tab.get('uri'):update_history_title(tab['uri'],title)
         if tab is current[0]:win.set_title(title+' — Sadique Browser')
 def tab_uri(tab,uri):
     tab['uri']=uri or ''
+    if uri and uri!='about:blank':record_history(uri,tab.get('title') or '')
     if tab is current[0]:refresh_chrome()
 
 def go(tab,url):
@@ -284,13 +556,15 @@ def go(tab,url):
             tab['label'].set_text('No web engine installed')
         return
     tab['uri']=url
-    tab['view'].load_uri(url)
     if tab['page'] is not tab['view']:
-        stack.remove(tab['page'])
+        if tab['page'] is not None:
+            try:stack.remove(tab['page'])
+            except Exception:pass
         tab['page']=tab['view']
         stack.add_named(tab['view'],tab['id'])
         stack.set_visible_child(tab['view'])
         tab['view'].show_all()
+    tab['view'].load_uri(url)
     refresh_chrome()
 
 def select_tab(tab):
@@ -344,15 +618,33 @@ new_tab_btn.set_size_request(ref_px(50),ref_px(50))
 new_tab_btn.connect('clicked',lambda _:new_tab())
 tabbar.add(new_tab_btn)
 
+def reload_current(*_):
+    tab=current[0]
+    if not tab:return
+    view=tab.get('view')
+    if view is None:return
+    if tab.get('page') is not view:
+        uri=tab.get('uri')
+        if uri:
+            go(tab,uri)
+        else:
+            go_home()
+    else:
+        try:view.reload()
+        except Exception:
+            uri=tab.get('uri')
+            if uri:go(tab,uri)
 back.connect('clicked',lambda _:current[0]['view'] and current[0]['view'].go_back())
 forward.connect('clicked',lambda _:current[0]['view'] and current[0]['view'].go_forward())
-reload_btn.connect('clicked',lambda _:current[0]['view'] and current[0]['view'].reload())
+reload_btn.connect('clicked',reload_current)
 def go_home(_=None):
     tab=current[0]
-    if tab['page'] is tab['view'] and tab['view'] is not None:
-        stack.remove(tab['page'])
-        tab['page']=new_tab_page(tab)
-        stack.add_named(tab['page'],tab['id'])
+    if tab is None:return
+    if tab['page'] is not None:
+        try:stack.remove(tab['page'])
+        except Exception:pass
+    tab['page']=new_tab_page(tab)
+    stack.add_named(tab['page'],tab['id'])
     tab['uri']='';tab['title']='New Tab';tab['label'].set_text('New Tab')
     select_tab(tab)
 home_btn.connect('clicked',go_home)
@@ -377,8 +669,14 @@ def keys(_win,event):
         if closed_tabs:new_tab(closed_tabs.pop(0));return True
     if ctrl and key=='w':close_tab(current[0]);return True
     if ctrl and key=='p':print_page();return True
+    if ctrl and key=='f':show_find();return True
+    if ctrl and key in ('plus','equal','KP_Add'):set_zoom(zoom_level[0]+.1);return True
+    if ctrl and key in ('minus','KP_Subtract'):set_zoom(zoom_level[0]-.1);return True
+    if ctrl and key=='0':set_zoom(1.0);return True
+    if ctrl and key=='h':show_history();return True
+    if ctrl and key=='j':show_downloads();return True
     if (ctrl and key=='r') or key=='F5':
-        if current[0]['view']:current[0]['view'].reload()
+        reload_current()
         return True
     if alt and key=='Left' and current[0]['view']:current[0]['view'].go_back();return True
     if alt and key=='Right' and current[0]['view']:current[0]['view'].go_forward();return True
@@ -411,6 +709,7 @@ win.connect('destroy',lambda *_:(save_session(),Gtk.main_quit()))
 
 outer.add(tabbar)
 outer.add(navbar)
+outer.add(find_bar)
 outer.add(bookmark_bar)
 outer.pack_start(stack,True,True,0)
 refresh_bookmarks()

@@ -1219,8 +1219,13 @@ class TerminalApp(Gtk.Window):
         watermark.connect("draw", self._draw_watermark)
         overlay.add(watermark)
         self.stack = Gtk.Stack()
-        self.stack.set_transition_type(Gtk.StackTransitionType.CROSSFADE)
-        self.stack.set_transition_duration(120)
+        try:
+            import midnight as _motion_ui
+            _motion=bool(_motion_ui.options.get('motion',True))
+        except Exception:
+            _motion=True
+        self.stack.set_transition_type(Gtk.StackTransitionType.CROSSFADE if _motion else Gtk.StackTransitionType.NONE)
+        self.stack.set_transition_duration(120 if _motion else 0)
         overlay.add_overlay(self.stack)
         self.body.pack_start(overlay, True, True, 0)
         root.pack_start(self.body, True, True, 0)

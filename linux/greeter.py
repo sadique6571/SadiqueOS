@@ -115,6 +115,12 @@ def _monitor_geom():
 def _motion_on():
     return bool(ui.options.get('motion',True)) and \
         bool(ui.options.get('effects',True))
+def _motion_css():
+    # Reduce Motion (ya effects off) par greeter buttons ki CSS
+    # transition band; warna hover/focus naram transition ke saath.
+    return ('transition:background-image 140ms ease-out,'
+            'border-color 140ms ease-out,box-shadow 140ms ease-out;'
+            ) if _motion_on() else ''
 def _set_icon(image,name,size):
     """Re-rasterise an icon after a resolution change so it stays sharp."""
     try:
@@ -740,31 +746,31 @@ def _main_css():
 #loginbox {{background:linear-gradient(150deg,rgba(20,92,172,.55),rgba(5,12,48,.74) 55%,rgba(36,26,112,.56));border:1px solid #2ea8d8;border-radius:{r(34)}px;box-shadow:0 0 {r(34)}px rgba(0,150,255,.28),inset 0 1px 0 rgba(140,225,255,.55),inset 0 0 {r(42)}px rgba(30,110,230,.22);padding:{M['pad_top']}px {M['pad_x']}px {M['pad_bottom']}px;}}
 #avatar {{background:radial-gradient(ellipse at 65% 25%,#541dc2,#101656 64%,#0c3263);border:1px solid rgba(130,210,255,.55);border-radius:{r(999)}px;box-shadow:inset 2px 1px {r(15)}px rgba(17,185,255,.74),0 0 {r(20)}px rgba(104,46,255,.33);}}
 #account {{font-size:{M['account_font']}px;font-weight:600;color:white;}}
-#passrow {{background:linear-gradient(120deg,rgba(16,38,96,.72),rgba(8,18,58,.78));border:1px solid #2c4f9e;border-radius:{r(15)}px;padding:{M['pass_pad']}px;box-shadow:inset 0 1px 8px rgba(90,170,255,.18);transition:border-color 160ms ease-out,box-shadow 160ms ease-out;}}
+#passrow {{background:linear-gradient(120deg,rgba(16,38,96,.72),rgba(8,18,58,.78));border:1px solid #2c4f9e;border-radius:{r(15)}px;padding:{M['pass_pad']}px;box-shadow:inset 0 1px 8px rgba(90,170,255,.18);}}
 #passrow.focus {{border-color:#4fa9e8;box-shadow:0 0 0 1px rgba(110,215,255,.35),0 0 14px rgba(0,170,255,.28),inset 0 1px 8px rgba(90,170,255,.22);}}
 #passrow.error {{border-color:#ff5a7a;box-shadow:0 0 0 1px rgba(255,90,122,.55),0 0 16px rgba(255,60,100,.55),inset 0 1px 8px rgba(90,170,255,.18);}}
 #passrow.error entry placeholder {{color:#ffb3c1;}}
 #passrow.error entry {{caret-color:#ff9db0;}}
-#login entry {{border-radius:{r(11)}px;background:transparent;border:0;box-shadow:none;color:white;font-size:{M['entry_font']}px;font-weight:500;min-height:{M['entry_min_h']}px;letter-spacing:{r(3)}px;padding:0 {M['entry_pad_left']}px;caret-color:#7ee7ff;transition:color 140ms ease-out;}}
+#login entry {{border-radius:{r(11)}px;background:transparent;border:0;box-shadow:none;color:white;font-size:{M['entry_font']}px;font-weight:500;min-height:{M['entry_min_h']}px;letter-spacing:{r(3)}px;padding:0 {M['entry_pad_left']}px;caret-color:#7ee7ff;}}
 #login entry:disabled {{color:rgba(255,255,255,.72);}}
 #login entry.pin {{font-size:{M['pin_font']}px;letter-spacing:{r(18)}px;padding-left:{M['pin_pad_left']}px;}}
 #login entry placeholder {{color:#a9c2e8;opacity:1;}}
 #login entry selection {{background-color:rgba(0,196,245,.55);color:white;}}
 #passdivider {{background:rgba(190,215,255,.38);min-width:1px;}}
-#eye {{background:transparent;border:0;box-shadow:none;padding:0;transition:background-color 140ms ease-out,box-shadow 140ms ease-out,border-color 140ms ease-out;}}
+#eye {{background:transparent;border:0;box-shadow:none;padding:0;}}
 #eye:hover {{background:rgba(90,170,255,.16);border-radius:{r(11)}px;}}
 #eye:focus {{border:1px solid #8ef0ff;border-radius:{r(11)}px;box-shadow:0 0 0 2px rgba(110,225,255,.45),0 0 {r(12)}px rgba(0,190,255,.35);}}
-#login #save {{padding:0;background:linear-gradient(110deg,#037abe,#4533da,#7122c7);color:white;font-size:{M['save_font']}px;font-weight:600;min-width:{max(0,M['go_w']-2)}px;min-height:{max(0,M['go_h']-2)}px;border:1px solid rgba(130,200,255,.72);border-radius:{r(12)}px;box-shadow:inset 0 1px 4px rgba(119,255,255,.95),inset 0 -3px 5px rgba(8,14,72,.35),0 8px 22px rgba(40,20,130,.45),0 0 18px rgba(80,60,240,.35);transition:background-image 140ms ease-out,border-color 140ms ease-out,box-shadow 140ms ease-out;}}
+#login #save {{padding:0;background:linear-gradient(110deg,#037abe,#4533da,#7122c7);color:white;font-size:{M['save_font']}px;font-weight:600;min-width:{max(0,M['go_w']-2)}px;min-height:{max(0,M['go_h']-2)}px;border:1px solid rgba(130,200,255,.72);border-radius:{r(12)}px;box-shadow:inset 0 1px 4px rgba(119,255,255,.95),inset 0 -3px 5px rgba(8,14,72,.35),0 8px 22px rgba(40,20,130,.45),0 0 18px rgba(80,60,240,.35);{_motion_css()}}}
 #login #save:hover {{background:linear-gradient(110deg,#0a8fd8,#5544ee,#8232dc);border-color:#a8e6ff;box-shadow:inset 0 1px 4px rgba(160,255,255,.98),inset 0 -3px 5px rgba(8,14,72,.30),0 10px 26px rgba(40,20,150,.50),0 0 24px rgba(100,70,255,.48);}}
 #login #save:active {{background:linear-gradient(110deg,#02649e,#3527b8,#55189f);box-shadow:inset 0 2px 8px rgba(4,10,54,.55),0 4px 12px rgba(40,20,130,.35);}}
 #login #save:focus {{border-color:#9ff4ff;box-shadow:0 0 0 2px rgba(110,225,255,.55),inset 0 1px 4px rgba(140,255,255,.95),0 0 20px rgba(90,70,255,.48);}}
 #login #save:disabled {{background:linear-gradient(110deg,#2a4d78,#3a357e,#46307c);color:#d8e4ff;border-color:#5a6d9d;box-shadow:none;opacity:.88;}}
 #caps {{font-size:{max(10,r(15))}px;color:#ffd23d;}}
 #entrylabel {{font-size:{M['label_font']}px;font-weight:600;color:#c9dcfa;}}
-#help {{background:transparent;border:0;box-shadow:none;color:#eef4ff;font-size:{M['link_font']}px;padding:{M['link_pad_y']}px {M['link_pad_x']}px;transition:color 140ms ease-out,box-shadow 140ms ease-out;}}
+#help {{background:transparent;border:0;box-shadow:none;color:#eef4ff;font-size:{M['link_font']}px;padding:{M['link_pad_y']}px {M['link_pad_x']}px;}}
 #help:hover {{color:#8ef0ff;}}
 #help:focus {{color:#8ef0ff;box-shadow:0 0 0 1px rgba(110,225,255,.45);border-radius:{r(8)}px;}}
-#tool {{background:linear-gradient(150deg,rgba(20,48,110,.62),rgba(6,12,42,.72));border:1px solid #35619f;border-radius:{r(14)}px;box-shadow:inset 0 1px 0 rgba(140,205,255,.35);color:white;font-size:{M['tool_font']}px;font-weight:600;padding:0;transition:background-image 140ms ease-out,border-color 140ms ease-out,box-shadow 140ms ease-out;}}
+#tool {{background:linear-gradient(150deg,rgba(20,48,110,.62),rgba(6,12,42,.72));border:1px solid #35619f;border-radius:{r(14)}px;box-shadow:inset 0 1px 0 rgba(140,205,255,.35);color:white;font-size:{M['tool_font']}px;font-weight:600;padding:0;{_motion_css()}}}
 #tool:hover {{background:linear-gradient(150deg,rgba(30,70,150,.7),rgba(10,20,64,.78));border-color:#4da3dd;}}
 #tool:active {{background:linear-gradient(150deg,rgba(12,32,80,.82),rgba(4,9,30,.86));}}
 #tool:focus {{border-color:#8ef0ff;box-shadow:inset 0 1px 0 rgba(190,240,255,.35),0 0 0 2px rgba(110,225,255,.50);}}

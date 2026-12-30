@@ -1017,7 +1017,7 @@ colors = ['#00def8','#588bff','#7262ff','#aa7aff','#ff76cf','#ff687e','#ff8a3d',
 defaults = dict(accent=0, glass=70, glass_blur=17, glass_blur_v=1, size=16, motion=True, contrast=False,
                 pointer=24, wallpaper=0, dock=44, theme=0, sticky=False, effects=True,
                 tiling=True, keyboard='us', paper='oficio', margins='narrow',
-                desktop_weather=True, dnd=False)
+                desktop_weather=True, dnd=False, auto_updates=True, clipboard_history=True, notifications_history=True)
 options = defaults.copy()
 
 # Printer default: Oficio page, narrow margins (user hidayat 2026-12-24).
@@ -1610,7 +1610,7 @@ def apply():
     a_highlight='%.3f'%TOKENS['glass_highlight_alpha']
     css = """
     window, #panel, #launcher {
-      background:linear-gradient(128deg,rgba(52,96,190,__A_OUTER__),rgba(30,58,140,__A_OUTER__),rgba(52,66,160,__A_OUTER__));
+      background:linear-gradient(128deg,rgba(42,78,170,__A_OUTER__),rgba(20,43,112,__A_OUTER__),rgba(35,38,118,__A_OUTER__));
       color:white; font-family:Lato; font-size:SIZEpx;
     }
     window {border:1px solid rgba(69,200,242,__A_BORDER__);border-radius:__RADIUS_WINDOW__px;box-shadow:inset 0 1px 0 rgba(190,240,255,__A_HIGHLIGHT__),0 0 12px rgba(0,174,255,__A_GLOW__);}
@@ -1833,6 +1833,9 @@ def apply():
     # Resolve any remaining one generically instead of trusting the
     # explicit list above to stay complete.
     css=re.sub(r'__REF_(\d+)__',lambda m:str(ref_px(int(m.group(1)))),css)
+    if not options.get('motion',True):
+        import re as _re_motion
+        css=_re_motion.sub(r'transition\s*:[^;}]+;', '', css)
     provider.load_from_data(css.replace('TINT',tint).replace('SURFACE',surface)
                            .replace('SIZE',str(size)).replace('ACCENT',accent).encode())
     glass_provider.load_from_data(glass_css().encode())
@@ -2965,6 +2968,8 @@ def animate_close(win):
         win.destroy();return True
     rect=_win_rect(win);pixbuf=_snapshot(win)
     if pixbuf is None:
+        state['busy']=False;state['closing']=False
+        _reveal_after_open(win)
         win.destroy();return True
     state['busy']=True
     if state.get('popup'):
@@ -3002,6 +3007,15 @@ def animate_toggle_maximize(win):
     # that same rect or a strip of repainting window shows beside it.
     work=monitor.get_workarea() if hasattr(monitor,'get_workarea') else monitor.get_geometry()
     geom=monitor.get_geometry()
+    # Dock-safe fallback: never let a maximized window paint underneath the fixed taskbar.
+    try:
+        reserve=globals().get('dock_bottom_reserve',dock_bottom_reserve)
+        if reserve:
+            bottom=min(work.y+work.height,geom.y+geom.height-reserve)
+            work=Gdk.Rectangle()
+            work.x,work.y,work.width,work.height=geom.x,geom.y,geom.width,max(80,bottom-geom.y)
+    except Exception:
+        pass
     if dock_bottom_reserve:
         # Workarea kabhi strut se pehle ka hota hai (dock autohide par
         # strut utar jata hai): ghost target aur asal maximized rect
@@ -3052,6 +3066,7 @@ def animate_toggle_maximize(win):
             def settle():
                 reapply();state['busy']=False;return False
             GLib.timeout_add(320,settle)
+            GLib.timeout_add(700,lambda:(reapply() if not state.get('maximized') else False))
     else:
         state['maximized']=True
         state['normal']=rect
@@ -3062,6 +3077,7 @@ def animate_toggle_maximize(win):
             def settle():
                 state['busy']=False;win.queue_draw();return False
             GLib.timeout_add(240,settle)
+            GLib.timeout_add(700,lambda:(win.queue_draw(),False)[1] if state.get('maximized') else False)
     state['busy']=True
     # 320ms ease-in-out both ways (restore is the reverse), final
     # ghost frame held 180ms while the real window repaints under it

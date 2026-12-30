@@ -1,6 +1,6 @@
 #!/usr/bin/python3
 """Sadique Writer and Sheets, early editable OOXML workspace."""
-import math, gi, sys, re, statistics, tempfile, os
+import math, gi, sys, re, statistics, tempfile, os, datetime, shutil, time
 from pathlib import Path
 gi.require_version('Gtk','3.0')
 gi.require_version('PangoCairo','1.0')
@@ -342,6 +342,31 @@ def dialog(text,buttons=Gtk.ButtonsType.OK):
     result=d.run()
     d.destroy()
     return result
+SHEET_STATE={'path':None}
+def version_dir(kind,path):
+    return Path.home()/'.config/sadique/office-history'/kind/Path(path).stem
+def list_versions(kind,path):
+    try:
+        folder=version_dir(kind,path)
+        return sorted([p for p in folder.iterdir() if p.is_file()],
+                      key=lambda p:p.stat().st_mtime,reverse=True)
+    except OSError:
+        return []
+def save_version(kind,path):
+    try:
+        folder=version_dir(kind,path);folder.mkdir(parents=True,exist_ok=True)
+        stamp=datetime.datetime.now().strftime('%Y%m%d-%H%M%S')
+        version=folder/f'{stamp}-{Path(path).name}'
+        n=1
+        while version.exists():
+            version=folder/f'{stamp}-{n}-{Path(path).name}';n+=1
+        shutil.copy2(path,version)
+        for old in list_versions(kind,path)[10:]:
+            try:old.unlink()
+            except OSError:pass
+        return version
+    except (OSError,TypeError,ValueError):
+        return None
 def choose(save):
     d=Gtk.FileChooserDialog(title='Save a copy' if save else 'Open',transient_for=win,action=Gtk.FileChooserAction.SAVE if save else Gtk.FileChooserAction.OPEN)
     d.add_buttons('Cancel',0,'Save' if save else 'Open',1)
@@ -363,6 +388,9 @@ def save(*_):
         Gtk.RecentManager.get_default().add_item(Path(path).resolve().as_uri())
         dirty=False
         filename.set_text(Path(path).name)
+        if sheet:
+            SHEET_STATE['path']=path
+            save_version('sheets',path)
         status.set_text('Saved   ·   '+path)
     except Exception as exc:dialog(str(exc))
 def load(path):
@@ -370,6 +398,7 @@ def load(path):
     if not path:return
     try:
         read(path)
+        if sheet:SHEET_STATE['path']=path
         filename.set_text(Path(path).name)
         dirty=False
         status.set_text('Preview import   ·   Save a copy to preserve unsupported features in the original.')
@@ -958,6 +987,9 @@ if not sheet:
                 history=Path.home()/'.config/sadique/office-history'/'writer'/Path(path).stem
                 history.mkdir(parents=True,exist_ok=True)
                 version=history/f'{stamp}-{Path(path).name}'
+                n=1
+                while version.exists():
+                    version=history/f'{stamp}-{n}-{Path(path).name}';n+=1
                 shutil.copy2(path,version)
                 for old in sorted(history.iterdir(),key=lambda p:p.stat().st_mtime,reverse=True)[10:]:
                     if old.is_file():old.unlink(missing_ok=True)
@@ -998,11 +1030,68 @@ if not sheet:
         buf.set_text('');tables.clear();doc_state.update(path=None,header='',footer='',page_number=False,margin=ui.margin_inches(),landscape=False,paper_mm=ui.paper_mm())
         filename.set_text('Untitled document   ·   DOCX');dirty=False;reset_history()
         status.set_text('New document');text.grab_focus()
+    def show_versions(*_):
+        path=doc_state.get('path')
+        versions=list_versions('writer',path) if path else []
+        dlg=Gtk.Dialog(title='Version history',transient_for=win,modal=True)
+        dlg.set_default_size(ref_px(620),ref_px(440))
+        dlg.add_buttons('Close',0)
+        body=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=ref_px(8),border_width=ref_px(16))
+        dlg.get_content_area().add(body)
+        if not path:
+            body.add(Gtk.Label(label='Save the document once to start version history.',xalign=0))
+            dlg.show_all();dlg.run();dlg.destroy();return
+        if not versions:
+            body.add(Gtk.Label(label='No saved versions yet.',xalign=0))
+            dlg.show_all();dlg.run();dlg.destroy();return
+        body.add(Gtk.Label(label=Path(path).name+'   ·   '+str(len(versions))+' saved version(s)',xalign=0,name='muted'))
+        store=Gtk.ListStore(str,str)
+        for version in versions:
+            store.append([version.name,time.strftime('%Y-%m-%d %H:%M:%S',time.localtime(version.stat().st_mtime))])
+        tree=Gtk.TreeView(model=store)
+        tree.append_column(Gtk.TreeViewColumn('Version',Gtk.CellRendererText(),text=0))
+        tree.append_column(Gtk.TreeViewColumn('Saved',Gtk.CellRendererText(),text=1))
+        sc=Gtk.ScrolledWindow();sc.set_vexpand(True);sc.add(tree);body.add(sc)
+        btns=Gtk.Box(spacing=ref_px(8))
+        restore_btn=Gtk.Button(label='Restore version');restore_btn.set_sensitive(False)
+        def sel_changed(selection):
+            model,it=selection.get_selected()
+            restore_btn.set_sensitive(it is not None)
+        tree.get_selection().connect('changed',sel_changed)
+        def restore_selected(*_):
+            model,it=tree.get_selection().get_selected()
+            if it is None:return
+            version=version_dir('writer',path)/model[it][0]
+            if not version.is_file():return
+            if dialog('Replace the current document with '+model[it][0]+'?',Gtk.ButtonsType.YES_NO)!=Gtk.ResponseType.YES:return
+            try:
+                # Snapshot the live document before replacing it, so restore is reversible.
+                before=Path.home()/'.config/sadique/office-history'/'writer'/'__restore_backup'
+                try:
+                    before.parent.mkdir(parents=True,exist_ok=True)
+                    write_doc(str(before),make_version=False)
+                    undo_stack.append(snapshot())
+                except Exception:
+                    pass
+                read(version);reset_history()
+                global dirty
+                dirty=True
+                filename.set_text(Path(path).name)
+                status.set_text('Restored version   ·   '+model[it][0])
+                dlg.destroy()
+            except Exception as exc:
+                dialog(str(exc))
+        tree.connect('row-activated',lambda *_:restore_selected())
+        restore_btn.connect('clicked',restore_selected)
+        btns.pack_end(restore_btn,False,False,0)
+        body.add(btns)
+        dlg.show_all();dlg.run();dlg.destroy()
     for child in tools.get_children():child.hide()
     button('New',new_doc,tools,'document-new')
     button('Open',open_doc,tools,'document-open')
     button('Save',save_doc,tools,'document-save')
     button('Save as',save_as,tools,'document-save-as')
+    button('Version history',show_versions,tools,'document-open-recent')
     divider(tools)
     button('Undo',undo,tools,'edit-undo').set_tooltip_text('Undo (Ctrl+Z)')
     button('Redo',redo,tools,'edit-redo').set_tooltip_text('Redo (Ctrl+Y)')
@@ -3071,9 +3160,62 @@ else:
         book=load_workbook(path)
         cells=book.active
         sync_tabs()
+    def show_sheet_versions(*_):
+        path=SHEET_STATE.get('path')
+        versions=list_versions('sheets',path) if path else []
+        dlg=Gtk.Dialog(title='Version history',transient_for=win,modal=True)
+        dlg.set_default_size(ref_px(620),ref_px(440))
+        dlg.add_buttons('Close',0)
+        body=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=ref_px(8),border_width=ref_px(16))
+        dlg.get_content_area().add(body)
+        if not path:
+            body.add(Gtk.Label(label='Save the workbook once to start version history.',xalign=0))
+            dlg.show_all();dlg.run();dlg.destroy();return
+        if not versions:
+            body.add(Gtk.Label(label='No saved versions yet.',xalign=0))
+            dlg.show_all();dlg.run();dlg.destroy();return
+        body.add(Gtk.Label(label=Path(path).name+'   ·   '+str(len(versions))+' saved version(s)',xalign=0,name='muted'))
+        store=Gtk.ListStore(str,str)
+        for version in versions:
+            store.append([version.name,time.strftime('%Y-%m-%d %H:%M:%S',time.localtime(version.stat().st_mtime))])
+        tree=Gtk.TreeView(model=store)
+        tree.append_column(Gtk.TreeViewColumn('Version',Gtk.CellRendererText(),text=0))
+        tree.append_column(Gtk.TreeViewColumn('Saved',Gtk.CellRendererText(),text=1))
+        sc=Gtk.ScrolledWindow();sc.set_vexpand(True);sc.add(tree);body.add(sc)
+        btns=Gtk.Box(spacing=ref_px(8))
+        restore_btn=Gtk.Button(label='Restore version');restore_btn.set_sensitive(False)
+        def sel_changed(selection):
+            model,it=selection.get_selected()
+            restore_btn.set_sensitive(it is not None)
+        tree.get_selection().connect('changed',sel_changed)
+        def restore_selected(*_):
+            model,it=tree.get_selection().get_selected()
+            if it is None:return
+            version=version_dir('sheets',path)/model[it][0]
+            if not version.is_file():return
+            if dialog('Replace the current workbook with '+model[it][0]+'?',Gtk.ButtonsType.YES_NO)!=Gtk.ResponseType.YES:return
+            try:
+                push_undo()
+                saved_path=SHEET_STATE.get('path')
+                read(version)
+                SHEET_STATE['path']=saved_path
+                sync_tabs();refresh();changed();grid.queue_draw()
+                status.set_text('Restored version   ·   '+model[it][0])
+                dlg.destroy()
+            except Exception as exc:
+                dialog(str(exc))
+        tree.connect('row-activated',lambda *_:restore_selected())
+        restore_btn.connect('clicked',restore_selected)
+        btns.pack_end(restore_btn,False,False,0)
+        body.add(btns)
+        dlg.show_all();dlg.run();dlg.destroy()
+    button('Version history',show_sheet_versions,tools,'document-open-recent')
     sync_tabs()
     status.set_text('')
-win.connect('delete-event',lambda *_:dirty and dialog('Discard unsaved changes?',Gtk.ButtonsType.YES_NO)!=Gtk.ResponseType.YES)
+def office_close(*_):
+    if not dirty:return False
+    return dialog('Discard unsaved changes?',Gtk.ButtonsType.YES_NO)!=Gtk.ResponseType.YES
+win.connect('delete-event',office_close)
 win.connect('destroy',Gtk.main_quit)
 win.show_all()
 activate_tab('Home')
