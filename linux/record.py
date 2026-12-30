@@ -900,16 +900,16 @@ def _installer_measure(frame):
         nav=_cyan_bbox(frame,(.65,rows[0]/h-.005,.92,rows[-1]/h+.005))
     # Sidebar current pill: cyan rows ka sab se bara cluster.
     clusters=[];current=[]
-    for y in range(int(h*.15),int(h*.75)):
-        count=sum(1 for x in range(int(w*.19),int(w*.35))
+    for y in range(int(h*.12),int(h*.78)):
+        count=sum(1 for x in range(int(w*.17),int(w*.37))
                   if (lambda q:q[0]<90 and q[1]>100 and q[2]>140)(frame.getpixel((x,y))))
-        if count>max(20,80*w//1920):current.append(y)
+        if count>max(15,50*w//1920):current.append(y)
         elif current:clusters.append(current);current=[]
     if current:clusters.append(current)
     sidebar=None
     if clusters:
         rows=max(clusters,key=len)
-        sidebar=_cyan_bbox(frame,(.15,rows[0]/h-.01,.35,rows[-1]/h+.01))
+        sidebar=_cyan_bbox(frame,(.15,rows[0]/h-.01,.37,rows[-1]/h+.01))
     # Sidebar current pill ka centre hi page ka pixel proof hai
     # (run 128: Disk .440, Account .516; baqi rows .077 ke faslay par).
     # OCR heading miss kar de to bhi page pehchana jata hai, aur
@@ -919,7 +919,10 @@ def _installer_measure(frame):
         for name,centre in [('welcome',.286),('language',.363),
                             ('disk',.440),('account',.516),
                             ('review',.594),('install',.671)]:
-            if abs(sidebar[1]-centre)<=.025:stage=name
+            # Rows .077 apart hain: nearest centre .038 tak mehfooz hai.
+            # Window work area mein shift ho to pill centre .025 se
+            # bahar ja kar stage None deta tha (run 193 account).
+            if abs(sidebar[1]-centre)<=.038:stage=name
     print('installer measure nav',nav,'sidebar',sidebar,'stage',stage,flush=True)
     return {'nav':nav,'sidebar':sidebar,'stage':stage}
 def _installer_stage(name):
@@ -1331,14 +1334,19 @@ def show_desktop_tour():
         click(.996,.970);record(2.2)
         for _poll in range(6):
             back=_settled('tour-show-desktop-restored')
-            if _white_fraction(back)>=.20 and _window_visible(back):break
+            # Restore par Files (dark glass) Writer ke aagay aa sakta
+            # hai: white 0 lekin desktop-diff 12.31 (run 193). Window
+            # visible hi restore ka proof hai, white lazmi nahi.
+            # Aisi frame par dobara click toggle se minimize kar
+            # dega, is liye yahin rukna hai.
+            if _window_visible(back):break
             if _white_fraction(back)<.05 and _desktop_visible(back):break
             record(1.0)
-        if _white_fraction(back)>=.20 and _window_visible(back):break
+        if _window_visible(back):break
         move(.5,.4);record(1.0)
     print('show desktop restore white',round(_white_fraction(back),3),
           'desktop-diff',tuple(round(v,3) for v in _desktop_diff(back)),flush=True)
-    if _white_fraction(back)<.20 or not _window_visible(back):
+    if not _window_visible(back):
         raise RuntimeError('show desktop button did not restore windows')
     # Writer ke peeche Files bhi khula hai: sirf white khatam
     # honay par rukna Files ko aglay tour ke liye chhor deta tha
