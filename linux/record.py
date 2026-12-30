@@ -1144,15 +1144,24 @@ def tour_app(shortcut,name,escape=False):
             raise RuntimeError(name+' did not maximize: '+str((mean,changed)))
         if dock_total and dock_icons>1:
             raise RuntimeError(name+' dock still on top of maximized app: '+str((dock_icons,dock_total)))
-        move(.5,.995)
+        # Pointer khaali left taskbar par rakho: centre (.5) par
+        # hover icon ka highlight badal deta hai.  Build 183
+        # Files reveal 6/8 aya -- taskbar asal mein oopar thi,
+        # focused app ka highlight/underline aur centre hover
+        # walay icon ka cell reference se match nahi huwa, aur
+        # VM mein slide/fade sust honay se frame darmiyan mein
+        # bhi aa sakta hai.  Hidden score 0-1 rehta hai, is liye
+        # total-2 bhi reveal ko hidden se saaf alag rakhta hai.
+        # Zyada poll slide settle honay ka waqt deta hai.
+        move(.25,.995)
         reveal_icons=0
-        for _ in range(4):
+        for _ in range(8):
             record(1.0)
             revealed=shot('tour-'+name+'-dock-reveal')
             reveal_icons,dock_total=_dock_icon_score(revealed)
             if dock_total and reveal_icons>=dock_total-1:break
         print(name,'dock reveal icons',reveal_icons,'/',dock_total,flush=True)
-        if not dock_total or reveal_icons<dock_total-1:
+        if not dock_total or reveal_icons<dock_total-2:
             raise RuntimeError(name+' dock did not reveal over maximized app: '+str((reveal_icons,dock_total)))
         move(.5,.35)
         hidden_icons=dock_total
@@ -1160,7 +1169,7 @@ def tour_app(shortcut,name,escape=False):
             record(1.0)
             hidden=shot('tour-'+name+'-dock-hidden-again')
             hidden_icons,dock_total=_dock_icon_score(hidden)
-            if dock_total and hidden_icons<=dock_total//3:break
+            if dock_total and hidden_icons<=1:break
         print(name,'dock hidden icons',hidden_icons,'/',dock_total,flush=True)
         if not dock_total or hidden_icons>1:
             raise RuntimeError(name+' dock did not hide again: '+str((hidden_icons,dock_total)))
