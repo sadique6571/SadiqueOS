@@ -922,6 +922,19 @@ def _installer_measure(frame):
             if abs(sidebar[1]-centre)<=.025:stage=name
     print('installer measure nav',nav,'sidebar',sidebar,'stage',stage,flush=True)
     return {'nav':nav,'sidebar':sidebar,'stage':stage}
+def _installer_stage(name):
+    """Stage settled frame se, None aye to dobara measure.
+
+    Transition/fade ke darmiyan sidebar pill ka cyan threshold se
+    neeche reh jata hai aur stage None aata hai (run 192 account/
+    review measure None), halanke settled frame par wahi measure
+    sahi stage deta hai (run 181 frames par verify)."""
+    measure=_installer_measure(_settled(name))
+    for _ in range(3):
+        if measure['stage']:break
+        record(1.2)
+        measure=_installer_measure(_settled(name))
+    return measure
 def _click_installer_forward(name,attempt):
     """Advance ke teen independent tareeqay rotate karo.
 
@@ -1102,6 +1115,18 @@ def tour_app(shortcut,name,escape=False):
     # diff .11 har attempt, panel khula hi nahi). Measured S icon
     # centre pehle se nikaal rakho, fallback click ke liye.
     s_centre=_dock_app_centre(before,'launcher') if name=='launcher' else None
+    # Control Center: C-A-c asal mein clipboard (RTMIN+8) hai, asal
+    # Control Center tray ke switches button par hai. Shortcut se
+    # panel na khulay (run 192 diff .39) to measured tray cluster
+    # (wifi, volume ke baad teesra) click fallback hai.
+    control_centre=None
+    if name=='control-center':
+        _apps,_tray=_dock_clusters(before)
+        # Tray glyph clusters split ho sakte hain (volume do hisso
+        # mein), is liye teesra cluster switches nahi hota. Wifi
+        # pehla cluster hai, switches us se do pitch (.073) aagay.
+        control_centre=((_tray[0][0]+.073,.970) if _tray
+                        else (.832,.970))
     if already_open:
         print(name,'already open before tour, shortcut focus',flush=True)
     for launch in range(4):
@@ -1121,6 +1146,10 @@ def tour_app(shortcut,name,escape=False):
             click(s_centre[0],s_centre[1])
             print(name,'S icon click launch at',
                   tuple(round(v,3) for v in s_centre),flush=True)
+        elif name=='control-center' and launch%2==1 and control_centre:
+            click(control_centre[0],control_centre[1])
+            print(name,'tray switches click launch at',
+                  tuple(round(v,3) for v in control_centre),flush=True)
         else:
             key('ctrl','alt',shortcut)
         if escape:
@@ -1401,7 +1430,7 @@ try:
             # account-fill disk page par click/type kar deta hai.
             for attempt in range(6):
                 page=ocr('dual-account-check')
-                stage=_installer_measure(shot('dual-account-stage'))['stage']
+                stage=_installer_stage('dual-account-stage')['stage']
                 if stage in ('account','review') or any(
                         _phrase_matches(page,t) for t in
                         ('create your account','full name','optional pin')):
@@ -1634,7 +1663,7 @@ try:
         page=''
         for attempt in range(7):
             page=ocr('account')
-            stage=_installer_measure(shot('account-stage'))['stage']
+            stage=_installer_stage('account-stage')['stage']
             if stage=='review' or review_visible(page):break
             if picture_dialog_visible(page):
                 print('choose-picture dialog open, closing it',flush=True)
@@ -1668,7 +1697,7 @@ try:
             # credentials ready honay par cyan/sensitive hota hai
             # (khali account par cyan 0, run 128 attempt1). OCR
             # 'account ready' miss kar de to bhi advance rukta nahi.
-            ready_measure=_installer_measure(shot('account-ready-stage'))
+            ready_measure=_installer_stage('account-ready-stage')
             ready=(_phrase_matches(page,'account ready')
                    or (ready_measure['stage']=='account'
                        and ready_measure['nav']
@@ -1684,10 +1713,10 @@ try:
             _click_installer_forward('account-next',attempt)
             record(1.6)
             page=ocr('account-after-next')
-            if (_installer_measure(shot('account-after-stage'))['stage']=='review'
+            if (_installer_stage('account-after-stage')['stage']=='review'
                     or review_visible(page)):break
         page=ocr('review-proof')
-        if (_installer_measure(shot('review-stage'))['stage']!='review'
+        if (_installer_stage('review-stage')['stage']!='review'
                 and not review_visible(page)):
             raise RuntimeError('Review page did not appear after account: '+page[:440])
         shot('review')
