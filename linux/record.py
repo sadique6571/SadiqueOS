@@ -579,6 +579,14 @@ def _dock_icon_score(frame):
     if reference is None:
         return 0,0
     if _dock_icon_centres_cache[0] is None:
+        count=9 if mode=='live' else 8
+        # Pehle asal icon clusters: tadaad bilkul expected ho to
+        # yehi centres sab se durust hain. Streak merge par count
+        # ghalat hota hai, tab neeche wala folder-run rasta hai.
+        apps,_tray=_dock_clusters(reference)
+        if len(apps)==count:
+            _dock_icon_centres_cache[0]=[x for x,_y in apps]
+    if _dock_icon_centres_cache[0] is None:
         # Folder (peela) run ka centre saturated columns se lo,
         # phir pitch par saaray icon centres derive karo.
         w,h=reference.size
@@ -597,7 +605,6 @@ def _dock_icon_score(frame):
             return 0,0
         folder=runs[0]
         index=2 if mode=='live' else 1
-        count=9 if mode=='live' else 8
         _dock_icon_centres_cache[0]=[folder+(i-index)*.0335
                                      for i in range(count)]
     centres=_dock_icon_centres_cache[0]
@@ -1227,12 +1234,26 @@ def show_desktop_tour():
             record(1.0)
         if _white_fraction(minimized)<.05:break
         move(.5,.4);record(1.0)
-    dock_icons,dock_total=_dock_icon_score(minimized)
-    print('show desktop minimized white',round(_white_fraction(minimized),3),
-          'dock icons',dock_icons,'/',dock_total,flush=True)
     if _white_fraction(minimized)>=.05:
         raise RuntimeError('show desktop button did not minimize windows')
-    if not dock_total or dock_icons<dock_total-1:
+    # Taskbar proof tour_app jaisa: pointer strip se hatao (hover
+    # tooltip/highlight saaf), phir poll karo. Files+Writer running
+    # highlight 2 cell reference se mukhtalif kar sakta hai, is
+    # liye total-2; taskbar ghayb ho to score 0-1 rehta hai.
+    # Build 188 mein score 0/0 aya tha: reference frame tour ke
+    # shuru mein shell fade-in ke darmiyan bana tha, icon centres
+    # derive hi nahi huwe. Reference ab tray ke baad settled
+    # desktop par refresh hota hai (full_tour).
+    move(.5,.45)
+    dock_icons,dock_total=0,0
+    for _ in range(6):
+        record(1.0)
+        minimized=shot('tour-show-desktop-minimized')
+        dock_icons,dock_total=_dock_icon_score(minimized)
+        if dock_total and dock_icons>=dock_total-2:break
+    print('show desktop minimized white',round(_white_fraction(minimized),3),
+          'dock icons',dock_icons,'/',dock_total,flush=True)
+    if not dock_total or dock_icons<dock_total-2:
         raise RuntimeError('taskbar not visible after show desktop click')
     # Dobara click: sirf tab jab frame khaali desktop prove kare.
     back=None
@@ -1265,12 +1286,25 @@ def show_desktop_tour():
         raise RuntimeError('show desktop cleanup did not reach empty desktop')
 
 def full_tour():
-    dock_reference[0]=shot('tour-desktop-dock-reference')
+    # Reference settled frame se: shell fade-in ke darmiyan liya
+    # gaya frame dim icons rakhta hai, template match phir kabhi
+    # nahi hota (build 188 score 0/0, centres derive hi nahi huwe).
+    dock_reference[0]=_settled('tour-desktop-dock-reference')
     cursor_sweep()
     dock_closed_hover_tour()
     tour_app('m','launcher',escape=True)
     tour_app('c','control-center',escape=True)
     tray_popup_tour()
+    # Tray ke baad desktop khaali aur icons full opacity par hain:
+    # reference yahan refresh karo taake show-desktop aur baad ke
+    # taskbar proofs asal settled icons se match karein. Taskbar
+    # is lamhay ghayb ho to centres derive nahi honge aur agla
+    # proof 0/0 par fail hoga, proof kamzor nahi huwa.
+    move(.5,.45);record(.8)
+    dock_reference[0]=_settled('tour-desktop-dock-reference-settled')
+    _dock_icon_centres_cache[0]=None
+    print('dock reference refreshed icons',
+          _dock_icon_score(dock_reference[0]),flush=True)
     show_desktop_tour()
     for shortcut,name in [('f','files'),('w','writer'),('x','sheets'),('v','player'),('s','settings'),('a','store'),('t','tasks')]:
         tour_app(shortcut,name)
