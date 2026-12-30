@@ -1076,7 +1076,23 @@ def tour_app(shortcut,name,escape=False):
                   tuple(round(v,3) for v in dock_centre),flush=True)
         else:
             key('ctrl','alt',shortcut)
-        record(2.4)
+        if escape:
+            # Toggle panel (launcher/clipboard/power) pehli dafa fresh
+            # ISO par sust banta hai: launcher ke icons cold cache se
+            # bante hain aur panel 2.4s ke baad bhi nazar nahi aata
+            # (build 187 diff .21, desktop-diff 1.16 har attempt).
+            # Itni jaldi dobara shortcut dabana queued signal se khulay
+            # panel ko band kar deta hai, phir har attempt band frame
+            # hi milta hai. Dobara dabane se pehle panel ke aanay ka
+            # lamba intezaar karo; proof waisa hi sakht rehta hai.
+            for _wait in range(14):
+                record(1.2)
+                frame=shot('tour-'+name)
+                fmean,_fchanged=_frame_diff(before,frame,(.08,.05,.92,.85))
+                if _window_visible(frame) or (fmean>=2 and not _desktop_visible(frame)):
+                    break
+        else:
+            record(2.4)
         # Settled frame only: a mid-genie normal shot makes the maximize
         # diff measure animation, not stacking (run 102 show-desktop).
         normal=_settled('tour-'+name)
