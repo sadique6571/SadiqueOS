@@ -670,20 +670,32 @@ def tray_popup_tour():
     # hain, is liye cluster route aksar fail hota hai aur fixed
     # points hi asal rasta hain -- woh centre par honay chahiye.
     points={'wifi':(.751,.970),'volume':(.787,.970)}
+    # Run 197: EN OCR derive volume ko .780 par le gaya (asal
+    # measured centre .787) aur volume popup nahi khula, wifi
+    # pass ho gaya. EN ka OCR bbox centre chand px idhar udhar
+    # ho sakta hai, lekin tray right-anchored hai aur clock ki
+    # chauraai se asal shift chand px hi hota hai. Is liye
+    # cluster/EN derive ko measured fixed centre ke +-0.004
+    # ke andar clamp karo; us se bahar derive ghalat hai.
+    def _clamp_tray(name,x):
+        fixed=points[name][0]
+        return min(fixed+.004,max(fixed-.004,x))
     baseline=shot('tour-tray-measure')
     apps,tray=_dock_clusters(baseline)
     # Tray clusters (x>.70) pehle do wifi/volume hain jab spacing
     # measured range mein ho; warna EN OCR se derive, warna fixed.
     if (len(tray)>=2 and .025<tray[1][0]-tray[0][0]<.042
           and abs(tray[0][0]-points['wifi'][0])<.025):
-        points={'wifi':(tray[0][0],.970),'volume':(tray[1][0],.970)}
+        points={'wifi':(_clamp_tray('wifi',tray[0][0]),.970),
+                'volume':(_clamp_tray('volume',tray[1][0]),.970)}
         print('tray points from clusters',points,flush=True)
     else:
         try:
             en=[w for w in ocr_words('tour-tray-en') if w[0]=='en' and w[2]>.85]
             if en:
                 ex=en[0][1]+en[0][3]/2
-                points={'wifi':(ex-.104,.970),'volume':(ex-.068,.970)}
+                points={'wifi':(_clamp_tray('wifi',ex-.104),.970),
+                        'volume':(_clamp_tray('volume',ex-.068),.970)}
                 print('tray points from EN',round(ex,3),points,flush=True)
             else:
                 print('tray fixed points',points,'clusters',tray,flush=True)
@@ -727,7 +739,15 @@ def tray_popup_tour():
     for name in ('wifi','volume'):
         terms,minimum=checks[name]
         result='';hits=[];opened=False;stats=None
-        for attempt,dx in enumerate((0,-.008,.008)):
+        for attempt,dx in enumerate((0,.008,-.008,.016,-.016)):
+            if attempt:
+                # Retry se pehle Esc: pehli click agar parosi
+                # popup (wifi/volume/switches) khol gayi ho to
+                # agli tray click make_popup toggle se usay band
+                # kar degi aur asal popup kabhi nahi khulega
+                # (run 197 volume .780, phir .772/.788). Esc ke
+                # baad har attempt saaf desktop se shuru hota hai.
+                key('esc');record(.8)
             click(points[name][0]+dx,points[name][1])
             # Tez poll + best frame (run 194 control wala sabak):
             # popup focus kho kar jaldi band ho sakta hai, 1.1s
@@ -1150,8 +1170,10 @@ def tour_app(shortcut,name,escape=False):
         # Tray glyph clusters split ho sakte hain (volume do hisso
         # mein), is liye teesra cluster switches nahi hota. Wifi
         # pehla cluster hai, switches us se do pitch (.069) aagay.
-        control_centre=((_tray[0][0]+.069,.970) if _tray
-                        else (.820,.970))
+        # Cluster derive bhi measured .820 ke +-0.004 mein clamp
+        # (run 197 EN/cluster derive volume ko .780 le gaya tha).
+        control_centre=((min(.824,max(.816,_tray[0][0]+.069)),.970)
+                        if _tray else (.820,.970))
     if already_open:
         print(name,'already open before tour, shortcut focus',flush=True)
     best=None;best_mean=-1
