@@ -367,9 +367,19 @@ def drive_selected_band(frame):
                    if (lambda p:p[0]<90 and p[1]>100 and p[2]>140)(frame.getpixel((x,y))))
                for y in range(int(h*.35),int(h*.43)))*32
 def next_button_pixels(frame):
-    # Sensitive Next is a cyan pill bottom-right (run 103: 11962).
+    # Sensitive Next is a cyan pill in the installer footer.  Scan the
+    # whole footer band right of the sidebar, not the old narrow
+    # .75-.87/.76-.83 box: with the always-visible taskbar the window
+    # can settle lower in the work area and the pill then falls partly
+    # below .83 while still sitting clear above the taskbar (top
+    # ~.941), so the narrow box scored a plainly cyan Next as
+    # insensitive (run 189, OCR only showing the taskbar clock).
+    # The band still excludes the selected drive row/slider (above
+    # .72), the sidebar pill (left of .65) and the taskbar itself
+    # (below .90): measured run 181 frames score cyan Next 15648,
+    # grey Next/Review 1.
     w,h=frame.size
-    return sum(1 for y in range(int(h*.76),int(h*.83)) for x in range(int(w*.75),int(w*.87))
+    return sum(1 for y in range(int(h*.72),int(h*.90)) for x in range(int(w*.65),int(w*.92))
                if (lambda p:p[0]<90 and p[1]>100 and p[2]>140)(frame.getpixel((x,y))))
 def drive_page_proven(frame,text):
     # Pixel AND OCR: heading + selected band + visible size slider +
@@ -868,7 +878,10 @@ def _installer_measure(frame):
     'next'/'installation' heading/status mein bhi mil sakta hai,
     cyan pill kabhi nahi.
     """
-    nav=_cyan_bbox(frame,(.65,.72,.92,.88))
+    # Footer band taskbar top (~.941) se oopar rakho: window work
+    # area mein neeche settle ho to pill .88 se neeche ja sakta hai,
+    # lekin taskbar ke tray/clock (.941 ke neeche) kabhi nav nahi.
+    nav=_cyan_bbox(frame,(.65,.72,.92,.93))
     # Sidebar current pill: cyan rows ka sab se bara cluster.
     w,h=frame.size;clusters=[];current=[]
     for y in range(int(h*.15),int(h*.75)):
@@ -1496,13 +1509,24 @@ try:
                                ('create your account','full name','optional pin','new password'))):
                     break
                 if next_button_pixels(frame)<3000:
-                    raise RuntimeError(f'Next not sensitive after size proof: '
-                                       f'next={next_button_pixels(frame)} ocr={text[:160]!r}')
+                    # Aik frame par foran fail mat karo (run 189):
+                    # size proof ke baad validate/paint settle hotay
+                    # huwe Next aik poll grey dikh sakta hai, aur
+                    # account page par land ho chuka advance bhi
+                    # yahan grey Next deta hai.  Agli attempts mein
+                    # stage/OCR dobara check hoga; grey pill par
+                    # click aur Alt+N dono no-op hain, is liye retry
+                    # mehfooz hai.  Saari attempts grey rahein to
+                    # neeche wala else asal error dega.
+                    print('next not sensitive yet attempt',attempt,
+                          'next',next_button_pixels(frame),flush=True)
+                    record(1.0);continue
                 _click_installer_forward(f'next-attempt{attempt}',attempt)
                 record(1.0)
             else:
                 frame,text=size_state('next-failed')
-                raise RuntimeError('Next did not reach account page: '+text[:300])
+                raise RuntimeError('Next not sensitive after size proof: '
+                                   f'next={next_button_pixels(frame)} ocr={text[:300]!r}')
             record(.7)
         record(.8)
         shot('account')
