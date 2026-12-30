@@ -564,13 +564,34 @@ def _saturated(pixel):
     return (max(pixel)-min(pixel)>55 and max(pixel)>85
             and not (b>r+40 and b>g+20))
 _dock_icon_centres_cache=[None]
-def _maximized(frame):
+def _maximized(frame,normal=None):
     """True when a window covers both screen edges. A normal window keeps
-    the wallpaper visible there, so those strips still match the desktop."""
+    the wallpaper visible there, so those strips still match the desktop.
+
+    Run 198 tasks: normal->maximized diff 28.56/0.383 (window asal
+    bara huwa) lekin reference-edge proof fail huwa -- reference
+    frame tray ke baad refresh hota hai, us ke kinare par popup/
+    dark glass reh jaye to tasks jaisi dark sidebar us se milti
+    julti hai aur edge diff 6 se neeche reh jata hai. Normal frame
+    is app ka apna sach hai: maximized window dono kinare dhakti
+    hai jo normal mein desktop thay, is liye normal->frame edge
+    diff bhi proof hai. Window maximize na huwa ho to dono raste
+    fail rehte hain; ek kinara dhakna kaafi nahi."""
+    boxes=((0,.12,.04,.78),(.96,.12,1,.78))
     reference=dock_reference[0]
     if reference is None:return True
-    return all(_frame_diff(reference,frame,box)[0]>=6
-               for box in ((0,.12,.04,.78),(.96,.12,1,.78)))
+    if all(_frame_diff(reference,frame,box)[0]>=6 for box in boxes):
+        return True
+    return normal is not None and all(
+        _frame_diff(normal,frame,box)[0]>=6 for box in boxes)
+def _edge_diffs(frame,normal=None):
+    boxes=((0,.12,.04,.78),(.96,.12,1,.78))
+    reference=dock_reference[0]
+    ref=[round(_frame_diff(reference,frame,box)[0],2) for box in boxes] \
+        if reference is not None else None
+    norm=[round(_frame_diff(normal,frame,box)[0],2) for box in boxes] \
+        if normal is not None else None
+    return ref,norm
 def _dock_icon_score(frame):
     """Dock icons template match se ginno, rang se nahi.
 
@@ -1286,10 +1307,13 @@ def tour_app(shortcut,name,escape=False):
             record(2.2)
             maximized=_settled('tour-'+name+'-maximized')
             mean,changed=_frame_diff(normal,maximized)
-            if mean>=3 and changed>=.05 and _maximized(maximized):
+            print(name,'maximize attempt',attempt,'diff',
+                  round(mean,2),round(changed,3),'edges ref/normal',
+                  _edge_diffs(maximized,normal),flush=True)
+            if mean>=3 and changed>=.05 and _maximized(maximized,normal):
                 break
         print(name,'maximize diff',round(mean,2),round(changed,3),flush=True)
-        if mean<3 or changed<.05 or not _maximized(maximized):
+        if mean<3 or changed<.05 or not _maximized(maximized,normal):
             raise RuntimeError(name+' did not maximize: '+str((mean,changed)))
         # Taskbar hamesha visible ka proof: icon template score.
         # Focused app ka highlight/underline us ka cell reference
@@ -1733,7 +1757,11 @@ try:
             if picture_dialog_visible(ocr('account')):
                 key('esc');record(1.2)
         page=''
-        for attempt in range(7):
+        # Run 192/193/195/198 dual installer review par atka:
+        # account loop khatam ho jata tha aur review proof fail.
+        # Zyada attempts sirf fail hoti haalat mein lagte hain,
+        # pass honay par loop pehle hi break ho jata hai.
+        for attempt in range(10):
             page=ocr('account')
             stage=_installer_stage('account-stage')['stage']
             if stage=='review' or review_visible(page):break
@@ -1798,7 +1826,17 @@ try:
         page=ocr('review-proof')
         if (_installer_stage('review-stage')['stage']!='review'
                 and not review_visible(page)):
-            raise RuntimeError('Review page did not appear after account: '+page[:440])
+            # Aakhri koshish: account page par cyan nav ready ho to
+            # measured forward click dobara, phir review proof.
+            # Account ready na ho to click grey pill par no-op hai.
+            for extra in range(3):
+                _click_installer_forward('account-next-final',extra)
+                record(1.6)
+                page=ocr('review-proof')
+                if (_installer_stage('review-stage')['stage']=='review'
+                        or review_visible(page)):break
+            else:
+                raise RuntimeError('Review page did not appear after account: '+page[:440])
         shot('review')
         # Measured review frames (1920x1080): live box centre
         # x=704.5, dual x=673.5; live backup y=641 (.594), confirm y=689 (.638),
