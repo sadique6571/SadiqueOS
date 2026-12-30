@@ -382,17 +382,36 @@ def next_button_pixels(frame):
     return sum(1 for y in range(int(h*.72),int(h*.90)) for x in range(int(w*.65),int(w*.92))
                if (lambda p:p[0]<90 and p[1]>100 and p[2]>140)(frame.getpixel((x,y))))
 def drive_page_proven(frame,text):
-    # Pixel AND OCR: heading + selected band + visible size slider +
+    # Pixel trio hi proof hai: selected band + visible size slider +
     # sensitive Next. Run 110 scored band=28096 slider=.744
-    # next=9548 with the heading read, but OCR missed the disk row
-    # text ('blank disk'/'vda') on the cyan selected row, so that
-    # token is no longer required: the wide selected band can only
-    # be the disk row, and band+slider+next+heading together still
-    # exclude desktop (band 15) and review (band 50, slider 0).
-    return (_phrase_matches(text,'choose a drive')
-            and drive_selected_band(frame)>8000
+    # next=9548. OCR heading gate run 199 mein khatarnak sabit huwa:
+    # pixels theek hon lekin heading OCR miss ho jaye to tour
+    # selection gestures shuru kar deta tha, aur wohi gestures plan
+    # deselect kar sakte thay (band=28320 slider=0 next=0: row
+    # highlighted, options chhupe, Next grey). Band+slider+next
+    # desktop (band 15) aur review (band 50, slider 0) dono ko
+    # exclude karte hain, heading ki zaroorat nahi.
+    return (drive_selected_band(frame)>8000
             and slider_filled(frame)>.5
             and next_button_pixels(frame)>3000)
+def drive_row_point(frame,x=.42):
+    # Selected row ka asal y measured, click hamesha safe Device
+    # cell (x~.42) par: Mount point (.72) / Format (.83) cells
+    # dropdown kholte hain aur 'Do not use' plan deselect kar deta
+    # hai. Purana _cyan_bbox centre scrollbar ki wajah se row se
+    # neeche (.408) girta tha, khaali table par click selection
+    # wapas nahi laata tha. Scrollbar x~.86 hai, is liye scan
+    # x .39-.80 tak hai.
+    w,h=frame.size
+    rows=[(sum(1 for px in range(int(w*.39),int(w*.80))
+               if (lambda p:p[0]<90 and p[1]>100 and p[2]>140)(frame.getpixel((px,y)))),y)
+          for y in range(int(h*.30),int(h*.50))]
+    count=max(r[0] for r in rows)
+    if count<=w*.2:return (x,.378)
+    # Row ka centre: aadhi se zyada cyan wali rows ka darmiyan,
+    # best row aksar neeche wala border hota hai.
+    ys=[y for c,y in rows if c>count//2]
+    return (x,(min(ys)+max(ys))/2/h)
 def slider_filled(frame):
     # Scan a band of rows, not one pixel line: the track centre moved
     # a few px with the glass layout and a single row at .565 scored
@@ -1565,7 +1584,7 @@ try:
                 # is never clicked back off (row click re-choose()
                 # would also reset the size).
                 diag=[]
-                for attempt in range(8):
+                for attempt in range(10):
                     frame,text=size_state(f'drive-attempt{attempt}')
                     diag.append(f"drive{attempt} band={drive_selected_band(frame)} "
                                 f"slider={slider_filled(frame):.3f} next={next_button_pixels(frame)} "
@@ -1588,28 +1607,20 @@ try:
                                    ['encrypt this disk','encrypt'],
                                    region=(.34,.55,.80,.75))
                         record(1.0);continue
-                    if attempt==0:
-                        band=_cyan_bbox(frame,(.34,.33,.90,.46))
-                        click(band[0],band[1]) if band else click(.55,.347)
-                    elif attempt==1:
-                        key('down')  # installer navigate(): select first plan
-                    elif attempt==2:
-                        click_text(f'drive-attempt{attempt}-row',['blank','vda'],
-                                   region=(.34,.30,.90,.42),fallback=(.43,.347))
-                    elif attempt==3:
-                        band=_cyan_bbox(frame,(.34,.33,.90,.46))
-                        click(band[0],band[1]) if band else click(.43,.347)
-                    elif attempt==4:
-                        click(.419,.810)  # Refresh drives, then reselect
+                    # Har gesture safe Device cell par measured row
+                    # y se: Down/Tab focus kahin bhi ho sakta hai,
+                    # click_text Mount cell par ja sakta hai, aur
+                    # bbox centre scrollbar se row ke neeche girta
+                    # tha (run 199 deselect kabhi wapas nahi aya).
+                    # Row click plan_index>=0 par select.set_active
+                    # karta hai, yani deselected plan wapas aata hai.
+                    if attempt==4:
+                        click(.419,.810)  # Refresh drives, phir reselect
                         record(1.5)
-                        band=_cyan_bbox(shot('drive-refresh-measure'),(.34,.33,.90,.46))
-                        click(band[0],band[1]) if band else click(.55,.347)
-                    elif attempt==5:
-                        key('tab');key('down')
-                    else:
-                        band=_cyan_bbox(frame,(.34,.33,.90,.46))
-                        click(band[0],band[1]) if band else click(.55,.347)
-                    record(.8)
+                        frame=shot('drive-refresh-measure')
+                    click(*drive_row_point(frame,(.42,.46,.50,.42,.42,
+                                                 .38,.46,.42,.50,.42)[attempt]))
+                    record(1.2)
                 raise RuntimeError('Drive plan not selected: '+' | '.join(diag))
             ensure_drive_page()
             result='';diagnostics=[]
