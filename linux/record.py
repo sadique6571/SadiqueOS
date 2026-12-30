@@ -863,7 +863,10 @@ def _cyan_bbox(frame,box):
     pts=[(x,y) for y in range(int(h*box[1]),int(h*box[3]))
          for x in range(int(w*box[0]),int(w*box[2]))
          if (lambda q:q[0]<90 and q[1]>100 and q[2]>140)(frame.getpixel((x,y)))]
-    if len(pts)<800:return None
+    # Threshold frame size ke hisaab se: 800 asal 1920x1080 par tha,
+    # chhoti resolution par wahi pill kam pixel deta hai aur nav/
+    # sidebar None ho jata tha (run 190 dono None).
+    if len(pts)<max(150,800*w*h//(1920*1080)):return None
     xs=[q[0] for q in pts];ys=[q[1] for q in pts]
     return ((min(xs)+max(xs))/2/w,(min(ys)+max(ys))/2/h,
             min(xs)/w,min(ys)/h,max(xs)/w,max(ys)/h,len(pts))
@@ -881,13 +884,26 @@ def _installer_measure(frame):
     # Footer band taskbar top (~.941) se oopar rakho: window work
     # area mein neeche settle ho to pill .88 se neeche ja sakta hai,
     # lekin taskbar ke tray/clock (.941 ke neeche) kabhi nav nahi.
-    nav=_cyan_bbox(frame,(.65,.72,.92,.93))
+    # Nav pill bhi row cluster se: poori band ka bbox wallpaper
+    # streak ke cyan column se khinch kar centre pill se bahar le
+    # jata tha (run 181 frame centre y .852, pill bottom .843).
+    w,h=frame.size;nav_clusters=[];nav_current=[]
+    for y in range(int(h*.72),int(h*.93)):
+        count=sum(1 for x in range(int(w*.65),int(w*.92))
+                  if (lambda q:q[0]<90 and q[1]>100 and q[2]>140)(frame.getpixel((x,y))))
+        if count>max(20,60*w//1920):nav_current.append(y)
+        elif nav_current:nav_clusters.append(nav_current);nav_current=[]
+    if nav_current:nav_clusters.append(nav_current)
+    nav=None
+    if nav_clusters:
+        rows=max(nav_clusters,key=len)
+        nav=_cyan_bbox(frame,(.65,rows[0]/h-.005,.92,rows[-1]/h+.005))
     # Sidebar current pill: cyan rows ka sab se bara cluster.
-    w,h=frame.size;clusters=[];current=[]
+    clusters=[];current=[]
     for y in range(int(h*.15),int(h*.75)):
         count=sum(1 for x in range(int(w*.19),int(w*.35))
                   if (lambda q:q[0]<90 and q[1]>100 and q[2]>140)(frame.getpixel((x,y))))
-        if count>80:current.append(y)
+        if count>max(20,80*w//1920):current.append(y)
         elif current:clusters.append(current);current=[]
     if current:clusters.append(current)
     sidebar=None
@@ -1082,6 +1098,10 @@ def tour_app(shortcut,name,escape=False):
     # (run126 show-desktop ke baad Files khula reh gaya tha).
     # Aisi haalat mein shortcut se focus/raise karo, dock click nahi.
     already_open=_window_visible(before)
+    # Launcher shortcut focus/timing par gum ho sakta hai (run 190
+    # diff .11 har attempt, panel khula hi nahi). Measured S icon
+    # centre pehle se nikaal rakho, fallback click ke liye.
+    s_centre=_dock_app_centre(before,'launcher') if name=='launcher' else None
     if already_open:
         print(name,'already open before tour, shortcut focus',flush=True)
     for launch in range(4):
@@ -1094,6 +1114,13 @@ def tour_app(shortcut,name,escape=False):
             click(x,y)
             print(name,'dock click launch at',
                   tuple(round(v,3) for v in dock_centre),flush=True)
+        elif name=='launcher' and launch%2==1 and s_centre:
+            # Shortcut fail huwa aur lamba poll prove kar chuka hai
+            # ke panel band hai, tab hi S icon click -- toggle se
+            # khula panel band honay ka khatra nahi.
+            click(s_centre[0],s_centre[1])
+            print(name,'S icon click launch at',
+                  tuple(round(v,3) for v in s_centre),flush=True)
         else:
             key('ctrl','alt',shortcut)
         if escape:
@@ -1717,7 +1744,7 @@ try:
         key('alt','i');record(2)
         probe=ocr('confirmation-after-alt-i')
         if dialog_visible(probe):
-            click_text('confirmation-click',['install'],region=(.45,.45,.95,.95))
+            click_text('confirmation-click',['install'],region=(.45,.45,.95,.93))
             record(2)
         # Prove we left the review page; fuzzy, polled, so one OCR
         # misread of 'installing' cannot fail a started install.
