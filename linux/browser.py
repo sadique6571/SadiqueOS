@@ -82,7 +82,7 @@ style.load_from_data(f"""
 #ntpSearch entry {{background:transparent;border:0;box-shadow:none;padding:0;font-size:{px(18)}px;}}
 #ntpTitle {{font-size:{px(34)}px;font-weight:bold;color:white;}}
 #ntpSub {{font-size:{px(16)}px;color:#c3d6f9;}}
-#historyRow {{padding:10px 14px;border-radius:14px;text-align:left;}}
+#historyRow {{padding:10px 14px;border-radius:14px;}}
 #menuPanel {{padding:8px;}}
 #menuItem {{padding:10px 16px;border-radius:12px;}}
 #menuItem:hover {{background-image:{ui.entry_surface()};}}
@@ -324,6 +324,7 @@ def show_history(*_):
             when=time.strftime('%Y-%m-%d %H:%M',time.localtime(int(item.get('time',0))))
             row=Gtk.Button(name='historyRow')
             col=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=px(2))
+            col.set_halign(Gtk.Align.FILL)
             col.add(Gtk.Label(label=item.get('title') or item.get('url',''),xalign=0,ellipsize=3))
             col.add(Gtk.Label(label=(item.get('url','')+'   ·   '+when),xalign=0,name='muted',ellipsize=3))
             row.add(col)
@@ -412,7 +413,7 @@ for label,fn in [
     b=Gtk.Button(label=label,name='menuItem')
     b.connect('clicked',menu_action(fn))
     menu_box.add(b)
-menu_box.show_all();menu_btn.set_popover(menu_popover)
+menu_box.show_all();menu_btn.connect('clicked',lambda _b:menu_popover.popup())
 
 bookmark_bar=Gtk.Box(spacing=px(8),valign=Gtk.Align.CENTER)
 
