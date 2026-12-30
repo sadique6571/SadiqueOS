@@ -1132,6 +1132,7 @@ def tour_app(shortcut,name,escape=False):
                         else (.832,.970))
     if already_open:
         print(name,'already open before tour, shortcut focus',flush=True)
+    best=None;best_mean=-1
     for launch in range(4):
         if launch==0 and dock_centre and not already_open:
             x,y=dock_centre
@@ -1149,7 +1150,11 @@ def tour_app(shortcut,name,escape=False):
             click(s_centre[0],s_centre[1])
             print(name,'S icon click launch at',
                   tuple(round(v,3) for v in s_centre),flush=True)
-        elif name=='control-center' and launch%2==1 and control_centre:
+        elif name=='control-center' and control_centre:
+            # Shortcut C-A-c clipboard hai, Control Center nahi:
+            # har attempt tray switches click hi hai (run 194 mein
+            # shortcut/tray alternating se clipboard/control toggle
+            # hotay rahe, diff 2.55/1.57/2.40/1.42).
             click(control_centre[0],control_centre[1])
             print(name,'tray switches click launch at',
                   tuple(round(v,3) for v in control_centre),flush=True)
@@ -1164,17 +1169,27 @@ def tour_app(shortcut,name,escape=False):
             # panel ko band kar deta hai, phir har attempt band frame
             # hi milta hai. Dobara dabane se pehle panel ke aanay ka
             # lamba intezaar karo; proof waisa hi sakht rehta hai.
-            for _wait in range(14):
-                record(1.2)
+            # Tez poll + best frame: VM mein panel focus kho kar
+            # dismiss_when_unfocused se jaldi band ho sakta hai
+            # (run 194 control-center diff 2.55/1.57 alternating,
+            # settled frame tak panel ghayb). 1.2s poll woh lamha
+            # miss kar deta tha. Best frame hi khulne ka saboot hai;
+            # band desktop ka best diff chhota rehta hai.
+            best=None;best_mean=-1
+            for _wait in range(40):
+                record(.3)
                 frame=shot('tour-'+name)
                 fmean,_fchanged=_frame_diff(before,frame,(.08,.05,.92,.85))
+                if fmean>best_mean:best,best_mean=frame,fmean
                 if _window_visible(frame) or (fmean>=2 and not _desktop_visible(frame)):
                     break
         else:
             record(2.4)
         # Settled frame only: a mid-genie normal shot makes the maximize
         # diff measure animation, not stacking (run 102 show-desktop).
-        normal=_settled('tour-'+name)
+        # Toggle panel par best poll frame settled se zyada sach hai:
+        # panel band ho chuka ho to settled desktop hi milega.
+        normal=best if escape and best is not None and best_mean>=2 else _settled('tour-'+name)
         mean,changed=_frame_diff(before,normal,(.08,.05,.92,.85))
         dmean,dchanged=_desktop_diff(normal)
         print(name,'launch attempt',launch,'diff',round(mean,2),round(changed,3),
@@ -1188,7 +1203,12 @@ def tour_app(shortcut,name,escape=False):
         # dobara shortcut dabana toggle se panel band kar deta tha
         # (run 177 diff 2.92/0.15 alternating). Bara diff + desktop
         # na hona hi khulne ka proof hai.
-        panel_open=(mean>=2 and not _desktop_visible(normal))
+        # Run 194 control-center: khula panel diff 2.55/2.40, band
+        # 1.57/1.42 -- mean>=2 hi asal discriminator hai. Halki
+        # glass par desktop-diff 3.2 se neeche aur changed .025 se
+        # kam reh kar _desktop_visible sach ho jata tha, is liye
+        # dmean>=1.8 bhi proof hai (band desktop dmean ~1.16).
+        panel_open=(mean>=2 and (not _desktop_visible(normal) or dmean>=1.8))
         if (_window_visible(normal) or panel_open) and (already_open or mean>=2 or changed>=.02):break
         record(1.0)
     else:
