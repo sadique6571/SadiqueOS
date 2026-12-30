@@ -334,13 +334,14 @@ dock.set_type_hint(Gdk.WindowTypeHint.DOCK)
 # Dock window transparent: magnification headroom kaali patti na banay.
 # Glass sirf #dockGlass box par hai (single glass, aik border).
 make_transparent(dock)
-# No keep-above: dock lives on the desktop layer. A bottom strut reserves
-# its strip so maximized apps stop above it instead of sliding underneath.
-dock.set_keep_above(False)
+# Windows-style taskbar: hamesha show, autohide nahi. Keep-above taake
+# koi window is ke oopar na aye, aur bottom strut hamesha reserve hai
+# taake maximized app taskbar ke oopar hi rukay (work area wahi khatam).
+dock.set_keep_above(True)
 dock.set_skip_taskbar_hint(True)
 dock.set_skip_pager_hint(True)
 dock.stick()
-dock_overlay=False  # True while auto-hidden/revealed over a fullscreen/maximized app
+dock_overlay=False  # purana autohide khatam: taskbar hamesha visible hai
 dock_bottom_margin=0  # full-width fixed taskbar; no floating bottom gap
 # Maximize target dock ke oopar rukay, strip na banay, dock neeche rahay.
 ui.dock_bottom_reserve=ref_px(56+dock_bottom_margin)
@@ -407,14 +408,11 @@ def dock_strut(*_):
     # size-allocate time the WM has not moved the dock yet, so the live
     # position is stale (0,0) and would reserve the whole screen height.
     x=max(0,rect.x)  # full-width taskbar, centre floating nahi
-    # In overlay (auto-hide) mode reserve nothing, so the maximized app can
-    # use the full height and revealing the dock on hover never resizes it.
-    # Revealed over a maximized app the strut comes back, so the WM
-    # shrinks the app above the dock: the dock floats BELOW the
-    # content, never over it (run 131 reveal covered the bottom rows).
-    # Hidden (or fullscreen) the strut drops and the app expands.
-    revealed=bool(globals().get('dock_revealed',[False])[0])
-    bottom=0 if (dock_overlay and not revealed) else min(rect.height,height-ref_px(DOCK_HEADROOM)+ref_px(dock_bottom_margin))
+    # Strut hamesha reserve: maximized app ka work area taskbar ke
+    # oopar khatam hota hai, bilkul Windows ki tarah. Autohide nahi
+    # hai, is liye strut kabhi drop nahi hota aur app resize race
+    # bhi nahi hota.
+    bottom=min(rect.height,height-ref_px(DOCK_HEADROOM)+ref_px(dock_bottom_margin))
     # _NET_WM_STRUT_PARTIAL: left,right,top,bottom, then start/end pairs;
     # the bottom strip spans only the dock's own x range.
     values=[0,0,0,bottom,0,0,0,0,0,0,x,x+width-1]
@@ -2940,115 +2938,25 @@ def dock_obstructed():
         return xid,fullscreen in states
     return None
 def dock_autohide():
-    global dock_overlay
-    popup_open=any(win is not None and win.get_visible() for win in
-                   (launcher,controls,popup,shot_win))
-    # A hover card may keep a revealed dock up, never raise a hidden one:
-    # a late tooltip timer must not lift the dock over a maximized app.
-    popup_open=popup_open or (dock_revealed[0] and preview is not None
-                              and preview.get_visible())
-    obstructed=dock_obstructed()
-    if (globals().get('show_desktop_peeking') or globals().get('show_desktop_saved')) and \
-            (not dock.get_visible() or entry_dock_offset[0]!=0
-             or dock.get_opacity()<1):
-        # Show-desktop haalat mein dock har poll pakka visible:
-        # slide animation VM mein sust/atki ho sakti hai (#166).
-        _force_dock_visible()
-    if not obstructed:
-        dock_obstruct_key[0]=None
-        dock_reveal_armed[0]=True
-        if dock_overlay:
-            dock_overlay=False
-            dock_revealed[0]=False
-            dock.set_keep_above(False)
-            dock.set_keep_below(False)
-            dock_slide_to(True);dock_strut()
-        elif not dock.get_visible() or dock_slide['target'] is False:
-            dock.set_keep_below(False)
-            dock_slide_to(True)
+    # Naam purana hai, kaam ulta hai: taskbar hamesha show rakho.
+    # Windows ki tarah koi autohide/reveal nahi -- maximized app
+    # strut ki wajah se taskbar ke oopar rukta hai, taskbar kabhi
+    # neeche slide ya hide nahi hoti. Yeh poll sirf is liye hai ke
+    # koi purani haalat (entry animation ke baad offset/opacity,
+    # keep-below) taskbar ko chhupa na de.
+    if globals().get('entry_running',[False])[0]:
         return True
-    obstruct_xid,obstruct_fullscreen=obstructed
-    if not dock_overlay:
-        dock_overlay=True
-        dock_strut()  # drop the strut so the app expands once, not on hover
-    fresh_obstruction=dock_obstruct_key[0]!=(obstruct_xid,obstruct_fullscreen)
-    if fresh_obstruction:
-        # Naya maximized/fullscreen window: dock FORAN app ke neeche.
-        # App aksar dock click se khulti hai aur pointer dock par hi
-        # rehta hai, is liye purana over_dock reveal dock ko oopar
-        # phansa deta tha (har app par maximize race, runs 149-151).
-        # Reveal ab edge-triggered hai: pointer pehle bottom/dock
-        # zone se bahir jaye, phir dobara aye to hi dock uthega.
-        dock_obstruct_key[0]=(obstruct_xid,obstruct_fullscreen)
-        dock_reveal_armed[0]=False
-        hide_preview()
-        dock_revealed[0]=False
-        dock_strut()
-        dock.set_keep_above(False)
-        dock.set_keep_below(True)
-        win=dock.get_window()
-        if win:win.lower()
-        def finish_fresh_hide():
-            dock.set_keep_below(True)
-            win=dock.get_window()
-            if win:win.lower()
-        dock_slide_to(False,done=finish_fresh_hide)
-        return True
-    pointer_x=pointer_y=None
-    try:
-        seat=Gdk.Display.get_default().get_default_seat()
-        pointer=seat.get_pointer() if seat else None
-        if pointer:
-            _,pointer_x,pointer_y=pointer.get_position()
-    except (TypeError,GLib.Error,AttributeError):
-        pass
-    near_bottom=pointer_y is not None and pointer_y>=rect.y+rect.height-px(4)
-    dock_x,dock_y=dock.get_position()
-    dock_w,dock_h=dock.get_size()
-    over_dock=(pointer_x is not None and dock.get_visible() and
-               dock_x-px(8)<=pointer_x<=dock_x+dock_w+px(8) and
-               pointer_y>=dock_top()-px(12))
-    if not near_bottom and not over_dock:
-        dock_reveal_armed[0]=True
-    if popup_open or (dock_reveal_armed[0] and (near_bottom or over_dock)):
-        # Bottom-edge reveal: 320ms slide+fade se float over the app
-        # until the pointer leaves.
-        if not dock.get_visible() or entry_dock_offset[0]>0:
-            dock_slide_to(True)
-        if not dock_revealed[0]:
-            dock_revealed[0]=True
-            dock_strut()  # reserve the strip: maximized app shrinks above dock
-            dock.set_keep_below(False)
-            dock.set_keep_above(True)
-            win=dock.get_window()
-            if win:win.raise_()
-        if obstruct_fullscreen:
-            # Openbox keeps fullscreen windows above the dock/above layers;
-            # activating the dock is what raises it over a fullscreen app
-            # (verified under Openbox/Xvfb). The first request, sent in the
-            # same poll that maps the dock, is ignored, so retry on later
-            # polls until the dock is actually the active window.
-            win=dock.get_window()
-            if win and active_xid()!=win.get_xid():
-                send_client_message(win.get_xid(),'_NET_ACTIVE_WINDOW',
-                                    [2,server_time(),active_xid(),0,0])
-    elif dock.get_visible() and dock_slide['target'] is not False:
-        # Back under the app layer: 320ms ease-in-out slide+fade pehle,
-        # phir hide + keep-below (mapped dock-type window Openbox mein
-        # normal windows ke oopar rehta hai).
-        hide_preview()
-        dock_revealed[0]=False
-        dock_strut()  # strip free again: app expands back under the dock area
-        dock.set_keep_above(False)
-        def finish_hide():
-            dock.set_keep_below(True)
-            win=dock.get_window()
-            if win:win.lower()
-            if obstruct_fullscreen:
-                # Hand focus back to the fullscreen app we borrowed it from.
-                send_client_message(obstruct_xid,'_NET_ACTIVE_WINDOW',
-                                    [2,server_time(),active_xid(),0,0])
-        dock_slide_to(False,done=finish_hide)
+    if dock_slide.get('src'):
+        GLib.source_remove(dock_slide['src']);dock_slide['src']=None
+    dock_slide['target']=True
+    if not dock.get_visible():
+        dock.show_all()
+    if entry_dock_offset[0]!=0:
+        entry_dock_offset[0]=0;position()
+    if dock.get_opacity()<1:
+        dock.set_opacity(1)
+    dock.set_keep_below(False)
+    dock.set_keep_above(True)
     return True
 # --- Screenshot modes (Print key / command bar) -----------------------------
 shot_win=None

@@ -1098,16 +1098,13 @@ def tour_app(shortcut,name,escape=False):
         if not _desktop_visible(closed):
             raise RuntimeError(name+' did not close on Esc: '+str((mean,changed)))
     else:
-        # Maximize stacking proof, not just a bigger window:
-        # 1) frame must really change, 2) bottom dock crop must stop
-        # matching the desktop dock reference (dock below/hidden),
-        # 3) bottom-edge hover must reveal it, 4) moving away hides it.
-        # Alt+F10 acts on the focused window; if focus was still
-        # settling after launch the keypress is lost (build 94
-        # Files maximized frame duplicated normal, diff 0.05/0).
-        # Retry focus+Alt+F10 up to 3 times, but only while the
-        # frame proves nothing maximized yet, so a retry can never
-        # toggle a maximized window back down.
+        # Maximize proof, Windows style: frame badlay, window dono
+        # kinaron tak jaye, aur taskbar hamesha visible rahe --
+        # maximized app taskbar ke oopar rukta hai, taskbar hide
+        # ya reveal nahi hoti (dock walay puranay tests khatam).
+        # Alt+F10 focused window par lagta hai; focus settle na
+        # huwa ho to keypress gum ho sakta hai (build 94), is liye
+        # sirf tab retry jab frame prove kare ke maximize nahi huwa.
         mean,changed=0,0
         for attempt in range(3):
             move(.5,.35);record(.4)
@@ -1116,63 +1113,26 @@ def tour_app(shortcut,name,escape=False):
             record(2.2)
             maximized=_settled('tour-'+name+'-maximized')
             mean,changed=_frame_diff(normal,maximized)
-            # A changed frame is not proof: content can finish loading
-            # after a lost Alt+F10, and the dock is rightly on top of a
-            # normal window.
             if mean>=3 and changed>=.05 and _maximized(maximized):
-                # Build 150 Writer: genie ke dauran maximize huwa,
-                # dock revealed/strut ke saath oopar reh gaya.
-                # Alt+F10 dobara toggle kar dega; pointer door hai,
-                # autohide ko dock neeche karne ka waqt do aur
-                # dobara measure karo, fail foran nahi.
-                for _wait in range(6):
-                    icons,_total=_dock_icon_score(maximized)
-                    if icons<=1:break
-                    record(1.0)
-                    maximized=shot('tour-'+name+'-maximized')
                 break
-        # Dock state from the icon band only: over a light app the
-        # transparent glass vanishes into the page and a whole-crop
-        # diff against the dark desktop fails a working reveal
-        # (run 101 Writer). Hidden scores <=2 of 6 icon runs,
-        # revealed 6 of 6; require all but one for reveal and at
-        # most a third for hidden, so the states cannot blur.
-        dock_icons,dock_total=_dock_icon_score(maximized)
-        print(name,'maximize diff',round(mean,2),round(changed,3),
-              'dock icons',dock_icons,'/',dock_total,flush=True)
+        print(name,'maximize diff',round(mean,2),round(changed,3),flush=True)
         if mean<3 or changed<.05 or not _maximized(maximized):
             raise RuntimeError(name+' did not maximize: '+str((mean,changed)))
-        if dock_total and dock_icons>1:
-            raise RuntimeError(name+' dock still on top of maximized app: '+str((dock_icons,dock_total)))
-        # Pointer khaali left taskbar par rakho: centre (.5) par
-        # hover icon ka highlight badal deta hai.  Build 183
-        # Files reveal 6/8 aya -- taskbar asal mein oopar thi,
-        # focused app ka highlight/underline aur centre hover
-        # walay icon ka cell reference se match nahi huwa, aur
-        # VM mein slide/fade sust honay se frame darmiyan mein
-        # bhi aa sakta hai.  Hidden score 0-1 rehta hai, is liye
-        # total-2 bhi reveal ko hidden se saaf alag rakhta hai.
-        # Zyada poll slide settle honay ka waqt deta hai.
-        move(.25,.995)
-        reveal_icons=0
-        for _ in range(8):
+        # Taskbar hamesha visible ka proof: icon template score.
+        # Focused app ka highlight/underline us ka cell reference
+        # se mukhtalif kar sakta hai (build 183 mein 6/8 aya tha
+        # jab taskbar asal oopar thi), is liye total-2 tak theek
+        # hai; taskbar ghayb ho to score 0-1 rehta hai.
+        move(.25,.5)
+        taskbar_icons=0
+        for _ in range(6):
             record(1.0)
-            revealed=shot('tour-'+name+'-dock-reveal')
-            reveal_icons,dock_total=_dock_icon_score(revealed)
-            if dock_total and reveal_icons>=dock_total-1:break
-        print(name,'dock reveal icons',reveal_icons,'/',dock_total,flush=True)
-        if not dock_total or reveal_icons<dock_total-2:
-            raise RuntimeError(name+' dock did not reveal over maximized app: '+str((reveal_icons,dock_total)))
-        move(.5,.35)
-        hidden_icons=dock_total
-        for _ in range(4):
-            record(1.0)
-            hidden=shot('tour-'+name+'-dock-hidden-again')
-            hidden_icons,dock_total=_dock_icon_score(hidden)
-            if dock_total and hidden_icons<=1:break
-        print(name,'dock hidden icons',hidden_icons,'/',dock_total,flush=True)
-        if not dock_total or hidden_icons>1:
-            raise RuntimeError(name+' dock did not hide again: '+str((hidden_icons,dock_total)))
+            frame=shot('tour-'+name+'-taskbar-visible')
+            taskbar_icons,dock_total=_dock_icon_score(frame)
+            if dock_total and taskbar_icons>=dock_total-2:break
+        print(name,'taskbar visible icons',taskbar_icons,'/',dock_total,flush=True)
+        if not dock_total or taskbar_icons<dock_total-2:
+            raise RuntimeError(name+' taskbar not visible over maximized app: '+str((taskbar_icons,dock_total)))
         key('alt','f10')  # restore
         record(.9)
         restored=_settled('tour-'+name+'-restored')
@@ -1227,9 +1187,8 @@ def show_desktop_tour():
     # (white<.05) par dobara click kabhi nahi, woh restore karega.
     minimized=None
     for _click_try in range(3):
-        # Maximized app ke neeche taskbar autohide hoti hai: pehle
-        # bottom edge hover se reveal karo, phir patti par click.
-        move(.5,.4);record(.5);move(.5,.998);record(1.8)
+        # Taskbar hamesha visible hai: reveal step nahi, seedha
+        # right kinare wali patti par click.
         move(.996,.970);record(.5)
         click(.996,.970);record(1.2)
         for _poll in range(6):
