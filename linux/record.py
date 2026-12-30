@@ -655,8 +655,23 @@ def tray_popup_tour():
     # Tray glyph clusters frame se measured (run 121: wifi .713,
     # volume .743, control .790); EN OCR sirf fallback hai.
     baseline=shot('tour-tray-measure')
-    _apps,tray=_dock_clusters(baseline)
-    if len(tray)>=2:
+    apps,tray=_dock_clusters(baseline)
+    # Run 176: nayi halki glass/streak ki wajah se tray glyph
+    # clusters shift ho gaye, volume point .684 (asal Wi-Fi) par
+    # gaya aur Wi-Fi popup khulta raha. Tray cluster par andha
+    # bharosa khatam: pehla app (Launcher) streak se door hai aur
+    # hamesha saaf cluster banta hai, tray usi se measured offset
+    # par hai (installed launcher .222 -> wifi .684/volume .715;
+    # live .193 -> .713/.743). Tray clusters sirf tab jab spacing
+    # aur jagah dono measured range mein hon.
+    if apps and .17<apps[0][0]<.25:
+        off=.520 if live else .462
+        points={'wifi':(apps[0][0]+off,.917),
+                'volume':(apps[0][0]+off+.031,.917)}
+        print('tray points from launcher anchor',points,
+              'tray clusters',tray,flush=True)
+    elif (len(tray)>=2 and .024<tray[1][0]-tray[0][0]<.038
+          and abs(tray[0][0]-points['wifi'][0])<.02):
         points={'wifi':tray[0],'volume':tray[1]}
         print('tray points from clusters',points,flush=True)
     else:
