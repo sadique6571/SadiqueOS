@@ -147,6 +147,12 @@ if mode=='shell':
     _fx=_first.translate_coordinates(data['dock'],0,0)[0]
     _lx=_last.translate_coordinates(data['dock'],0,0)[0]+_last.get_allocation().width
     assert abs((_fx+_lx)/2-Gdk.Screen.width()/2)<=ui.ref_px(24,Gdk.Screen.width(),Gdk.Screen.height()),((_fx+_lx)/2,Gdk.Screen.width()/2)
+    # Show-desktop patti: taskbar ke bilkul right kinare, patli.
+    _sd=data['show_desktop_button']
+    _sdx=_sd.translate_coordinates(data['dock'],0,0)[0]
+    assert _sdx+_sd.get_allocation().width>=dock_w-2,(_sdx,_sd.get_allocation().width,dock_w)
+    assert _sd.get_allocation().width<=ui.ref_px(20,Gdk.Screen.width(),Gdk.Screen.height()),_sd.get_allocation().width
+    assert 'show_desktop_hotspot' not in data
     # Clipboard/notification panel taskbar se 24ref gap par, right side.
     _shell=Path('linux/shell.py').read_text() if Path('linux/shell.py').exists() else ''
     if _shell:

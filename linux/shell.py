@@ -203,7 +203,7 @@ style.load_from_data(f"""
 #desktopIcon label {{font-size:{ref_px(15)}px;font-weight:600;color:white;text-shadow:0 1px 6px rgba(0,5,35,.65);}}
 #time {{font-family:Lato;font-weight:300;font-size:{ref_px(67)}px;}}
 #date {{font-size:{ref_px(23)}px;}}
-#dock {{background:transparent;background-image:none;border:0;box-shadow:none;}} #taskbarTime {{font-size:{ref_px(13)}px;font-weight:700;color:white;}} #taskbarDate {{font-size:{ref_px(10)}px;color:#dceaff;}} #dockBtn {{min-width:{ref_px(52)}px;min-height:{ref_px(52)}px;padding:0;}}
+#dock {{background:transparent;background-image:none;border:0;box-shadow:none;}} #taskbarTime {{font-size:{ref_px(13)}px;font-weight:700;color:white;}} #taskbarDate {{font-size:{ref_px(10)}px;color:#dceaff;}} #dockBtn {{min-width:{ref_px(52)}px;min-height:{ref_px(52)}px;padding:0;}} #dock #showDesktopBtn {{min-width:{ref_px(10)}px;padding:0;background:rgba(255,255,255,.14);background-image:none;border:0;border-left:1px solid rgba(170,248,255,.40);border-radius:0;box-shadow:none;}} #dock #showDesktopBtn:hover {{background:rgba(170,248,255,.28);}}
 #dockGlass {{background-image:linear-gradient(150deg,rgba(24,68,150,.72),rgba(8,24,74,.82));border:1px solid rgba(100,210,255,.48);border-radius:{px(10)}px {px(10)}px 0 0;box-shadow:inset 0 1px 0 rgba(210,250,255,.22),0 -4px 18px rgba(0,0,0,.32),0 0 14px rgba(0,190,255,.16);}}
 #dock #dockCell, #dock #trayCell {{background:transparent;background-image:none;border:0;box-shadow:none;}}
 #dock.dockGlow #dockGlass {{border-color:rgba(170,248,255,.85);}}
@@ -313,6 +313,8 @@ def _preview_css():
 #dock button, #dock button:hover, #dock button:focus,
 #dock button:active, #dock button.running, #dock button.focused,
 #dock button.dockRing {{background:transparent;background-image:none;border:1px solid transparent;box-shadow:none;outline:none;}}
+#dock #showDesktopBtn {{background:rgba(255,255,255,.14);background-image:none;border:0;border-left:1px solid rgba(170,248,255,.40);border-radius:0;box-shadow:none;}}
+#dock #showDesktopBtn:hover {{background:rgba(170,248,255,.30);}}
 '''
 preview_style=Gtk.CssProvider()
 preview_style.load_from_data(_preview_css().encode())
@@ -429,7 +431,7 @@ dock.connect('map-event',dock_strut)
 # Demo ratios (01-Desktop, 1672 ref): dock 992x94, app centres 91 apart,
 # icon 58 (62% of dock height), tray centres 58 apart, glyph 34.
 row=Gtk.Box(spacing=0,border_width=0,valign=Gtk.Align.CENTER)
-row.set_margin_start(ref_px(8));row.set_margin_end(ref_px(8));row.set_margin_top(ref_px(2));row.set_margin_bottom(ref_px(2))
+row.set_margin_start(ref_px(8));row.set_margin_end(0);row.set_margin_top(ref_px(2));row.set_margin_bottom(ref_px(2))
 # Win11-style taskbar: S icon apps ke saath bilkul centre mein.
 # Left spacer tray jitna chaura rakha jata hai (position() mein
 # mirror hota hai) taake app group screen ke asal centre par rahe,
@@ -1868,7 +1870,7 @@ def apply_dock_size(force=False):
     cell=round(ref_px(52)*factor)
     row.set_spacing(0)
     row.set_margin_start(round(ref_px(8)*factor))
-    row.set_margin_end(round(ref_px(8)*factor))
+    row.set_margin_end(0)
     row.set_margin_top(round(ref_px(2)*factor))
     row.set_margin_bottom(round(ref_px(2)*factor))
     app_zone.set_spacing(round(ref_px(4)*factor))
@@ -3706,7 +3708,7 @@ def wifi_popup(button):
     box.add(Gtk.Label(label=devices or 'No Bluetooth device connected',xalign=0,wrap=True))
     w.show_all();w.present()
 tray_buttons={}
-tray_row=Gtk.Box(spacing=max(2,ref_px(4)),valign=Gtk.Align.CENTER)
+tray_row=Gtk.Box(spacing=max(2,ref_px(4)),valign=Gtk.Align.FILL)
 row.pack_end(tray_row,False,False,0)
 for asset,tip,action in [('wifi','Wi-Fi & Bluetooth',wifi_popup),('volume','Volume',volume_popup),('switches','Control Center',lambda b:control(b))]:
     button=Gtk.Button(tooltip_text=tip,name='dockBtn')
@@ -3780,6 +3782,20 @@ try:
 except Exception:
     pass
 tray_row.pack_start(taskbar_clock,False,False,0)
+# Windows jaisa show-desktop button: taskbar ke bilkul right
+# kinare par patli patti. Click par saari windows minimize
+# (desktop), dobara click par wapas. Hover peek nahi hai --
+# Win11 ki tarah sirf click, taake leave-restore race na ho
+# (build 182 peek leave par restore nahi huwa tha).
+show_desktop_button=Gtk.Button(name='showDesktopBtn',
+                               tooltip_text='Show desktop')
+show_desktop_button.set_size_request(ref_px(12),-1)
+show_desktop_button.set_valign(Gtk.Align.FILL)
+show_desktop_button.set_margin_start(ref_px(6))
+show_desktop_button.get_accessible().set_name('Show desktop')
+show_desktop_button.connect(
+    'clicked',lambda _b:globals()['show_desktop_click']())
+tray_row.pack_start(show_desktop_button,False,False,0)
 def update_taskbar_clock():
     now=datetime.datetime.now(zone)
     taskbar_time.set_text(now.strftime('%I:%M %p'))
@@ -4409,57 +4425,8 @@ def show_desktop_click(*_):
     _iconify_all(infos)
     _force_dock_visible_soon()
     return True
-show_desktop_hotspot=Gtk.Window(type=Gtk.WindowType.POPUP,decorated=False,
-                                resizable=False,name='showDesktopHotspot')
-show_desktop_hotspot.set_has_tooltip(False)
-show_desktop_hotspot.set_wmclass('sadique-shell','sadique-shell')
-show_desktop_hotspot.get_accessible().set_name('Show desktop')
-show_desktop_hotspot.set_accept_focus(False)
-show_desktop_hotspot.set_keep_above(True)
-show_desktop_hotspot.set_skip_taskbar_hint(True)
-show_desktop_hotspot.set_skip_pager_hint(True)
-show_desktop_hotspot.stick()
-hotspot_size=max(10,ref_px(14))
-show_desktop_hotspot.set_default_size(hotspot_size,hotspot_size)
-show_desktop_hotspot.set_size_request(hotspot_size,hotspot_size)
-show_desktop_hotspot.add_events(Gdk.EventMask.ENTER_NOTIFY_MASK|
-                                Gdk.EventMask.LEAVE_NOTIFY_MASK|
-                                Gdk.EventMask.BUTTON_PRESS_MASK)
-def _hotspot_enter(*_):
-    global show_desktop_timer
-    if show_desktop_suppress_peek:
-        return False
-    if not show_desktop_peeking and not show_desktop_timer:
-        delay=0 if not ui.options.get('motion',True) else 350
-        show_desktop_timer=GLib.timeout_add(delay,show_desktop_peek_start)
-    return False
-def _hotspot_leave(*_):
-    global show_desktop_suppress_peek
-    show_desktop_suppress_peek=False
-    return show_desktop_peek_end()
-show_desktop_hotspot.connect('enter-notify-event',_hotspot_enter)
-show_desktop_hotspot.connect('leave-notify-event',_hotspot_leave)
-show_desktop_hotspot.connect('button-press-event',show_desktop_click)
-show_desktop_hotspot.move(rect.x+rect.width-hotspot_size,
-                          rect.y+rect.height-hotspot_size)
-make_transparent(show_desktop_hotspot)
-show_desktop_hotspot.show_all()
-if show_desktop_hotspot.get_window():
-    show_desktop_hotspot.get_window().set_override_redirect(True)
-    # Hotspot bilkul invisible lekin input zinda: opacity 0 rakho,
-    # visual shape khali NA karo.  Run 123 + local Xvfb proof: khali
-    # shape ke saath input_shape poora denay par bhi enter-notify
-    # kabhi nahi aya (window-at-pointer root tha), peek white .889
-    # unchanged raha.  Transparent background + opacity 0 par corner
-    # mein kaala dot bhi nahi banta aur enter/click bhi milta hai.
-    show_desktop_hotspot.set_opacity(0)
-    show_desktop_hotspot.get_window().raise_()
-def _hotspot_raise():
-    win=show_desktop_hotspot.get_window()
-    if win:win.raise_()
-    return True
-GLib.timeout_add_seconds(1,_hotspot_raise)
-
+# Purana invisible corner hotspot khatam: show-desktop ab
+# taskbar ke right kinare wali patti (show_desktop_button) hai.
 # --- Window snap (drag to edge) -------------------------------------------
 # Poll pointer + active window geometry: while a window is being
 # dragged and the pointer touches a screen edge, show the glass snap

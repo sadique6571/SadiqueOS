@@ -1185,7 +1185,7 @@ def tour_app(shortcut,name,escape=False):
             raise RuntimeError(name+' did not close: '+str((mean,changed)))
     record(.9)
 def show_desktop_tour():
-    """Bottom-right corner: hover peek, leave restore, click minimize/restore.
+    """Taskbar right-edge show-desktop button: click minimize, click restore.
 
     Proof is window content, not frame diff: settled Writer white
     page 0.90 maximized, desktop/peek/minimized 0.0 (runs 101/102).
@@ -1210,48 +1210,19 @@ def show_desktop_tour():
     print('show desktop before white',round(_white_fraction(before),3),flush=True)
     if _white_fraction(before)<.25 or not _window_visible(before):
         raise RuntimeError('show desktop precondition: Writer page not visible')
-    peek=None
-    for _try in range(3):
-        # Corner mein ahista diagonal ghuso, teleport nahi: enter
-        # boundary asal mouse ki tarah cross ho.  Peek na aye to
-        # bahir nikal kar dobara enter karo (suppress/leave reset).
-        move(.92,.92);record(.3)
-        for xx,yy in ((.96,.96),(.985,.985),(.995,.995),(.998,.998)):
-            move(xx,yy);record(.3)
-        for _ in range(4):
-            record(1.0)
-            peek=_settled('tour-show-desktop-peek')
-            if _white_fraction(peek)<.05:break
-            move(.994,.994);record(.4);move(.998,.998);record(.6)
-        if _white_fraction(peek)<.05:break
-        move(.5,.4);record(1.2)
-    print('show desktop peek white',round(_white_fraction(peek),3),flush=True)
-    if _white_fraction(peek)>=.05:
-        raise RuntimeError('show desktop peek did not reveal desktop')
-    # Build 144 redesign: peek sirf overlay hai, windows kabhi
-    # chhupi hi nahi -- leave par overlay destroy, restore
-    # guaranteed.  Proof phir bhi frame se hi liya jata hai.
-    move(.5,.4)
-    restored=None
-    for _ in range(6):
-        record(1.0)
-        restored=_settled('tour-show-desktop-peek-restored')
-        if _white_fraction(restored)>=.20 and _window_visible(restored):break
-    print('show desktop restored white',round(_white_fraction(restored),3),flush=True)
-    if _white_fraction(restored)<.20 or not _window_visible(restored):
-        raise RuntimeError('show desktop peek did not restore windows')
-    # Click-minimize: click miss ho jaye to windows white>=.25 par
-    # wapas nazar aati hain, tab bahir nikal kar dobara enter+click
-    # karo. Peek/minimized state (white<.05) mein dobara click
-    # kabhi nahi, woh restore kar dega.
+    # Windows jaisa show-desktop button: taskbar ke bilkul right
+    # kinare patli patti, centre takreeban (.996,.970). Hover peek
+    # khatam hai (build 182 leave-restore fail huwa tha): click par
+    # minimize, dobara click par restore. Click miss ho to frame
+    # white rehta hai, tab dobara click karo; minimized frame
+    # (white<.05) par dobara click kabhi nahi, woh restore karega.
     minimized=None
     for _click_try in range(3):
-        move(.985,.985);record(.3);move(.998,.998);record(.5)
-        click(.998,.998);record(1.2)
-        # Run 159: picom ke saath fullscreen overlay ka paint VM
-        # mein seconds peeche reh sakta hai.  White frame dekh kar
-        # foran dobara click karna minimize ko restore toggle kar
-        # deta hai, is liye pehle lamba poll karo, phir hi re-click.
+        # Maximized app ke neeche taskbar autohide hoti hai: pehle
+        # bottom edge hover se reveal karo, phir patti par click.
+        move(.5,.4);record(.5);move(.5,.998);record(1.8)
+        move(.996,.970);record(.5)
+        click(.996,.970);record(1.2)
         for _poll in range(6):
             minimized=_settled('tour-show-desktop-minimized')
             if _white_fraction(minimized)<.05:break
@@ -1262,17 +1233,14 @@ def show_desktop_tour():
     print('show desktop minimized white',round(_white_fraction(minimized),3),
           'dock icons',dock_icons,'/',dock_total,flush=True)
     if _white_fraction(minimized)>=.05:
-        raise RuntimeError('show desktop click did not minimize windows')
+        raise RuntimeError('show desktop button did not minimize windows')
     if not dock_total or dock_icons<dock_total-1:
-        raise RuntimeError('dock not visible after show desktop click')
-    # Click-restore: sirf tab dobara click karo jab frame ab bhi
-    # khaali desktop prove kare (white<.05 + desktop-visible).
-    # Darmiyani frame (genie/side-by-side restore) par click
-    # windows ko dobara minimize kar dega, wahan sirf wait karo.
+        raise RuntimeError('taskbar not visible after show desktop click')
+    # Dobara click: sirf tab jab frame khaali desktop prove kare.
     back=None
     for _click_try in range(3):
-        move(.985,.985);record(.3);move(.998,.998);record(.5)
-        click(.998,.998);record(2.2)
+        move(.97,.97);record(.3);move(.996,.970);record(.5)
+        click(.996,.970);record(2.2)
         for _poll in range(6):
             back=_settled('tour-show-desktop-restored')
             if _white_fraction(back)>=.20 and _window_visible(back):break
@@ -1280,10 +1248,10 @@ def show_desktop_tour():
             record(1.0)
         if _white_fraction(back)>=.20 and _window_visible(back):break
         move(.5,.4);record(1.0)
-    print('show desktop click-restore white',round(_white_fraction(back),3),
+    print('show desktop restore white',round(_white_fraction(back),3),
           'desktop-diff',tuple(round(v,3) for v in _desktop_diff(back)),flush=True)
     if _white_fraction(back)<.20 or not _window_visible(back):
-        raise RuntimeError('show desktop click did not restore windows')
+        raise RuntimeError('show desktop button did not restore windows')
     # Writer ke peeche Files bhi khula hai: sirf white khatam
     # honay par rukna Files ko aglay tour ke liye chhor deta tha
     # (run126). Dono band karke khaali desktop prove karo.
