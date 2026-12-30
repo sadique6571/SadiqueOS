@@ -1095,7 +1095,14 @@ def tour_app(shortcut,name,escape=False):
         # Sirf tabdeeli launch nahi: normal frame mein asal window
         # desktop ke muqable nazar bhi aani chahiye. Minimize par
         # diff bara hota hai lekin desktop-diff chhota reh jata hai.
-        if _window_visible(normal) and (already_open or mean>=2 or changed>=.02):break
+        # Launcher/Control/Power halki glass panel hain: desktop-diff
+        # mean 3.9 (window threshold 4 se zara neeche) lekin changed
+        # .094, khaali desktop bilkul nahi. Sirf mean par reject karke
+        # dobara shortcut dabana toggle se panel band kar deta tha
+        # (run 177 diff 2.92/0.15 alternating). Bara diff + desktop
+        # na hona hi khulne ka proof hai.
+        panel_open=(mean>=2 and not _desktop_visible(normal))
+        if (_window_visible(normal) or panel_open) and (already_open or mean>=2 or changed>=.02):break
         record(1.0)
     else:
         raise RuntimeError(name+' did not open: desktop-diff '+str(_desktop_diff(normal)))
