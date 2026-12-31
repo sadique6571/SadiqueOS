@@ -534,6 +534,7 @@ def desktop(max_rounds=None):
         # sakte hain; har 12 round OCR se desktop prove karo.
         if _round and _round%12==0:
             text=ocr(mode+'-desktop-ocr')
+            if 'starting' in text:key('ret')
             if _phrase_matches(text,'sadiqueos') and any(
                     _phrase_matches(text,t) for t in ('offline','weather','okara','installer','my computer','choose a drive')):
                 booted=True;mark("desktop visible (OCR)");record(2);return
@@ -1851,6 +1852,7 @@ try:
                     record(2);return True
                 if _round and _round%8==0:
                     text=ocr(mode+'-desktop-ocr')
+                    if 'starting' in text:key('ret')
                     if _phrase_matches(text,'sadiqueos') and any(
                             _phrase_matches(text,t) for t in
                             ('offline','weather','okara','installer','my computer')):

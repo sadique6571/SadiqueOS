@@ -8,17 +8,17 @@ terminal-top: "0%"
 terminal-width: "100%"
 terminal-height: "100%"
 + boot_menu {
-  left = 22%
-  top = 34%
-  width = 56%
-  height = 42%
+  left = 15%
+  top = 32%
+  width = 70%
+  height = 44%
   menu_pixmap_style = "panel_*.png"
   selected_item_pixmap_style = "active_*.png"
   item_color = "#EDF4FF"
   selected_item_color = "#FFFFFF"
   item_font = "Sadique Regular 30"
-  item_height = 36
-  item_spacing = 12
+  item_height = 40
+  item_spacing = 6
   item_padding = 24
   item_icon_space = 0
   item_icon_size = 0
@@ -26,7 +26,7 @@ terminal-height: "100%"
 + label {
   id = "__timeout__"
   left = 0%
-  top = 79%
+  top = 80%
   width = 100%
   font = "Sadique Regular 30"
   align = "center"
@@ -35,7 +35,7 @@ terminal-height: "100%"
 }
 + label {
   left = 0%
-  top = 84%
+  top = 86%
   width = 100%
   font = "Sadique Regular 30"
   align = "center"

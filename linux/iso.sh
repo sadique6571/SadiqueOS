@@ -28,7 +28,7 @@ set timeout=5
 insmod all_video
 insmod gfxterm
 insmod jpeg
-set gfxmode=auto,1920x1080,2560x1440,3840x2160,1680x1050,1440x900,1280x1024,1280x720,1024x768,800x600
+set gfxmode=1920x1080,2560x1440,3840x2160,1680x1050,1440x900,1280x1024,1280x720,1024x768,800x600
 if loadfont unicode; then
   terminal_output gfxterm
   insmod png
