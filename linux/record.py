@@ -307,8 +307,8 @@ def tick_checkbox(label,words,term,offset,fallback,mnemonic,region,min_y=0,expec
             key('spc')
         elif route==1:click(column,y)
         elif route==2:key('alt',mnemonic)
-        elif route==3:click(column,y+18/1080)
-        elif route==4:click(column,y-18/1080)
+        elif route==3:click(column+offset+.08,y)  # label click (row clickable)
+        elif route==4:click(column,y+18/1080)
         elif route==5:
             click(column+14/1920,y)
             record(.4)
@@ -1805,6 +1805,17 @@ try:
                 dock_band=im.crop((w//5,9*h//10,4*w//5,h))
                 dock_glow=sum(1 for r,g,b in dock_band.getdata()
                               if b>120 and g>80 and r<120)
+                # desktop() wala taskbar proof yahan bhi: bari app
+                # khulay to branding/weather hide, purana proof miss
+                # karke 'No desktop detected' deta tha (run 210).
+                task_band=im.crop((0,int(h*.945),w,h))
+                task_dark=sum(1 for r,g,b in task_band.getdata()
+                              if b>40 and b>r+15 and r<90)
+                task_bright=sum(1 for r,g,b in task_band.getdata()
+                                if r>170 and g>170 and b>170)
+                if task_dark>w*h*.055*.7 and task_bright>1200:
+                    booted=True;mark('desktop visible (taskbar)')
+                    record(2);return True
                 if (sum(r>205 and g>120 and b<110 for r,g,b in
                         im.crop((w//4,h*7//8,w*3//4,h)).getdata())>80
                         and b>r+12 and b>=22

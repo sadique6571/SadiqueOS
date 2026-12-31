@@ -254,7 +254,7 @@ stack.set_homogeneous(True)
 stack.set_transition_type(Gtk.StackTransitionType.SLIDE_LEFT_RIGHT)
 stack.set_transition_duration(450 if ui.options.get('motion',True) else 0)
 body.pack_start(stack,True,True,0)
-pages=[]
+pages=[];page_scrollers=[]
 for n in range(4):
     page=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=px(12),border_width=px(3))
     pages.append(page)
@@ -269,7 +269,7 @@ for n in range(4):
     sc.set_kinetic_scrolling(True)
     sc.set_propagate_natural_height(False)
     sc.set_min_content_height(0)
-    sc.add(page)
+    sc.add(page);page_scrollers.append(sc)
     stack.add_named(sc,str(n))
 disk,account,review,copy=pages
 # The live image starts at Disk with its region and keyboard already set.
@@ -749,7 +749,14 @@ def confirm_row(text):
     row=Gtk.Box(spacing=ref_px(8))
     row.add(box)
     row.pack_start(label,True,True,0)
-    review.add(row)
+    # Poori row clickable: sirf 19px box par click mushkil tha,
+    # label par click kuch nahi karta tha (run 209/210 backup tick
+    # fail). Label/row kahin bhi click ho to tick toggle ho.
+    hit=Gtk.EventBox(visible_window=False)
+    hit.add(row)
+    hit.connect('button-press-event',
+                lambda *_:(box.set_active(not box.get_active()),True)[1])
+    review.add(hit)
     return box,label
 backup_check,backup_label=confirm_row(
     'I have _backed up important files from this drive (or there is nothing on it to keep).')
@@ -826,6 +833,16 @@ def stage(n):
             confirm_label.set_label('_Confirm: install on '+model+' ('+target(p)+'). '
                             'Target will be '+('formatted and erased.' if fmt.get_active() else 'changed.'))
             backup_check.grab_focus()
+            # Review details lambay hon (dual) to dono checkbox
+            # scroll ke neeche kat jatay thay. Page ko checkbox
+            # tak scroll karo taake dono tick nazar ayen.
+            def _show_checks():
+                adj=page_scrollers[2].get_vadjustment()
+                adj.set_value(max(adj.get_lower(),
+                                  adj.get_upper()-adj.get_page_size()))
+                return False
+            GLib.idle_add(_show_checks)
+            GLib.timeout_add(350,_show_checks)
 def advance(*_):
     if busy or not forward.get_sensitive():return
     if page_index<0:stage(page_index+1)
