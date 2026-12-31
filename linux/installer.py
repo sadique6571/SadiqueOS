@@ -861,6 +861,22 @@ def navigate(_,event):
     if page_index==0 and event.keyval==Gdk.KEY_Down and select.get_active()<0 and devices:
         select.set_active(0)
         return True
+    # Run 216: drive row cyan band full (27424) lekin slider/next 0 --
+    # row model mein selected thi magar plan options chhupe thay.
+    # Row click pehle se selected plan par sirf sync_table karta tha
+    # aur Down select>=0 par kuch nahi karta tha, is liye koi gesture
+    # choose() dobara chala hi nahi sakta tha. Alt+D Alt+B/C ki tarah
+    # idempotent hai: pehla eligible plan (dual variant pehle) seedha
+    # select karta hai, pehle se wahi ho to choose() dobara chala kar
+    # options/Use-all/validate asal state mein wapas lata hai. Dobara
+    # dabnay se selection ulta nahi hota. Proof Next ka sensitive
+    # hona hai, jo sirf ready plan par hota hai (validate()).
+    if page_index==0 and event.state & Gdk.ModifierType.MOD1_MASK \
+            and event.keyval in (Gdk.KEY_d,Gdk.KEY_D):
+        if devices:
+            if select.get_active()!=0:select.set_active(0)
+            else:choose()
+        return True
     if event.state & Gdk.ModifierType.MOD1_MASK and event.keyval==Gdk.KEY_n:
         advance()
         return True
@@ -1846,6 +1862,10 @@ def row_clicked(selection):
                 active() and devices[plan_index]['disk']['path']==active()['disk']['path']
                 and devices[plan_index]['root']==active()['root']):
             select.set_active(plan_index)
+        elif not options.get_visible():
+            # Run 216: selected row paint thi lekin options chhupe
+            # thay; wahi row click karne se choose() dobara chale.
+            choose()
         else:sync_table()
     else:
         status.set_text(note)

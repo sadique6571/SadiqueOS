@@ -1369,8 +1369,10 @@ try:
                 # click the Linux row at its measured centre. Never Down:
                 # that can move selection onto the swap/free rows.
                 if attempt in (2,6):
-                    band=_cyan_bbox(shot('chosen-measure'),(.34,.33,.90,.46))
-                    click(.42,band[1]) if band else click(.42,.421)
+                    # Alt+D pehla eligible plan select karta hai, dual
+                    # variant pehle hota hai; row click selected plan
+                    # par choose() dobara nahi chala sakta (run 216).
+                    key('alt','d')
                 record(1.5)
             else:
                 raise RuntimeError('No Windows plan: '+result[:450])
@@ -1459,10 +1461,16 @@ try:
                     band=_cyan_bbox(frame,(.34,.33,.90,.46))
                     row_y=band[1] if band else .347
                     click(.48,.175);record(.4)
-                    if attempt in (0,5,10):
-                        key('down')
-                    elif attempt in (1,6,11):
-                        click(.42,row_y)
+                    # Run 216: band=27424 slider=0 next=0 har gesture
+                    # par raha kyunke selected row click/Down choose()
+                    # dobara chala hi nahi sakte thay. Alt+D installer
+                    # ka idempotent asal-state route hai (pehla plan
+                    # select, wahi ho to choose() dobara); proof upar
+                    # drive_page_proven hai -- slider visible + Next
+                    # sensitive, jo sirf ready plan par hota hai.
+                    # Pixel gestures sirf fallback hain.
+                    if attempt in (0,1,5,6,10,11):
+                        key('alt','d')
                     elif attempt in (2,7,12):
                         click(.50,row_y)
                     elif attempt==3:
@@ -1470,7 +1478,7 @@ try:
                     elif attempt==4:
                         key('tab');key('down')
                     elif attempt==8:
-                        click(.419,.810);record(2.0);key('down')
+                        click(.419,.810);record(2.0);key('alt','d')
                     elif attempt==9:
                         click_text(f'drive-attempt{attempt}-row',['blank','vda'],
                                    region=(.34,.30,.90,.46),fallback=(.43,row_y))
