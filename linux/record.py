@@ -1370,7 +1370,7 @@ try:
                 # is never clicked back off (row click re-choose()
                 # would also reset the size).
                 diag=[]
-                for attempt in range(8):
+                for attempt in range(14):
                     frame,text=size_state(f'drive-attempt{attempt}')
                     diag.append(f"drive{attempt} band={drive_selected_band(frame)} "
                                 f"slider={slider_filled(frame):.3f} next={next_button_pixels(frame)} "
@@ -1393,28 +1393,40 @@ try:
                                    ['encrypt this disk','encrypt'],
                                    region=(.34,.55,.80,.75))
                         record(1.0);continue
-                    if attempt==0:
-                        band=_cyan_bbox(frame,(.34,.33,.90,.46))
-                        click(.42,band[1]) if band else click(.42,.347)
-                    elif attempt==1:
-                        key('down')  # installer navigate(): select first plan
-                    elif attempt==2:
-                        click_text(f'drive-attempt{attempt}-row',['blank','vda'],
-                                   region=(.34,.30,.90,.42),fallback=(.43,.347))
+                    # Run 206: band full (28320) lekin slider/next 0 --
+                    # plan deselected, options chhupe. Purane gestures
+                    # installer focus ke baghair thay aur settle sirf
+                    # .8s tha; choose() lsblk/refresh mein slow ho sakta
+                    # hai. Har gesture se pehle heading click se installer
+                    # focus, phir independent raaste rotate: Down
+                    # (navigate select-first), measured row centre ke
+                    # teen x, double click, Tab+Down, Refresh+Down.
+                    # Landed selection upar drive_page_proven se pehle
+                    # check hota hai, is liye toggle nahi hota. Size
+                    # hamesha Use all space / full storage hai, 20 GB
+                    # kabhi type nahi hota (size_proven ticked+slider
+                    # end lazmi mangta hai).
+                    band=_cyan_bbox(frame,(.34,.33,.90,.46))
+                    row_y=band[1] if band else .347
+                    click(.48,.175);record(.4)
+                    if attempt in (0,5,10):
+                        key('down')
+                    elif attempt in (1,6,11):
+                        click(.42,row_y)
+                    elif attempt in (2,7,12):
+                        click(.50,row_y)
                     elif attempt==3:
-                        band=_cyan_bbox(frame,(.34,.33,.90,.46))
-                        click(.42,band[1]) if band else click(.42,.347)
+                        click(.42,row_y);click(.42,row_y)
                     elif attempt==4:
-                        click(.419,.810)  # Refresh drives, then reselect
-                        record(1.5)
-                        band=_cyan_bbox(shot('drive-refresh-measure'),(.34,.33,.90,.46))
-                        click(.42,band[1]) if band else click(.42,.347)
-                    elif attempt==5:
                         key('tab');key('down')
+                    elif attempt==8:
+                        click(.419,.810);record(2.0);key('down')
+                    elif attempt==9:
+                        click_text(f'drive-attempt{attempt}-row',['blank','vda'],
+                                   region=(.34,.30,.90,.46),fallback=(.43,row_y))
                     else:
-                        band=_cyan_bbox(frame,(.34,.33,.90,.46))
-                        click(.42,band[1]) if band else click(.42,.347)
-                    record(.8)
+                        click(.38,row_y)
+                    record(1.6)
                 raise RuntimeError('Drive plan not selected: '+' | '.join(diag))
             ensure_drive_page()
             result='';diagnostics=[]
