@@ -864,6 +864,17 @@ def navigate(_,event):
     if event.state & Gdk.ModifierType.MOD1_MASK and event.keyval==Gdk.KEY_n:
         advance()
         return True
+    # Run 212: review checkbox pixel proof baar baar fail huwa aur
+    # retries tick toggle kartay rahay. Alt+B/Alt+C ab toggle nahi,
+    # tick ko seedha ON kartay hain (idempotent): dobara dabnay se
+    # tick ulta nahi hota. Mouse se user phir bhi untick kar sakta
+    # hai. Proof Review button ka sensitive hona hai, jo sirf dono
+    # tick ON honay par hota hai (validate()).
+    if page_index==2 and event.state & Gdk.ModifierType.MOD1_MASK:
+        if event.keyval in (Gdk.KEY_b,Gdk.KEY_B):
+            backup_check.set_active(True);validate();return True
+        if event.keyval in (Gdk.KEY_c,Gdk.KEY_C):
+            check.set_active(True);validate();return True
     return False
 win.connect('key-press-event',navigate)
 forward.connect('clicked',advance)

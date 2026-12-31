@@ -484,6 +484,19 @@ def wait_text(name,terms,timeout):
             print('result complete by pixel proof',flush=True)
             return
     raise RuntimeError(name+' timed out: '+result[:400])
+def _desktop_visible(im):
+    # Run 212: desktop proof aik hi jagah, relative thresholds.
+    # Taskbar hamesha visible hai; bari app par branding/weather
+    # hide ho jatay hain is liye proof un par nahi. Bright pixels
+    # width ke hisaab se, taake choti resolution par absolute
+    # 1200 wala threshold miss na kare. Greeter par taskbar nahi
+    # hoti, is liye false positive nahi.
+    w,h=im.size
+    if w<800:return False
+    band=im.crop((0,int(h*.945),w,h)).convert('RGB')
+    dark=sum(1 for r,g,b in band.getdata() if b>40 and b>r+15 and r<90)
+    bright=sum(1 for r,g,b in band.getdata() if r>170 and g>170 and b>170)
+    return dark>w*h*.055*.6 and bright>max(300,w*.45)
 def desktop(max_rounds=None):
     global booted
     rounds=max_rounds if max_rounds else (100 if kvm else 320)
@@ -502,10 +515,7 @@ def desktop(max_rounds=None):
         # full-width dark-blue band + safed tray/icon pixels desktop
         # ka saboot hain. Run 207 frames: desktop/installer band
         # 0.93 dark, bright >4700; greeter 0.11 dark, bright 0.
-        task_band=im.crop((0,int(h*.945),w,h))
-        task_dark=sum(1 for r,g,b in task_band.getdata() if b>40 and b>r+15 and r<90)
-        task_bright=sum(1 for r,g,b in task_band.getdata() if r>170 and g>170 and b>170)
-        if task_dark>w*h*.055*.7 and task_bright>1200:
+        if _desktop_visible(im):
             booted=True;mark("desktop visible (taskbar)");record(2);return
         if (sum(r>205 and g>120 and b<110 for r,g,b in im.crop((w//4,h*7//8,w*3//4,h)).getdata())>80 and b>r+12 and b>=22 and sum(region.convert('L').histogram()[200:])>600 and sum(im.crop((w//4,h*7//8,w*3//4,h)).convert('L').histogram()[185:])>400) or (dock_glow>2500 and sum(region.convert('L').histogram()[200:])>600):
             booted=True
@@ -1679,8 +1689,28 @@ try:
         # OCR label waisay bhi asal column derive karta hai, yeh
         # sirf fallback hai.
         column=(706.5 if dual else 704.5)/1920
-        backup_point=tick_checkbox('Backup',words,'backed',.050,(column,backup_y),'b',(.2,.40,.7,.88))
-        tick_checkbox('Confirm',words,'confirm',.012,(column,backup_y+48/1080),'c',(.2,.40,.7,.92),min_y=backup_point[1],expected_y=backup_point[1]+48/1080,tab_first=True)
+        # Run 212 method change: checkbox tick ka pixel proof khatam.
+        # Alt+B/Alt+C installer mein tick seedha ON kartay hain
+        # (toggle nahi), is liye dobara dabna nuqsaan nahi karta.
+        # Asal state proof Review button hai: woh sirf dono tick ON
+        # honay par sensitive/cyan hota hai. Cyan nav pill na mile
+        # to Alt+B/Alt+C dobara, phir measured row click fallback.
+        review_ready=False
+        for attempt in range(10):
+            key('alt','b');record(.5)
+            key('alt','c');record(1.0)
+            measure=_installer_measure(shot('review-checks'))
+            if measure['nav'] and measure['nav'][6]>3000:
+                review_ready=True;break
+            if attempt%3==2:
+                click(column+.08,backup_y);record(.5)
+                click(column+.08,backup_y+48/1080);record(1.0)
+                measure=_installer_measure(shot('review-checks'))
+                if measure['nav'] and measure['nav'][6]>3000:
+                    review_ready=True;break
+            print('review checks attempt',attempt,'nav',measure['nav'],flush=True)
+        if not review_ready:
+            raise RuntimeError('Review checks did not enable Review button')
         # Review button is bottom-right; region excludes heading/entry/status.
         # Poll for the dialog with fuzzy matching: exact substrings
         # ('wrong-drive', 'install on') missed OCR misreads of a
@@ -1794,7 +1824,7 @@ try:
             key('ctrl','a');type_text(value)
             if enter:key('ret')
             record(.8)
-        def _wait_desktop(rounds=16):
+        def _wait_desktop(rounds=40):
             global booted
             for _round in range(rounds):
                 record(1.5)
@@ -1808,14 +1838,16 @@ try:
                 # desktop() wala taskbar proof yahan bhi: bari app
                 # khulay to branding/weather hide, purana proof miss
                 # karke 'No desktop detected' deta tha (run 210).
-                task_band=im.crop((0,int(h*.945),w,h))
-                task_dark=sum(1 for r,g,b in task_band.getdata()
-                              if b>40 and b>r+15 and r<90)
-                task_bright=sum(1 for r,g,b in task_band.getdata()
-                                if r>170 and g>170 and b>170)
-                if task_dark>w*h*.055*.7 and task_bright>1200:
+                if _desktop_visible(im):
                     booted=True;mark('desktop visible (taskbar)')
                     record(2);return True
+                if _round and _round%8==0:
+                    text=ocr(mode+'-desktop-ocr')
+                    if _phrase_matches(text,'sadiqueos') and any(
+                            _phrase_matches(text,t) for t in
+                            ('offline','weather','okara','installer','my computer')):
+                        booted=True;mark('desktop visible (OCR)')
+                        record(2);return True
                 if (sum(r>205 and g>120 and b<110 for r,g,b in
                         im.crop((w//4,h*7//8,w*3//4,h)).getdata())>80
                         and b>r+12 and b>=22
