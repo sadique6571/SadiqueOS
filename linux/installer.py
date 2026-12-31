@@ -21,6 +21,8 @@ def _glass(css):
 win=Gtk.Window(title='SadiqueOS Installer')
 ui.round_edges(win)
 win.set_default_size(min(1190,Gdk.Screen.width()-50),min(754,Gdk.Screen.height()-128))
+# Size lock: Installing page chota hai, window sikur jati thi.
+win.set_size_request(min(1190,Gdk.Screen.width()-50),min(754,Gdk.Screen.height()-128))
 # Demo window is 1164x695 on the 1672x941 canvas and its bottom edge stays
 # above the dock strip (dock top is ~816 there), so the dock never covers it.
 ui.place(win,.696,.80,.487)
@@ -243,7 +245,10 @@ keyboard_btn=_access_button('Keyboard','On-screen keyboard',open_keyboard)
 # shutting down, which also avoids an accidental exit mid-install.
 body.add(caption)
 stack=Gtk.Stack()
-stack.set_homogeneous(False)
+# Homogeneous: Installing page ka content chhota hai, non-homogeneous
+# stack par window sikur jati thi aur sidebar mein sirf Welcome
+# reh jata tha (run 207).  Saaray pages aik hi size, window stable.
+stack.set_homogeneous(True)
 # Page transition (approved): 450ms slide+fade between pages,
 # direction follows navigation; hard swap khatam.
 stack.set_transition_type(Gtk.StackTransitionType.SLIDE_LEFT_RIGHT)

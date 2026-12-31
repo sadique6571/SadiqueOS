@@ -10,7 +10,7 @@ gi.require_version("Gtk", "3.0")
 from gi.repository import Gtk, Gdk, Gio, GLib
 
 CSS = b"""
-window, headerbar, #tools {background: #101431; color: #eef5ff;}
+window, headerbar, #tools {background: transparent; color: #eef5ff;}
 headerbar {background: linear-gradient(132deg,rgba(28,64,124,.58),rgba(8,18,58,.52));
  border-bottom: 1px solid rgba(69,200,242,.10); box-shadow: inset 0 2px 0 rgba(120,240,255,.85); padding: 8px 14px;}
 headerbar label.title, #status {color: #72edff;}
@@ -277,7 +277,7 @@ button {{background-image:{inner_bg};border:1px solid rgba(140,205,255,.20);}}
 button:hover {{background-image:{entry_bg};}}
 headerbar button {{background:transparent;background-image:none;border:0;box-shadow:none;}}
 #tools button#save {{background-image:linear-gradient(110deg,#385ce2,#7933d4);color:white;}}
-textview, textview text {{background-image:linear-gradient(125deg,rgba(33,26,76,.58),rgba(19,30,67,.58),rgba(16,38,72,.58));color:#eef5ff;text-shadow:none;}}
+textview, textview text {{background-image:linear-gradient(125deg,rgba(33,26,76,.30),rgba(19,30,67,.30),rgba(16,38,72,.30));color:#eef5ff;text-shadow:none;}}
 #paper {{border:1px solid rgba(120,200,255,.17);border-radius:12px;background:transparent;}}
 entry, combobox button {{background-image:{entry_bg};border:1px solid rgba(92,140,205,{border});color:white;}}
 label {{text-shadow:0 1px 3px rgba(0,4,24,.55);}}

@@ -204,10 +204,10 @@ style.load_from_data(f"""
 #time {{font-family:Lato;font-weight:300;font-size:{ref_px(67)}px;}}
 #date {{font-size:{ref_px(23)}px;}}
 #dock {{background:transparent;background-image:none;border:0;box-shadow:none;}} #taskbarTime {{font-size:{ref_px(13)}px;font-weight:700;color:white;}} #taskbarDate {{font-size:{ref_px(10)}px;color:#dceaff;}} #dockBtn {{min-width:{ref_px(52)}px;min-height:{ref_px(52)}px;padding:0;}} #dock #showDesktopBtn {{min-width:{ref_px(10)}px;padding:0;background:rgba(255,255,255,.14);background-image:none;border:0;border-left:1px solid rgba(170,248,255,.40);border-radius:0;box-shadow:none;}} #dock #showDesktopBtn:hover {{background:rgba(170,248,255,.28);}}
-#dockGlass {{background-image:linear-gradient(150deg,rgba(24,68,150,.72),rgba(8,24,74,.82));border:1px solid rgba(100,210,255,.48);border-radius:{px(10)}px {px(10)}px 0 0;box-shadow:inset 0 1px 0 rgba(210,250,255,.22),0 -4px 18px rgba(0,0,0,.32),0 0 14px rgba(0,190,255,.16);}}
+#dockGlass {{background-image:linear-gradient(150deg,rgba(24,68,150,.72),rgba(8,24,74,.82));border:1px solid rgba(100,210,255,.48);border-bottom:0;border-radius:{px(10)}px {px(10)}px 0 0;box-shadow:inset 0 1px 0 rgba(210,250,255,.22),0 -4px 18px rgba(0,0,0,.32),0 0 14px rgba(0,190,255,.16);}}
 #dock #dockCell, #dock #trayCell {{background:transparent;background-image:none;border:0;box-shadow:none;}}
 #dock.dockGlow #dockGlass {{border-color:rgba(170,248,255,.85);}}
-tooltip {{background-image:linear-gradient(128deg,rgba(52,96,190,{glass_a:.3f}),rgba(30,58,140,{glass_a:.3f}),rgba(52,66,160,{glass_a:.3f}));border:1px solid rgba(170,248,255,.42);border-radius:{ref_px(14)}px;color:white;box-shadow:0 10px 26px rgba(0,0,0,.40),0 0 16px rgba(0,205,255,.25);}} tooltip label {{color:white;background:transparent;}}
+tooltip {{padding:{ref_px(8)}px {ref_px(12)}px;font-size:{ref_px(14)}px;background-image:linear-gradient(128deg,rgba(52,96,190,{glass_a:.3f}),rgba(30,58,140,{glass_a:.3f}),rgba(52,66,160,{glass_a:.3f}));border:1px solid rgba(170,248,255,.42);border-radius:{ref_px(14)}px;color:white;box-shadow:0 10px 26px rgba(0,0,0,.40),0 0 16px rgba(0,205,255,.25);}} tooltip label {{color:white;background:transparent;}}
 #dock separator {{background:#527399;min-width:1px;}}
 #dock button {{padding:0;border-radius:{ref_px(16)}px;background:transparent;border:1px solid transparent;box-shadow:none;}} #dock separator {{min-width:1px;}} #dock button image, #dock button label {{margin:0;padding:0;}} #runDot {{color:#19f6ff;font-size:{ref_px(9)}px;font-weight:700;text-shadow:0 0 6px #19f6ff;}} #dockBtn {{}} #dockBtn.running {{border-bottom:2px solid rgba(25,246,255,.78);}} #dockBtn.focused {{background:linear-gradient(150deg,rgba(45,138,226,.52),rgba(10,45,110,.42));border-bottom:3px solid #19f6ff;}} #dock button:hover {{background:transparent;background-image:none;border-color:transparent;box-shadow:none;}}
 #launcher, #panel {{background-image:{ui.outer_surface()};}}
@@ -344,7 +344,7 @@ dock.stick()
 dock_overlay=False  # purana autohide khatam: taskbar hamesha visible hai
 dock_bottom_margin=0  # full-width fixed taskbar; no floating bottom gap
 # Maximize target dock ke oopar rukay, strip na banay, dock neeche rahay.
-ui.dock_bottom_reserve=ref_px(56+dock_bottom_margin)
+ui.dock_bottom_reserve=ref_px(60+dock_bottom_margin)
 # Magnification headroom: the dock WINDOW is taller than the glass box
 # by this much transparent space, so a 2.0x icon can rise above the
 # glass.  The glass box itself never grows (user correction).
@@ -360,7 +360,7 @@ def dock_top():
     # Top of the GLASS box, not the window (window includes the
     # transparent magnification headroom above the glass).
     height=dock.get_size()[1] if dock.get_visible() else 0
-    if height<10:height=ref_px(56+DOCK_HEADROOM)
+    if height<10:height=ref_px(60+DOCK_HEADROOM)
     return (rect.y+rect.height-ref_px(dock_bottom_margin)-height
             +ref_px(DOCK_HEADROOM))
 def place_panel(win,width,height,x,y,max_bottom=None):
@@ -443,7 +443,7 @@ row.pack_start(app_zone,True,True,0)
 # space only, so magnified icons rise over the wallpaper, not glass.
 dock_glass=Gtk.Box(name='dockGlass')
 dock_glass.set_size_request(rect.width,-1)  # taskbar full-width, natural size par na rukay
-dock.set_default_size(rect.width,ref_px(56))
+dock.set_default_size(rect.width,ref_px(60))
 dock_glass.set_margin_top(ref_px(DOCK_HEADROOM))
 dock_glass.pack_start(row,True,True,0)  # full-width taskbar: row poori chauraai le
 def _dock_glass_draw(widget,cr):
@@ -971,7 +971,17 @@ def weather_card(compact=True):
             card.add(Gtk.Label(
                 label=f'Sunrise {clock12(sunrise)}  ·  Sunset {clock12(sunset)}',
                 name='weatherDetail',xalign=0))
-        card.show_all()
+        # Card ki apni visibility sync_desktop ke paas hai:
+        # show_all() us hide ko palat deta tha aur card maximized
+        # app ke peechay flicker/aadha nazar ata tha.  Sirf naye
+        # children show karo, parent ko resize batao (Fixed mein
+        # purani allocation card ko aadha kaat deti thi).
+        for child in card.get_children():
+            child.show_all()
+        card.queue_resize()
+        parent=card.get_parent()
+        if parent is not None:
+            parent.queue_resize()
         state['icon']=weathericon
         state['animated']=bool(not daytime or code>=1 or cloud_cover>=35
                                 or fog or smog)
@@ -1091,7 +1101,7 @@ def menu(origin=None):
     w.set_skip_taskbar_hint(True)
     dismiss_when_unfocused(w)
     w.connect('key-press-event',lambda _,e:popup_close_200(w) if e.keyval==Gdk.KEY_Escape else False)
-    popup_transition_200(w,origin=origin,max_bottom=dock_top()-ref_px(24))
+    popup_transition_200(w,origin=origin,max_bottom=dock_top()-ref_px(42))
     body=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=ref_px(10),border_width=ref_px(22),name='launcherBody')
     w.add(body)
     head=Gtk.Box(spacing=px(15))
@@ -1354,13 +1364,14 @@ def _dock_window_match(title,info):
         return 100 if name in ('sadique player','music') or 'sadique-player' in cls else 0
     return 0
 
-def _matching_dock_windows(title):
+def _matching_dock_windows(title,windows=None):
     if title=='SadiqueOS':
         return []
-    try:
-        windows=list_windows()
-    except Exception:
-        return []
+    if windows is None:
+        try:
+            windows=list_windows()
+        except Exception:
+            return []
     scored=[(_dock_window_match(title,info),info) for info in windows]
     scored=[item for item in scored if item[0]]
     # list_windows is most-recent first; keep that order inside a score.
@@ -1856,7 +1867,7 @@ def taskbar_height_ref():
     # Dock size setting (36/44/52) taskbar ki height bhi badalti hai:
     # compact 46, medium 56, large 66 ref px. Cell/icon isi ke andar
     # rehte hain, kuch kat-ta nahi.
-    return round(56*dock_factor())
+    return round(60*dock_factor())
 def apply_dock_size(force=False):
     """Dock size option ko Win11 taskbar par lagao. Medium (44) par
     bar 56ref, cell 52ref, icon 32ref (S icon 30ref)."""
@@ -2056,7 +2067,7 @@ for name,title,action in apps:
     cell.set_size_request(ref_px(52),ref_px(52))
     cell.add(Gtk.Box(name='dockCell'))  # icon overlay layer par hai
     dot=Gtk.Label(label='●',name='runDot')
-    dot.set_halign(Gtk.Align.CENTER);dot.set_valign(Gtk.Align.END);dot.set_margin_bottom(ref_px(1));dot.set_opacity(0)
+    dot.set_halign(Gtk.Align.CENTER);dot.set_valign(Gtk.Align.END);dot.set_margin_bottom(ref_px(4));dot.set_opacity(0)
     cell.add_overlay(dot)
     dock_dots[title]=dot
     dock_buttons[title]=button
@@ -2071,18 +2082,16 @@ def refresh_dots():
         try:cmds.append(proc.read_bytes().replace(b'\0',b' ').decode(errors='ignore'))
         except OSError:pass
     joined='\n'.join(cmds)
+    # Window list aik dafa: pehle har title ke liye do dafa
+    # list_windows() chalta tha (X property queries ka bojh).
+    try:
+        _wins=list_windows()
+    except Exception:
+        _wins=[]
     checks={'Files':'sadique-files','Browser':'sadique-browser','Store':'sadique-center Store','Photos':'sadique-viewer','Writer':'sadique-office writer','Player':'sadique-player','Settings':'sadique-center Home','Install SadiqueOS':'sadique-installer'}
     for title,needle in checks.items():
         if title not in dock_dots:continue
-        running=needle in joined
-        focused=False
-        if running:
-            try:
-                focused=any(info.get('active') and not info.get('minimized')
-                            for info in _matching_dock_windows(title))
-            except Exception:
-                focused=False
-        matches=_matching_dock_windows(title)
+        matches=_matching_dock_windows(title,_wins)
         running=bool(matches) or needle in joined
         focused=any(info.get('active') and not info.get('minimized') for info in matches)
         dock_dots[title].set_opacity(1 if focused else .55 if running else 0)
@@ -2282,9 +2291,21 @@ def list_windows():
         wm_class=prop_text(win,'WM_CLASS')
         if not title and not wm_class:continue
         desktop=prop_ints(win,'_NET_WM_DESKTOP')
+        # Geometry+maximized save karo: show-desktop restore par
+        # Writer kata/khiska wapas ata tha kyunke restore ke paas
+        # asal rect tha hi nahi (run 207).
+        try:
+            geo=(win.get_position()[0],win.get_position()[1],
+                 win.get_width(),win.get_height())
+        except Exception:
+            geo=None
+        max_atoms={atom_id('_NET_WM_STATE_MAXIMIZED_VERT'),
+                   atom_id('_NET_WM_STATE_MAXIMIZED_HORZ')}
         windows.append({'xid':xid,'title':title or wm_class,'class':wm_class,
                         'desktop':desktop[0] if desktop else 0,
-                        'minimized':hidden in states,'active':xid==active})
+                        'minimized':hidden in states,'active':xid==active,
+                        'geometry':geo,
+                        'maximized':max_atoms.issubset(states)})
     return windows
 def window_icon(xid,size):
     values=prop_ints(foreign_window(xid),'_NET_WM_ICON')
@@ -2955,8 +2976,12 @@ def dock_autohide():
         entry_dock_offset[0]=0;position()
     if dock.get_opacity()<1:
         dock.set_opacity(1)
-    dock.set_keep_below(False)
-    dock.set_keep_above(True)
+    # Har 250ms restack request CPU/X bojh hai: sirf haalat
+    # badlay tab lagao.
+    if not globals().get('_dock_keep_above_set'):
+        globals()['_dock_keep_above_set']=True
+        dock.set_keep_below(False)
+        dock.set_keep_above(True)
     return True
 # --- Screenshot modes (Print key / command bar) -----------------------------
 shot_win=None
@@ -3312,7 +3337,7 @@ def control(button=None):
     # Slide frame mein bhi bottom dock top se kam az kam 24px oopar
     # (max_bottom), settled 42px oopar (place_panel neechay).
     popup_transition_200(w,origin=widget_rect(button) if button is not None else None,
-                         max_bottom=dock_top()-ref_px(24))
+                         max_bottom=dock_top()-ref_px(42))
     dismiss_when_unfocused(w)
     b=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,name='panelBody')
     w.add(b)
@@ -3519,7 +3544,7 @@ def make_popup(button,title,width=340,anchor=None,placement='dock'):
     ui.round_edges(w,px(18));w.set_keep_above(True);w.set_skip_taskbar_hint(True)
     w.connect('key-press-event',lambda _,e:close_popup() if e.keyval==Gdk.KEY_Escape else False)
     anchor=anchor or (widget_rect(button) if button is not None else None)
-    popup_transition_200(w,origin=anchor,max_bottom=dock_top()-ref_px(24))
+    popup_transition_200(w,origin=anchor,max_bottom=dock_top()-ref_px(42))
     dismiss_when_unfocused(w)
     box=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=px(10),border_width=px(16))
     box.set_size_request(ref_px(width),-1);w.add(box)
@@ -3724,12 +3749,14 @@ def weather():
         global forecast
         url='https://api.open-meteo.com/v1/forecast?latitude=30.81&longitude=73.45&current=temperature_2m,apparent_temperature,weather_code,is_day,cloud_cover,visibility,precipitation,snowfall,relative_humidity_2m,wind_speed_10m,wind_direction_10m&hourly=temperature_2m,precipitation_probability&daily=temperature_2m_max,temperature_2m_min,sunrise,sunset&timezone=Asia%2FKarachi&forecast_days=2'
         try:
-            with urllib.request.urlopen(url,timeout=10) as response:
+            req=urllib.request.Request(url,headers={'User-Agent':'SadiqueOS/1.0'})
+            with urllib.request.urlopen(req,timeout=10) as response:
                 data=json.load(response)
             data['current']['temperature_2m']
             try:
                 air_url='https://air-quality-api.open-meteo.com/v1/air-quality?latitude=30.81&longitude=73.45&current=pm2_5,pm10,us_aqi,european_aqi&timezone=Asia%2FKarachi'
-                with urllib.request.urlopen(air_url,timeout=10) as response:
+                areq=urllib.request.Request(air_url,headers={'User-Agent':'SadiqueOS/1.0'})
+                with urllib.request.urlopen(areq,timeout=10) as response:
                     data['air']=json.load(response).get('current',{})
             except (OSError,ValueError,KeyError,TypeError):
                 data['air']={}
@@ -3737,8 +3764,16 @@ def weather():
             GLib.idle_add(lambda:(desktop_weather.refresh_weather(),
                                   fit_desktop_weather_width(),False)[2])
 
-        except (OSError,ValueError,KeyError,TypeError):
-            GLib.timeout_add_seconds(60, retry)
+        except (OSError,ValueError,KeyError,TypeError) as exc:
+            # Khamoshi se nigalna band: wajah log, retry main thread
+            # se 20s par (pehle worker thread timer + 30min cadence
+            # ki wajah se QEMU mein hamesha Offline raha).
+            try:
+                log=Path.home()/'.cache/sadique/weather.log'
+                log.parent.mkdir(parents=True,exist_ok=True)
+                with log.open('a') as fh:fh.write(repr(exc)+'\n')
+            except OSError:pass
+            GLib.idle_add(lambda:(GLib.timeout_add_seconds(20,retry),False)[1])
     threading.Thread(target=fetch,daemon=True).start()
     return True
 def retry():
@@ -3752,7 +3787,7 @@ entry_running=[False]
 dock_slide={'src':None,'target':None}
 def _dock_hidden_offset():
     height=dock.get_size()[1]
-    if height<10:height=ref_px(56)
+    if height<10:height=ref_px(60)
     return height+ref_px(dock_bottom_margin)+ref_px(24)
 def dock_slide_to(show,done=None):
     # Dock hide/reveal 320ms slow ease-in-out: slide + fade + halka
@@ -4048,7 +4083,7 @@ def entry_animation():
         return False
     GLib.timeout_add(16,tick)
 entry_animation()
-_desktop_bg_cache={'pixbuf':None,'at':0.0}
+_desktop_covered=[None]
 def sync_desktop():
     ui.read()  # Desktop weather toggle applies at once, not in 2s
     active=Gdk.Screen.get_default().get_active_window()
@@ -4077,7 +4112,24 @@ def sync_desktop():
                  or globals().get('show_desktop_peeking')
                  or globals().get('show_desktop_peek_overlay') is not None
                  or globals().get('show_desktop_min_overlay') is not None)
-    covered=bool(dock_obstructed()) and not overlay
+    # Branding rect overlap: bari normal app clock/weather ke oopar
+    # aye to widgets hide, warna choti app ke peechay fixed rahen
+    # (user correction + run 207 glass takrana).
+    overlap=False
+    if not overlay:
+        try:
+            # Apps alag process hain: geometry EWMH list se lo.
+            for info in list_windows():
+                geo=info.get('geometry')
+                if not geo or info.get('minimized'):continue
+                # Foreign window position (0,0) deta hai, size sahi
+                # hai: bari app (width>700 ref) branding lazmi
+                # cover karti hai, choti app ke peechay branding rahe.
+                if geo[2]>ref_px(700) and geo[3]>ref_px(400):
+                    overlap=True;break
+        except Exception:
+            overlap=False
+    covered=(bool(dock_obstructed()) or overlap) and not overlay
     set_visible_if_changed(brand,not covered)
     for item in (clock,today):
         set_visible_if_changed(item,not covered and not active_modes[1])
@@ -4088,23 +4140,18 @@ def sync_desktop():
         set_visible_if_changed(install_icon,not covered)
     for widget in desktop_icon_buttons:
         set_visible_if_changed(widget,not covered)
-    if not covered:
-        # Peek/minimize snapshot ke liye desktop (branding/time/
-        # weather samet) cache rakho: maximized ke peeche widgets
-        # chhupe hotay hain aur capture ke waqt redraw race se
-        # snapshot kabhi wallpaper-only aa jata tha.
-        import time as _time
-        if _time.monotonic()-_desktop_bg_cache['at']>5:
-            try:
-                win=desk.get_window()
-                pix=_xcomposite_pixbuf(win.get_xid()) if win else None
-                if pix is not None:
-                    _desktop_bg_cache['pixbuf']=pix
-                    _desktop_bg_cache['at']=_time.monotonic()
-            except Exception:
-                pass
+    # Dead desktop capture hata diya: cache kahin parha hi nahi jata
+    # tha, lekin har 5s full-screen XGetImage + bina compositor
+    # redirect/expose desktop ka damage kharab kar deta tha --
+    # Launcher band honay ke baad weather aadha kata aur icons
+    # ghayab reh jate thay (run 207), aur CPU bhi yahi khata tha.
+    # Covered haalat badlay to desktop aik dafa poora repaint karo
+    # taake expose huwa hissa adhoora na rahe.
+    if _desktop_covered[0]!=covered:
+        _desktop_covered[0]=covered
+        desk.queue_draw()
     return True
-GLib.timeout_add(240,sync_desktop)
+GLib.timeout_add(500,sync_desktop)
 GLib.timeout_add(250,dock_autohide)
 night_schedule_check()
 GLib.timeout_add_seconds(60,night_schedule_check)
@@ -4216,11 +4263,19 @@ def _restore_all(infos,active=0):
         _deiconify_window(info['xid'])
     def verify():
         # Aik dafa aur: jo ab bhi hidden hai usay dobara activate
-        # karo (WM kabhi pehli request gira deta hai).
+        # karo (WM kabhi pehli request gira deta hai).  Non-maximized
+        # window ki save ki hui geometry bhi wapas lagao, warna
+        # restore par page kata/khiska rehta tha (run 207).
         hidden=atom_id('_NET_WM_STATE_HIDDEN')
         for info in ordered:
             if hidden in window_states(info['xid']):
                 _deiconify_window(info['xid'])
+            geo=info.get('geometry')
+            if geo and not info.get('maximized'):
+                try:
+                    move_resize_window(info['xid'],geo)
+                except Exception:
+                    pass
         return False
     GLib.timeout_add(350,verify)
 def _force_dock_visible():
@@ -4669,13 +4724,13 @@ def open_clipboard():
     w.set_keep_above(True);w.set_skip_taskbar_hint(True)
     w.set_skip_pager_hint(True)
     ui.round_edges(w,px(22))
-    popup_transition_200(w,origin=None,direction='up',max_bottom=dock_top()-ref_px(24))
+    popup_transition_200(w,origin=None,direction='up',max_bottom=dock_top()-ref_px(42))
     dismiss_when_unfocused(w)
     body=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=px(8),border_width=px(14))
     pw=min(ref_px(503),rect.width-px(32))
     ph=min(ref_px(560),rect.height-px(120))
-    place_panel(w,pw,ph,rect.x+rect.width-pw-ref_px(12),dock_top()-ref_px(24)-ph,
-                max_bottom=dock_top()-ref_px(24))
+    place_panel(w,pw,ph,rect.x+rect.width-pw-ref_px(12),dock_top()-ref_px(42)-ph,
+                max_bottom=dock_top()-ref_px(42))
     body.set_size_request(pw-px(28),ph-px(28))
     w.add(body)
     head=Gtk.Box(spacing=px(10));head.pack_start(Gtk.Label(label='Clipboard',name='heading',xalign=0),True,True,0)
@@ -4782,13 +4837,13 @@ def open_notification_center():
     w.set_wmclass('sadique-shell','sadique-shell')
     w.set_keep_above(True);w.set_skip_taskbar_hint(True);w.set_skip_pager_hint(True)
     ui.round_edges(w,px(22))
-    popup_transition_200(w,origin=None,direction='up',max_bottom=dock_top()-ref_px(24))
+    popup_transition_200(w,origin=None,direction='up',max_bottom=dock_top()-ref_px(42))
     dismiss_when_unfocused(w)
     body=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=px(8),border_width=px(14))
     pw=min(ref_px(503),rect.width-px(32))
     ph=min(ref_px(560),rect.height-px(120))
-    place_panel(w,pw,ph,rect.x+rect.width-pw-ref_px(12),dock_top()-ref_px(24)-ph,
-                max_bottom=dock_top()-ref_px(24))
+    place_panel(w,pw,ph,rect.x+rect.width-pw-ref_px(12),dock_top()-ref_px(42)-ph,
+                max_bottom=dock_top()-ref_px(42))
     body.set_size_request(pw-px(28),ph-px(28))
     w.add(body)
     head=Gtk.Box(spacing=px(10));head.pack_start(Gtk.Label(label='Notifications',name='heading',xalign=0),True,True,0)

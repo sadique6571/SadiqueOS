@@ -28,7 +28,7 @@ set timeout=5
 insmod all_video
 insmod gfxterm
 insmod jpeg
-set gfxmode=3840x2160,2560x1440,1920x1080,1680x1050,1440x900,1280x1024,1280x720,1024x768,800x600,auto
+set gfxmode=auto,1920x1080,2560x1440,3840x2160,1680x1050,1440x900,1280x1024,1280x720,1024x768,800x600
 if loadfont unicode; then
   terminal_output gfxterm
   insmod png
@@ -42,7 +42,7 @@ function sadique_loading {
   if [ -n "$theme" ]; then
     insmod gfxterm_background
     insmod jpeg
-    if background_image -m stretch /boot/grub/loading.jpg; then
+    if background_image -m crop /boot/grub/loading.jpg; then
       clear
     else
       echo "Starting SadiqueOS..."

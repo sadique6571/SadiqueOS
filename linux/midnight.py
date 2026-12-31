@@ -1135,8 +1135,10 @@ def _outer_paint_alpha(win):
     name=(win.get_name() or '').lower()
     if name in ('greetercard','logincard','login','greeter'):
         return login_alpha()
-    if isinstance(win,(Gtk.Dialog,Gtk.FileChooserDialog)):
-        return dialog_alpha()
+    if name=='sadiquedialog' or isinstance(win,(Gtk.Dialog,Gtk.FileChooserDialog)):
+        # Confirmation dialog ke peechay installer ka footer dikhta
+        # tha (double footer, run 207): dialog taqreeban opaque.
+        return 0.96
     return glass_alpha()
 
 def _rounded_rect_path(cr,x,y,width,height,radius):
@@ -1294,9 +1296,10 @@ def _paint_outer_glass(widget,cr,radius):
         # App window glass: approved outer token .40 panels/dock ke liye
         # hai; app ke peeche branding/time/weather ya doosri app ka
         # white page .40 par saaf parha jata aur app text se takrata
-        # tha (pictures check 2026-12-27).  App paint floor .55,
+        # tha (pictures check 2026-12-27, run 207 mein .55 par bhi
+        # takrata raha).  App paint floor .62 + overlap par branding hide,
         # streak phir bhi halki dikhti hai, solid slab nahi.
-        alpha=max(alpha,0.55)
+        alpha=max(alpha,0.62)
     if widget.get_name() in ('switcher','commandbar','launcher'):
         # Bade panels doosri app ke white page ke oopar khulte hain;
         # .55 par page saaf dikhta aur panel text se takrata tha.
@@ -1453,7 +1456,8 @@ def round_edges(win,radius=None):
         # backdrop dobara align karne ke liye repaint.
         win.connect('configure-event',lambda w,*_:(w.queue_draw(),False)[1])
     win.connect('window-state-event',lambda *_:(allocated(win),False)[1])
-    win.connect('configure-event',lambda *_:(allocated(win),False)[1])
+    # Duplicate configure-event allocated hata diya: maximize par
+    # shape baar baar badalta tha aur picom damage kho deta tha.
 
 def read():
     global stamp
@@ -2337,12 +2341,12 @@ def _lamp_strips(frm,to,e,mode):
         # pinch low in the funnel; exact at q=0 and q=1.
         ew=warp(q,t,0.38,0.62,1.8)
         w=_lerp(ww,iw,ew)
-        w*=1-0.30*math.sin(math.pi*q)*(t**3)
+        w*=1-0.12*math.sin(math.pi*q)*(t**3)
         w=max(1.0,w)
         # Centre: even stronger lag, so the bottom aligns with the
         # icon while the top still sits over the window -- this
         # difference from the width curve is what bends the sides.
-        ec=warp(q,t,0.45,0.55,2.0)
+        ec=warp(q,t,0.40,0.60,1.9)
         cx=_lerp(wx+ww/2,ix+iw/2,ec)
         y0,y1=edges[i],edges[i+1]
         out.append((t0,t1,cx-w/2,y0,w,max(1.0,y1-y0+0.75)))
@@ -2446,8 +2450,8 @@ def ghost_transition(pixbuf,frm,to,duration_ms=450,op_from=1.0,op_to=1.0,
             inset=max(_inset_for(y+h/2,top[3],r_top),
                       _inset_for(y+h/2,bottom[3]+bottom[5],r_bot))
             region.union(cairo.RectangleInt(
-                max(0,math.floor(x+inset-ux)+3),max(0,math.floor(y-uy)+1),
-                max(1,math.ceil(w-2*inset)-5),max(1,math.ceil(h)-1)))
+                max(0,math.floor(x+inset-ux)),max(0,math.floor(y-uy)),
+                max(1,math.ceil(w-2*inset)),max(1,math.ceil(h))))
         gdk=popup.get_window()
         if gdk is not None:
             gdk.shape_combine_region(region,0,0)
@@ -2656,7 +2660,8 @@ def _reveal_now(win,state):
     state['opening']=False;state['_open_started']=False
     state['busy']=False;state['suppress_open']=False
     _reveal_after_open(win)
-    win.show();win.queue_draw()
+    win.show();win.queue_resize();win.queue_draw()
+    GLib.idle_add(lambda:(win.queue_resize(),win.queue_draw(),False)[2])
     def _watchdog():
         # Asal haalat check karo, flag par bharosa nahi: window
         # visible hai, iconified nahi, lekin opacity/conceal atka
@@ -2672,13 +2677,18 @@ def _reveal_now(win,state):
     GLib.timeout_add(350,_watchdog)
     GLib.timeout_add(1000,_watchdog)
 
-def _popup_offset_rect(rect,direction):
+def _popup_offset_rect(rect,direction,max_bottom=None):
     """Popup first/last frame: scale 0.94, shifted 18px towards the
     edge it comes from (dock popups start 18px low, command bar
-    18px high), centred horizontally on the final rect."""
+    18px high), centred horizontally on the final rect.  max_bottom
+    ho to slide frame ka bottom us se neechay kabhi nahi jata
+    (taskbar se gap slide ke darmiyan bhi barqarar, run 207)."""
     w,h=round(rect[2]*.94),round(rect[3]*.94)
     drop=-ref_px(18) if direction=='down' else ref_px(18)
-    return (rect[0]+(rect[2]-w)//2,rect[1]+(rect[3]-h)//2+drop,w,h)
+    y=rect[1]+(rect[3]-h)//2+drop
+    if max_bottom is not None:
+        y=min(y,max_bottom-h)
+    return (rect[0]+(rect[2]-w)//2,y,w,h)
 
 def _open_transition(win,attempt=0):
     state=_tstate(win)
@@ -2739,24 +2749,28 @@ def _open_transition(win,attempt=0):
             # done asal window ko dobara na chhere.
             if not state.get('iconified'):_reveal_after_open(win)
             return
-        _show_again(win,final)
+        # Purana final rect dobara resize mat karo: ghost ke
+        # darmiyan WM/app geometry settle ho chuki hoti hai aur
+        # purana rect collapsed size wapas la deta tha (run 207
+        # Files/Settings patli patti).  Sirf reveal+show.
+        _show_again(win)
     # Snapshot mil gaya: asal window foran hide karo.  Pehle woh ghost
     # ready honay tak mapped rehti thi aur picom us transparent window
     # ke peeche blur karke poora frosted rectangle flash karta tha
     # (popup/open flash).  Ghost ka pehla frame chota/halka hai; agar
     # ghost na chal sakay to done() asal window wapas dikha deta hai.
-    win.hide()
+    # Asal window ghost ka pehla frame paint honay ke baad hide
+    # karo (ready callback): pehle hide karne se darmiyan mein
+    # khaali/kaala frame ata tha jab ghost abhi opacity 0 tha.
+    # Window pehle se concealed (empty shape) hai, is liye ready
+    # tak mapped rehne se full-size flash nahi hota.
     if state.get('popup'):
-        # Popup open: 200ms fade+slide+scale, first ghost frame at
-        # 17% opacity, scale 0.94, +18px; close is the exact reverse.
-        frm=_popup_offset_rect(final,state.get('popup_direction','up'))
+        frm=_popup_offset_rect(final,state.get('popup_direction','up'),state.get('max_bottom'))
         ghost_transition(pixbuf,frm,final,200,0.17,1.0,'out',done,
-                         mode='plain',ready=None,hold_ms=60)
+                         mode='plain',ready=win.hide,hold_ms=60)
     else:
-        # Genie open: 450ms funnel out of the dock icon, first frame
-        # small at the icon, never a full-size flash.
         ghost_transition(pixbuf,origin,final,450,0.15,1.0,'sine-inout',
-                         done,mode='lamp-up',ready=None,hold_ms=60)
+                         done,mode='lamp-up',ready=win.hide,hold_ms=60)
     return False
 
 def install_transitions(win,origin=None,open_anim=True):
@@ -2854,6 +2868,19 @@ def install_transitions(win,origin=None,open_anim=True):
             _reveal_after_open(win)
         return False
     def on_state(_win,event):
+        # WM maximize/restore (Alt+F10) par content area dobara
+        # allocate+paint karo: Writer/Store maximized mein sirf
+        # header reh jata tha, baqi wallpaper (run 207).  Idle par
+        # bhi, taake WM ki final geometry ke baad repaint ho.
+        if event.changed_mask & (Gdk.WindowState.MAXIMIZED
+                                 | Gdk.WindowState.FULLSCREEN):
+            win.queue_resize();win.queue_draw()
+            GLib.idle_add(lambda:(win.queue_resize(),
+                                  win.queue_draw(),False)[2])
+            GLib.timeout_add(120,lambda:(win.queue_resize(),
+                                         win.queue_draw(),False)[2])
+            GLib.timeout_add(400,lambda:(win.queue_resize(),
+                                         win.queue_draw(),False)[2])
         mask=Gdk.WindowState.ICONIFIED
         if event.new_window_state & mask:
             # Iconify par conceal NAHI: concealed shape/opacity hi
@@ -2975,7 +3002,7 @@ def animate_close(win):
     if state.get('popup'):
         # Popup close is the exact reverse of popup open: 200ms back
         # to scale 0.94 / +18px / 17% opacity.
-        target=_popup_offset_rect(rect,state.get('popup_direction','up'))
+        target=_popup_offset_rect(rect,state.get('popup_direction','up'),state.get('max_bottom'))
         ghost_transition(pixbuf,rect,target,200,1.0,0.17,'in',
                          lambda:win.destroy(),mode='plain',
                          ready=win.hide,hold_ms=0)
@@ -3073,7 +3100,9 @@ def animate_toggle_maximize(win):
         target=(work.x,work.y,work.width,work.height)
         def done():
             _show_again(win,target);win.maximize()
-            win.queue_draw()
+            win.queue_resize();win.queue_draw()
+            GLib.idle_add(lambda:(win.queue_resize(),
+                                  win.queue_draw(),False)[2])
             def settle():
                 state['busy']=False;win.queue_draw();return False
             GLib.timeout_add(240,settle)
@@ -3085,13 +3114,14 @@ def animate_toggle_maximize(win):
     ghost_transition(pixbuf,rect,target,320,1.0,1.0,'inout',done,
                      mode='plain',ready=win.hide,hold_ms=180)
 
-def popup_transition(win,origin=None,direction='up'):
+def popup_transition(win,origin=None,direction='up',max_bottom=None):
     """Popup slide+fade: direction='up' rises from the dock (Launcher,
     Control Center), direction='down' drops from the top (Command Bar).
     Open is 200ms from 17% opacity / scale 0.94 / +18px; close
     reverses the same slide via popup_close."""
     install_transitions(win,origin=origin)
     state=_tstate(win);state['popup']=True;state['popup_direction']=direction
+    state['max_bottom']=max_bottom
     if _motion_on() and not win.get_visible() and not state['opened']:
         _conceal_for_open(win)
     return win

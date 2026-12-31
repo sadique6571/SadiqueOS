@@ -28,9 +28,10 @@ tile() {
 tile panel '#0a1638d9' '#3d6ea8' 64 26 28
 tile active '#00b9dd' '#35e6ff' 44 16 18
 # Soft high-resolution dots: the old 8x8 hard circles looked pixelated/beaded.
+# Bhara huwa disc: pehle safed circle ke oopar chota cyan circle
+# ring bana deta tha (run 207 splash dot ring jaisa).
 convert -size 128x128 radial-gradient:'#19f6ff-#19f6ff00' \
-    -fill '#eaffff' -stroke none -draw 'circle 64,64 64,40' \
-    -fill '#19f6ff' -draw 'circle 64,64 64,46' "PNG32:$share/ray.png"
+    -fill '#eaffff' -stroke none -draw 'circle 64,64 64,34' "PNG32:$share/ray.png"
 # Splash background: desktop/greeter wali silk wallpaper, halki dark,
 # taake splash se login tak aik hi tasveer rahe (black gap nahi).
 convert "$share/wall.jpg" -resize 1920x1080! -fill '#040a24' -colorize 22% \

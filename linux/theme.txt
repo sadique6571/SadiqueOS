@@ -3,23 +3,22 @@ desktop-color: "#04061B"
 desktop-image-scale-method: "crop"
 title-text: ""
 terminal-font: "Unifont Regular 16"
-terminal-box: "panel_*.png"
-terminal-left: "28%"
-terminal-top: "43%"
-terminal-width: "44%"
-terminal-height: "26%"
+terminal-left: "0%"
+terminal-top: "0%"
+terminal-width: "100%"
+terminal-height: "100%"
 + boot_menu {
   left = 22%
-  top = 38%
+  top = 34%
   width = 56%
-  height = 34%
+  height = 42%
   menu_pixmap_style = "panel_*.png"
   selected_item_pixmap_style = "active_*.png"
   item_color = "#EDF4FF"
   selected_item_color = "#FFFFFF"
   item_font = "Sadique Regular 30"
-  item_height = 39
-  item_spacing = 38
+  item_height = 36
+  item_spacing = 12
   item_padding = 24
   item_icon_space = 0
   item_icon_size = 0
@@ -27,7 +26,7 @@ terminal-height: "26%"
 + label {
   id = "__timeout__"
   left = 0%
-  top = 76%
+  top = 79%
   width = 100%
   font = "Sadique Regular 30"
   align = "center"

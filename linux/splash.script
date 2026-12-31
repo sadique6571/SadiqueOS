@@ -43,10 +43,10 @@ trace.SetPosition(0,cy*2-edge.GetHeight(),0);
 // refresh function at 50 Hz, so one revolution (period 1.4s) is
 // 2*pi/(1.4*50) = 0.08976 radians per refresh.  The script plugin
 // exposes no wall-clock, so the period is exact only at 50 Hz.
-dot = Math.Int(54*Window.GetHeight()/941);
-if (dot < 36) dot = 36;
+dot = Math.Int(76*Window.GetHeight()/941);
+if (dot < 48) dot = 48;
 light = Image("ray.png").Scale(dot,dot);
-radius = Math.Int(54*Window.GetHeight()/941);
+radius = Math.Int(64*Window.GetHeight()/941);
 if (radius < 30) radius = 30;
 beam = Sprite(light);
 orbit_y = cy*1.64;

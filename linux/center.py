@@ -902,8 +902,8 @@ def store():
     catalog=[('Firefox','A fast, private web browser','firefox','firefox'),
              ('VLC','Play almost any media','vlc','vlc'),('GIMP','Powerful image editing','gimp','gimp'),
              ('LibreOffice','A complete office suite','libreoffice','libreoffice'),
-             ('Inkscape','Vector graphics','inkscape','images'),('Onboard','Keyboard','onboard','switches'),
-             ('Audacity','Sound editor','audacity','audio'),('Thunderbird','Email','thunderbird','mail'),
+             ('Inkscape','Vector graphics','inkscape','photos'),('Onboard','Keyboard','onboard','switches'),
+             ('Audacity','Sound editor','audacity','volume'),('Thunderbird','Email','thunderbird','mail'),
              ('Calculator','Calculations','galculator','calculator')]
     groups={'Internet':{'firefox','thunderbird'},'Creative':{'gimp','inkscape','audacity'},
             'Office':{'libreoffice','galculator'},'Media':{'vlc','audacity'},'Accessibility':{'onboard'}}
