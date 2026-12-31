@@ -195,7 +195,7 @@ def click_text(name,terms,dx=0,dy=0,fallback=None,region=None,anchor='center'):
         record(.8)
     if fallback:click(*fallback)
     return False
-def checkbox_ticked(y):
+def checkbox_ticked(y,lo=None,hi=None):
     # Wide pixel scan for a ticked review checkbox near row y.
     # Build 98 frames (1920x1080): the box is 19x19, live centre
     # (704.5,641.5), dual centre (673.5,671.5), confirm +48px. The
@@ -219,7 +219,12 @@ def checkbox_ticked(y):
     # se ghani box-width (32px) x-window chuno, streak bahir reh
     # jayegi, phir usi window ke andar row cluster prove karo.
     # Unticked focus outline sirf 2 rows/24 cyan hai, kabhi pass nahi.
-    pts=[(xx,yy) for yy in range(max(0,cy-64),min(h,cy+64))
+    # Run 209: homogeneous stack + size lock ke baad review rows
+    # purani y se bohat hat gayin, +-64 scan tick miss kar gaya.
+    # Ab caller centre ki hudood deta hai, scan +-170 tak jata hai.
+    y0=max(0,int((lo if lo is not None else y-64/h)*h)-32)
+    y1=min(h,int((hi if hi is not None else y+64/h)*h)+32)
+    pts=[(xx,yy) for yy in range(y0,y1)
          for xx in range(int(w*.34),int(w*.44))
          if (lambda p:p[0]<170 and p[1]>170 and p[2]>190)
          (frame.getpixel((xx,yy)))]
@@ -239,7 +244,7 @@ def checkbox_ticked(y):
     for xx,yy in pts:
         if best_x<=xx<best_x+window:rows.setdefault(yy,[]).append(xx)
     cluster=[]
-    for yy in range(max(0,cy-64),min(h,cy+64)+1):
+    for yy in range(y0,y1+1):
         xs=rows.get(yy,[])
         if len(xs)>=5:
             cluster.append((yy,xs))
@@ -248,58 +253,73 @@ def checkbox_ticked(y):
             centre_y=sum(yy*len(xs) for yy,xs in cluster)/total
             centre_x=sum(sum(xs) for _,xs in cluster)/total
             if (total>140 and 12<=len(cluster)<=28
-                    and abs(centre_y-cy)<=40):
+                    and (lo is None or centre_y/h>=lo)
+                    and (hi is None or centre_y/h<=hi)
+                    and (lo is not None or abs(centre_y-cy)<=40)):
                 return (centre_x/w,centre_y/h)
             cluster=[]
     return False
 def tick_checkbox(label,words,term,offset,fallback,mnemonic,region,min_y=0,expected_y=None,tab_first=False):
-    # Deterministic keyboard first, no OCR coordinates. The
-    # installer grab_focus()es the Backup check when the review
-    # page opens (installer.py stage(2)); build 98 frames show it
-    # focused but unticked, because Alt+B/Alt+C mnemonics and
-    # clicks at x=728 (right of the real box in both layouts)
-    # never toggled it. Space toggles the focused check; Tab then
-    # moves Backup -> Confirm (the only focusable widgets on the
-    # review page before Back, Review being insensitive until
-    # both boxes tick). Every action is preceded by the pixel
-    # scan, so a landed tick is never toggled back off. Fallbacks
-    # in order: click the measured box centre (caller passes the
-    # layout column: live 704.5/1920, dual 673.5/1920), Space on
-    # the now-focused box, then the Alt mnemonic.
-    y=expected_y if expected_y else fallback[1]
-    column=fallback[0]
-    # OCR label se measured row: 'backed'/'confirm' lafz jis line par
-    # hai box usi line ke left par hai. Layout shift ho to bhi click
-    # asal box par parta hai, puranay fixed coordinate par nahi.
-    label_hits=[w for w in (words or []) if term in w[0] and region[0]<=w[1]<=region[2]
-                and region[1]<=w[2]<=region[3] and w[2]>=min_y-.02]
-    if label_hits:
-        _,lx,ly,lw,lh=min(label_hits,key=lambda w:abs(w[2]-y))
-        if abs(ly+lh/2-y)<.06:
-            y=ly+lh/2
-            # offset caller deta hai: 'backed' lafz box se .050 right
-            # hai, 'confirm' sirf .012. Purana fixed .018 Backup click
-            # ko .397 par le jata tha, asal box .368 par hai (run 129);
-            # label par click toggle kar bhi de to proof par bharosa
-            # nahi karna, click asal box par hi hona chahiye.
-            column=max(.05,lx-offset)
+    # Run 209: Backup tick fail. Homogeneous stack/size-lock ke baad
+    # review rows purani fixed y se hat gayin; purana code OCR label
+    # sirf .06 ke andar qabool karta tha aur scan +-64px tha, is liye
+    # click bhi ghalat jagah, proof bhi miss, retries toggle kartay
+    # rahay. Ab har koshish par OCR refresh, label jahan bhi region
+    # mein ho wahi asal row hai, scan ki hudood label/fallback ke
+    # hisaab se chauri hain, aur har action se pehle scan hai taake
+    # laga huwa tick kabhi ulta toggle na ho. Routes rotate hotay
+    # hain: Space (focused), measured box click, Alt mnemonic,
+    # offset clicks, dobara Space/click. Confirm ka scan Backup ke
+    # centre se neeche bandha hai taake Backup tick Confirm na samjha
+    # jaye.
+    base_y=expected_y if expected_y else fallback[1]
+    state={'y':base_y,'column':fallback[0],'label':False}
+    def derive(ws):
+        hits=[w for w in (ws or []) if term in w[0]
+              and region[0]<=w[1]<=region[2]
+              and region[1]<=w[2]<=region[3] and w[2]>=min_y-.02]
+        if hits:
+            _,lx,ly,lw,lh=min(hits,key=lambda w:abs(w[2]-base_y))
+            state['y']=ly+lh/2
+            state['column']=max(.05,lx-offset)
+            state['label']=True
+    derive(words)
     def scan():
-        return checkbox_ticked(y)
-    keyboard=(['tab','spc'] if tab_first else ['spc'])
-    actions=[('keys',keyboard),('click',(column,y)),('keys',['spc']),
-             ('keys',['alt',mnemonic]),('click',(column,y))]
-    for action,target in actions:
+        y=state['y']
+        if state['label']:
+            lo,hi=y-42/1080,y+42/1080
+        else:
+            lo,hi=y-90/1080,y+230/1080
+        if min_y:lo=max(lo,min_y+30/1080)
+        return checkbox_ticked(y,lo,hi)
+    for attempt in range(14):
         centre=scan()
         if centre:return centre
-        if action=='keys':
-            if target[0]=='alt':key('alt',target[1])
-            else:
-                for name in target:key(name)
-        else:click(*target)
-        record(1.2)
+        if attempt and attempt%3==0:
+            try:derive(ocr_words('review-retry'))
+            except Exception:pass
+            centre=scan()
+            if centre:return centre
+        y,column=state['y'],state['column']
+        route=attempt%7
+        if route==0:
+            if tab_first and attempt==0:key('tab')
+            key('spc')
+        elif route==1:click(column,y)
+        elif route==2:key('alt',mnemonic)
+        elif route==3:click(column,y+18/1080)
+        elif route==4:click(column,y-18/1080)
+        elif route==5:
+            click(column+14/1920,y)
+            record(.4)
+            centre=scan()
+            if centre:return centre
+            key('spc')
+        else:click(column-14/1920,y)
+        record(1.4)
     centre=scan()
     if not centre:
-        raise RuntimeError(label+' checkbox did not tick at '+str((column,y)))
+        raise RuntimeError(label+' checkbox did not tick at '+str((state['column'],state['y'])))
     return centre
 
 def _norm_text(value):
@@ -476,6 +496,17 @@ def desktop(max_rounds=None):
         r,g,b=im.getpixel((w//8,h//2))
         dock_band=im.crop((w//5,9*h//10,4*w//5,h))
         dock_glow=sum(1 for r,g,b in dock_band.getdata() if b>120 and g>80 and r<120)
+        # Run 209 'No desktop detected': bari app/installer khulay to
+        # branding+weather hide ho jatay hain (run 207 fix), purana
+        # proof unhi par tha. Taskbar hamesha visible hai: neeche
+        # full-width dark-blue band + safed tray/icon pixels desktop
+        # ka saboot hain. Run 207 frames: desktop/installer band
+        # 0.93 dark, bright >4700; greeter 0.11 dark, bright 0.
+        task_band=im.crop((0,int(h*.945),w,h))
+        task_dark=sum(1 for r,g,b in task_band.getdata() if b>40 and b>r+15 and r<90)
+        task_bright=sum(1 for r,g,b in task_band.getdata() if r>170 and g>170 and b>170)
+        if task_dark>w*h*.055*.7 and task_bright>1200:
+            booted=True;mark("desktop visible (taskbar)");record(2);return
         if (sum(r>205 and g>120 and b<110 for r,g,b in im.crop((w//4,h*7//8,w*3//4,h)).getdata())>80 and b>r+12 and b>=22 and sum(region.convert('L').histogram()[200:])>600 and sum(im.crop((w//4,h*7//8,w*3//4,h)).convert('L').histogram()[185:])>400) or (dock_glow>2500 and sum(region.convert('L').histogram()[200:])>600):
             booted=True
             mark("desktop visible")
@@ -486,7 +517,7 @@ def desktop(max_rounds=None):
         if _round and _round%12==0:
             text=ocr(mode+'-desktop-ocr')
             if _phrase_matches(text,'sadiqueos') and any(
-                    _phrase_matches(text,t) for t in ('offline','weather','okara')):
+                    _phrase_matches(text,t) for t in ('offline','weather','okara','installer','my computer','choose a drive')):
                 booted=True;mark("desktop visible (OCR)");record(2);return
     raise RuntimeError('No desktop detected')
 def _frame_diff(a,b,box=None):
@@ -1641,15 +1672,15 @@ try:
         # unticked and retries toggled it. Pass the measured dual
         # fallback in dual mode.
         words=ocr_words('review')
-        backup_y=671/1080 if dual else .594
+        backup_y=706/1080 if dual else 698/1080
         # Run 129 dual frame mein asal box centre x=706.5 hai, live
         # 704.5 -- window shift ke bawajood box column takreeban
         # wahi hai. Purana dual fallback 735.5 label par parta tha.
         # OCR label waisay bhi asal column derive karta hai, yeh
         # sirf fallback hai.
         column=(706.5 if dual else 704.5)/1920
-        backup_point=tick_checkbox('Backup',words,'backed',.050,(column,backup_y),'b',(.2,.5,.7,.75))
-        tick_checkbox('Confirm',words,'confirm',.012,(column,backup_y+48/1080),'c',(.2,.5,.7,.85),min_y=backup_point[1],expected_y=backup_point[1]+48/1080,tab_first=True)
+        backup_point=tick_checkbox('Backup',words,'backed',.050,(column,backup_y),'b',(.2,.40,.7,.88))
+        tick_checkbox('Confirm',words,'confirm',.012,(column,backup_y+48/1080),'c',(.2,.40,.7,.92),min_y=backup_point[1],expected_y=backup_point[1]+48/1080,tab_first=True)
         # Review button is bottom-right; region excludes heading/entry/status.
         # Poll for the dialog with fuzzy matching: exact substrings
         # ('wrong-drive', 'install on') missed OCR misreads of a
