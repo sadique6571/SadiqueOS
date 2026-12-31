@@ -496,7 +496,9 @@ def _desktop_visible(im):
     band=im.crop((0,int(h*.945),w,h)).convert('RGB')
     dark=sum(1 for r,g,b in band.getdata() if b>40 and b>r+15 and r<90)
     bright=sum(1 for r,g,b in band.getdata() if r>170 and g>170 and b>170)
-    return dark>w*h*.055*.6 and bright>max(300,w*.45)
+    # Run 213: dimmed/confirmation frame par band .42, bright 315 tha;
+    # greeter .11/0, GRUB .02/0, black 0/0. Threshold in ke beech.
+    return dark>w*h*.055*.35 and bright>max(150,w*.1)
 def desktop(max_rounds=None):
     global booted
     rounds=max_rounds if max_rounds else (100 if kvm else 320)
@@ -504,7 +506,7 @@ def desktop(max_rounds=None):
         record(1.5)
         im=shot(mode+'-desktop')
         w,h=im.size
-        if w<1024:continue
+        if w<640:continue
         region=im.crop((0,0,w//3,h//3)).convert('RGB')
         r,g,b=im.getpixel((w//8,h//2))
         dock_band=im.crop((w//5,9*h//10,4*w//5,h))
@@ -1766,7 +1768,7 @@ try:
             record(1.6)
             im=shot('login')
             w,h=im.size
-            if w<1024:continue
+            if w<640:continue
             # Only the greeter combines a blue backdrop, login card and bottom controls.
             backdrop=im.crop((0,h//4,w//3,4*h//5)).getchannel('B')
             panel=im.crop((83*w//100,85*h//100,99*w//100,99*h//100)).convert('L')
@@ -1824,12 +1826,12 @@ try:
             key('ctrl','a');type_text(value)
             if enter:key('ret')
             record(.8)
-        def _wait_desktop(rounds=40):
+        def _wait_desktop(rounds=100):
             global booted
             for _round in range(rounds):
                 record(1.5)
                 im=shot(mode+'-desktop');w,h=im.size
-                if w<1024:continue
+                if w<640:continue
                 region=im.crop((0,0,w//3,h//3)).convert('RGB')
                 r,g,b=im.getpixel((w//8,h//2))
                 dock_band=im.crop((w//5,9*h//10,4*w//5,h))
