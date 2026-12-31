@@ -26,6 +26,17 @@ win.set_size_request(min(1190,Gdk.Screen.width()-50),min(754,Gdk.Screen.height()
 # Demo window is 1164x695 on the 1672x941 canvas and its bottom edge stays
 # above the dock strip (dock top is ~816 there), so the dock never covers it.
 ui.place(win,.696,.80,.487)
+# Asal size lock (run 217): set_size_request sirf minimum hai, lock nahi.
+# choose() par options khulay to homogeneous stack ki natural height
+# window ko screen se bahir barha deti thi: neeche wala hissa repaint
+# nahi huwa, sidebar adha ghayb, Back/Next screen se bahir. Geometry
+# hints se height pakki bandh do; zyada content page scroller mein
+# scroll hoga, footer hamesha nazar ayega.
+_lock_h=min(Gdk.Screen.height()-128,max(754,round(Gdk.Screen.height()*.80)-56))
+_geo=Gdk.Geometry()
+_geo.min_width=min(1190,Gdk.Screen.width()-50);_geo.max_width=Gdk.Screen.width()-40
+_geo.min_height=_lock_h;_geo.max_height=_lock_h
+win.set_geometry_hints(None,_geo,Gdk.WindowHints.MIN_SIZE|Gdk.WindowHints.MAX_SIZE)
 scale=ui.ui_scale(Gdk.Screen.width(),Gdk.Screen.height())
 def px(n):return ui.px(n,Gdk.Screen.width(),Gdk.Screen.height())
 def ref_px(n):return ui.ref_px(n,Gdk.Screen.width(),Gdk.Screen.height())
@@ -248,7 +259,11 @@ stack=Gtk.Stack()
 # Homogeneous: Installing page ka content chhota hai, non-homogeneous
 # stack par window sikur jati thi aur sidebar mein sirf Welcome
 # reh jata tha (run 207).  Saaray pages aik hi size, window stable.
-stack.set_homogeneous(True)
+stack.set_hhomogeneous(True)
+# V homogeneous OFF: saaray pages ki height sab se baray page jitni
+# ho jati thi aur window barh kar footer ko bahir dhakel deti thi
+# (run 217). Installing page sikurnay se geometry lock rokta hai.
+stack.set_vhomogeneous(False)
 # Page transition (approved): 450ms slide+fade between pages,
 # direction follows navigation; hard swap khatam.
 stack.set_transition_type(Gtk.StackTransitionType.SLIDE_LEFT_RIGHT)
@@ -1125,8 +1140,22 @@ def choose(*_):
     existing=swaps(p) if p and p['root'] else []
     if existing:swap.set_active_id(existing[0])
     else:swap.set_active(0)
+    # Use all storage pakka default: har choose par tick ON, exact
+    # size khali, slider aakhir par aur band, label All space.
+    if p and not p['root']:
+        syncing=True
+        use_all.set_active(True);size.set_text('')
+        size_scale.set_value(size_scale.get_adjustment().get_upper())
+        size_scale.set_sensitive(False)
+        size_label.set_text('All space ('+drive_size(p['disk']['size'])+')')
+        syncing=False
     sync_table()
     validate()
+    # Options khulnay par poori window repaint: sirf damaged strip
+    # paint honay se neeche ka glass ghayb reh jata tha (run 217).
+    win.queue_resize();win.queue_draw()
+    GLib.idle_add(lambda:(win.queue_resize(),win.queue_draw(),False)[2])
+    GLib.timeout_add(150,lambda:(win.queue_resize(),win.queue_draw(),False)[2])
     if p:part_view.grab_focus()
     else:status.set_text('Click a partition in the list, or open the partition manager.' if devices else 'No drive selected.')
 refresh_retries=0
@@ -1897,6 +1926,7 @@ def size_changed(*_):
     syncing=True
     if use_all.get_active():
         size.set_text('')
+        size_scale.set_value(size_scale.get_adjustment().get_upper())
         size_scale.set_sensitive(False)
         if p:size_label.set_text('All space ('+drive_size(p['disk']['size'])+')')
     else:
