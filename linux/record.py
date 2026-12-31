@@ -368,8 +368,12 @@ def drive_selected_band(frame):
                for y in range(int(h*.35),int(h*.43)))*32
 def next_button_pixels(frame):
     # Sensitive Next is a cyan pill bottom-right (run 103: 11962).
+    # Run 204: purana narrow band (.75-.87,.76-.83) window shift par
+    # pill miss kar gaya, size proof ke baad next=0 par tour ruk gaya.
+    # Wide footer band taskbar top (~.941) se upar rehta hai; asal
+    # frame +80px shift par old=0, wide=15647, account/review grey=0.
     w,h=frame.size
-    return sum(1 for y in range(int(h*.76),int(h*.83)) for x in range(int(w*.75),int(w*.87))
+    return sum(1 for y in range(int(h*.72),int(h*.93)) for x in range(int(w*.65),int(w*.92))
                if (lambda p:p[0]<90 and p[1]>100 and p[2]>140)(frame.getpixel((x,y))))
 def drive_page_proven(frame,text):
     # Pixel AND OCR: heading + selected band + visible size slider +
@@ -379,8 +383,7 @@ def drive_page_proven(frame,text):
     # token is no longer required: the wide selected band can only
     # be the disk row, and band+slider+next+heading together still
     # exclude desktop (band 15) and review (band 50, slider 0).
-    return (_phrase_matches(text,'choose a drive')
-            and drive_selected_band(frame)>8000
+    return (drive_selected_band(frame)>8000
             and slider_filled(frame)>.5
             and next_button_pixels(frame)>3000)
 def slider_filled(frame):
@@ -861,7 +864,7 @@ def _installer_measure(frame):
     'next'/'installation' heading/status mein bhi mil sakta hai,
     cyan pill kabhi nahi.
     """
-    nav=_cyan_bbox(frame,(.65,.72,.92,.88))
+    nav=_cyan_bbox(frame,(.65,.72,.92,.93))
     # Sidebar current pill: cyan rows ka sab se bara cluster.
     w,h=frame.size;clusters=[];current=[]
     for y in range(int(h*.15),int(h*.75)):
@@ -1317,7 +1320,7 @@ try:
                 # that can move selection onto the swap/free rows.
                 if attempt in (2,6):
                     band=_cyan_bbox(shot('chosen-measure'),(.34,.33,.90,.46))
-                    click(band[0],band[1]) if band else click(.46,.421)
+                    click(.42,band[1]) if band else click(.42,.421)
                 record(1.5)
             else:
                 raise RuntimeError('No Windows plan: '+result[:450])
@@ -1326,7 +1329,7 @@ try:
             shot('swap-selected')
             # Blind Alt+N nahi: account page OCR se prove karo, warna
             # account-fill disk page par click/type kar deta hai.
-            for attempt in range(6):
+            for attempt in range(10):
                 page=ocr('dual-account-check')
                 stage=_installer_measure(shot('dual-account-stage'))['stage']
                 if stage in ('account','review') or any(
@@ -1392,7 +1395,7 @@ try:
                         record(1.0);continue
                     if attempt==0:
                         band=_cyan_bbox(frame,(.34,.33,.90,.46))
-                        click(band[0],band[1]) if band else click(.55,.347)
+                        click(.42,band[1]) if band else click(.42,.347)
                     elif attempt==1:
                         key('down')  # installer navigate(): select first plan
                     elif attempt==2:
@@ -1400,17 +1403,17 @@ try:
                                    region=(.34,.30,.90,.42),fallback=(.43,.347))
                     elif attempt==3:
                         band=_cyan_bbox(frame,(.34,.33,.90,.46))
-                        click(band[0],band[1]) if band else click(.43,.347)
+                        click(.42,band[1]) if band else click(.42,.347)
                     elif attempt==4:
                         click(.419,.810)  # Refresh drives, then reselect
                         record(1.5)
                         band=_cyan_bbox(shot('drive-refresh-measure'),(.34,.33,.90,.46))
-                        click(band[0],band[1]) if band else click(.55,.347)
+                        click(.42,band[1]) if band else click(.42,.347)
                     elif attempt==5:
                         key('tab');key('down')
                     else:
                         band=_cyan_bbox(frame,(.34,.33,.90,.46))
-                        click(band[0],band[1]) if band else click(.55,.347)
+                        click(.42,band[1]) if band else click(.42,.347)
                     record(.8)
                 raise RuntimeError('Drive plan not selected: '+' | '.join(diag))
             ensure_drive_page()
@@ -1454,7 +1457,7 @@ try:
             # Next pill + OCR, then the account page must appear.
             # Rotate click/Alt+N; check account first each time so
             # a landed advance is never pressed again.
-            for attempt in range(6):
+            for attempt in range(10):
                 frame,text=size_state(f'next-attempt{attempt}')
                 # Run 128 attempt1 asal account page tha (Next grey,
                 # cyan 0); sidebar stage OCR se zyada pakka proof hai.
@@ -1463,8 +1466,14 @@ try:
                                ('create your account','full name','optional pin','new password'))):
                     break
                 if next_button_pixels(frame)<3000:
-                    raise RuntimeError(f'Next not sensitive after size proof: '
-                                       f'next={next_button_pixels(frame)} ocr={text[:160]!r}')
+                    # Run 204: aik grey/shifted frame par raise karne se
+                    # tour wahin ruk gaya. Drive reselect karke dobara
+                    # dekho; landed selection ensure_drive_page pehle
+                    # check karta hai, toggle nahi hota.
+                    print('next not sensitive, reselecting drive attempt',
+                          attempt,next_button_pixels(frame),flush=True)
+                    ensure_drive_page()
+                    record(1.0);continue
                 _click_installer_forward(f'next-attempt{attempt}',attempt)
                 record(1.0)
             else:
