@@ -484,8 +484,14 @@ def wait_text(name,terms,timeout):
             print('result complete by pixel proof',flush=True)
             return
     raise RuntimeError(name+' timed out: '+result[:400])
-def _desktop_visible(im):
+def _taskbar_visible(im):
     # Run 212: desktop proof aik hi jagah, relative thresholds.
+    # Run 214: naam alag rakha -- neeche tour wala _desktop_visible
+    # (dock_reference diff) isi naam se tha aur Python mein doosri
+    # definition pehli ko override kar deti thi, is liye taskbar
+    # proof kabhi chala hi nahi aur desktop()/_wait_desktop har
+    # frame par diff-proof (dock_reference None = hamesha False)
+    # par atke rahe. Threshold wahi hain, sirf naam theek huwa.
     # Taskbar hamesha visible hai; bari app par branding/weather
     # hide ho jatay hain is liye proof un par nahi. Bright pixels
     # width ke hisaab se, taake choti resolution par absolute
@@ -517,7 +523,7 @@ def desktop(max_rounds=None):
         # full-width dark-blue band + safed tray/icon pixels desktop
         # ka saboot hain. Run 207 frames: desktop/installer band
         # 0.93 dark, bright >4700; greeter 0.11 dark, bright 0.
-        if _desktop_visible(im):
+        if _taskbar_visible(im):
             booted=True;mark("desktop visible (taskbar)");record(2);return
         if (sum(r>205 and g>120 and b<110 for r,g,b in im.crop((w//4,h*7//8,w*3//4,h)).getdata())>80 and b>r+12 and b>=22 and sum(region.convert('L').histogram()[200:])>600 and sum(im.crop((w//4,h*7//8,w*3//4,h)).convert('L').histogram()[185:])>400) or (dock_glow>2500 and sum(region.convert('L').histogram()[200:])>600):
             booted=True
@@ -1840,7 +1846,7 @@ try:
                 # desktop() wala taskbar proof yahan bhi: bari app
                 # khulay to branding/weather hide, purana proof miss
                 # karke 'No desktop detected' deta tha (run 210).
-                if _desktop_visible(im):
+                if _taskbar_visible(im):
                     booted=True;mark('desktop visible (taskbar)')
                     record(2);return True
                 if _round and _round%8==0:
