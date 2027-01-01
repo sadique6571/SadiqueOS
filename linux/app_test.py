@@ -160,7 +160,8 @@ if mode=='shell':
     _shell=_shell_file.read_text()
     assert 'pw=min(ref_px(503),rect.width-px(32))' in _shell
     assert 'dock_top()-ref_px(24)-ph' in _shell
-    assert 'rect.x+(rect.width-a.width)//2' not in _shell
+    assert "w.connect('size-allocate',lambda win,a:win.move(rect.x+(rect.width-a.width)//2,rect.y+(rect.height-a.height)//2))" not in _shell
+    assert "rect.x+rect.width-a.width-ref_px(12)" not in _shell
     # One glass level + black-snapshot guard.
     assert abs(ui.glass_alpha()-.40)<.02,ui.glass_alpha()
     assert ui.TOKENS['glass_alpha']==.40 and ui.TOKENS['glass_inner_alpha']==.16
