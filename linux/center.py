@@ -534,6 +534,10 @@ def home():
         return False
     _update_status_async(update_home_status)
 
+def _scale_text(value):
+    text=f'{float(value):.2f}'.rstrip('0').rstrip('.')
+    return text if '.' in text else text+'.0'
+
 def _display_outputs():
     """Parse connected xrandr outputs, modes, active/preferred rates and scale."""
     import re as _re
@@ -659,7 +663,7 @@ def display_settings():
         rot.set_active_id(out['rotation'])
         scale_btn=Gtk.ComboBoxText()
         scale_values=['1.0','1.25','1.5','1.75','2.0']
-        current_scale=f"{float(out.get('scale',1.0)):g}"
+        current_scale=_scale_text(out.get('scale',1.0))
         if current_scale not in scale_values:scale_values.append(current_scale)
         for value in scale_values:scale_btn.append_text(value)
         scale_btn.set_active(scale_values.index(current_scale))
@@ -718,7 +722,7 @@ def display_settings():
                 if out.get('active_rate'):
                     args+=['--rate',f"{out['active_rate']:.2f}"]
                 args+=['--rotate',out.get('rotation') or 'normal',
-                       '--scale',f"{float(out.get('scale',1.0)):g}",
+                       '--scale',_scale_text(out.get('scale',1.0)),
                        '--pos',f"{out.get('x',0)}x{out.get('y',0)}"]
                 prev_cmds.append(args)
         commands=[]

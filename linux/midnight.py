@@ -1017,7 +1017,7 @@ colors = ['#00def8','#588bff','#7262ff','#aa7aff','#ff76cf','#ff687e','#ff8a3d',
 defaults = dict(accent=0, glass=70, glass_blur=17, glass_blur_v=1, size=16, motion=True, contrast=False,
                 pointer=24, wallpaper=0, dock=44, theme=0, sticky=False, effects=True,
                 tiling=True, keyboard='us', paper='oficio', margins='narrow',
-                desktop_weather=True, dnd=False, auto_updates=True, clipboard_history=True, notifications_history=True)
+                desktop_weather=True, dnd=False, auto_updates=False, clipboard_history=True, notifications_history=True)
 options = defaults.copy()
 
 # Printer default: Oficio page, narrow margins (user hidayat 2026-12-24).

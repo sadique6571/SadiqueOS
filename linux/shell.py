@@ -4700,21 +4700,34 @@ def clipboard_add(text,source='Clipboard'):
 
 def clipboard_watch():
     global _clipboard_watcher_last
+    changed=False
     if not ui.options.get('clipboard_history',True):
-        if _clipboard_history:_clipboard_history[:]=[]
+        if _clipboard_history:
+            _clipboard_history[:]=[];changed=True
         _clipboard_watcher_last=None
         try:clipboard_history_file.unlink(missing_ok=True)
         except OSError:pass
         clipboard_watch.file_mtime=0
+        if changed and _clipboard_history_w is not None:
+            refresh=getattr(_clipboard_history_w,'_sadique_refresh',None)
+            if callable(refresh):
+                try:refresh()
+                except Exception:pass
         return True
     try:mtime=clipboard_history_file.stat().st_mtime
     except OSError:mtime=0
     if not mtime:
-        if _clipboard_history:_clipboard_history[:]=[]
+        if _clipboard_history:
+            _clipboard_history[:]=[];changed=True
         clipboard_watch.file_mtime=0
     elif mtime!=getattr(clipboard_watch,'file_mtime',0):
         clipboard_watch.file_mtime=mtime
-        load_clipboard_history()
+        load_clipboard_history();changed=True
+    if changed and _clipboard_history_w is not None:
+        refresh=getattr(_clipboard_history_w,'_sadique_refresh',None)
+        if callable(refresh):
+            try:refresh()
+            except Exception:pass
     if _clipboard_watch_paused:return True
     text=clipboard_text()
     if text:
@@ -4838,6 +4851,7 @@ def open_clipboard():
                 if focus in (card,remove):
                     remove_item(item,stamp);return True
         return False
+    w._sadique_refresh=fill
     w.connect('destroy',lambda *_:globals().update(_clipboard_history_w=None) if _clipboard_history_w is w else None)
     w.connect('key-press-event',nav_keys)
     fill()
