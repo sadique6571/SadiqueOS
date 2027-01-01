@@ -424,7 +424,12 @@ class Geometry(unittest.TestCase):
         # Aik hi title: theme title-text khaali, baked title menu se
         # oopar (matrix test), font mein · glyph maujood.
         self.assertEqual(self.c['grub_title_text'], '')
-        self.assertIn('0x00b7', self.c['grub_font_range'])
+        self.assertIn('0x00b7-0x00b7', self.c['grub_font_range'])
+        # grub-mkfont har comma hisse ko FROM-TO range maangta hai;
+        # akela codepoint (0x00b7) "invalid range" par build girata
+        # hai (build 227) — har hissa range ki shakal mein ho.
+        for part in self.c['grub_font_range'].split(','):
+            self.assertRegex(part, r'^0x[0-9a-f]+-0x[0-9a-f]+$', part)
 
 
 if __name__ == '__main__':

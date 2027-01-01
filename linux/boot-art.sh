@@ -9,8 +9,11 @@ cp linux/theme.txt "$dir"
 # ke saath match — 30px strike par chhoti (fallback) modes mein entry
 # text panel se clip aur labels edge se kat jate thay (run 223).
 # Range mein 0x00b7 (·) lazmi hai: har entry aur dono labels mein
-# "·" hai, pehle woh glyph font mein tha hi nahi.
-grub-mkfont --name=Sadique --size=24 --range=0x20-0x7e,0x00b7,0x2190-0x2193 /usr/share/fonts/truetype/dejavu/DejaVuSans.ttf -o "$dir/sadique.pf2"
+# "·" hai, pehle woh glyph font mein tha hi nahi. grub-mkfont har
+# comma hisse ko FROM-TO range maangta hai; akela 0x00b7 likhne par
+# "invalid range" de kar build gira deta hai (build 227), is liye
+# aik glyph bhi 0x00b7-0x00b7 likha hai.
+grub-mkfont --name=Sadique --size=24 --range=0x20-0x7e,0x00b7-0x00b7,0x2190-0x2193 /usr/share/fonts/truetype/dejavu/DejaVuSans.ttf -o "$dir/sadique.pf2"
 convert -background none -fill white -font DejaVu-Sans -pointsize 90 label:SadiqueOS -depth 8 "PNG32:$share/title.png"
 # Menu art geometry (1920x1080 canvas, theme menu top = 25%):
 # mark 128px @ y26..154, title 72px @ y162..234 — dono menu box
