@@ -31,11 +31,20 @@ umount_retry(){
 root=$(mktemp -d)
 cache_tar=.cache/rootfs/rootfs.tar.zst
 mkdir -p work .cache/rootfs .cache/chroot-apt
-if [[ -f $cache_tar ]]; then
+if [[ -s $cache_tar ]]; then
   echo "ci: rootfs cache HIT - packages unpack skip"
   tar --zstd -xpf "$cache_tar" -C "$root"
 else
   echo "ci: rootfs cache MISS - packages install honge, phir cache banega"
+  # Khaali cache bhi "hit" ban sakta hai: fail huwa build always() save
+  # se khaali .cache/rootfs usi key par rakh deta hai, phir workflow
+  # Assemble base (stage.sh) skip kar deta hai aur stage1 tar hota hi
+  # nahi (build 228). Stage1 na ho to yahin khud bana lo, taake cache
+  # ki haalat jo bhi ho build aage barhay.
+  if [[ ! -s work/sadique-stage1.tar.gz ]]; then
+    echo "ci: stage1 tar missing - stage.sh chala kar bana raha hoon"
+    bash linux/stage.sh
+  fi
   tar -xpf work/sadique-stage1.tar.gz -C "$root"
 fi
 chmod 755 "$root"
@@ -108,7 +117,7 @@ mount --bind /sys "$root/sys"
 mkdir -p "$root/tmp/test/design/linux"
 cp linux/{test_editor,notepad,app_test,test_system_tools,test_localai,snapshot,system_tools}.py "$root/tmp/test/"
 trap 'cp "$root"/tmp/test/*-test.png work/ 2>/dev/null || :; mkdir -p .cache/chroot-apt; cp "$root"/var/cache/apt/archives/*.deb .cache/chroot-apt/ 2>/dev/null || :; umount "$root/sys" 2>/dev/null || :; umount "$root/proc" 2>/dev/null || :; umount "$root/dev" 2>/dev/null || :' EXIT
-if [[ ! -f $cache_tar ]]; then
+if [[ ! -s $cache_tar ]]; then
 printf '#!/bin/sh\nexit 101\n' > "$root/usr/sbin/policy-rc.d"
 chmod +x "$root/usr/sbin/policy-rc.d"
 mkdir -p "$root/etc/dpkg/dpkg.cfg.d"
