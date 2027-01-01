@@ -110,6 +110,12 @@ def make_transparent(win):
             return False
         win.connect('draw',clear_backing)
 zone=ZoneInfo('Asia/Karachi')
+def _display_zone():
+    # Settings > Language time zone option; har tick par taaza taake
+    # zone badalnay par clock foran naye zone mein chalay (defect 13).
+    name=ui.options.get('timezone','Asia/Karachi')
+    try:return ZoneInfo(str(name))
+    except Exception:return zone
 desk=Gtk.Window(decorated=False,name='desktop')
 desk.set_type_hint(Gdk.WindowTypeHint.DESKTOP)
 desk.set_accept_focus(False)
@@ -156,6 +162,11 @@ if live_session:
 # glass button language as the live Install shortcut and stay hidden when a
 # maximized app covers the desktop (sync_desktop handles that).
 desktop_icon_buttons=[]
+def _desktop_icon_y(index):
+    # Right column: installed mein top se, live mein Install icon
+    # (y=36, height=118) ke neeche se, taake overlap na ho.
+    base=182 if install_icon is not None else 36
+    return ref_px(base)+index*ref_px(128)
 def _desktop_icon(label,art,handler,column):
     button=Gtk.Button(name='desktopIcon',tooltip_text=label)
     button.get_accessible().set_name(label)
@@ -170,7 +181,7 @@ def _desktop_icon(label,art,handler,column):
     button.add(cell)
     button.set_size_request(ref_px(118),ref_px(118))
     button.connect('clicked',handler)
-    fixed.put(button,ref_px(26),ref_px(350)+column*ref_px(128))
+    fixed.put(button,rect.width-ref_px(154),_desktop_icon_y(column))
     desktop_icon_buttons.append(button)
     return button
 def _open_computer(button):
@@ -183,7 +194,7 @@ def _open_trash(button):
 _desktop_icon('My Computer','computer',_open_computer,0)
 _desktop_icon('Trash','trash',_open_trash,1)
 def tick():
-    now=datetime.datetime.now(zone)
+    now=datetime.datetime.now(_display_zone())
     clock.set_text(now.strftime('%I:%M %p'))
     today.set_text(now.strftime('%A, %d %B'))
     GLib.timeout_add_seconds(60-now.second,tick)
@@ -191,6 +202,7 @@ def tick():
 tick()
 style=Gtk.CssProvider()
 style.load_from_data(f"""
+#desktopMenu {{box-shadow:none;}}
 #desktop, #desktopFixed {{background:transparent;background-image:none;border:0;box-shadow:none;}}
 #brand, #time, #date {{background:transparent;background-image:none;border:0;box-shadow:none;text-shadow:0 2px 14px rgba(0,5,35,.55);}}
 #brand {{font-size:{ref_px(30)}px;font-weight:600;}}
@@ -371,7 +383,25 @@ def place_panel(win,width,height,x,y,max_bottom=None):
     # (Control Center dock top se 42px oopar, dock par overlap kabhi na ho).
     win.set_gravity(Gdk.Gravity.STATIC)
     win.set_default_size(width,height)
+    # Size lock (run 223 Launcher strip): default size alone was
+    # beaten by the transient first allocation (search strip), and
+    # the transition snapshot/shape froze that strip. A toplevel
+    # size_request makes the contractual panel size the requisition
+    # from the first frame; _sadique_expected_size lets the open
+    # transition wait for/re-assert exactly this size.
+    win._sadique_expected_size=(width,height)
+    win.set_size_request(width,height)
     win.move(x,y)
+    def _verified(*_):
+        if not win.get_visible():return False
+        ew,eh=getattr(win,'_sadique_expected_size',(width,height))
+        cw,ch=win.get_size()
+        if abs(cw-ew)>2 or abs(ch-eh)>2:
+            try:win.resize(ew,eh)
+            except Exception:pass
+        return False
+    GLib.timeout_add(80,_verified)
+    GLib.timeout_add(350,_verified)
     def clamp(obj,a):
         tx=min(x,rect.x+rect.width-a.width-ref_px(8))
         ty=min(y,rect.y+rect.height-a.height-ref_px(8))
@@ -766,9 +796,39 @@ def weather_card(compact=True):
         # roshni ke hisaab se transparent karo: asal phase waisa
         # hi rahega, peeche stars/wallpaper nazar ayenge, kinara
         # saaf gol hoga.  Sooraj wala rasta bilkul nahi badla.
-        crop=round(min(source.get_width(),source.get_height())*(.985 if daytime else 1.0))
+        # NASA SDO frame mein disc tasveer ka ~92% hai; .985 crop
+        # kaala kinara gol clip ke andar le aata tha. .915 crop
+        # sirf disc rakhta hai, kaala ring/text bahir reh jata hai.
+        crop=round(min(source.get_width(),source.get_height())*(.915 if daytime else 1.0))
         source=source.new_subpixbuf((source.get_width()-crop)//2,
                                     (source.get_height()-crop)//2,crop,crop)
+        if daytime:
+            # SDO/AIA frame asal mein gehra sunehra/bhoora hai
+            # (median takreeban RGB 101,70,0), is liye chhoti
+            # weather card par sooraj peela nahi lagta tha.
+            # NASA texture wahi rakho, sirf roshni ko saaf peeli
+            # range mein grade karo: saaye narangi-peelay,
+            # darmiyan bright peela, roshan hisse halka peela.
+            # Kaalay nishan/ring is se khatam ho jate hain.
+            w,h=source.get_width(),source.get_height()
+            raw=source.get_pixels();stride=source.get_rowstride()
+            nch=source.get_n_channels();rgb=bytearray(w*h*3)
+            for yy in range(h):
+                row=yy*stride
+                for xx in range(w):
+                    i=row+xx*nch;o=(yy*w+xx)*3
+                    lum=(raw[i]*3+raw[i+1]*6+raw[i+2])//10
+                    t=max(0.0,min(1.0,(lum-18)/205.0))**.62
+                    if t<.5:
+                        u=t*2
+                        r=255;g=round(168+(208-168)*u);b=round(8*u)
+                    else:
+                        u=(t-.5)*2
+                        r=255;g=round(208+(240-208)*u);b=round(8+(118-8)*u)
+                    rgb[o],rgb[o+1],rgb[o+2]=r,g,b
+            source=GdkPixbuf.Pixbuf.new_from_bytes(
+                GLib.Bytes.new(bytes(rgb)),GdkPixbuf.Colorspace.RGB,
+                False,8,w,h,w*3)
         if not daytime:
             w,h=source.get_width(),source.get_height()
             raw=source.get_pixels();stride=source.get_rowstride()
@@ -2010,7 +2070,7 @@ def dock_press(index,button):
         360,lambda:(button.get_style_context().remove_class('dockRing'),
                     False)[1]))
 def _dock_context_menu(button,title,action,event):
-    menu=Gtk.Menu(name='desktopMenu')
+    menu=Gtk.Menu(name='desktopMenu');ui.round_edges(menu,ref_px(24))
     def add(label,fn):
         item=Gtk.MenuItem(label=label)
         item.connect('activate',lambda _i,f=fn:f());menu.append(item)
@@ -3517,6 +3577,7 @@ def control(button=None):
         target=max(ref_px(520),min(ref_px(657),preferred))
         if abs(w.get_size()[1]-target)>2:
             w.resize(pw,target)
+            w._sadique_expected_size=(pw,target)
             w.move(rect.x+rect.width-pw-ref_px(12),
                    dock_top()-ref_px(42)-target)
         return True
@@ -3714,7 +3775,31 @@ try:
         taskbar_clock.set_margin_start(ref_px(4))
 except Exception:
     pass
-tray_row.pack_start(taskbar_clock,False,False,0)
+clock_event=Gtk.EventBox();clock_event.add(taskbar_clock);clock_event.set_visible_window(False)
+tray_row.pack_start(clock_event,False,False,0)
+def calendar_popup(_widget=None,_event=None):
+    """Taskbar clock par click: calendar popup (defect 13 essentials).
+    make_popup ka toggle hi close hai — dobara click band karta hai."""
+    now=datetime.datetime.now(_display_zone())
+    made=make_popup(taskbar_clock,now.strftime('%A, %d %B %Y'),340)
+    if not made:return True
+    w,box=made
+    cal=Gtk.Calendar()
+    cal.set_display_options(Gtk.CalendarDisplayOptions.SHOW_HEADING
+                            |Gtk.CalendarDisplayOptions.SHOW_DAY_NAMES
+                            |Gtk.CalendarDisplayOptions.SHOW_WEEK_NUMBERS)
+    cal.select_month(now.month-1,now.year)
+    cal.select_day(now.day)
+    box.add(cal)
+    offset=now.strftime('%z')
+    pretty=('UTC'+offset[:3]+':'+offset[3:]) if offset else ''
+    box.add(Gtk.Label(
+        label='%s  ·  %s'%(now.strftime('%I:%M %p'),pretty),
+        name='muted',xalign=0))
+    w.show_all();w.present()
+    return True
+clock_event.add_events(Gdk.EventMask.BUTTON_PRESS_MASK)
+clock_event.connect('button-press-event',calendar_popup)
 # Windows jaisa show-desktop button: taskbar ke bilkul right
 # kinare par patli patti. Click par saari windows minimize
 # (desktop), dobara click par wapas. Hover peek nahi hai --
@@ -3730,7 +3815,7 @@ show_desktop_button.connect(
     'clicked',lambda _b:globals()['show_desktop_click']())
 tray_row.pack_start(show_desktop_button,False,False,0)
 def update_taskbar_clock():
-    now=datetime.datetime.now(zone)
+    now=datetime.datetime.now(_display_zone())
     taskbar_time.set_text(now.strftime('%I:%M %p'))
     taskbar_date.set_text(now.strftime('%d %b %Y'))
     return True
@@ -3744,6 +3829,14 @@ def refresh_tray_status():
     return True
 GLib.timeout_add_seconds(30,refresh_tray_status)
 
+_weather_failures=[0]
+def _weather_log(message):
+    try:
+        log=Path.home()/'.cache/sadique/weather.log'
+        log.parent.mkdir(parents=True,exist_ok=True)
+        stamp=datetime.datetime.now().isoformat(timespec='seconds')
+        with log.open('a') as fh:fh.write(stamp+' '+message+'\n')
+    except OSError:pass
 def weather():
     def fetch():
         global forecast
@@ -3761,19 +3854,24 @@ def weather():
             except (OSError,ValueError,KeyError,TypeError):
                 data['air']={}
             forecast=data
+            _weather_failures[0]=0
+            _weather_log('ok '+str(data.get('current',{}).get('temperature_2m')))
             GLib.idle_add(lambda:(desktop_weather.refresh_weather(),
                                   fit_desktop_weather_width(),False)[2])
 
         except (OSError,ValueError,KeyError,TypeError) as exc:
-            # Khamoshi se nigalna band: wajah log, retry main thread
-            # se 20s par (pehle worker thread timer + 30min cadence
-            # ki wajah se QEMU mein hamesha Offline raha).
-            try:
-                log=Path.home()/'.cache/sadique/weather.log'
-                log.parent.mkdir(parents=True,exist_ok=True)
-                with log.open('a') as fh:fh.write(repr(exc)+'\n')
-            except OSError:pass
-            GLib.idle_add(lambda:(GLib.timeout_add_seconds(20,retry),False)[1])
+            # Khamoshi se nigalna band: wajah timestamp ke saath log,
+            # retry main thread se backoff par (20s, 60s, 180s, phir
+            # 600s cap) — pehle worker thread timer + 30min cadence
+            # ki wajah se QEMU mein hamesha Offline raha. Agar VM
+            # mein bahar ka network hi na ho to log yahi saboot hai:
+            # har retry ki wajah (DNS/timeout/HTTP) yahan likhi jati
+            # hai, card sirf tabhi Offline dikhata hai jab forecast
+            # sach mein na aya ho.
+            _weather_failures[0]+=1
+            _weather_log('fail #%d %r'%(_weather_failures[0],exc))
+            delay=(20,60,180,600)[min(_weather_failures[0]-1,3)]
+            GLib.idle_add(lambda d=delay:(GLib.timeout_add_seconds(d,retry),False)[1])
     threading.Thread(target=fetch,daemon=True).start()
     return True
 def retry():
@@ -3861,8 +3959,19 @@ def position(*_):
     width=rect.width
     # Full-width fixed taskbar spanning the workarea.
     dock.resize(width,_taskbar_h+ref_px(DOCK_HEADROOM))
+    # Glass height = taskbar height, always: without this lock the
+    # window requisition (content) could allocate taller than the
+    # slot position() computed and the bottom/icon row was cut by
+    # the screen edge after install (run 223, defect 11).
+    if dock_glass.get_size_request()[1]!=_taskbar_h:
+        dock_glass.set_size_request(-1,_taskbar_h)
+    # Bottom follows the ACTUAL allocated window height, not only
+    # the planned one, so the glass bottom + running dot always sit
+    # fully on screen at whatever resolution is current now.
+    _actual_h=dock.get_size()[1]
+    _slot_h=_actual_h if _actual_h>=10 else _taskbar_h+ref_px(DOCK_HEADROOM)
     dock.move(rect.x,
-              rect.y+rect.height-_taskbar_h-ref_px(dock_bottom_margin)
+              rect.y+rect.height-_slot_h-ref_px(dock_bottom_margin)
               +entry_dock_offset[0])
     dock_glass.set_margin_top(ref_px(DOCK_HEADROOM))
     dock_glass.set_margin_start(0);dock_glass.set_margin_end(0)
@@ -3877,6 +3986,55 @@ def position(*_):
 # No round_edges(dock): it paints the window background, which would
 # fill the transparent magnification headroom with glass.
 dock.connect('size-allocate',position)
+def _relayout_for_current_monitor(*_):
+    """Resolution/monitor change ke baad poori desktop geometry nayi
+    screen ke hisab se dobara banao (run 223 defect 11: taskbar
+    start-resolution par atka rehti thi aur install ke baad neeche
+    kati nazar aati thi). rect global yahan update hota hai; px/
+    ref_px isi ko parhtay hain, is liye sizes bhi naye scale par
+    dobara lagtay hain."""
+    global rect
+    try:
+        new=Gdk.Display.get_default().get_monitor(0).get_geometry()
+    except Exception:
+        return False
+    if (new.x,new.y,new.width,new.height)==(rect.x,rect.y,rect.width,rect.height):
+        position()
+        return False
+    rect=new
+    try:
+        desk.resize(rect.width,rect.height)
+        desk.move(rect.x,rect.y)
+    except Exception:
+        pass
+    wallpaper()
+    # Fixed children ki nayi ghar-jagah (scaled positions).
+    for widget,x,y in ((brand,ref_px(27),ref_px(25)),(clock,ref_px(34),ref_px(87)),
+                       (today,ref_px(38),ref_px(163)),
+                       (desktop_weather,ref_px(37),ref_px(205))):
+        try:fixed.move(widget,x,y)
+        except Exception:pass
+    fit_desktop_weather_width()
+    if install_icon is not None:
+        try:fixed.move(install_icon,rect.width-ref_px(154),ref_px(36))
+        except Exception:pass
+    for i,button in enumerate(desktop_icon_buttons):
+        # Column order sorted state ke saath rakho (sort helper bhi
+        # yahi coordinates lagata hai).
+        try:fixed.move(button,rect.width-ref_px(154),_desktop_icon_y(i))
+        except Exception:pass
+    apply_dock_size(True)
+    position()
+    refresh_theme(True)
+    try:desk.queue_draw();dock.queue_draw()
+    except Exception:pass
+    return False
+try:
+    _screen=Gdk.Screen.get_default()
+    _screen.connect('monitors-changed',_relayout_for_current_monitor)
+    _screen.connect('size-changed',_relayout_for_current_monitor)
+except Exception:
+    pass
 def refresh_theme(force=False):
     before=ui.options['wallpaper']
     was_light=desk.get_style_context().has_class('light')
@@ -4056,6 +4214,8 @@ def entry_animation():
         # honay par yeh sirf wahi band repaint karta hai.
         if not Gdk.Screen.get_default().is_composited():
             desk.queue_draw_area(0,0,ref_px(760),ref_px(460))
+            desk.queue_draw_area(rect.width-ref_px(190),0,
+                                 ref_px(190),ref_px(640))
             desk.queue_draw_area(0,rect.height-ref_px(280),
                                  rect.width,ref_px(280))
         if elapsed<1250:
@@ -4084,6 +4244,7 @@ def entry_animation():
     GLib.timeout_add(16,tick)
 entry_animation()
 _desktop_covered=[None]
+_desktop_icons_shown=[True]  # desktop right-click > Show desktop icons
 def sync_desktop():
     ui.read()  # Desktop weather toggle applies at once, not in 2s
     active=Gdk.Screen.get_default().get_active_window()
@@ -4139,7 +4300,8 @@ def sync_desktop():
     if install_icon is not None:
         set_visible_if_changed(install_icon,not covered)
     for widget in desktop_icon_buttons:
-        set_visible_if_changed(widget,not covered)
+        set_visible_if_changed(widget,not covered
+                               and _desktop_icons_shown[0])
     # Dead desktop capture hata diya: cache kahin parha hi nahi jata
     # tha, lekin har 5s full-screen XGetImage + bina compositor
     # redirect/expose desktop ka damage kharab kar deta tha --
@@ -5060,13 +5222,71 @@ notifications_watch.file_mtime=notifications_mtime()
 GLib.timeout_add(700,notifications_watch)
 
 # --- Desktop context menu --------------------------------------------------
+def _refresh_desktop(*_):
+    """Desktop right-click > Refresh (run 223 defect 13): wallpaper,
+    branding/clock, weather card aur icons saaf dobara paint karo.
+    Yeh repaint-damage (defect 2) ki reliable recovery bhi hai —
+    covered-state dobara lock kar ke sync_desktop poora repaint
+    karta hai, aur weather card mojooda forecast se naya banta hai."""
+    try:wallpaper()
+    except Exception:pass
+    for widget,x,y in ((brand,ref_px(27),ref_px(25)),(clock,ref_px(34),ref_px(87)),
+                       (today,ref_px(38),ref_px(163)),
+                       (desktop_weather,ref_px(37),ref_px(205))):
+        try:fixed.move(widget,x,y)
+        except Exception:pass
+    try:
+        if forecast:desktop_weather.refresh_weather()
+        fit_desktop_weather_width()
+    except Exception:pass
+    _sort_desktop_icons()
+    _desktop_covered[0]=None
+    sync_desktop()
+    try:desk.queue_draw();desk.queue_resize()
+    except Exception:pass
+    return False
+def _sort_desktop_icons(*_):
+    """Desktop icons naam ke hisab se pehli column mein lagao."""
+    buttons=sorted(desktop_icon_buttons,
+                   key=lambda b:(b.get_tooltip_text() or ''))
+    for i,button in enumerate(buttons):
+        try:fixed.move(button,rect.width-ref_px(154),_desktop_icon_y(i))
+        except Exception:pass
+    return False
+def _new_desktop_folder(*_):
+    """Desktop par asal New Folder banao, phir Files mein kholo."""
+    folder=Path.home()/'Desktop'
+    try:folder.mkdir(parents=True,exist_ok=True)
+    except OSError:pass
+    target=folder/'New Folder'
+    n=2
+    while target.exists():
+        target=folder/('New Folder %d'%n);n+=1
+    try:target.mkdir()
+    except OSError:
+        launch('sadique-files',str(folder));return False
+    launch('sadique-files',str(target))
+    return False
+def _toggle_desktop_icons(item):
+    _desktop_icons_shown[0]=bool(item.get_active())
+    _desktop_covered[0]=None
+    sync_desktop()
+    return False
 def _desktop_context_menu(event):
-    menu=Gtk.Menu(name='desktopMenu')
-    items=[('New Folder',lambda:launch('sadique-files')),
+    menu=Gtk.Menu(name='desktopMenu');ui.round_edges(menu,ref_px(24))
+    refresh_item=Gtk.MenuItem(label='Refresh')
+    refresh_item.connect('activate',_refresh_desktop)
+    menu.append(refresh_item)
+    items=[('New Folder',_new_desktop_folder),
+           ('Sort Icons by Name',_sort_desktop_icons),
            ('Open Terminal',lambda:launch('sadique-terminal')),
            ('Change Wallpaper',lambda:launch('sadique-center','Appearance')),
-           ('Display Settings',lambda:launch('sadique-center','Home')),
+           ('Display Settings',lambda:launch('sadique-center','System')),
            ('About SadiqueOS',lambda:launch('sadique-center','Home'))]
+    icons_item=Gtk.CheckMenuItem(label='Show Desktop Icons')
+    icons_item.set_active(_desktop_icons_shown[0])
+    icons_item.connect('toggled',_toggle_desktop_icons)
+    menu.append(icons_item)
     for label,action in items:
         item=Gtk.MenuItem(label=label)
         item.connect('activate',lambda _i,a=action:a())

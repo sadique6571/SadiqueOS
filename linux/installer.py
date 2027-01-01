@@ -20,23 +20,47 @@ def _glass(css):
     Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(),provider,740)
 win=Gtk.Window(title='SadiqueOS Installer')
 ui.round_edges(win)
-win.set_default_size(min(1190,Gdk.Screen.width()-50),min(754,Gdk.Screen.height()-128))
+# ONE locked size everywhere (run 223 defect 3): pehle default
+# (1190x754 cap), place() (.696W x .80H) aur size-request/geometry
+# hints (1190..1240 x 592) aapas mein takra rahe thay — pehli
+# allocation kisi aik par atki, baqi content repaint nahi huwa:
+# drive page par sidebar/Back/Next ghayab, sirf table latka rehta.
+# Demo window 1164x695 hai 1672x941 par; place() wala nuska hi
+# asal final size tha (891x520 @1280x720), is liye wahi aik lock
+# hai jo default, size-request aur geometry hints — teeno par.
+_lock_w=max(340,min(round(Gdk.Screen.width()*.696),Gdk.Screen.width()-40))
+_lock_h=max(340,min(round(Gdk.Screen.height()*.80)-56,Gdk.Screen.height()-96))
+win.set_default_size(_lock_w,_lock_h)
 # Size lock: Installing page chota hai, window sikur jati thi.
-win.set_size_request(min(1190,Gdk.Screen.width()-50),min(754,Gdk.Screen.height()-128))
+win.set_size_request(_lock_w,_lock_h)
+win._sadique_expected_size=(_lock_w,_lock_h)
 # Demo window is 1164x695 on the 1672x941 canvas and its bottom edge stays
 # above the dock strip (dock top is ~816 there), so the dock never covers it.
 ui.place(win,.696,.80,.487)
+# place() default size dobara set karta hai; lock wapas lagao.
+win.set_default_size(_lock_w,_lock_h)
+win.set_size_request(_lock_w,_lock_h)
 # Asal size lock (run 217): set_size_request sirf minimum hai, lock nahi.
 # choose() par options khulay to homogeneous stack ki natural height
 # window ko screen se bahir barha deti thi: neeche wala hissa repaint
 # nahi huwa, sidebar adha ghayb, Back/Next screen se bahir. Geometry
 # hints se height pakki bandh do; zyada content page scroller mein
 # scroll hoga, footer hamesha nazar ayega.
-_lock_h=min(Gdk.Screen.height()-128,max(754,round(Gdk.Screen.height()*.80)-56))
 _geo=Gdk.Geometry()
-_geo.min_width=min(1190,Gdk.Screen.width()-50);_geo.max_width=Gdk.Screen.width()-40
+_geo.min_width=_lock_w;_geo.max_width=_lock_w
 _geo.min_height=_lock_h;_geo.max_height=_lock_h
 win.set_geometry_hints(None,_geo,Gdk.WindowHints.MIN_SIZE|Gdk.WindowHints.MAX_SIZE)
+def _installer_size_guard(_w=None,alloc=None):
+    # Allocation lock se hata ho (WM/stack transition) to foran
+    # wapas lao; match par kuch nahi — recurse kabhi nahi hoga
+    # kyunke resize ke baad size lock ke barabar aa jata hai.
+    if not win.get_visible():return False
+    cw,ch=win.get_size()
+    if abs(cw-_lock_w)>2 or abs(ch-_lock_h)>2:
+        try:win.resize(_lock_w,_lock_h)
+        except Exception:pass
+    return False
+win.connect('size-allocate',_installer_size_guard)
 scale=ui.ui_scale(Gdk.Screen.width(),Gdk.Screen.height())
 def px(n):return ui.px(n,Gdk.Screen.width(),Gdk.Screen.height())
 def ref_px(n):return ui.ref_px(n,Gdk.Screen.width(),Gdk.Screen.height())

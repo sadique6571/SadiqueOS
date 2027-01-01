@@ -105,6 +105,17 @@ class SnapshotPerfTests(unittest.TestCase):
             'btrfs', has_btrfs=True)['bootable'])
         self.assertFalse(tools.snapshot_capability('ext4')['bootable'])
 
+    def test_cpu_percent_between(self):
+        # No interval yet: seed only, never a since-boot average.
+        self.assertIsNone(tools.cpu_percent_between(None, (1000, 900)))
+        self.assertIsNone(tools.cpu_percent_between((1000, 900), (1000, 900)))
+        # 100 ticks span, 90 idle -> 10% busy.
+        self.assertAlmostEqual(tools.cpu_percent_between((1000, 900), (1100, 990)), 10.0)
+        # Fully busy / fully idle, and counter-reset guard.
+        self.assertEqual(tools.cpu_percent_between((0, 0), (100, 0)), 100.0)
+        self.assertEqual(tools.cpu_percent_between((0, 0), (100, 100)), 0.0)
+        self.assertIsNone(tools.cpu_percent_between((500, 400), (100, 90)))
+
     def test_idle_performance_shape(self):
         perf = tools.idle_performance(0.2)
         self.assertGreaterEqual(perf['cpu_busy_percent'], 0)

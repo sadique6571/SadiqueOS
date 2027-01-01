@@ -5,7 +5,10 @@ share=$1
 dir="$share/grub"
 mkdir -p "$dir"
 cp linux/theme.txt "$dir"
-grub-mkfont --name=Sadique --size=30 --range=0x20-0x7e,0x2190-0x2193 /usr/share/fonts/truetype/dejavu/DejaVuSans.ttf -o "$dir/sadique.pf2"
+# Font strike 24: theme.txt ki item/label font "Sadique Regular 24"
+# ke saath match — 30px strike par chhoti (fallback) modes mein entry
+# text panel se clip aur labels edge se kat jate thay (run 223).
+grub-mkfont --name=Sadique --size=24 --range=0x20-0x7e,0x2190-0x2193 /usr/share/fonts/truetype/dejavu/DejaVuSans.ttf -o "$dir/sadique.pf2"
 convert -background none -fill white -font DejaVu-Sans -pointsize 90 label:SadiqueOS -depth 8 "PNG32:$share/title.png"
 convert "$share/wall.jpg" -resize 1920x1080! -fill '#01041a' -colorize 36% \
     \( "$share/mark.png" -resize 165x165 \) -gravity north -geometry +0+144 -composite \

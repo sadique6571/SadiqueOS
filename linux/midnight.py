@@ -1016,6 +1016,7 @@ def contrast_css():
 colors = ['#00def8','#588bff','#7262ff','#aa7aff','#ff76cf','#ff687e','#ff8a3d','#ffd23d','#8fe33d','#2ee66b','#12d8c8']
 defaults = dict(accent=0, glass=70, glass_blur=17, glass_blur_v=1, size=16, motion=True, contrast=False,
                 pointer=24, wallpaper=0, dock=44, theme=0, sticky=False, effects=True,
+                timezone='Asia/Karachi',
                 tiling=True, keyboard='us', paper='oficio', margins='narrow',
                 desktop_weather=True, dnd=False, auto_updates=False, clipboard_history=True, notifications_history=True)
 options = defaults.copy()
@@ -2179,7 +2180,25 @@ def _snapshot_has_content(pixbuf):
         # Bare glass/blurred backdrop = 0 edges measured; sparse
         # real content (Power/Volume/harness grid) = ~20.  12 sits
         # safely between, gradient ghost kabhi pass nahi hoga.
-        return edges>=12
+        if edges<12:
+            return False
+        # Wallpaper-inside-window guard (run 223 Writer frames): the
+        # toolbar/panel painted but the page area was still fully
+        # transparent (child allocated/painted later), so the ghost
+        # showed the desktop wallpaper inside the window frame.  A
+        # painted Midnight window is opaque glass almost everywhere;
+        # a large transparent interior means "not painted yet".
+        if channels>3:
+            inner=clear=0
+            for gy in range(4,20):
+                y=min(height-1,round((gy+.5)*height/24))
+                for gx in range(4,28):
+                    x=min(width-1,round((gx+.5)*width/32))
+                    inner+=1
+                    if data[y*stride+x*channels+3]<24:clear+=1
+            if inner and clear/inner>0.35:
+                return False
+        return True
     except (TypeError,ValueError,GLib.Error,AttributeError,IndexError):
         return False
 
@@ -2258,6 +2277,17 @@ def _reveal_after_open(win):
     try:win.set_opacity(1)
     except Exception:pass
     win._sadique_concealed=False
+    # The shape above was computed from the allocation at reveal
+    # time; the WM's final configure can land right after, leaving
+    # the old (strip) shape on the full window. A resize cycle on
+    # idle re-runs round_edges' size-allocate shape with the final
+    # size, then repaints the whole window once.
+    def _reshape():
+        try:win.queue_resize();win.queue_draw()
+        except Exception:pass
+        return False
+    try:GLib.idle_add(_reshape)
+    except Exception:pass
 
 def _ease(p,kind):
     p=max(0.0,min(1.0,p))
@@ -2561,9 +2591,9 @@ def ghost_transition(pixbuf,frm,to,duration_ms=450,op_from=1.0,op_to=1.0,
             # underneath it (maximize/restore white/black strip fix:
             # the strip was the half-repainted real window showing
             # beside/through a ghost that vanished too early).
-            GLib.timeout_add(hold_ms,lambda:(popup.destroy(),False)[1])
+            GLib.timeout_add(hold_ms,lambda:(popup.set_opacity(0),popup.hide(),GLib.timeout_add(60,lambda:(popup.destroy(),False)[1]),False)[-1])
         else:
-            popup.destroy()
+            popup.set_opacity(0);popup.hide();GLib.timeout_add(60,lambda:(popup.destroy(),False)[1])
         return False
     def step(_widget,_clock):
         if finished['v']:return False
@@ -2641,7 +2671,7 @@ def transition_closing(win):
 def _show_again(win,rect=None):
     if rect:win.move(rect[0],rect[1]);win.resize(rect[2],rect[3])
     _reveal_after_open(win)
-    win.show();win.queue_draw();win.present()
+    win.show();win.queue_resize();win.queue_draw();win.present()
 
 def _reveal_now(win,state):
     """Deiconify restore: genie/conceal se alag, foran asal reveal.
@@ -2717,6 +2747,34 @@ def _open_transition(win,attempt=0):
     # sirf opacity 0 par picom blur/shadow ka full-size rectangle
     # flash karta tha aur app double open feel hoti thi.
     _conceal_for_open(win)
+    # Allocation-stability guard (run 223 Launcher/installer thin
+    # strip): at first map the WM may not have applied the default/
+    # locked size yet, so win.get_size() can still be the transient
+    # requisition (search strip only). Snapshotting/shaping that
+    # size froze the strip forever. Wait until the allocation is
+    # stable across two polls (and matches the panel's expected
+    # size when place_panel locked one) before taking the snapshot.
+    expected=getattr(win,'_sadique_expected_size',None)
+    if expected:
+        ew,eh=expected
+        cw,ch=win.get_size()
+        if abs(cw-ew)>2 or abs(ch-eh)>2:
+            try:win.resize(ew,eh)
+            except Exception:pass
+            if attempt<30:
+                GLib.timeout_add(40,lambda:_open_transition(win,attempt+1))
+            else:
+                state['opening']=False;state['_open_started']=False
+                _reveal_after_open(win);win.queue_draw()
+            return False
+    size_now=win.get_size()
+    if state.get('_last_size')!=size_now:
+        state['_last_size']=size_now;state['_stable_polls']=0
+        if attempt<30:
+            GLib.timeout_add(40,lambda:_open_transition(win,attempt+1))
+            return False
+    else:
+        state['_stable_polls']=state.get('_stable_polls',0)+1
     final=_win_rect(win)
     # Offscreen draw snapshot: shape-empty window ka backing store
     # paint nahi hota, lekin widget tree draw ho jata hai.  Content
@@ -2731,8 +2789,10 @@ def _open_transition(win,attempt=0):
         # shape-empty concealed -- never shown full-size first --
         # while we retry; only a content snapshot may ghost.
         # Retry khatam ho to aik hi dafa reveal (hard pop), lekin
-        # wallpaper genie ke baad doosra pop kabhi nahi.
-        if attempt<16:
+        # wallpaper genie ke baad doosra pop kabhi nahi. 30 tries
+        # (~1.2s): VM mein page paint/WM settle aksar 640ms se bara
+        # hota hai, aur adhoora snapshot wallpaper-inside frame tha.
+        if attempt<30:
             GLib.timeout_add(40,lambda:_open_transition(win,attempt+1))
         else:
             state['opening']=False;state['_open_started']=False
@@ -2753,6 +2813,16 @@ def _open_transition(win,attempt=0):
         # darmiyan WM/app geometry settle ho chuki hoti hai aur
         # purana rect collapsed size wapas la deta tha (run 207
         # Files/Settings patli patti).  Sirf reveal+show.
+        # Fixed panels (expected size locked by place_panel) are the
+        # exception: their size is contractual, so re-assert it —
+        # a hide/show cycle between snapshot and reveal can
+        # otherwise keep the transient strip allocation (run 223).
+        expected=getattr(win,'_sadique_expected_size',None)
+        if expected and state.get('popup'):
+            cw,ch=win.get_size()
+            if abs(cw-expected[0])>2 or abs(ch-expected[1])>2:
+                try:win.resize(expected[0],expected[1])
+                except Exception:pass
         _show_again(win)
     # Snapshot mil gaya: asal window foran hide karo.  Pehle woh ghost
     # ready honay tak mapped rehti thi aur picom us transparent window
@@ -2767,6 +2837,12 @@ def _open_transition(win,attempt=0):
     if state.get('popup'):
         frm=_popup_offset_rect(final,state.get('popup_direction','up'),state.get('max_bottom'))
         ghost_transition(pixbuf,frm,final,200,0.17,1.0,'out',done,
+                         mode='plain',ready=win.hide,hold_ms=60)
+    elif final[2]>1150 or final[3]>760:
+        # Bari window par genie funnel ghost atakta tha (Settings);
+        # plain offset fade saaf hai, funnel nahi.
+        frm=_popup_offset_rect(final,'up',None)
+        ghost_transition(pixbuf,frm,final,220,0.25,1.0,'out',done,
                          mode='plain',ready=win.hide,hold_ms=60)
     else:
         ghost_transition(pixbuf,origin,final,450,0.15,1.0,'sine-inout',
@@ -2858,7 +2934,11 @@ def install_transitions(win,origin=None,open_anim=True):
                         return False
                     GLib.timeout_add(500,lambda:_open_watchdog(tries+1))
                     return False
-                GLib.timeout_add(1400,_open_watchdog)
+                # 2600ms: snapshot retries now run up to ~1.2s
+                # (allocation stability + slow page paint in VM)
+                # plus the 450ms genie; the first watchdog must not
+                # reveal mid-retry and freeze the transient size.
+                GLib.timeout_add(2600,_open_watchdog)
             else:
                 state['opening']=False
                 _reveal_after_open(win)
@@ -3442,6 +3522,45 @@ def themed_dialog(parent,title_text,body,actions,default=None,warning=False):
     else:
         dialog.set_position(Gtk.WindowPosition.CENTER)
     round_edges(dialog)
+    # Dim backdrop over the parent window (run 223 double footer):
+    # the dialog is centred and smaller than the installer, so the
+    # parent's Back/Review footer stayed visible below it beside
+    # Cancel/Install. An opaque-enough dim sheet covering the whole
+    # parent leaves exactly one footer on screen. Click-through
+    # (empty input shape) so it never steals the dialog's events.
+    backdrop=None
+    if parent is not None:
+        try:
+            pw,ph=parent.get_size()
+            px_,py_=parent.get_position()
+        except Exception:
+            pw=ph=0
+        if pw>=40 and ph>=40 and parent.get_visible():
+            backdrop=Gtk.Window(type=Gtk.WindowType.POPUP,decorated=False,
+                                resizable=False,name='dialogBackdrop')
+            backdrop.set_skip_taskbar_hint(True)
+            backdrop.set_skip_pager_hint(True)
+            backdrop.set_keep_above(True)
+            bscreen=backdrop.get_screen()
+            bvisual=bscreen.get_rgba_visual() if bscreen else None
+            if bvisual is not None and bscreen.is_composited():
+                backdrop.set_visual(bvisual)
+            backdrop.set_app_paintable(True)
+            def _dim(_w,cr):
+                cr.save();cr.set_operator(cairo.OPERATOR_SOURCE)
+                cr.set_source_rgba(0,0,0,0);cr.paint();cr.restore()
+                _rounded_rect_path(cr,0.5,0.5,pw-1,ph-1,ref_px(24))
+                cr.set_source_rgba(0.01,0.03,0.10,0.62);cr.fill()
+                cr.restore()
+                return False
+            backdrop.connect('draw',_dim)
+            backdrop.set_default_size(pw,ph)
+            backdrop.move(px_,py_)
+            backdrop.show_all()
+            if backdrop.get_window() is not None:
+                try:backdrop.get_window().input_shape_combine_region(cairo.Region(),0,0)
+                except Exception:pass
+    _backdrop_holder=[backdrop]
     rect=Gdk.Display.get_default().get_monitor(0).get_geometry()
     dialog.set_default_size(min(ref_px(760),rect.width-ref_px(80)),-1)
     shell=Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
@@ -3486,7 +3605,13 @@ def themed_dialog(parent,title_text,body,actions,default=None,warning=False):
         if event.keyval==Gdk.KEY_Escape:
             answer(default);return True
         return False
-    dialog.connect('destroy',lambda *_:loop.quit() if loop.is_running() else None)
+    def _dialog_gone(*_):
+        if _backdrop_holder[0] is not None:
+            try:_backdrop_holder[0].destroy()
+            except Exception:pass
+            _backdrop_holder[0]=None
+        if loop.is_running():loop.quit()
+    dialog.connect('destroy',_dialog_gone)
     dialog.connect('key-press-event',keys)
     dialog.connect('delete-event',lambda *_:(answer(default),True)[1])
     # Drag by the glass header, like the other undecorated windows.

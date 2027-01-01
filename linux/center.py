@@ -4,7 +4,7 @@ import gi, os, sys, subprocess, shutil, json, getpass, signal, math
 import cairo
 from pathlib import Path
 gi.require_version('Gtk','3.0')
-from gi.repository import Gtk, Gdk, GLib, GdkPixbuf
+from gi.repository import Gtk, Gdk, GLib, GdkPixbuf, Gio
 import midnight as ui
 import system_tools as tools
 ui.install()
@@ -304,7 +304,7 @@ def appearance():
         paint.load_from_data(('button {background:'+color+';border-radius:10px;padding:0;color:#041132;box-shadow:inset 0 2px 0 rgba(255,255,255,.45),inset 0 -8px 12px rgba(0,0,0,.25),0 4px 10px rgba(0,8,36,.35);}').encode())
         b.get_style_context().add_provider(paint,730)
         row.add(b);accents.append(b)
-    slider('Glass tint','glass',30,95)
+    slider('Transparency','glass',30,95)
     slider('Glass blur','glass_blur',0,20)
     toggle('Desktop weather','desktop_weather','Weather card under the desktop clock; Control Center weather stays')
     toggle('Window tiling','tiling','Super+T tiles open windows; Command Bar can tile too')
@@ -495,10 +495,10 @@ def home():
     if disk_fraction>0.90:storage_caption+=f'  ·  {disk_fraction:.0%} — drive almost full'
     elif disk_fraction>0.75:storage_caption+=f'  ·  {disk_fraction:.0%} — drive filling up'
     cards=[
-        ('Display','Resolution, scale, brightness','display',lambda:show('System')),
-        ('Wi-Fi','● Connected' if net else 'Check connections','network',lambda:show('Network')),
-        ('Sound','Output, input, volume, spatial','speaker',lambda:launch('xterm','-e','alsamixer')),
-        ('Power','Sleep, screen, power mode','power',lambda:launch('sadique-center','Power')),
+        ('Display','Resolution, scale, brightness','settings-system',lambda:show('System')),
+        ('Wi-Fi','● Connected' if net else 'Check connections','settings-network',lambda:show('Network')),
+        ('Sound','Output, input, volume, spatial','volume',lambda:launch('xterm','-e','alsamixer')),
+        ('Power','Sleep, screen, power mode','power-shutdown',lambda:launch('sadique-center','Power')),
         ('Storage',storage_caption,'drive',lambda:launch('sadique-files')),
         ('System updates','✓ Up to date','update',lambda:show('Updates'))]
     update_captions={}
@@ -674,6 +674,31 @@ def display_settings():
             row.pack_start(lbl,False,False,0);ctrl.set_hexpand(True);row.add(ctrl);frame.add(row)
         wrappers.append((out,res,rate,rot,scale_btn,pos_x,pos_y))
         wrapper.add(frame)
+    # Transparency / glass blur (defect 13): Display ke andar hi —
+    # wahi keys jo Appearance sliders use kartay hain ('glass' 30-95,
+    # default 70 = demo outer 0.40; 'glass_blur' 0-20, default 17).
+    # Live-apply + saved hota hai ui.change se; text readability ke
+    # liye maximized/app paint floors midnight.py mein rehtay hain.
+    glass_frame=box(False);glass_frame.set_name('card');glass_frame.set_spacing(px(8))
+    glass_frame.add(label('Glass','appname'))
+    def _glass_slider(title,key,low,high):
+        row=Gtk.Box(spacing=px(8))
+        row.add(Gtk.Label(label=title,xalign=0,name='muted'))
+        scale=Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL,low,high,1)
+        scale.set_draw_value(False)
+        scale.set_value(ui.options.get(key,70 if key=='glass' else 17))
+        scale.set_hexpand(True)
+        value=Gtk.Label(label=str(int(scale.get_value()))+('%' if key=='glass' else ''))
+        def changed(w):
+            ui.change(key,int(w.get_value()))
+            value.set_text(str(int(w.get_value()))+('%' if key=='glass' else ''))
+        scale.connect('value-changed',changed)
+        row.pack_start(scale,True,True,0)
+        row.add(value)
+        glass_frame.pack_start(row,True,True,0)
+    _glass_slider('Transparency','glass',30,95)
+    _glass_slider('Glass blur','glass_blur',0,20)
+    wrapper.add(glass_frame)
     note=label('Changes are applied only through xrandr and automatically revert after 15 seconds unless you keep them.','tag')
     wrapper.add(note)
     def command_for(out,res,rate,rot,scale_btn,pos_x,pos_y):
@@ -808,6 +833,46 @@ def system():
     page.add(device_row);refresh_devices()
     card('Power',button('Options',lambda:launch('sadique-center','Power')))
     card('Disk setup',button('Review disks',lambda:launch('sadique-installer')))
+    # Default apps (defect 13 essentials): Gio se asal MIME handlers,
+    # set_as_default_for_type user mimeapps mein save karta hai.
+    def _default_row(title,mime):
+        row=box(False);row.set_name('card')
+        row.add(label(title))
+        combo=Gtk.ComboBoxText()
+        try:
+            apps=Gio.AppInfo.get_all()
+            handlers=[]
+            for app in apps:
+                try:
+                    if app.supports_mime_type(mime):
+                        handlers.append(app)
+                except Exception:
+                    pass
+            handlers.sort(key=lambda a:a.get_display_name())
+            current=Gio.AppInfo.get_default_for_type(mime,False)
+            seen=set()
+            for app in handlers:
+                app_id=app.get_id()
+                if not app_id or app_id in seen:continue
+                seen.add(app_id)
+                combo.append(app_id,app.get_display_name())
+            if current is not None and current.get_id() in seen:
+                combo.set_active_id(current.get_id())
+            elif handlers:
+                combo.set_active(0)
+            def _apply(_c=None,app_id=None):
+                chosen=combo.get_active_id() or app_id
+                app=next((a for a in handlers if a.get_id()==chosen),None)
+                if app is not None:
+                    try:app.set_as_default_for_type(mime)
+                    except Exception:pass
+            combo.connect('changed',_apply)
+        except Exception:
+            combo.append('none','No apps found')
+        row.pack_start(combo,True,True,0)
+        page.add(row)
+    _default_row('Default browser','text/html')
+    _default_row('Default text editor','text/plain')
 
 def network():
     import threading
@@ -1215,7 +1280,39 @@ def keyboard():
         card(name+('  •  current' if current==value else ''),button('Use keyboard',use))
     card('Switch shortcut    Alt+Shift    •    EN / UR indicator dock mein hai')
     card('Nastaleeq Urdu sample',label('اردو نستعلیق — یہ جملہ نستعلیق فونٹ میں ہے۔'))
-    card('Time zone    Asia/Karachi')
+    # Time zone (defect 13): asal selector. System zone timedatectl
+    # se badlta hai; shell clocks ui option 'timezone' parhtay hain
+    # is liye desktop clock foran naya zone dikhata hai.
+    tz_row=box(False);tz_row.set_name('card')
+    tz_row.add(label('Time zone'))
+    tz_combo=Gtk.ComboBoxText()
+    _zones=['Asia/Karachi','Asia/Kolkata','Asia/Dubai','Asia/Riyadh','Asia/Tehran',
+            'Europe/London','Europe/Berlin','America/New_York','America/Chicago',
+            'America/Los_Angeles','Australia/Sydney','UTC']
+    _current_tz=str(ui.options.get('timezone','Asia/Karachi'))
+    if _current_tz not in _zones:_zones.insert(0,_current_tz)
+    for _z in _zones:tz_combo.append(_z,_z)
+    tz_combo.set_active_id(_current_tz)
+    tz_status=label('','tag')
+    def _use_timezone(_combo=None):
+        zone_name=tz_combo.get_active_id()
+        if not zone_name:return
+        ui.change('timezone',zone_name)
+        def _set_zone(*argv):
+            if not shutil.which(argv[0]):return False
+            try:
+                return subprocess.run(argv,capture_output=True,timeout=8).returncode==0
+            except (OSError,subprocess.SubprocessError):
+                return False
+        done=_set_zone('timedatectl','set-timezone',zone_name) \
+            or _set_zone('pkexec','timedatectl','set-timezone',zone_name)
+        tz_status.set_text('Time zone set to '+zone_name+' (desktop clock updated).'
+                           if done else
+                           'Desktop clock zone saved; system zone needs admin rights.')
+    tz_combo.connect('changed',_use_timezone)
+    tz_row.pack_start(tz_combo,True,True,0)
+    page.add(tz_row)
+    page.add(tz_status)
 
 def cups_defaults():
     # Oficio (216x340mm) + narrow margins har printer par default.
@@ -1305,7 +1402,7 @@ SETTINGS_INDEX=[
     ('Bluetooth','Bluetooth devices','pair devices'),('Bluetooth','Wireless adapters','rfkill'),
     ('Accounts','Accounts','user password login'),('Appearance','Wallpaper','background theme indigo midnight violet'),
     ('Appearance','Theme','dark light auto'),('Appearance','Accent color','colors swatch'),
-    ('Appearance','Glass tint','transparency glass blur'),
+    ('Appearance','Transparency','transparency glass opacity blur'),
     ('Appearance','Glass blur','transparency blur effects'),('Appearance','Desktop weather','clock weather card'),
     ('Appearance','Window tiling','tiles super+t'),('Appearance','Visual effects','compositor blur shadows'),
     ('Appearance','Reduce motion','animations transitions motion'),
@@ -1518,11 +1615,17 @@ def tasks():
                 found=True;busy=max(busy,int(f[12]))
         return busy if found else None
     def measure():
-        if not win.get_visible() and previous[0]:return False
+        # Timer kabhi nahi marta (run 223): pehle chhupa window par
+        # return False timer ko hamesha ke liye band kar deta tha
+        # aur meter pehle (since-boot ~50%) sample par atka rehta.
+        # Ab har tick seed update karta hai; pehla tick sirf seed
+        # hai, percent aglay interval se aata hai.
         ticks=list(map(int,Path('/proc/stat').read_text().splitlines()[0].split()[1:9]))
         total,idle=sum(ticks),ticks[3]+ticks[4]
-        t0,i0=previous[0] or (0,0)
+        seed=previous[0]
         previous[0]=(total,idle)
+        if seed is None or not win.get_visible():
+            return True
         mem={l.split(':')[0]:int(l.split()[1]) for l in Path('/proc/meminfo').read_text().splitlines()}
         busy=disk_busy();now=time.monotonic()
         if busy is None:
@@ -1533,7 +1636,9 @@ def tasks():
             busy0,now0=disk_previous[0]
             disk=max(0,busy-busy0)/max(1,(now-now0)*1000)
         if busy is not None:disk_previous[0]=(busy,now)
-        for i,value in enumerate([1-(idle-i0)/max(1,total-t0),1-mem['MemAvailable']/mem['MemTotal'],disk]):
+        cpu_pct=tools.cpu_percent_between(seed,(total,idle))
+        if cpu_pct is None:return True
+        for i,value in enumerate([cpu_pct/100.0,1-mem['MemAvailable']/mem['MemTotal'],disk]):
             samples[i].append(max(0,min(1,value)))
             num,small,detail=meters[i]
             num.set_text(f'{value:.0%}')
@@ -1629,7 +1734,11 @@ def tasks():
             # while the meter read 30%). Measure the interval since
             # the last sample from /proc ticks instead, as a share of
             # total capacity so rows sum near the CPU meter.
-            rows=call('ps','-u',str(os.getuid()),'-o','pid=,rss=,comm=','--sort=-rss').splitlines()
+            # ALL users, not just ours (run 223): the meter is
+            # whole-machine, so a uid-only list could never sum to
+            # it — system/X processes burning CPU were invisible
+            # while the total showed their load.
+            rows=call('ps','-eo','pid=,rss=,comm=','--sort=-rss').splitlines()
             raw=[]
             for row in rows:
                 fields=row.split(None,2)

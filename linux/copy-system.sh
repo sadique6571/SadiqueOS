@@ -579,6 +579,8 @@ GRUB_CMDLINE_LINUX_DEFAULT="quiet splash loglevel=3 systemd.show_status=false sy
 GRUB_DISABLE_OS_PROBER=$([[ $os_prober == true ]] && echo false || echo true)
 GRUB_GFXMODE=1920x1080,2560x1440,3840x2160,1680x1050,1440x900,1280x1024,1280x720,1024x768,800x600
 GRUB_GFXPAYLOAD_LINUX=keep
+GRUB_TERMINAL_OUTPUT=gfxterm
+GRUB_FONT=/boot/grub/themes/midnight/sadique.pf2
 GRUB_THEME=/boot/grub/themes/midnight/theme.txt
 GRUB
 echo 'STAGE 6 Verifying boot entries and saving changes'

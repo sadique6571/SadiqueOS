@@ -1,3 +1,8 @@
+# Run 223 doubling fix: font 30 -> 24 (pf2 strike bhi 24, boot-art.sh),
+# item_height/spacing/padding entry text ke asal amat ke mutabiq, menu
+# box labels se oopar band, help line chhoti taake 640x480 fallback
+# mode par bhi koi line cut na ho. Title menu.jpg mein baked hai —
+# theme title-text jaan boojh kar khaali hai (doosra title kabhi nahi).
 desktop-image: "menu.jpg"
 desktop-color: "#04061B"
 desktop-image-scale-method: "crop"
@@ -8,37 +13,39 @@ terminal-top: "0%"
 terminal-width: "100%"
 terminal-height: "100%"
 + boot_menu {
-  left = 15%
-  top = 32%
-  width = 70%
-  height = 44%
+  left = 12%
+  top = 25%
+  width = 76%
+  height = 54%
   menu_pixmap_style = "panel_*.png"
   selected_item_pixmap_style = "active_*.png"
   item_color = "#EDF4FF"
   selected_item_color = "#FFFFFF"
-  item_font = "Sadique Regular 30"
-  item_height = 40
-  item_spacing = 6
-  item_padding = 24
+  item_font = "Sadique Regular 24"
+  item_height = 34
+  item_spacing = 8
+  item_padding = 16
   item_icon_space = 0
   item_icon_size = 0
 }
 + label {
   id = "__timeout__"
   left = 0%
-  top = 80%
+  top = 82%
   width = 100%
-  font = "Sadique Regular 30"
+  height = 5%
+  font = "Sadique Regular 24"
   align = "center"
   color = "#DFEEFF"
   text = "Starting in %d seconds  ·  Esc pauses"
 }
 + label {
   left = 0%
-  top = 86%
+  top = 89%
   width = 100%
-  font = "Sadique Regular 30"
+  height = 5%
+  font = "Sadique Regular 24"
   align = "center"
   color = "#EDF4FF"
-  text = "↑ ↓ Select  ·  Enter Boot  ·  E Details  ·  C Console  ·  F1 Help"
+  text = "↑ ↓ Select  ·  Enter Boot  ·  E Edit  ·  C Console"
 }
