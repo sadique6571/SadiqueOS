@@ -109,7 +109,8 @@ if [ ! -f "$HOME/.config/openbox/rc.xml" ]; then
     <keybind key="C-A-v"><action name="Execute"><command>sadique-player</command></action></keybind>\
     <keybind key="C-A-i"><action name="Execute"><command>sadique-installer</command></action></keybind>\
     <keybind key="C-A-f"><action name="Execute"><command>sadique-files</command></action></keybind>\
-    <keybind key="C-A-s"><action name="Execute"><command>sadique-center Home</command></action></keybind>' /etc/xdg/openbox/rc.xml > "$HOME/.config/openbox/rc.xml"
+    <keybind key="C-A-s"><action name="Execute"><command>sadique-center Home</command></action></keybind>\
+    <keybind key="C-A-b"><action name="Execute"><command>sadique-browser</command></action></keybind>' /etc/xdg/openbox/rc.xml > "$HOME/.config/openbox/rc.xml"
 fi
 # rc.xml mein saaray binds pehle se hon to python wala hissa skip:
 # har login par parse/rewrite wallpaper-only frame lamba karta tha.
@@ -117,7 +118,7 @@ fi
 # python skip ho jata tha aur W-Right/W-Up/W-Down/A-S-Tab kabhi
 # lagtay hi nahi thay (keybind gap).
 _sadique_binds_ok=1
-for _k in W-space A-F10 A-Tab A-S-Tab W-Tab W-S-Tab Print W-t C-A-c C-A-n C-A-f C-A-m C-A-t C-A-p C-A-a C-A-w C-A-x C-A-v C-A-i C-A-s W-Left W-Right W-Up W-Down; do
+for _k in W-space A-F10 A-Tab A-S-Tab W-Tab W-S-Tab Print W-t C-A-c C-A-n C-A-f C-A-m C-A-t C-A-p C-A-a C-A-w C-A-x C-A-v C-A-i C-A-s C-A-b W-Left W-Right W-Up W-Down; do
     grep -qs "key=\"$_k\"" "$HOME/.config/openbox/rc.xml" || _sadique_binds_ok=0
 done
 grep -qs '<name>Midnight</name>' "$HOME/.config/openbox/rc.xml" || _sadique_binds_ok=0
@@ -155,6 +156,7 @@ optional=[
     ('C-A-i','sadique-installer'),
     ('C-A-f','sadique-files'),
     ('C-A-s','sadique-center Home'),
+    ('C-A-b','sadique-browser'),
 ]
 # Window actions, not commands. Stock Openbox rc.xml does not bind
 # Alt+F10, so the tour's maximize keypress did nothing and the

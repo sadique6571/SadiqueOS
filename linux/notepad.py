@@ -50,7 +50,7 @@ scrollbar slider {background: rgba(91,139,205,.72); border-radius: 999px; min-wi
 
 class Editor(Gtk.Window):
     def __init__(self):
-        super().__init__(title="Sadique Notepad")
+        super().__init__(title="Sadique Notepad", name="notepad")
         self.set_default_size(min(860, Gdk.Screen.width()-32), min(540, Gdk.Screen.height()-32))
         self.path = None
         self.etag = None
@@ -249,12 +249,12 @@ class Editor(Gtk.Window):
         return True
 
 def theme():
-    # Glass family (run 223 defect 8): outer .40 / header .14 /
-    # inner .16 / entry .22 from the midnight API — the editor
-    # surface is the shared INNER surface like every other app, not
-    # a private darker wash, so wallpaper/streak stays halki nazar
-    # aur Notepad baqi apps jaisa frosted lagta hai. Provider 740
-    # sits above midnight's shared glass layer (730).
+    # Glass family: outer .40 / header .14 / inner .16 / entry .22
+    # from the midnight API. Editor surface par inner layer STACK
+    # nahi hoti (outer paint floor .62 + inner .16 + header frost
+    # .42 mil kar solid slab ban jata tha): editor seedha outer
+    # glass par hai, header sirf header wash par, buttons inner
+    # par. Provider 740 sits above midnight's shared glass (730).
     alphas={}
     try:
         import midnight as ui;ui.install()
@@ -270,7 +270,11 @@ def theme():
     # path as midnight.py; literal fallbacks cover a stripped environment.
     try:
         outer_bg=ui.outer_surface();inner_bg=ui.inner_surface()
-        entry_bg=ui.entry_surface();header_bg=ui.header_surface()
+        entry_bg=ui.entry_surface()
+        # header_surface() frost (.42) + header wash stack karta
+        # hai; Notepad header sirf header wash hai taake solid na ho.
+        header_bg=ui.glass_gradient(ui.daylight(),head)
+        dialog_bg=ui.glass_gradient(False,ui.dialog_alpha())
         max_bg=ui.maximized_surface()
         border=ui.TOKENS['glass_border_alpha']
         highlight=ui.TOKENS['glass_highlight_alpha']
@@ -281,9 +285,9 @@ def theme():
                   f'rgba(30,58,140,{inner}),rgba(52,66,160,{inner}))')
         entry_bg=(f'linear-gradient(128deg,rgba(52,96,190,{entry}),'
                   f'rgba(30,58,140,{entry}),rgba(52,66,160,{entry}))')
-        header_bg=(f'linear-gradient(145deg,rgba(16,34,84,.42),rgba(10,22,60,.42)),'
-                   f'linear-gradient(128deg,rgba(52,96,190,{head}),'
+        header_bg=(f'linear-gradient(128deg,rgba(52,96,190,{head}),'
                    f'rgba(30,58,140,{head}),rgba(52,66,160,{head}))')
+        dialog_bg='linear-gradient(135deg,rgba(16,39,94,.92),rgba(6,13,43,.92))'
         max_bg='rgba(7,14,48,.94)';border=.30;highlight=.22
     css = Gtk.CssProvider()
     css.load_from_data(CSS + f"""
@@ -294,8 +298,10 @@ button {{background-image:{inner_bg};border:1px solid rgba(140,205,255,.20);}}
 button:hover {{background-image:{entry_bg};}}
 headerbar button {{background:transparent;background-image:none;border:0;box-shadow:none;}}
 #tools button#save {{background-image:linear-gradient(110deg,#385ce2,#7933d4);color:white;}}
-textview, textview text {{background-image:{inner_bg};color:#eef5ff;text-shadow:none;}}
-#paper {{border:1px solid rgba(120,200,255,.17);border-radius:12px;background:transparent;}}
+textview, textview text {{background:transparent;background-image:none;color:#eef5ff;text-shadow:none;}}
+#paper {{border:1px solid rgba(120,200,255,.17);border-radius:12px;background:transparent;background-image:none;}}
+#tools, #status {{background:transparent;background-image:none;}}
+dialog, messagedialog, filechooser, popover, menu, tooltip {{background-image:{dialog_bg};}}
 entry, combobox button {{background-image:{entry_bg};border:1px solid rgba(92,140,205,{border});color:white;}}
 label {{text-shadow:0 1px 3px rgba(0,4,24,.55);}}
 .dim-label,label:disabled {{color:#e6f0ff;}}

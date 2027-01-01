@@ -38,6 +38,10 @@ rect=Gdk.Display.get_default().get_monitor(0).get_geometry()
 def px(n):return ui.px(n,rect.width,rect.height)
 def ref_px(n):return ui.ref_px(n,rect.width,rect.height)
 ui.place(win,.80,.72,.435,header=68)
+# Rounded rim ke bahir kaala wedge na aaye: RGBA visual + X shape
+# baqi apps ki tarah (browser par yeh missing tha, neeche-left corner
+# par kaala triangle dikhta tha).
+ui.round_edges(win,ref_px(24))
 EMBOSS=("background:linear-gradient(160deg,rgba(86,138,215,.68),rgba(30,56,125,.78) 48%,rgba(13,26,72,.88));"
         "border:1px solid rgba(155,222,255,.58);"
         "box-shadow:inset 0 2px 0 rgba(230,250,255,.58),inset 0 10px 16px rgba(140,210,255,.18),"
@@ -58,21 +62,21 @@ style.load_from_data(f"""
 #browserWindow headerbar {{box-shadow:inset 0 2px 0 rgba(240,255,255,.30),inset 0 10px 18px rgba(120,210,255,.14),inset 0 -10px 18px rgba(0,5,35,.42);}}
 #browserWindow headerbar button.titlebutton {{padding:0;{EMBOSS}}}
 #browserWindow headerbar button.titlebutton image {{margin:0;padding:0;}}
-#navbtn {{padding:0;border-radius:{ref_px(14)}px;{EMBOSS}}}
+#navbtn {{padding:0;border-radius:{ref_px(10)}px;{EMBOSS}}}
 #navbtn:hover {{{EMBOSS_HOVER}}}
 #navbtn:disabled {{background:linear-gradient(160deg,rgba(70,96,150,.48),rgba(24,38,84,.62));color:#aebfe2;box-shadow:inset 0 1px 0 rgba(210,240,255,.34),inset 0 -8px 14px rgba(0,5,35,.48);}}
 #navbtn label, #navbtn image {{margin:0;padding:0;}}
-#tab {{padding:0 {px(10)}px;border-radius:{ref_px(14)}px {ref_px(14)}px {ref_px(8)}px {ref_px(8)}px;{EMBOSS}}}
+#tab {{padding:0 {px(8)}px;border-radius:{ref_px(10)}px {ref_px(10)}px {ref_px(6)}px {ref_px(6)}px;{EMBOSS}}}
 #tab:hover {{{EMBOSS_HOVER}}}
-#tabActive {{padding:0 {px(10)}px;border-radius:{ref_px(14)}px {ref_px(14)}px {ref_px(8)}px {ref_px(8)}px;background:linear-gradient(160deg,#35c4ff,#0098ff 44%,#0a72e8);border:1px solid rgba(200,250,255,.82);box-shadow:inset 0 2px 0 rgba(240,254,255,.82),inset 0 12px 20px rgba(170,240,255,.34),inset 0 -12px 20px rgba(0,20,120,.50),0 8px 20px rgba(0,0,0,.44),0 0 18px rgba(0,190,255,.42);color:white;}}
-#tab label, #tabActive label {{margin:0;padding:0;font-size:{px(15)}px;}}
+#tabActive {{padding:0 {px(8)}px;border-radius:{ref_px(10)}px {ref_px(10)}px {ref_px(6)}px {ref_px(6)}px;background:linear-gradient(160deg,#35c4ff,#0098ff 44%,#0a72e8);border:1px solid rgba(200,250,255,.82);box-shadow:inset 0 2px 0 rgba(240,254,255,.82),inset 0 12px 20px rgba(170,240,255,.34),inset 0 -12px 20px rgba(0,20,120,.50),0 8px 20px rgba(0,0,0,.44),0 0 18px rgba(0,190,255,.42);color:white;}}
+#tab label, #tabActive label {{margin:0;padding:0;font-size:{px(14)}px;}}
 #tabClose {{padding:0;border-radius:{ref_px(9)}px;background:transparent;border:1px solid transparent;box-shadow:none;}}
 #tabClose:hover {{background:rgba(179,56,104,.75);border-color:#ff8fab;}}
 #tabClose label {{margin:0;padding:0;}}
-#address {{border-radius:999px;border:1px solid rgba(155,222,255,.50);padding:0 {px(16)}px;background:linear-gradient(160deg,rgba(52,88,160,.52),rgba(8,18,58,.68) 52%,rgba(10,24,72,.80));box-shadow:inset 0 2px 0 rgba(230,250,255,.44),inset 0 10px 18px rgba(120,200,255,.13),inset 0 -10px 18px rgba(0,5,35,.54),0 6px 16px rgba(0,0,0,.42);}}
-#address entry {{background:transparent;border:0;box-shadow:none;padding:0;font-size:{px(16)}px;}}
+#address {{border-radius:999px;border:1px solid rgba(155,222,255,.50);padding:0 {px(12)}px;background:linear-gradient(160deg,rgba(52,88,160,.52),rgba(8,18,58,.68) 52%,rgba(10,24,72,.80));box-shadow:inset 0 2px 0 rgba(230,250,255,.44),inset 0 10px 18px rgba(120,200,255,.13),inset 0 -10px 18px rgba(0,5,35,.54),0 6px 16px rgba(0,0,0,.42);}}
+#address entry {{background:transparent;border:0;box-shadow:none;padding:0;font-size:{px(15)}px;}}
 #browserWindow entry placeholder {{color:#d7e6ff;opacity:1;}}
-#bookmark {{padding:0 {px(14)}px;border-radius:999px;font-size:{px(14)}px;{EMBOSS}}}
+#bookmark {{padding:0 {px(10)}px;border-radius:999px;font-size:{px(13)}px;{EMBOSS}}}
 #bookmark:hover {{{EMBOSS_HOVER}}}
 #bookmark label, #bookmark image {{margin:0;padding:0;}}
 #shortcut {{padding:{px(8)}px {px(10)}px;border-radius:{ref_px(18)}px;{EMBOSS}}}
@@ -95,7 +99,7 @@ Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(),style,675)
 # Glass family override: outer/header/inner/search from midnight API.
 _glass(f'''
 #browserWindow {{background-image:{ui.outer_surface()};border:1px solid rgba(69,200,242,{ui.TOKENS['glass_border_alpha']});border-radius:{ref_px(24)}px;box-shadow:inset 0 1px 0 rgba(190,240,255,{ui.TOKENS['glass_highlight_alpha']}),0 0 12px rgba(0,174,255,{ui.TOKENS['glass_glow_alpha']});}}
-#browserWindow headerbar {{background-image:{ui.header_surface()};border:0;border-bottom:1px solid rgba(69,200,242,.14);border-radius:{ref_px(24)}px {ref_px(24)}px 0 0;box-shadow:inset 0 1px 0 rgba(190,240,255,{ui.TOKENS['glass_highlight_alpha']});}}
+#browserWindow headerbar {{padding:{px(4)}px {px(8)}px;min-height:0;background-image:{ui.header_surface()};border:0;border-bottom:1px solid rgba(69,200,242,.14);border-radius:{ref_px(24)}px {ref_px(24)}px 0 0;box-shadow:inset 0 1px 0 rgba(190,240,255,{ui.TOKENS['glass_highlight_alpha']});}}
 #browserWindow label {{text-shadow:0 1px 3px rgba(0,4,24,.55);}}
 #navbtn,#tab,#bookmark,#shortcut,#browserWindow headerbar button.titlebutton {{background-image:{ui.inner_surface()};border:1px solid rgba(140,205,255,.24);box-shadow:inset 0 1px 0 rgba(190,240,255,{ui.TOKENS['glass_highlight_alpha']});}}
 #navbtn:hover,#tab:hover,#bookmark:hover,#shortcut:hover {{background-image:{ui.entry_surface()};}}
@@ -107,12 +111,13 @@ _glass(f'''
 #browserWindow.maximized,#browserWindow.fullscreen {{background-color:{ui.maximized_surface()};border:0;border-radius:0;box-shadow:none;}}
 #browserWindow.maximized headerbar,#browserWindow.fullscreen headerbar {{border-radius:0;}}
 ''')
+# Chrome-style top: tabs titlebar wali patti mein, us ke neeche sirf
+# address bar aur patli bookmark patti. Alag title/status row nahi,
+# is liye page ko bohat zyada jagah milti hai.
 header=Gtk.HeaderBar(show_close_button=True)
-header.set_size_request(-1,px(52))
-header.pack_start(ui.icon('logo',px(33)))
-ui.title(header,'SadiqueOS    │    Browser')
+header.set_size_request(-1,ref_px(44))
 ui.window_controls(header,win)
-outer=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,border_width=px(12),spacing=px(10))
+outer=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,border_width=0,spacing=0)
 win.add(outer)
 ui.integrate_header(win,header)
 
@@ -218,9 +223,10 @@ closed_tabs=[]
 session_file=Path.home()/'.config/sadique/browser-session.json'
 current=[None]
 stack=Gtk.Stack(transition_type=Gtk.StackTransitionType.CROSSFADE if ui.options.get('motion',True) and ui.options.get('effects',True) else Gtk.StackTransitionType.NONE,transition_duration=120 if ui.options.get('motion',True) and ui.options.get('effects',True) else 0)
-tabbar=Gtk.Box(spacing=px(8),valign=Gtk.Align.CENTER)
+tabbar=Gtk.Box(spacing=px(6),valign=Gtk.Align.CENTER)
+tabbar.set_margin_start(px(8));tabbar.set_margin_top(px(4));tabbar.set_margin_bottom(px(4))
 
-def square_button(glyph,tooltip,size=54,icon_size=28):
+def square_button(glyph,tooltip,size=38,icon_size=20):
     button=Gtk.Button(name='navbtn',valign=Gtk.Align.CENTER,tooltip_text=tooltip)
     if glyph in ('back','forward','reload'):
         button.add(ui.icon(glyph,ref_px(icon_size)))
@@ -234,13 +240,15 @@ forward=square_button('forward','Forward')
 reload_btn=square_button('reload','Reload')
 home_btn=square_button('go-home','Home — Google')
 star=square_button('starred','Bookmark this page')
-address_box=Gtk.Box(name='address',spacing=px(10),valign=Gtk.Align.CENTER)
-lock_icon=ui.symbol('web-browser',ref_px(22));lock_icon.set_valign(Gtk.Align.CENTER)
+address_box=Gtk.Box(name='address',spacing=px(8),valign=Gtk.Align.CENTER)
+lock_icon=ui.symbol('web-browser',ref_px(18));lock_icon.set_valign(Gtk.Align.CENTER)
 address_box.add(lock_icon)
 address=Gtk.Entry(placeholder_text='Search Google or enter address',valign=Gtk.Align.CENTER)
 address_box.pack_start(address,True,True,0)
-address_box.set_size_request(-1,ref_px(54))
-navbar=Gtk.Box(spacing=px(9),valign=Gtk.Align.CENTER)
+address_box.set_size_request(-1,ref_px(40))
+navbar=Gtk.Box(spacing=px(6),valign=Gtk.Align.CENTER)
+navbar.set_margin_start(px(8));navbar.set_margin_end(px(8))
+navbar.set_margin_top(px(6));navbar.set_margin_bottom(px(4))
 for widget in (back,forward,reload_btn,home_btn):navbar.add(widget)
 navbar.pack_start(address_box,True,True,0)
 print_btn=square_button('document-print','Print (Ctrl+P)')
@@ -259,6 +267,7 @@ navbar.add(print_btn);navbar.add(star)
 
 zoom_level=[1.0]
 find_bar=Gtk.Box(name='findBar',spacing=px(8),valign=Gtk.Align.CENTER)
+find_bar.set_margin_start(px(8));find_bar.set_margin_end(px(8));find_bar.set_margin_bottom(px(6))
 find_entry=Gtk.Entry(placeholder_text='Find in page',width_chars=24)
 find_bar.add(find_entry)
 find_status=Gtk.Label(label='',name='muted');find_bar.add(find_status)
@@ -510,8 +519,8 @@ def ai_summarize_page(*_):
         localai.show_panel(win,'Sadique Local AI — Browser',
             [('Local AI','Is page ka text nahi mila.')])
 
-menu_btn=square_button('open-menu','Menu',44,24)
-header.pack_end(menu_btn)
+menu_btn=square_button('open-menu','Menu',38,20)
+navbar.add(menu_btn)
 menu_popover=Gtk.Popover.new(menu_btn)
 menu_box=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=px(3),border_width=px(6),name='menuPanel')
 menu_popover.add(menu_box)
@@ -537,7 +546,8 @@ for label,fn in [
     menu_box.add(b)
 menu_box.show_all();menu_btn.connect('clicked',lambda _b:menu_popover.popup())
 
-bookmark_bar=Gtk.Box(spacing=px(8),valign=Gtk.Align.CENTER)
+bookmark_bar=Gtk.Box(spacing=px(6),valign=Gtk.Align.CENTER)
+bookmark_bar.set_margin_start(px(8));bookmark_bar.set_margin_end(px(8));bookmark_bar.set_margin_bottom(px(6))
 
 SHORTCUTS=[('Google','https://www.google.com/','G','#4285f4'),
            ('YouTube','https://www.youtube.com/','▶','#e62117'),
@@ -591,7 +601,7 @@ def refresh_chrome():
     marked=any(u==uri for _t,u in bookmarks) and bool(uri)
     star.set_tooltip_text('Remove bookmark' if marked else 'Bookmark this page')
     for child in star.get_children():child.destroy()
-    star.add(ui.symbol('starred' if marked else 'non-starred',ref_px(28)))
+    star.add(ui.symbol('starred' if marked else 'non-starred',ref_px(20)))
     star.show_all()
     for item in tabs:
         item['button'].set_name('tabActive' if item is tab else 'tab')
@@ -601,10 +611,10 @@ def refresh_bookmarks():
     for name,url in bookmarks:
         chip=Gtk.Button(name='bookmark',tooltip_text=url,valign=Gtk.Align.CENTER)
         inner=Gtk.Box(spacing=px(7),valign=Gtk.Align.CENTER,halign=Gtk.Align.CENTER)
-        inner.add(ui.symbol('web-browser',ref_px(17)))
+        inner.add(ui.symbol('web-browser',ref_px(14)))
         inner.add(Gtk.Label(label=name,valign=Gtk.Align.CENTER))
         chip.add(inner)
-        chip.set_size_request(-1,ref_px(40))
+        chip.set_size_request(-1,ref_px(30))
         chip.connect('clicked',lambda _b,u=url:go(current[0],u))
         bookmark_bar.add(chip)
     bookmark_bar.show_all()
@@ -717,18 +727,18 @@ def close_tab(tab):
 def new_tab(url=None):
     tab={'id':f'tab{len(tabs)}-{id(object())}','uri':'','title':'New Tab','view':None,'page':None}
     button=Gtk.Button(name='tab',valign=Gtk.Align.CENTER)
-    inner=Gtk.Box(spacing=px(8),valign=Gtk.Align.CENTER)
-    inner.add(ui.icon('browser',ref_px(22)))
+    inner=Gtk.Box(spacing=px(6),valign=Gtk.Align.CENTER)
+    inner.add(ui.icon('browser',ref_px(18)))
     label=Gtk.Label(label='New Tab',xalign=0,ellipsize=3,valign=Gtk.Align.CENTER)
-    label.set_size_request(ref_px(170),-1)
+    label.set_size_request(ref_px(140),-1)
     inner.add(label)
     close=Gtk.Button(name='tabClose',tooltip_text='Close tab',valign=Gtk.Align.CENTER)
     close.add(Gtk.Label(label='×',valign=Gtk.Align.CENTER,halign=Gtk.Align.CENTER))
-    close.set_size_request(ref_px(30),ref_px(30))
+    close.set_size_request(ref_px(24),ref_px(24))
     close.connect('clicked',lambda _b,t=tab:close_tab(t))
     inner.add(close)
     button.add(inner)
-    button.set_size_request(-1,ref_px(50))
+    button.set_size_request(-1,ref_px(36))
     button.connect('clicked',lambda _b,t=tab:select_tab(t))
     tab['button']=button;tab['label']=label
     tab['view']=make_view(tab)
@@ -744,7 +754,7 @@ def new_tab(url=None):
 
 new_tab_btn=Gtk.Button(name='navbtn',tooltip_text='New tab (Ctrl+T)',valign=Gtk.Align.CENTER)
 new_tab_btn.add(Gtk.Label(label='+',valign=Gtk.Align.CENTER,halign=Gtk.Align.CENTER))
-new_tab_btn.set_size_request(ref_px(50),ref_px(50))
+new_tab_btn.set_size_request(ref_px(36),ref_px(36))
 new_tab_btn.connect('clicked',lambda _:new_tab())
 tabbar.add(new_tab_btn)
 
@@ -832,10 +842,18 @@ def restore_session():
 
 win.connect('destroy',lambda *_:(save_session(),Gtk.main_quit()))
 
-outer.add(tabbar)
+# Tabs header (titlebar) mein; zyada tabs hon to patti scroll ho,
+# window controls kabhi screen se bahir na jayein.
+tab_scroll=Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.EXTERNAL,
+                              vscrollbar_policy=Gtk.PolicyType.NEVER)
+tab_scroll.add(tabbar);tab_scroll.set_hexpand(True);tab_scroll.set_valign(Gtk.Align.CENTER)
+header.pack_start(tab_scroll)
 outer.add(navbar)
 outer.add(find_bar)
-outer.add(bookmark_bar)
+bookmark_scroll=Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.EXTERNAL,
+                                   vscrollbar_policy=Gtk.PolicyType.NEVER)
+bookmark_scroll.add(bookmark_bar)
+outer.add(bookmark_scroll)
 outer.pack_start(stack,True,True,0)
 refresh_bookmarks()
 if len(sys.argv)>1:

@@ -79,4 +79,16 @@ class Safety(unittest.TestCase):
     def test_no_initialization_of_existing_table(self):
         self.assertFalse(eligible(dict(disk,pttype='gpt')))
         self.assertFalse(eligible(dict(disk,fstype='ntfs')))
+def load_tests(loader,tests,pattern):
+    # Adaptive-resolution geometry + GRUB geometry: yahi check CI
+    # ke "Check installer safety" step mein pehle hi chalta hai, is
+    # liye alag workflow step/cache-key change ki zaroorat nahi.
+    # Test fast hai (<1s, koi Gtk/display nahi).
+    import test_geometry
+    tests.addTests(loader.loadTestsFromModule(test_geometry))
+    class TourWiring(unittest.TestCase):
+        def test_tour_wiring(self):
+            import test_tour_wiring;test_tour_wiring.main()
+    tests.addTests(loader.loadTestsFromTestCase(TourWiring))
+    return tests
 if __name__=='__main__':unittest.main()

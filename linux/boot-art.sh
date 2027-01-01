@@ -8,15 +8,27 @@ cp linux/theme.txt "$dir"
 # Font strike 24: theme.txt ki item/label font "Sadique Regular 24"
 # ke saath match — 30px strike par chhoti (fallback) modes mein entry
 # text panel se clip aur labels edge se kat jate thay (run 223).
-grub-mkfont --name=Sadique --size=24 --range=0x20-0x7e,0x2190-0x2193 /usr/share/fonts/truetype/dejavu/DejaVuSans.ttf -o "$dir/sadique.pf2"
+# Range mein 0x00b7 (·) lazmi hai: har entry aur dono labels mein
+# "·" hai, pehle woh glyph font mein tha hi nahi.
+grub-mkfont --name=Sadique --size=24 --range=0x20-0x7e,0x00b7,0x2190-0x2193 /usr/share/fonts/truetype/dejavu/DejaVuSans.ttf -o "$dir/sadique.pf2"
 convert -background none -fill white -font DejaVu-Sans -pointsize 90 label:SadiqueOS -depth 8 "PNG32:$share/title.png"
+# Menu art geometry (1920x1080 canvas, theme menu top = 25%):
+# mark 128px @ y26..154, title 72px @ y162..234 — dono menu box
+# (y270 @1080p) se poori tarah oopar. Pehle mark 144..309 aur title
+# ~327..397 thay, yani translucent panel ke peeche/andar: wahi
+# faint doosra title/entries jaisa doubling lagta tha. Title ab
+# annotate ki bajaye title.png composite hai taake us ki jagah
+# pixel-pakki ho (annotate offset ka matlab andaza tha).
+# desktop-image crop-cover hai: 16:9 par pura canvas, 4:3/16:10 par
+# side crop (title centre mein mehfooz), ultrawide par oopar/neeche
+# crop — title phir bhi poora rehta hai (test_geometry.py check).
 convert "$share/wall.jpg" -resize 1920x1080! -fill '#01041a' -colorize 36% \
-    \( "$share/mark.png" -resize 165x165 \) -gravity north -geometry +0+144 -composite \
-    -font DejaVu-Sans -pointsize 70 -fill white -annotate +0+327 'SadiqueOS' \
+    \( "$share/mark.png" -resize 128x128 \) -gravity north -geometry +0+26 -composite \
+    \( "$share/title.png" -resize x72 \) -gravity north -geometry +0+162 -composite \
     -strip -interlace none -sampling-factor 4:4:4 -quality 94 "$dir/menu.jpg"
 # The centre stretches independently of the corner radius.
-# Slice size is GRUB's frame padding: panel 28px insets the first row and
-# the pill exactly as in demo 18; active 18px + item_height 39 = 75px pill.
+# Slice size is GRUB's frame padding: panel 28px insets the first row
+# and the pill; active corner slices are 18px inside the 32px row.
 tile() {
     local name=$1 color=$2 line=$3 size=$4 radius=$5 pad=$6
     local mid=$((size-2*pad)) far=$((size-pad)) edge=$((size-1))

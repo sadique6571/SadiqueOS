@@ -52,6 +52,16 @@ need 'SadiqueOS Recovery' boot.txt recovery-grub
 need 'sadique.recovery=1' boot.txt recovery-cmdline
 need 'initrd.img-' boot.txt initrd
 need '/boot/grub/themes/midnight/theme.txt' boot.txt grub-theme
+# GRUB doubling regression: Rescue/Recovery entries aik hi dafa,
+# gfxmode bari mode se shuru (2560x1440 pehle, 1920 us ke baad),
+# theme aik hi dafa set ho.
+for entry in "menuentry 'SadiqueOS Rescue" "menuentry 'SadiqueOS Recovery'"; do
+    count=$(grep -c "$entry" boot.txt || true)
+    if [[ $count -ne 1 ]]; then echo "FAIL check-disk grub-entry-count: $count x $entry in boot.txt" >&2; cat boot.txt >&2; exit 1; fi
+done
+need 'gfxmode=2560x1440,1920x1080' boot.txt grub-gfxmode-order
+theme_count=$(grep -c 'set theme=.*boot/grub/themes/midnight/theme.txt' boot.txt || true)
+if [[ $theme_count -ne 1 ]]; then echo "FAIL check-disk grub-theme-count: $theme_count theme lines in boot.txt" >&2; cat boot.txt >&2; exit 1; fi
 debugfs -R 'cat /boot/grub/themes/midnight/theme.txt' system.ext4 > theme.txt
 need 'menu.jpg' theme.txt theme-menu
 if [[ $1 == manual ]]; then

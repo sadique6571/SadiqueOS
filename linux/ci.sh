@@ -165,6 +165,11 @@ if [ ! -f /etc/default/apport ] && [ -f "$hooks/33enable_apport_crashes" ]; then
 fi
 ln -sf /usr/share/zoneinfo/Asia/Karachi /etc/localtime
 echo Asia/Karachi > /etc/timezone
+# Ubuntu ka network-manager package wired (ethernet) ko unmanaged rakhta
+# hai jab netplan config na ho. Isi naam ki khaali /etc file usay override
+# karti hai, taake cable/VM network par internet chalay.
+mkdir -p /etc/NetworkManager/conf.d
+: > /etc/NetworkManager/conf.d/10-globally-managed-devices.conf
 systemctl enable NetworkManager systemd-resolved
 mkdir -p /etc/lightdm/lightdm.conf.d /usr/share/xsessions
 printf '[Desktop Entry]\nName=SadiqueOS\nExec=/usr/local/bin/sadique-session\nType=Application\n' > /usr/share/xsessions/sadique.desktop

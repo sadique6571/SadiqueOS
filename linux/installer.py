@@ -130,6 +130,34 @@ expander title {color:#c7d6f2;}
 entry.error {border:1px solid #ff5a7a;box-shadow:0 0 10px rgba(255,60,100,.45);}
 ''').replace(b'__WARN_W__',str(ref_px(742)).encode()))
 Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(),style,677)
+# Sharp, bara text: live image mein Xft hinting default off ho to
+# Lato halka/blurry parha jata tha. Hinting+antialias yahin on karo
+# (sirf installer process), aur installer ka apna text scale shared
+# base se 15% bara hai -- window .696W hai, demo ratio par text
+# chhota lagta tha. Large-text toggle isi provider ko reload karta
+# hai (gtk-font-name CSS font-size ke neeche dab jata tha).
+try:
+    _settings=Gtk.Settings.get_default()
+    _settings.set_property('gtk-xft-antialias',1)
+    _settings.set_property('gtk-xft-hinting',1)
+    _settings.set_property('gtk-xft-hintstyle','hintslight')
+    _settings.set_property('gtk-xft-rgba','rgb')
+except Exception:
+    pass
+def _installer_font_px(factor=1.15):
+    base=round(max(13,min(ui.options.get('size',16),21))*
+               max(.68,min(1.9,ui.reference_scale()*1672/1280)))
+    return max(15,round(base*factor))
+_font_provider=Gtk.CssProvider()
+def _apply_installer_font(factor=1.15):
+    _font_provider.load_from_data((
+        'window {font-size:%dpx;}'
+        'label, button, entry, checkbutton, treeview {font-weight:500;}'
+        '#dialogBody {font-size:1.08em;font-weight:500;}'
+        %_installer_font_px(factor)).encode())
+_apply_installer_font()
+Gtk.StyleContext.add_provider_for_screen(
+    Gdk.Screen.get_default(),_font_provider,745)
 # Glass family override.  Sidebar flush with the outer rounded corner
 # (top-left/bottom-left follow the window radius, right side is only a
 # divider).  Confirmation dialogs (#sadiqueDialog, incl. the wrong-drive
@@ -137,7 +165,7 @@ Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(),style,677)
 # never overlap the dialog text.
 _glass(f'''
 window {{background-image:{ui.outer_surface()};}}
-label {{text-shadow:0 1px 3px rgba(0,4,24,.55);}}
+label {{text-shadow:0 1px 2px rgba(0,4,24,.35);}}
 #side {{background-image:{ui.sidebar_surface()};border:0;border-right:1px solid rgba(120,200,255,.20);border-radius:{ref_px(24)}px 0 0 {ref_px(24)}px;box-shadow:none;}}
 #side #rail,#side #done {{background:transparent;background-image:none;border:0;box-shadow:none;}}
 #drive,#driveSelected,#detailsCard,#partScroll {{background-image:{ui.inner_surface()};border:1px solid rgba(140,205,255,.24);box-shadow:inset 0 1px 0 rgba(190,240,255,{ui.TOKENS['glass_highlight_alpha']});}}
@@ -238,10 +266,7 @@ def _access_button(label,tip,fn):
     return b
 def toggle_large_text(_btn):
     access_state['large']=not access_state['large']
-    settings=Gtk.Settings.get_default()
-    base=int(ui.options.get('size',16))
-    settings.set_property('gtk-font-name',
-                          'Lato %d'%(base+4 if access_state['large'] else base))
+    _apply_installer_font(1.38 if access_state['large'] else 1.15)
     status.set_text('Large text on.' if access_state['large'] else 'Large text off.')
     status.set_visible(True)
 def toggle_high_contrast(_btn):
@@ -1832,11 +1857,19 @@ def install(_):
     # Custom undecorated glass dialog: Gtk.MessageDialog carried the
     # window manager's old title/status bar beside the themed installer.
     # Default (and Escape) is Cancel; Alt+I is the install mnemonic.
-    ok=ui.themed_dialog(
-        win,'Wrong-drive check — read this before continuing.',summary,
-        [('_Cancel',Gtk.ResponseType.CANCEL,''),
-         ('_Install on '+drive['path'],Gtk.ResponseType.YES,'primary')],
-        default=Gtk.ResponseType.CANCEL,warning=True)==Gtk.ResponseType.YES
+    # Aik hi footer: dialog ke button row ke saath installer ka
+    # status+Back/Review footer bhi nazar ata tha (double footer).
+    # Dialog khula ho to installer footer chhupa do, band honay par
+    # wapas -- layout size lock ki wajah se window nahi hilti.
+    nav.hide();status.hide()
+    try:
+        ok=ui.themed_dialog(
+            win,'Wrong-drive check — read this before continuing.',summary,
+            [('_Cancel',Gtk.ResponseType.CANCEL,''),
+             ('_Install on '+drive['path'],Gtk.ResponseType.YES,'primary')],
+            default=Gtk.ResponseType.CANCEL,warning=True)==Gtk.ResponseType.YES
+    finally:
+        nav.show();status.show()
     if not ok:return
     try:
         write_account_payload()

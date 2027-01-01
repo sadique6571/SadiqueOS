@@ -197,8 +197,12 @@ _desktop_icon('Trash','trash',_open_trash,1)
 _desktop_icon('Sadique AI','ai',lambda b:launch('sadique-ai',origin=widget_rect(b)),2)
 def tick():
     now=datetime.datetime.now(_display_zone())
-    clock.set_text(now.strftime('%H:%M' if ui.options.get('clock_24h') else '%I:%M %p'))
-    today.set_text(now.strftime('%A, %d %B'))
+    text=now.strftime('%H:%M' if ui.options.get('clock_24h') else '%I:%M %p')
+    if clock.get_text()!=text:
+        clock.set_text(text)
+    date=now.strftime('%A, %d %B')
+    if today.get_text()!=date:
+        today.set_text(date)
     GLib.timeout_add_seconds(60-now.second,tick)
     return False
 tick()
@@ -886,7 +890,7 @@ def weather_card(compact=True):
             # widget par phail kar sooraj ke gird square backing
             # banate thay (user 2026-12-27). Sirf gol sooraj.
             cr.save();cr.arc(x,y,min(width,height)/2-1,0,2*math.pi);cr.clip()
-            t=state['frame']/8.0
+            t=state['frame']/4.0  # 250ms tick: t asal seconds mein
             if not daytime:
                 for i in range(26):
                     sx=(i*47)%max(1,int(width));sy=(i*29)%max(1,int(height))
@@ -1092,7 +1096,9 @@ def weather_card(compact=True):
             if icon is not None and icon.get_mapped() and card.get_visible():
                 state['frame']+=1;icon.queue_draw()
             return True
-        GLib.timeout_add(125,animate)
+        # 8fps ki jagah 4fps: paint_sky gradients mehngay hain,
+        # badal/taaray 4fps par bhi naram lagtay hain, idle sasta.
+        GLib.timeout_add(250,animate)
     build()
     # Forecast badaltay hi card foran rebuild ho sakay; 1s timer sirf
     # background refresh hai, asal update us par latki nahi rehni chahiye.
@@ -2168,10 +2174,18 @@ for name,title,action in apps:
     button.connect('clicked',lambda b,f=action,t=title:(hide_preview(),dock_click(t,f,b)))
     app_zone.pack_start(button,False,False,0)
 _was_running=set()
+_dot_state={}
 def refresh_dots():
+    # Sirf apne launcher/python processes ke cmdline parho: har 2s
+    # poora /proc parhna idle wakeup ko mehnga banata tha. comm
+    # pehle filter hai (sadique-* launcher ya python app).
     cmds=[]
-    for proc in Path('/proc').glob('[0-9]*/cmdline'):
-        try:cmds.append(proc.read_bytes().replace(b'\0',b' ').decode(errors='ignore'))
+    for proc in Path('/proc').glob('[0-9]*'):
+        try:
+            comm=(proc/'comm').read_text().strip()
+            if not (comm.startswith('sadique') or comm.startswith('python')):
+                continue
+            cmds.append((proc/'cmdline').read_bytes().replace(b'\0',b' ').decode(errors='ignore'))
         except OSError:pass
     joined='\n'.join(cmds)
     # Window list aik dafa: pehle har title ke liye do dafa
@@ -2186,14 +2200,20 @@ def refresh_dots():
         matches=_matching_dock_windows(title,_wins)
         running=bool(matches) or needle in joined
         focused=any(info.get('active') and not info.get('minimized') for info in matches)
-        dock_dots[title].set_opacity(1 if focused else .55 if running else 0)
-        dock_dots[title].set_text('●' if len(matches)<=1 else f'{len(matches)}')
-        button=dock_buttons.get(title)
-        if button is not None:
-            ctx=button.get_style_context()
-            (ctx.add_class if running else ctx.remove_class)('running')
-            (ctx.add_class if focused else ctx.remove_class)('focused')
-            button.set_tooltip_text(title + (f' · {len(matches)} windows' if len(matches)>1 else ''))
+        # Widget sirf state badlay tab chhedo: har 2s opacity/text/
+        # class/tooltip likhna dock ko invalidate karke picom blur
+        # dobara karwata tha, idle par bhi.
+        state=(running,focused,len(matches))
+        if _dot_state.get(title)!=state:
+            _dot_state[title]=state
+            dock_dots[title].set_opacity(1 if focused else .55 if running else 0)
+            dock_dots[title].set_text('●' if len(matches)<=1 else f'{len(matches)}')
+            button=dock_buttons.get(title)
+            if button is not None:
+                ctx=button.get_style_context()
+                (ctx.add_class if running else ctx.remove_class)('running')
+                (ctx.add_class if focused else ctx.remove_class)('focused')
+                button.set_tooltip_text(title + (f' · {len(matches)} windows' if len(matches)>1 else ''))
         if title in _was_running and not running and ui.options.get('motion',True):
             titles=[t for _,t,_ in apps]
             if title in titles:
@@ -2397,6 +2417,7 @@ def list_windows():
                         'desktop':desktop[0] if desktop else 0,
                         'minimized':hidden in states,'active':xid==active,
                         'geometry':geo,
+                        'fullscreen':atom_id('_NET_WM_STATE_FULLSCREEN') in states,
                         'maximized':max_atoms.issubset(states)})
     return windows
 def window_icon(xid,size):
@@ -3871,9 +3892,17 @@ show_desktop_button.connect(
     'clicked',lambda _b:globals()['show_desktop_click']())
 tray_row.pack_start(show_desktop_button,False,False,0)
 def update_taskbar_clock():
+    # Minute-precision text: har second set_text dock label ko
+    # invalidate karke picom se glass blur dobara karwata tha.
+    # Sirf asal tabdeeli par likho; 1s timer sirf format/timezone
+    # tabdeeli ko foran pakarne ke liye hai, redraw ke liye nahi.
     now=datetime.datetime.now(_display_zone())
-    taskbar_time.set_text(now.strftime('%H:%M' if ui.options.get('clock_24h') else '%I:%M %p'))
-    taskbar_date.set_text(now.strftime('%d %b %Y'))
+    text=now.strftime('%H:%M' if ui.options.get('clock_24h') else '%I:%M %p')
+    if taskbar_time.get_text()!=text:
+        taskbar_time.set_text(text)
+    date=now.strftime('%d %b %Y')
+    if taskbar_date.get_text()!=date:
+        taskbar_date.set_text(date)
     return True
 update_taskbar_clock();GLib.timeout_add_seconds(1,update_taskbar_clock)
 # Refresh tray tooltips/status without recreating widgets.
@@ -4332,13 +4361,21 @@ def sync_desktop():
     # Branding rect overlap: bari normal app clock/weather ke oopar
     # aye to widgets hide, warna choti app ke peechay fixed rahen
     # (user correction + run 207 glass takrana).
+    # Aik hi EWMH scan: pehle list_windows() ke baad dock_obstructed()
+    # doosra poora client-list scan har 500ms chalata tha. Maximized/
+    # fullscreen bhi isi list se hai; overlay par scan bilkul nahi.
     overlap=False
     if not overlay:
         try:
-            # Apps alag process hain: geometry EWMH list se lo.
+            current=_current_desktop()
             for info in list_windows():
+                if info.get('minimized'):continue
+                if current is not None and info.get('desktop') not in (current,0xFFFFFFFF):
+                    continue
+                if info.get('fullscreen') or info.get('maximized'):
+                    overlap=True;break
                 geo=info.get('geometry')
-                if not geo or info.get('minimized'):continue
+                if not geo:continue
                 # Foreign window position (0,0) deta hai, size sahi
                 # hai: bari app (width>700 ref) branding lazmi
                 # cover karti hai, choti app ke peechay branding rahe.
@@ -4346,7 +4383,7 @@ def sync_desktop():
                     overlap=True;break
         except Exception:
             overlap=False
-    covered=(bool(dock_obstructed()) or overlap) and not overlay
+    covered=overlap and not overlay
     set_visible_if_changed(brand,not covered)
     for item in (clock,today):
         set_visible_if_changed(item,not covered and not active_modes[1])
@@ -4369,14 +4406,19 @@ def sync_desktop():
     # redirect/expose desktop ka damage kharab kar deta tha --
     # Launcher band honay ke baad weather aadha kata aur icons
     # ghayab reh jate thay (run 207), aur CPU bhi yahi khata tha.
-    # Covered haalat badlay to desktop aik dafa poora repaint karo
-    # taake expose huwa hissa adhoora na rahe.
-    if _desktop_covered[0]!=covered:
-        _desktop_covered[0]=covered
-        desk.queue_draw()
+    # Covered/shell-popup haalat badlay to desktop+dock aik dafa
+    # poora repaint karo taake expose huwa hissa adhoora na rahe.
+    # Yehi guard picom use-damage=true ko mehfooz banata hai: run
+    # 223 ke sliver/half-clock lost repaint inhi transitions par
+    # thay, aur ab har transition khud full invalidation deta hai
+    # -- har frame full repaint (50% idle CPU) ki zaroorat nahi.
+    if _desktop_covered[0]!=(covered,shell_open):
+        _desktop_covered[0]=(covered,shell_open)
+        desk.queue_draw();dock.queue_draw()
     return True
 GLib.timeout_add(500,sync_desktop)
-GLib.timeout_add(250,dock_autohide)
+# Safety net sirf hai (taskbar hamesha show): 250ms ki jagah 1s.
+GLib.timeout_add(1000,dock_autohide)
 night_schedule_check()
 GLib.timeout_add_seconds(60,night_schedule_check)
 GLib.timeout_add_seconds(2,refresh_theme)
@@ -4790,7 +4832,9 @@ def _snap_poll():
     except Exception:
         pass
     return True
-GLib.timeout_add(60,_snap_poll)
+# 60ms idle XQueryPointer wakeup mehnga tha; 100ms par snap
+# outline/release faisla waisa hi responsive rehta hai.
+GLib.timeout_add(100,_snap_poll)
 
 # --- Clipboard history + notification center -------------------------------
 _clipboard_history=[]
@@ -4952,13 +4996,18 @@ def clipboard_watch():
         if callable(refresh):
             try:refresh()
             except Exception:pass
-    if _clipboard_watch_paused:return True
-    text=clipboard_text()
-    if text:
-        key=text[:512]
-        if key!=_clipboard_watcher_last:
-            clipboard_add(text)
+    # Clipboard text yahan poll nahi hota: wait_for_text() har
+    # 700ms synchronous X selection request bhej kar owner app ko
+    # jagata tha. Asal tabdeeli owner-change signal se ati hai
+    # (neeche); yeh timer sirf history file ki mtime dekhta hai.
     return True
+
+def _clipboard_owner_changed(*_):
+    if _clipboard_watch_paused or not ui.options.get('clipboard_history',True):
+        return
+    text=clipboard_text()
+    if text and text[:512]!=_clipboard_watcher_last:
+        clipboard_add(text)
 
 if not ui.options.get('clipboard_history',True):
     _clipboard_history[:]=[]
@@ -4967,7 +5016,15 @@ if not ui.options.get('clipboard_history',True):
 else:
     load_clipboard_history()
 if _clipboard_history:_clipboard_watcher_last=_clipboard_history[0][0][:512]
-GLib.timeout_add(700,clipboard_watch)
+try:
+    Gtk.Clipboard.get(Gdk.SELECTION_CLIPBOARD).connect(
+        'owner-change',_clipboard_owner_changed)
+except Exception:
+    pass
+# Login se pehle copy huwa text aik dafa utha lo (purana poll yahi
+# karta tha); us ke baad sirf signal.
+_clipboard_owner_changed()
+GLib.timeout_add(2000,clipboard_watch)
 
 def open_clipboard():
     global _clipboard_history_w
@@ -5281,7 +5338,8 @@ if not ui.options.get('notifications_history',True):
 else:
     load_notifications()
 notifications_watch.file_mtime=notifications_mtime()
-GLib.timeout_add(700,notifications_watch)
+# Sirf file mtime stat hai; 700ms ki jagah 2s kaafi hai.
+GLib.timeout_add(2000,notifications_watch)
 
 # --- Desktop context menu --------------------------------------------------
 def _refresh_desktop(*_):

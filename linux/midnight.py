@@ -1301,7 +1301,19 @@ def _paint_outer_glass(widget,cr,radius):
         # tha (pictures check 2026-12-27, run 207 mein .55 par bhi
         # takrata raha).  App paint floor .62 + overlap par branding hide,
         # streak phir bhi halki dikhti hai, solid slab nahi.
-        alpha=max(alpha,0.62)
+        # Sheets/Notepad exception: un ka content khud glass hai
+        # (grid/editor par inner layer stack nahi), .62 floor unhein
+        # solid slab bana deta tha. Un ke liye floor .50 -- streak
+        # nazar ati hai, safed text phir bhi saaf parha jata hai,
+        # aur bari window par branding sync_desktop chhupa deta hai.
+        floor=0.62
+        try:
+            if (widget.get_name()=='notepad'
+                    or widget.get_style_context().has_class('sheets')):
+                floor=0.50
+        except Exception:
+            pass
+        alpha=max(alpha,floor)
     if widget.get_name() in ('switcher','commandbar','launcher'):
         # Bade panels doosri app ke white page ke oopar khulte hain;
         # .55 par page saaf dikhta aur panel text se takrata tha.
@@ -3916,6 +3928,9 @@ def themed_dialog(parent,title_text,body,actions,default=None,warning=False):
     """
     dialog=Gtk.Window(title=title_text,name='sadiqueDialog',modal=True,
                       decorated=False,resizable=False)
+    # Apni class: picom is par shadow nahi lagata (shaped window ke
+    # peeche rectangular shadow black rectangle lagta tha).
+    dialog.set_wmclass('sadique-dialog','sadique-dialog')
     if parent is not None:
         dialog.set_transient_for(parent)
         dialog.set_position(Gtk.WindowPosition.CENTER_ON_PARENT)
@@ -3997,7 +4012,16 @@ def themed_dialog(parent,title_text,body,actions,default=None,warning=False):
     header.add_events(Gdk.EventMask.BUTTON_PRESS_MASK)
     header.connect('button-press-event',drag)
     dialog.set_keep_above(True)
+    # Pehla frame shape/paint se pehle black rectangle ban jata tha:
+    # opacity 0 par show karo, shape+paint lag jaye to idle par
+    # zahir karo. Modal loop idle ko chalne deta hai.
+    dialog.set_opacity(0)
     dialog.show_all();dialog.present()
+    def _reveal_dialog():
+        dialog.queue_draw()
+        dialog.set_opacity(1)
+        return False
+    GLib.idle_add(_reveal_dialog)
     if default in buttons:
         buttons[default].grab_focus()
     loop.run()

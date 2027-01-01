@@ -968,21 +968,47 @@ def system():
                 combo.append(app_id,app.get_display_name())
             if current is not None and current.get_id() in seen:
                 combo.set_active_id(current.get_id())
-            elif handlers:
-                combo.set_active(0)
+            # Current default list mein na ho to pehli app selected
+            # MAT dikhao: woh default nahi hai, aur usi ko chunne
+            # par 'changed' fire hi nahi hota tha, yani woh app
+            # default ban hi nahi sakti thi. Khaali selection par
+            # har asal chunao changed deta hai.
+            status=label('','tag')
             def _apply(_c=None,app_id=None):
                 chosen=combo.get_active_id() or app_id
                 app=next((a for a in handlers if a.get_id()==chosen),None)
-                if app is not None:
-                    try:app.set_as_default_for_type(mime)
-                    except Exception:pass
+                if app is None:return
+                try:
+                    app.set_as_default_for_type(mime)
+                    # Save prove karo: default dobara parh kar wahi
+                    # app aye to hi 'set' kaho, warna khamosh fail
+                    # user ko dhoka deta tha ke default badal gaya.
+                    now=Gio.AppInfo.get_default_for_type(mime,False)
+                    ok=now is not None and now.get_id()==chosen
+                except Exception:
+                    ok=False
+                status.set_text('Default set to '+app.get_display_name()
+                                if ok else
+                                'Could not set default — try again')
             combo.connect('changed',_apply)
+            if not seen:
+                combo.append('none','No apps found')
+                combo.set_active_id('none')
+                combo.set_sensitive(False)
         except Exception:
+            status=label('','tag')
             combo.append('none','No apps found')
+            combo.set_active_id('none')
+            combo.set_sensitive(False)
         row.pack_start(combo,True,True,0)
+        row.add(status)
         page.add(row)
     _default_row('Default browser','text/html')
     _default_row('Default text editor','text/plain')
+    _default_row('Default image viewer','image/png')
+    _default_row('Default PDF viewer','application/pdf')
+    _default_row('Default video player','video/mp4')
+    _default_row('Default music player','audio/mpeg')
 
 def network():
     import threading
@@ -1508,6 +1534,11 @@ SETTINGS_INDEX=[
     ('System','Processes and memory','task manager processes'),
     ('System','Devices and drives','storage usb hardware review'),('System','Power','options'),
     ('System','Disk setup','disks installer partition'),
+    ('System','Default browser','default apps browser editor image pdf video music'),
+    ('System','Default text editor','default apps text editor'),
+    ('System','Default image viewer','default apps image photo viewer'),
+    ('System','Default PDF viewer','default apps pdf viewer'),
+    ('Language','Time zone','date time timezone time zone clock zone'),
     ('Network','Wi-Fi and wired connections','network nmtui interfaces'),
     ('Bluetooth','Bluetooth devices','pair devices'),('Bluetooth','Wireless adapters','rfkill'),
     ('Accounts','Accounts','user password login'),('Appearance','Wallpaper','background theme indigo midnight violet'),
@@ -1751,9 +1782,17 @@ def tasks():
         for i,value in enumerate([cpu_pct/100.0,1-mem['MemAvailable']/mem['MemTotal'],disk]):
             samples[i].append(max(0,min(1,value)))
             num,small,detail=meters[i]
-            num.set_text(f'{value:.0%}')
-            small.queue_draw()
-            detail.queue_draw()
+            # Sirf dikhai dene wali tabdeeli par redraw: wahi rounded
+            # % dobara likhna + 6 drawing areas har 1.5s repaint
+            # karna glass blur ko idle par bhi jagata tha. Detail
+            # chart sirf Performance tab mapped ho tab.
+            text=f'{value:.0%}'
+            if num.get_text()!=text:
+                num.set_text(text)
+            if small.get_mapped():
+                small.queue_draw()
+            if detail.get_mapped():
+                detail.queue_draw()
         return True
     measure()
     GLib.timeout_add(1500,measure)
@@ -1825,6 +1864,7 @@ def tasks():
         return (clean[:1].upper()+clean[1:] if clean else comm),'page'
     icon_cache={}
     cpu_prev={}  # pid -> (utime+stime ticks, monotonic time)
+    collect_state={'running':False,'done':False}
     def cpu_ticks(pid):
         try:
             f=Path('/proc',str(pid),'stat').read_text().rsplit(')',1)[1].split()
@@ -1838,6 +1878,14 @@ def tasks():
         # unconditionally, build every row (with icon fallback) before
         # touching the model, and fall back to /proc if ps is missing or
         # returns nothing (e.g. procps absent in a minimal image).
+        # Pehli call ke baad chhupa/minimized window collect nahi
+        # karta (ps + har process ka cmdline/stat har 5s idle bojh
+        # tha), aur aik collect ke oopar doosra thread nahi chalta.
+        if collect_state['running']:
+            return True
+        if collect_state['done'] and not win.get_visible():
+            return True
+        collect_state['running']=True
         def collect():
             data=[]
             # ps %CPU is a lifetime average (Task Manager showed 96%
@@ -1900,16 +1948,40 @@ def tasks():
             prepared=[(pid,name,cpu,rss,icon_pix(icon),key)
                       for pid,name,cpu,rss,icon,key in data]
             def render():
+                collect_state['running']=False
+                collect_state['done']=True
                 if not tree.get_parent():return False
-                selected=tree.get_selection().get_selected()[1]
-                keep=model[selected][0] if selected is not None else None
-                model.clear()
+                # In-place diff: model.clear()+poori list dobara
+                # banana har 5s poora tree repaint + selection
+                # jhatka deta tha. Wahi pid wahi row par update,
+                # sirf naye pid append aur khatam hue remove.
+                existing={}
+                it=model.get_iter_first()
+                while it is not None:
+                    existing[model[it][0]]=it
+                    it=model.iter_next(it)
+                seen=set()
                 for pid,name,cpu,rss,pixbuf,key in prepared:
-                    it=model.append([pid,name,cpu,rss,pixbuf,key])
-                    if pid==keep:tree.get_selection().select_iter(it)
+                    seen.add(pid)
+                    row=existing.get(pid)
+                    if row is None:
+                        model.append([pid,name,cpu,rss,pixbuf,key])
+                    elif (model[row][1]!=name
+                          or abs(model[row][2]-cpu)>=0.05
+                          or abs(model[row][3]-rss)>=0.5
+                          or model[row][5]!=key):
+                        model[row]=[pid,name,cpu,rss,pixbuf,key]
+                for pid,row in existing.items():
+                    if pid not in seen:
+                        model.remove(row)
                 return False
             GLib.idle_add(render)
-        threading.Thread(target=collect,daemon=True).start()
+        def run_collect():
+            try:
+                collect()
+            except Exception:
+                collect_state['running']=False
+        threading.Thread(target=run_collect,daemon=True).start()
         return True
     def end():
         rows,it=tree.get_selection().get_selected()

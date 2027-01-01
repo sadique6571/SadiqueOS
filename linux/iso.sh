@@ -25,26 +25,34 @@ cp -r "$root/usr/local/share/sadique/grub/." "$iso/boot/grub/"
 cat > "$iso/boot/grub/grub.cfg" <<'EOF'
 set default=0
 set timeout=5
+set timeout_style=menu
 insmod all_video
 insmod gfxterm
+insmod gfxmenu
 insmod jpeg
-set gfxmode=1920x1080,2560x1440,3840x2160,1680x1050,1440x900,1280x1024,1280x720,1024x768,800x600
-# Mode pehle, theme baad mein (run 223 doubling): pehle terminal_output
-# theme load honay ke baad ata tha, GRUB pehle chhoti fallback mode
-# (640x480 text window) par menu paint kar ke phir bari mode par
-# dobara draw karta — purani jagah par faint duplicate title/entries/
-# countdown reh jati thi. Ab pehla frame hi full-screen gfx mode hai,
-# clear saaf canvas deta hai, theme usi ek mode par aik dafa banta hai.
-terminal_output gfxterm
-clear
+insmod png
+# gfxmode list pehli available mode jeet-ti hai, is liye bari se
+# chhoti tartib: 2560x1440 screen ko native mode milega (pehle
+# 1920x1080 pehla tha, 1440p/4K par bhi wahi chhoti mode lagti thi
+# aur monitor upscale karta tha). 3840 jaan boojh kar nahi: 4K par
+# 2560x1440 full-screen upscale hota hai aur 24px font parha jata
+# hai. Aakhir mein auto: koi listed mode na mile to firmware ki
+# native mode, 640x480 text window kabhi nahi.
+set gfxmode=2560x1440,1920x1080,1680x1050,1280x1024,1440x900,1366x768,1280x720,1024x768,800x600,auto
+set gfxpayload=keep
+# Tartib (doubling ki asal wajah): pehle font load, phir gfxmode ke
+# saath terminal_output gfxterm, aakhir mein theme. Pehle
+# terminal_output loadfont se pehle tha — bina font gfxterm khul
+# hi nahi sakta, GRUB console/text window par pehla paint kar ke
+# phir theme par dobara draw karta aur faint duplicate reh jata.
+# Ab pehla frame hi full-screen gfx mode hai, theme aik dafa banta
+# hai, beech mein koi clear/paint nahi. Font na mile to saaf text
+# menu (entries phir bhi aik hi dafa).
 if loadfont unicode; then
-  insmod png
   loadfont /boot/grub/sadique.pf2
-  insmod gfxmenu
-  set gfxpayload=keep
+  terminal_output gfxterm
   set theme=/boot/grub/theme.txt
   export theme
-  clear
 fi
 function sadique_loading {
   if [ -n "$theme" ]; then
@@ -90,6 +98,14 @@ fi
 menuentry "Restart Computer" --hotkey=x { reboot }
 EOF
 grub-script-check "$iso/boot/grub/grub.cfg"
+# Entries aik hi dafa: koi title do dafa aye to ISO yahin ruk jaye,
+# boot par duplicate menu na bane.
+test -z "$(grep '^menuentry' "$iso/boot/grub/grub.cfg" | sort | uniq -d)" || {
+  echo "iso: duplicate menuentry in grub.cfg" >&2
+  grep '^menuentry' "$iso/boot/grub/grub.cfg" >&2
+  exit 1
+}
+test "$(grep -c '^menuentry' "$iso/boot/grub/grub.cfg")" -eq 7
 du -sb "$root" | cut -f1 > "$iso/casper/filesystem.size"
 cp work/packages.txt "$iso/casper/filesystem.manifest"
 # Parallel squashfs: saaray cores + zstd level 4. Default level 15 bohat

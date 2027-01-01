@@ -86,10 +86,10 @@ css.load_from_data(b"""
 #suite #formula #seg separator {margin:5px 2px;}
 #suite textview text {background:white;color:#0b1b40;font:20px 'Liberation Serif';caret-color:#4020bd;}
 #suite textview text selection {background:#6848cf; color:white;}
-#suite treeview.view {background:white;color:#131d44;border-color:#ccd3e8;}
-#suite treeview header button {background:#eef1fc;color:#1a2450;padding:5px;border:1px solid #d2d8eb;border-radius:0;box-shadow:none;}
-#suite treeview header button#colsel {background:#d9f4fb;color:#0b2a4a;border-bottom:2px solid #0bbcd8;}
-#suite #plot {background:white;}
+#suite.sheets treeview.view {background:transparent;color:#eef5ff;border-color:rgba(140,205,255,.18);}
+#suite.sheets treeview header button {background:rgba(20,42,102,.55);color:#e8f4ff;padding:5px;border:1px solid rgba(140,205,255,.22);border-radius:0;box-shadow:none;text-shadow:none;}
+#suite.sheets treeview header button#colsel {background:rgba(0,150,210,.45);color:white;border-bottom:2px solid #0bbcd8;}
+#suite #plot {background:transparent;}
 /* Writer demo (16-Writer.jpg): type is ~19px on the 1920 canvas, not the
    24px base em; plain glyphs in the ribbon, embossed glass only on the
    selected tab/align/view, the font/size combos, style cards and the
@@ -133,11 +133,12 @@ css.load_from_data(b"""
 """)
 Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(),css,675)
 # Glass family override (740 > midnight 730).  Writer/Sheets chrome is
-# outer/header/inner/entry glass; the document page and sheet grid stay
-# white paper.  Sheets column headers: midnight's shared `button` glass
-# (730) painted a dark background over the local light header while the
-# local dark text stayed -- letters were unreadable.  The header rules
-# below re-assert light background + dark text (label included) above it.
+# outer/header/inner/entry glass.  Writer document page stays white
+# paper; Sheets grid is Midnight Indigo glass like every other app
+# (safed slab khatam): translucent indigo cells over the outer glass,
+# white text, explicit cell fills/font colours from the file kept.
+# Sheets column headers re-assert glass + white text (label included)
+# above midnight's shared button glass.
 _glass(f'''
 #suite {{background-image:{ui.outer_surface()};}}
 #suite headerbar {{background-image:{ui.header_surface()};border:0;border-bottom:1px solid rgba(69,200,242,.14);box-shadow:inset 0 1px 0 rgba(190,240,255,{ui.TOKENS['glass_highlight_alpha']});}}
@@ -154,11 +155,12 @@ _glass(f'''
 #suite #formula #cellpill entry {{background:transparent;background-image:none;border:0;}}
 #suite #formula button {{background-image:{ui.inner_surface()};border:1px solid rgba(140,205,255,.20);}}
 #suite #foot {{background-image:{ui.inner_surface()};border:0;border-top:1px solid rgba(120,200,255,.20);border-radius:0 0 24px 24px;}}
-#suite treeview.view {{background:white;background-image:none;color:#131d44;}}
-#suite treeview header button,#suite treeview header button#colhead {{background:#eef1fc;background-image:none;color:#1a2450;border:1px solid #d2d8eb;border-radius:0;box-shadow:none;text-shadow:none;font-weight:600;}}
-#suite treeview header button label {{color:#1a2450;text-shadow:none;}}
-#suite treeview header button#colsel {{background:#c9ecf7;background-image:none;color:#0b2a4a;border-bottom:2px solid #0bbcd8;}}
-#suite treeview header button#colsel label {{color:#0b2a4a;text-shadow:none;}}
+#suite.sheets treeview.view {{background-image:{ui.inner_surface()};color:#eef5ff;border-color:rgba(140,205,255,.18);}}
+#suite.sheets treeview header button,#suite.sheets treeview header button#colhead {{background-image:{ui.entry_surface()};color:#e8f4ff;border:1px solid rgba(140,205,255,.22);border-radius:0;box-shadow:none;text-shadow:none;font-weight:600;}}
+#suite.sheets treeview header button label {{color:#e8f4ff;text-shadow:none;}}
+#suite.sheets treeview header button#colsel {{background-image:linear-gradient(140deg,rgba(0,119,200,.72),rgba(0,169,221,.66));color:white;border-bottom:2px solid #0bbcd8;}}
+#suite.sheets treeview header button#colsel label {{color:white;text-shadow:none;}}
+#suite.sheets treeview.view:selected {{background:transparent;background-image:none;color:white;}}
 #suite textview text {{text-shadow:none;}}
 #suite #muted,#suite .dim-label,#suite label:disabled {{color:#e6f0ff;}}
 #suite.maximized,#suite.fullscreen {{background-color:{ui.maximized_surface()};border:0;border-radius:0;box-shadow:none;}}
@@ -1906,9 +1908,9 @@ else:
                 context.arc(cx,cy,r,(i-1)*math.pi/2,i*math.pi/2)
             context.close_path()
         rounded(1,1,width-2,height-2,19)
-        context.set_source_rgb(1,1,1)
+        context.set_source_rgba(.06,.12,.35,.78)
         context.fill_preserve()
-        context.set_source_rgb(.78,.81,.9)
+        context.set_source_rgba(.55,.80,1,.55)
         context.set_line_width(1.7)
         context.stroke()
         last,cols=extent()
@@ -1916,7 +1918,7 @@ else:
         def caption(x,y,text,size=18,limit=160,bold=False):
             context.save()
             context.select_font_face('Lato',cairo.FONT_SLANT_NORMAL,cairo.FONT_WEIGHT_BOLD if bold else cairo.FONT_WEIGHT_NORMAL)
-            context.set_source_rgb(.04,.06,.14)
+            context.set_source_rgb(.93,.96,1)
             context.set_font_size(size)
             text=str(text).replace(chr(0),'')[:96]
             while text and context.text_extents(text)[2]>limit:text=text[:-1]
@@ -1962,10 +1964,10 @@ else:
             value=low+span*tick/ticks
             yy=y(value)
             caption(60,yy+6,f'{value:,.0f}' if span>=9 else f'{value:.2g}',17,86)
-            context.set_source_rgb(.87,.89,.95)
+            context.set_source_rgba(.75,.85,1,.20)
             context.rectangle(start,yy,width-start-26,1.5)
             context.fill()
-        context.set_source_rgb(.63,.69,.79)
+        context.set_source_rgba(.75,.85,1,.55)
         context.rectangle(start,54,1.6,219)
         context.rectangle(start,y(0),width-start-26,1.6)
         context.fill()
@@ -2506,24 +2508,53 @@ else:
             header=bool(idx) and src_row==table_header and bool(src_text)
             focus=idx and selected==[n+1,idx]
             banded=idx and src_text and src_row>table_header and (src_row-table_header)%2==0
-            cell.set_property('cell-background','#24217b' if header and focus else 'white' if focus else '#24217b' if header else '#a9e4f4' if not idx and n+1==selected[0] else '#eef1fc' if not idx else '#eaeaf9' if banded else 'white')
-            cell.set_property('foreground','white' if header and not focus else '#172149')
+            # Midnight Indigo glass grid: default cells translucent
+            # indigo over the outer glass (safed slab nahi), white
+            # text. File ke explicit fill/font rang waisay hi rehte
+            # hain; halke fill par bina font rang ke gehra text.
+            if header:
+                bg=(.14,.13,.48,.78) if focus else (.14,.13,.48,.62)
+            elif focus:
+                bg=(0,.62,.85,.30)
+            elif not idx:
+                bg=(0,.62,.85,.38) if n+1==selected[0] else (.08,.16,.40,.42)
+            elif banded:
+                bg=(.35,.51,.86,.13)
+            else:
+                bg=(.12,.23,.55,.07)
+            cell.set_property('cell-background-rgba',Gdk.RGBA(*bg))
+            cell.set_property('foreground-rgba',None)
+            cell.set_property('foreground','#ffffff' if header or focus else '#eef5ff' if idx else '#cfe6ff')
             font=cells.cell(src_row,src_col).font if idx else None
             if idx:
                 fill=cells.cell(src_row,src_col).fill
+                solid=None
                 if fill.patternType=='solid' and fill.fgColor.type=='rgb':
-                    cell.set_property('cell-background','#'+fill.fgColor.rgb[-6:])
+                    solid='#'+fill.fgColor.rgb[-6:]
                 cf=cond_fill(src_row,src_col)
-                if cf and not focus:cell.set_property('cell-background',cf)
+                if cf and not focus:solid=cf
+                if solid:
+                    cell.set_property('cell-background-rgba',None)
+                    cell.set_property('cell-background',solid)
+                    if not (font.color and font.color.type=='rgb'):
+                        rgb=[int(solid[i:i+2],16)/255 for i in (1,3,5)]
+                        lum=.2126*rgb[0]+.7152*rgb[1]+.0722*rgb[2]
+                        cell.set_property('foreground','#172149' if lum>.55 else '#ffffff')
                 if font.color and font.color.type=='rgb':
-                    cell.set_property('foreground','#'+font.color.rgb[-6:])
+                    hexcol='#'+font.color.rgb[-6:]
+                    rgb=[int(hexcol[i:i+2],16)/255 for i in (1,3,5)]
+                    lum=.2126*rgb[0]+.7152*rgb[1]+.0722*rgb[2]
+                    # Bina fill ke kaala default text glass par parha
+                    # nahi jata; asal rang (laal/neela waghera) rehta hai.
+                    if solid or lum>=.08:
+                        cell.set_property('foreground',hexcol)
             # The first heading may extend across empty cells like a spreadsheet title.
             # Hide the native A1 text after applying its font color; mark_selection()
             # draws the full title once across A1:B1.
             if idx==1 and n==0 and title_overflow():
                 cell.set_property('text','' if not cell.get_property('editing') else rows[it][idx])
             if idx==2 and n==0 and title_overflow():
-                cell.set_property('cell-background','white')
+                cell.set_property('cell-background-rgba',Gdk.RGBA(.12,.23,.55,.07))
             if rng:
                 editing=cell.get_property('editing') and (n+1,idx)==(rng[0],rng[1])
                 cell.set_property('text',rows[it][idx] if editing else '')
@@ -2532,7 +2563,9 @@ else:
                 if header and idx>1:alignment='center'
                 elif idx and cells.cell(src_row,src_col).data_type in ('n','f'):alignment='right'
             hidden='hidden_rows' in globals() and n+1 in hidden_rows
-            if hidden:cell.set_property('cell-background','white');cell.set_property('foreground','white')
+            if hidden:
+                cell.set_property('cell-background-rgba',Gdk.RGBA(0,0,0,0))
+                cell.set_property('foreground-rgba',Gdk.RGBA(0,0,0,0))
             cell.set_property('ypad',0 if hidden else px(8 if table_header==2 and n==0 else 3 if rows[it][idx] else 1))
             cell.set_property('xpad',px(4 if table_header==2 and n==0 else 7))
             cell.set_property('xalign',{'center':.5,'right':1.0}.get(alignment,0.0))
@@ -2575,7 +2608,7 @@ else:
                     cr.save()
                     cr.rectangle(x,y,area.width+view.get_columns()[2].get_width(),area.height)
                     cr.clip()
-                    cr.set_source_rgb(.05,.07,.14)
+                    cr.set_source_rgb(.93,.96,1)
                     cr.move_to(x+px(11),y+(area.height-layout.get_pixel_size()[1])/2)
                     PangoCairo.show_layout(cr,layout)
                     cr.restore()
@@ -2595,7 +2628,11 @@ else:
                 cf=cond_fill(rng.min_row,rng.min_col)
                 if cf:bg=cf
                 if header:bg='#24217b'
-                cr.set_source_rgb(*[int((bg or '#ffffff')[i:i+2],16)/255 for i in (1,3,5)])
+                if bg:
+                    cr.set_source_rgb(*[int(bg[i:i+2],16)/255 for i in (1,3,5)])
+                else:
+                    # Default merged cell bhi glass, safed slab nahi.
+                    cr.set_source_rgba(.12,.23,.55,.10)
                 cr.rectangle(x,y,x2-x,y2-y);cr.fill()
                 text=formatted(cell)
                 editing=view.get_columns()[rng.min_col].get_cells()[0].get_property('editing') and selected==[rng.min_row,rng.min_col]
@@ -2622,16 +2659,20 @@ else:
                     valign=cell.alignment.vertical or 'center'
                     ty=y+px(3) if valign=='top' else y2-px(3)-th if valign=='bottom' else y+(y2-y-th)/2
                     if header:cr.set_source_rgb(1,1,1)
-                    elif cell.font.color and cell.font.color.type=='rgb':
+                    elif cell.font.color and cell.font.color.type=='rgb' and bg:
                         cr.set_source_rgb(*[int(cell.font.color.rgb[-6:][i:i+2],16)/255 for i in (0,2,4)])
-                    else:cr.set_source_rgb(.09,.13,.29)
+                    elif bg:
+                        rgb=[int(bg[i:i+2],16)/255 for i in (1,3,5)]
+                        lum=.2126*rgb[0]+.7152*rgb[1]+.0722*rgb[2]
+                        cr.set_source_rgb(.09,.13,.29) if lum>.55 else cr.set_source_rgb(1,1,1)
+                    else:cr.set_source_rgb(.93,.96,1)
                     cr.move_to(tx,ty);PangoCairo.show_layout(cr,layout)
                     if cell.font.underline or cell.font.strike:
                         ly=ty+th-1 if cell.font.underline else ty+th/2
                         cr.set_line_width(1);cr.move_to(tx,ly);cr.line_to(tx+tw,ly);cr.stroke()
                 border=cell.border
                 if any(side and side.style for side in (border.left,border.right,border.top,border.bottom)):
-                    cr.set_source_rgb(.25,.34,.52);cr.set_line_width(1.5)
+                    cr.set_source_rgba(.55,.80,1,.55);cr.set_line_width(1.5)
                     for side,xa,ya,xb,yb in [(border.left,x,y,x,y2),(border.top,x,y,x2,y),(border.right,x2,y,x2,y2),(border.bottom,x,y2,x2,y2)]:
                         if side and side.style:cr.move_to(xa,ya);cr.line_to(xb,yb)
                     cr.stroke()
@@ -2644,7 +2685,7 @@ else:
                     box=view.get_background_area(path,column)
                     x,y=view.convert_bin_window_to_widget_coords(box.x,box.y)
                     if y<0:continue
-                    cr.set_source_rgb(.25,.34,.52)
+                    cr.set_source_rgba(.55,.80,1,.55)
                     cr.set_line_width(1.5)
                     for side,a,b,c,d in [(border.left,0,0,0,1),(border.top,0,0,1,0),(border.right,1,0,1,1),(border.bottom,0,1,1,1)]:
                         if side and side.style:

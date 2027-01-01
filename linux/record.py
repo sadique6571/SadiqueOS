@@ -166,6 +166,12 @@ def files_visible(im):
 
 def click(x,y):
     move(x,y);record(.35);mouse(True);record(.18);mouse(False);record(.6)
+def right_click(x,y):
+    # Desktop context menu ke liye QMP right button; left click se
+    # menu kabhi nahi khulta aur tour picture hi missing rehti thi.
+    move(x,y);record(.35)
+    events(dict(type='btn',data=dict(button='right',down=True)));record(.18)
+    events(dict(type='btn',data=dict(button='right',down=False)));record(.6)
 def ocr_words(name):
     frame=shot(name);w,h=frame.size
     out=subprocess.check_output(['tesseract',name+'.png','stdout','--psm','11','tsv'],text=True,stderr=subprocess.DEVNULL,env=dict(os.environ,OMP_THREAD_LIMIT='1'))
@@ -909,9 +915,9 @@ def _dock_app_centre(frame,name):
     """Naam se dock app centre, cluster order se (live Install समेत)."""
     apps,_tray=_dock_clusters(frame)
     names=(['launcher','install','files','browser','photos','store',
-            'writer','player','settings'] if mode=='live' else
+            'writer','player','ai','settings'] if mode=='live' else
            ['launcher','files','browser','photos','store','writer',
-            'player','settings'])
+            'player','ai','settings'])
     if name not in names or len(apps)!=len(names):
         print('dock clusters',name,'apps',len(apps),
               [round(x,3) for x,_ in apps],flush=True)
@@ -1346,60 +1352,355 @@ def _soft(label,fn,*args,**kwargs):
         except Exception:
             pass
 
+def _tour_proof(label,before,frame,box,terms,minimum=2):
+    """Panel/popup khulne ka do-hissa proof: targeted pixel diff +
+    OCR terms. Sirf diff par bharosa nahi (weather/clock drift) aur
+    sirf OCR par bhi nahi (halki glass par text ghul jata hai).
+    (poora_proof, pixel_khula, hits) wapas: pixel khula ho lekin OCR
+    miss kare to caller toggle dobara nahi dabata, Esc se band karke
+    warning deta hai -- khulay panel ko dobara press band kar deta
+    aur picture ulta band haalat ki ban jati."""
+    mean,changed=_frame_diff(before,frame,box)
+    if box[2]-box[0]>.55:
+        # Bari window (Terminal/Appearance/Annotate): variants ka 3x
+        # resize is crop par tesseract ko bohat sust kar deta hai;
+        # window text bara hota hai, aik psm11 pass kaafi hai.
+        w,h=frame.size
+        frame.crop((int(w*box[0]),int(h*box[1]),
+                    int(w*box[2]),int(h*box[3]))).save(
+                        'tour-'+label+'-ocr.png')
+        result=subprocess.check_output(
+            ['tesseract','tour-'+label+'-ocr.png','stdout','--psm','11'],
+            text=True,stderr=subprocess.DEVNULL,
+            env=dict(os.environ,OMP_THREAD_LIMIT='1')).lower()
+    else:
+        result=_ocr_popup_variants('tour-'+label,frame,box)
+    hits=[term for term in terms if _phrase_matches(result,term)]
+    opened=mean>2.5 and changed>.04
+    print(label,'proof diff',round(mean,2),round(changed,3),
+          'hits',hits,flush=True)
+    return opened and len(hits)>=minimum,opened,hits
+def _tour_esc_close(label,before,box):
+    """Esc se band karo aur band hona prove karo. Toggle shortcut/
+    clock click dobara kabhi nahi: proof miss par bhi panel asal
+    mein khula ho sakta hai, dobara press use band karke agli
+    picture kharab karega. Esc khulay panel par band, band desktop
+    par harmless hai, is liye yehi wahid safe cleanup hai."""
+    frame=None
+    for _ in range(3):
+        key('esc');record(.9)
+        frame=_settled('tour-'+label+'-closed')
+        mean,changed=_frame_diff(before,frame,box)
+        if _desktop_visible(frame) or (mean<1.5 and changed<.02):
+            print(label,'closed diff',round(mean,2),round(changed,3),
+                  flush=True)
+            return frame
+    raise RuntimeError(label+' did not close on Esc: diff='
+                       +str((round(mean,2),round(changed,3))))
+def _tour_close_window(label):
+    """Alt+F4 sirf tab jab caller window khula prove kar chuka ho;
+    band desktop par Alt+F4 kuch nahi karta lekin khuli doosri app
+    band kar sakta hai. Focus title par click karke retry, bilkul
+    tour_app ke close pattern jaisa, desktop prove honay par rukna."""
+    frame=None
+    for attempt in range(3):
+        close();record(1.0)
+        frame=_settled('tour-'+label+'-closed')
+        if _desktop_visible(frame):return frame
+        click(.5,.083);record(.5)
+    raise RuntimeError(label+' did not close: desktop-diff '
+                       +str(_desktop_diff(frame)))
+
 def panel_tour():
-    """Run 223 defect 9: jin surfaces ki koi picture hi preview mein
-    nahi thi — Terminal, Clipboard panel, Notifications panel aur
-    Screenshot annotate. Har step ki apni settled picture; sab
-    _soft mein hain (screenshot/OCR proof fragile, tour aagay)."""
+    """Run 223 defect 9 + tour proof gaps: jin surfaces ki koi
+    picture hi preview mein nahi thi -- Sadique AI, Terminal,
+    Notifications, Clipboard, Screenshot/Annotate, Appearance,
+    desktop right-click menu, Calendar aur tray tooltip. Har step
+    apni _soft mein hai (screenshot/OCR proof fragile, fail par
+    TOUR WARNING aur tour aagay; fatal sirf install/boot hai).
+    Usool har jagah aik hi: aik press/click, settled picture,
+    pixel+OCR proof, band hona bhi prove. Toggle dobara kabhi
+    nahi dabta jab tak band haalat prove na ho; proof miss par
+    cleanup sirf Esc hai, jo khulay panel ko band aur khaali
+    desktop ko waisa hi chhorta hai."""
     mark('tour panels')
+    # Tray tooltip: Wi-Fi button par hover, click bilkul nahi.
+    # Dock app hover preview pehle se dock-hover tour mein prove
+    # hai; yeh asal GTK tray tooltip hai (query-tooltip: label +
+    # live network text). Hover idempotent hai, retry safe hai.
+    def _tooltip():
+        move(.5,.45);record(1.0)
+        before=shot('tour-tooltip-before')
+        _apps,tray=_dock_clusters(before)
+        x=.764
+        if (len(tray)>=2 and .025<tray[1][0]-tray[0][0]<.042
+                and abs(tray[0][0]-x)<.025):
+            x=tray[0][0]
+        print('tooltip wifi x',round(x,3),'tray',
+              [round(t[0],3) for t in tray],flush=True)
+        box=(.60,.76,.92,.935)
+        terms=['wi-fi','bluetooth','network','volume','battery']
+        for attempt,dx in enumerate((0,.006,-.006)):
+            move(.5,.45);record(1.0)
+            move(x+dx,.86);record(.3)
+            for yy in (.90,.935,.970):
+                move(x+dx,yy);record(.22)
+            record(2.0)   # GTK tooltip delay + fade settle
+            frame=_settled('tour-tooltip')
+            proven,opened,hits=_tour_proof(
+                'tooltip',before,frame,box,terms)
+            if proven:break
+        move(.5,.45);record(.8)
+        if not proven:
+            raise RuntimeError('tray tooltip did not appear: hits='
+                               +str(hits))
+    _soft('tooltip',_tooltip)
+    # Desktop right-click menu: khaali desktop centre par right
+    # click, menu item par click kabhi nahi (Refresh/Terminal/
+    # Wallpaper jaisi action chal jayegi), Esc se band.
+    def _desktop_menu():
+        move(.5,.45);record(.8)
+        before=shot('tour-desktop-menu-before')
+        box=(.44,.38,.80,.90)
+        terms=['refresh','new folder','sort icons','open terminal',
+               'change wallpaper','display settings','about']
+        proven=opened=False;hits=[]
+        for x,y in ((.55,.42),(.48,.55)):
+            right_click(x,y);record(1.2)
+            frame=_settled('tour-desktop-menu')
+            proven,opened,hits=_tour_proof(
+                'desktop-menu',before,frame,box,terms)
+            if proven or opened:break
+            # Menu khula prove nahi huwa: Esc koi grab chhura de,
+            # phir doosri khaali jagah par aik aur right click.
+            key('esc');record(.8)
+        _tour_esc_close('desktop-menu',before,box)
+        if not proven:
+            raise RuntimeError('desktop menu proof missing: hits='
+                               +str(hits))
+    _soft('desktop-menu',_desktop_menu)
+    # Calendar: taskbar clock click. Clock ki jagah OCR se measure
+    # karo (time/date words taskbar band mein); na mile to click
+    # hi nahi -- andha click Notifications toggle ya show-desktop
+    # patti par par sakta hai. Toggle hai: aik click, Esc band,
+    # dobara click kabhi nahi.
+    def _calendar():
+        move(.5,.45);record(.8)
+        before=shot('tour-calendar-before')
+        # Taskbar clock text chhota hai (10-13px): poori frame OCR
+        # use aksar miss karti hai. Band crop 3x bara karke parho,
+        # coordinates wapas screen hisaab mein badlo.
+        frame=shot('tour-calendar-measure');w,h=frame.size
+        crop=frame.crop((int(w*.84),int(h*.93),w,h))
+        crop=crop.resize((crop.width*3,crop.height*3))
+        crop.save('tour-calendar-measure-ocr.png')
+        out=subprocess.check_output(
+            ['tesseract','tour-calendar-measure-ocr.png',
+             'stdout','--psm','11','tsv'],
+            text=True,stderr=subprocess.DEVNULL,
+            env=dict(os.environ,OMP_THREAD_LIMIT='1'))
+        words=[]
+        for line in out.splitlines()[1:]:
+            f=line.split('\t')
+            if len(f)>=12 and f[11].strip():
+                try:
+                    words.append((f[11].strip().lower(),
+                                  .84+int(f[6])/crop.width*.16,
+                                  .93+int(f[7])/crop.height*.07,
+                                  int(f[8])/crop.width*.16,
+                                  int(f[9])/crop.height*.07))
+                except ValueError:pass
+        months=('jan','feb','mar','apr','may','jun','jul','aug',
+                'sep','oct','nov','dec')
+        marks=[w for w in words if w[1]+w[3]/2>.86 and w[2]+w[4]/2>.935
+               and (re.search(r'\d{1,2}:\d{2}',w[0])
+                    or w[0][:3] in months
+                    or re.fullmatch(r'20\d\d',w[0]))]
+        if not marks:
+            raise RuntimeError('taskbar clock not measured, no click')
+        x=sum(w[1]+w[3]/2 for w in marks)/len(marks)
+        print('calendar clock x',round(x,3),
+              'marks',[w[0] for w in marks],flush=True)
+        if not .90<x<.985:
+            raise RuntimeError('taskbar clock x out of range: '+str(x))
+        click(x,.970);record(1.4)
+        frame=_settled('tour-calendar')
+        box=(.66,.38,.995,.92)
+        proven,opened,hits=_tour_proof(
+            'calendar',before,frame,box,
+            ['mon','tue','wed','thu','fri','sat','sun','utc'],2)
+        _tour_esc_close('calendar',before,box)
+        if not proven:
+            raise RuntimeError('calendar proof missing: hits='+str(hits))
+    _soft('calendar',_calendar)
+    # Clipboard / Notifications panel: Ctrl+Alt+C / Ctrl+Alt+N
+    # toggle hain (shell RTMIN+8/+9). Aik press, picture + proof,
+    # Esc band + closed proof. Press miss ho ya proof miss, doosra
+    # press kabhi nahi -- asal haalat maloom nahi hoti.
+    def _toggle_panel(label,shortcut,terms):
+        move(.5,.45);record(.8)
+        before=shot('tour-'+label+'-before')
+        key('ctrl','alt',shortcut);record(1.6)
+        frame=_settled('tour-'+label+'-panel')
+        box=(.66,.28,.995,.92)
+        proven,opened,hits=_tour_proof(label+'-panel',before,frame,
+                                       box,terms)
+        _tour_esc_close(label,before,box)
+        if not proven:
+            raise RuntimeError(label+' panel proof missing: hits='
+                               +str(hits))
+    _soft('clipboard',_toggle_panel,'clipboard','c',
+          ['clipboard','pause','clear','search','history'])
+    _soft('notifications',_toggle_panel,'notifications','n',
+          ['notifications','clear all','search','no notifications'])
+    # Screenshot + annotate: Print aik dafa (dobara Print doosri
+    # file + preview banayega), preview prove honay par hi
+    # Annotate OCR click, fallback click kabhi nahi (purana
+    # fallback .5,.8 preview ke bahir desktop/app par parta tha).
+    # Annotator band Alt+F4 se; preview peeche reh sakta hai,
+    # is liye baad mein Esc + desktop click se desktop prove karo.
+    def _screenshot():
+        move(.5,.45);record(.8)
+        before=shot('tour-screenshot-before')
+        key('print');record(2.2)
+        frame=_settled('tour-screenshot-preview')
+        box=(.64,.42,.995,.92)
+        proven,opened,hits=_tour_proof(
+            'screenshot-preview',before,frame,box,
+            ['screenshot saved','annotate','copy','close'])
+        if not proven:
+            _tour_esc_close('screenshot',before,box)
+            raise RuntimeError('screenshot preview proof missing: hits='
+                               +str(hits))
+        if not click_text('tour-screenshot-annotate-btn',['annotate'],
+                          region=(.64,.42,.995,.95)):
+            _tour_esc_close('screenshot',before,box)
+            raise RuntimeError('annotate button OCR miss, no fallback')
+        record(1.6)
+        frame=_settled('tour-screenshot-annotate')
+        # Terms sirf annotator ke hain: preview peeche reh jaye to
+        # 'annotate'+'save copy' (Save As + Copy alag lafz) wahan
+        # bhi match kar jata tha, jhoota proof ban jata.
+        proven,opened,hits=_tour_proof(
+            'screenshot-annotate',before,frame,(.12,.06,.88,.90),
+            ['drag on the image','red','yellow','cyan','clear'])
+        if opened:
+            close();record(1.0)
+        # Preview annotator ke peeche zinda reh sakta hai (auto-close
+        # 10s, hover/active par ruk jata hai): Esc, phir khaali
+        # desktop click (unfocused preview band ho jata hai).
+        frame=_settled('tour-screenshot-closed')
+        if not _desktop_visible(frame):
+            key('esc');record(.9)
+            frame=_settled('tour-screenshot-closed')
+        if not _desktop_visible(frame):
+            click(.5,.35);record(.9)
+            frame=_settled('tour-screenshot-closed')
+        if not _desktop_visible(frame):
+            raise RuntimeError('screenshot cleanup: desktop not reached')
+        if not proven:
+            raise RuntimeError('annotate proof missing: hits='+str(hits))
+    _soft('screenshot',_screenshot)
     # Terminal: Launcher search se kholo (Ctrl+Alt+M), 'terminal'
-    # type karke Enter. Phir weather.log ka saboot screen par:
-    # cat ~/.cache/sadique/weather.log ki picture hi batayegi ke
-    # Offline kyun hai (network nahi ya request fail) — host guest
-    # file nahi parh sakta, is liye yehi asal evidence hai.
+    # type karke label par asal click. Fallback click khatam:
+    # OCR miss par Esc se launcher band, andha click koi aur app
+    # khol deta tha. Window prove honay se pehle command type
+    # kabhi nahi (launcher search mein chali jati thi). Phir
+    # weather.log ka saboot screen par: cat ki picture hi batayegi
+    # ke Offline kyun hai -- host guest file nahi parh sakta.
     def _terminal():
+        move(.5,.45);record(.8)
+        before=shot('tour-terminal-before')
         key('ctrl','alt','m');record(1.6)
         type_text('terminal');record(1.2)
-        # Enter ka activate reversed-grid pehla button dabata hai;
-        # Terminal label par asal click hi deterministic hai.
-        click_text('tour-terminal-click',['terminal'],
-                   region=(.25,.15,.85,.92),fallback=(.5,.45))
+        if not click_text('tour-terminal-click',['terminal'],
+                          region=(.25,.15,.85,.92)):
+            key('esc');record(.9)
+            raise RuntimeError('terminal launcher label OCR miss')
         record(2.4)
-        _settled('tour-terminal')
+        frame=_settled('tour-terminal')
+        # Sirf title phrase: launcher khula reh jaye to 'terminal'
+        # lafz wahan bhi hai aur command search mein type ho jati;
+        # 'SadiqueOS Terminal' title sirf asal window par hai.
+        proven,opened,hits=_tour_proof(
+            'terminal',before,frame,(.20,.05,.80,.55),
+            ['sadiqueos terminal'],1)
+        if not proven:
+            if opened:_tour_close_window('terminal')
+            else:key('esc');record(.9)
+            raise RuntimeError('terminal window proof missing: hits='
+                               +str(hits))
         type_text('cat ~/.cache/sadique/weather.log')
         key('ret');record(1.2)
         shot('tour-weather-log')
-        close();record(1.2)
+        _tour_close_window('terminal')
     _soft('terminal',_terminal)
-    # Clipboard panel: Ctrl+Alt+C (Control Center nahi — tray
-    # switches hai). Toggle hai: aik press, picture, Esc se band;
-    # dobara press kabhi nahi jab tak band prove na ho.
-    def _clipboard():
-        key('ctrl','alt','c');record(1.6)
-        _settled('tour-clipboard-panel')
-        key('esc');record(1.0)
-        _settled('tour-clipboard-closed')
-        print('clipboard closed desktop-diff',
-              tuple(round(v,3) for v in _desktop_diff(shot('tour-clipboard-closed'))),flush=True)
-    _soft('clipboard',_clipboard)
-    # Notifications panel: Ctrl+Alt+N.
-    def _notifications():
-        key('ctrl','alt','n');record(1.6)
-        _settled('tour-notifications-panel')
-        key('esc');record(1.0)
-        _settled('tour-notifications-closed')
-    _soft('notifications',_notifications)
-    # Screenshot + annotate: Print -> preview -> Annotate button.
-    def _screenshot():
-        key('print');record(2.2)
-        _settled('tour-screenshot-preview')
-        click_text('tour-screenshot-annotate-btn',['annotate'],
-                   region=(.25,.55,.85,.95),fallback=(.5,.8))
+    # Sadique AI: dock icon measured centre se asal launch. Dock
+    # route top AI bar kholta hai (sadique-ai bina --app; poori
+    # --app window ka dock/launcher se koi route hi nahi, woh
+    # product gap hai, tour asal surface ki picture leta hai).
+    # Bar chhoti pill hai oopar centre mein; Esc band nahi karta
+    # (sirf panel saaf), band Alt+F4, na ho to pill ke ✕ par.
+    # Dock click sirf aik dafa: khulay bar par doosra click
+    # doosra bar khol sakta hai.
+    def _ai():
+        move(.5,.45);record(.8)
+        before=shot('tour-ai-before')
+        centre=_dock_app_centre(before,'ai')
+        if not centre:
+            raise RuntimeError('ai dock centre not measured, no click')
+        box=(.30,0,.70,.16)
+        # Aik hi dock click: bar halki glass pill hai, pixel proof
+        # miss ho jaye to desktop bhi saaf lag sakta hai aur doosra
+        # click doosra bar khol dega (focus bhi chheen lega).
+        x,y=centre
+        move(x,.80);record(.3)
+        for yy in (.88,.92,.945,y):
+            move(x,yy);record(.25)
+        record(.8)
+        click(x,y);record(2.2)
+        frame=_settled('tour-ai')
+        proven,opened,hits=_tour_proof(
+            'ai',before,frame,box,['ai ko bolo','bolo'],1)
+        if opened:
+            close();record(1.0)
+            frame=_settled('tour-ai-closed')
+            if not _desktop_visible(frame):
+                click(.641,.047);record(1.0)
+                frame=_settled('tour-ai-closed')
+            if not _desktop_visible(frame):
+                raise RuntimeError('ai bar did not close')
+        if not proven:
+            raise RuntimeError('ai bar proof missing: hits='+str(hits))
+    _soft('ai',_ai)
+    # Appearance: Settings (Ctrl+Alt+S) khol kar sidebar ke
+    # Appearance row par OCR click. Region sirf sidebar tak hai
+    # taake Home content ka koi lafz na dabay; fallback nahi.
+    # Page prove: Wallpaper/Theme/Transparency lafz + window diff.
+    # Band Alt+F4 + desktop proof, taake baad wala Settings tour
+    # saaf desktop se shuru ho.
+    def _appearance():
+        move(.5,.45);record(.8)
+        before=shot('tour-appearance-before')
+        key('ctrl','alt','s');record(2.4)
+        frame=_settled('tour-appearance-settings')
+        if not _window_visible(frame):
+            raise RuntimeError('settings window did not open')
+        if not click_text('tour-appearance-click',['appearance'],
+                          region=(.10,.15,.34,.80)):
+            _tour_close_window('appearance')
+            raise RuntimeError('appearance sidebar OCR miss')
         record(1.6)
-        _settled('tour-screenshot-annotate')
-        key('esc');record(.8);close();record(.8)
-    _soft('screenshot',_screenshot)
-
+        frame=_settled('tour-appearance')
+        proven,opened,hits=_tour_proof(
+            'appearance',before,frame,(.10,.05,.90,.90),
+            ['appearance','wallpaper','theme','transparency',
+             'custom wallpaper'],2)
+        _tour_close_window('appearance')
+        if not proven:
+            raise RuntimeError('appearance page proof missing: hits='
+                               +str(hits))
+    _soft('appearance',_appearance)
 def full_tour():
     dock_reference[0]=shot('tour-desktop-dock-reference')
     _soft('cursor-sweep',cursor_sweep)

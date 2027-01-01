@@ -570,6 +570,13 @@ extra_cmdline=''
 if [[ $encrypt == 1 ]]; then
     extra_cmdline="cryptopts=target=sadique-root,source=UUID=$luks_uuid root=/dev/mapper/sadique-root"
 fi
+# GRUB_GFXMODE iso.sh wali hi tartib hai (bari se chhoti, auto
+# aakhir mein) taake ISO aur installed dono pehle frame se native
+# full-screen mode par aayein. GRUB_FONT jaan boojh kar NAHI hai:
+# woh set ho to 00_header unicode font load hi nahi karta, theme ka
+# terminal-font "Unifont Regular 16" ghayb rehta tha. Bina us ke
+# unicode load hota hai aur 00_header theme dir ki sadique.pf2
+# khud load kar deta hai — dono font maujood, aik hi paint.
 cat > "$target/etc/default/grub.d/sadique.cfg" <<GRUB
 GRUB_DISTRIBUTOR=SadiqueOS
 GRUB_TIMEOUT_STYLE=menu
@@ -577,10 +584,9 @@ GRUB_TIMEOUT=5
 GRUB_CMDLINE_LINUX="$extra_cmdline"
 GRUB_CMDLINE_LINUX_DEFAULT="quiet splash loglevel=3 systemd.show_status=false systemd.gpt_auto=no"
 GRUB_DISABLE_OS_PROBER=$([[ $os_prober == true ]] && echo false || echo true)
-GRUB_GFXMODE=1920x1080,2560x1440,3840x2160,1680x1050,1440x900,1280x1024,1280x720,1024x768,800x600
+GRUB_GFXMODE=2560x1440,1920x1080,1680x1050,1280x1024,1440x900,1366x768,1280x720,1024x768,800x600,auto
 GRUB_GFXPAYLOAD_LINUX=keep
 GRUB_TERMINAL_OUTPUT=gfxterm
-GRUB_FONT=/boot/grub/themes/midnight/sadique.pf2
 GRUB_THEME=/boot/grub/themes/midnight/theme.txt
 GRUB
 echo 'STAGE 6 Verifying boot entries and saving changes'
@@ -593,6 +599,13 @@ if [[ $dual == 1 ]]; then
     test "$(sha256sum "$target/boot/efi/EFI/Microsoft/Boot/bootmgfw.efi" | cut -d' ' -f1)" = "$windows_before"
 fi
 grep -q "$uuid" "$target/boot/grub/grub.cfg" || grep -q 'sadique-root' "$target/boot/grub/grub.cfg"
+# Entries aik hi dafa aur theme/gfxmode asal grub.cfg mein hon:
+# duplicate entry ya purani chhoti mode yahin pakri jaye, boot par
+# doubling ban kar na aye.
+test "$(grep -c "menuentry 'SadiqueOS Rescue" "$target/boot/grub/grub.cfg")" -eq 1
+test "$(grep -c "menuentry 'SadiqueOS Recovery'" "$target/boot/grub/grub.cfg")" -eq 1
+grep -q 'gfxmode=2560x1440,' "$target/boot/grub/grub.cfg"
+grep -q 'set theme=.*boot/grub/themes/midnight/theme.txt' "$target/boot/grub/grub.cfg"
 grep -q "SadiqueOS Rescue" "$target/boot/grub/grub.cfg"
 grep -q "SadiqueOS Recovery" "$target/boot/grub/grub.cfg"
 grep -q "sadique.recovery=1" "$target/boot/grub/grub.cfg"
