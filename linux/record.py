@@ -364,16 +364,18 @@ def root_size_all_space(frame):
     filled=slider_filled(frame)
     return use_all_ticked(frame) and .73<filled<.77
 def use_all_bright(frame):
-    # Sirf indicator ka interior (run 133 measured x 802-821,
-    # y 567-586 at 1920x1080). Purani band x .420-.436 label ke
-    # 'U' ko bhi gin leti thi: unticked frame bright=40 aya,
-    # threshold >=40 par ticked samjha gaya, halanke 20 GB set
-    # tha; phir checkbox route ne use ON toggle kar diya aur
-    # label/Space har dafa ulta toggle kartay rahay (oscillation
-    # slider .645<->.619, bright 40/80<->257). Interior mein
-    # ticked 126, unticked/focus-outline 0 hai.
+    # Indicator interior, lekin tick ki jagah layout se shift hoti
+    # hai: run 207 tick right hisse mein tha (purani band
+    # .419-.427 bright=55), run 218 mein tick left hisse mein
+    # aya aur wahi band bright=12 de kar sahi ticked haalat ko
+    # reject kar gayi, halanke installer poora tha, Use all space
+    # tick tha, slider .741/.759 aur Next cyan tha. Band
+    # .405-.427 dono asal frames par ticked 136/59 deti hai;
+    # unticked Encrypt box isi band mein 20/8 hai, label ka 'U'
+    # .427 se aage hai is liye andar nahi ata. Threshold >=40
+    # dono taraf margin rakhta hai.
     w,h=frame.size
-    return sum(1 for y in range(int(h*.528),int(h*.541)) for x in range(int(w*.419),int(w*.427))
+    return sum(1 for y in range(int(h*.528),int(h*.541)) for x in range(int(w*.405),int(w*.427))
                if (lambda p:p[1]>170 and p[2]>190)(frame.getpixel((x,y))))
 def use_all_ticked(frame):
     return use_all_bright(frame)>=40
