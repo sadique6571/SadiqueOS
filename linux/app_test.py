@@ -154,10 +154,13 @@ if mode=='shell':
     assert _sd.get_allocation().width<=ui.ref_px(20,Gdk.Screen.width(),Gdk.Screen.height()),_sd.get_allocation().width
     assert 'show_desktop_hotspot' not in data
     # Clipboard/notification panel taskbar se 24ref gap par, right side.
-    _shell=Path('linux/shell.py').read_text() if Path('linux/shell.py').exists() else ''
-    if _shell:
-        assert 'pw=min(ref_px(503),rect.width-px(32))' in _shell
-        assert 'dock_top()-ref_px(24)-ph' in _shell
+    _shell_file=Path(__file__).resolve().parent/'shell.py'
+    if not _shell_file.exists():_shell_file=Path('/usr/local/bin/sadique-shell')
+    if not _shell_file.exists():_shell_file=Path('linux/shell.py')
+    _shell=_shell_file.read_text()
+    assert 'pw=min(ref_px(503),rect.width-px(32))' in _shell
+    assert 'dock_top()-ref_px(24)-ph' in _shell
+    assert 'rect.x+(rect.width-a.width)//2' not in _shell
     # One glass level + black-snapshot guard.
     assert abs(ui.glass_alpha()-.40)<.02,ui.glass_alpha()
     assert ui.TOKENS['glass_alpha']==.40 and ui.TOKENS['glass_inner_alpha']==.16

@@ -1,6 +1,6 @@
 #!/usr/bin/python3
 """Sadique Writer and Sheets, early editable OOXML workspace."""
-import math, gi, sys, re, statistics, tempfile, os, datetime, shutil, time
+import math, gi, sys, re, statistics, tempfile, os, datetime, shutil, time, hashlib
 from pathlib import Path
 gi.require_version('Gtk','3.0')
 gi.require_version('PangoCairo','1.0')
@@ -344,7 +344,10 @@ def dialog(text,buttons=Gtk.ButtonsType.OK):
     return result
 SHEET_STATE={'path':None}
 def version_dir(kind,path):
-    return Path.home()/'.config/sadique/office-history'/kind/Path(path).stem
+    try:resolved=str(Path(path).resolve())
+    except OSError:resolved=str(Path(path).absolute())
+    digest=hashlib.sha256(resolved.encode()).hexdigest()[:12]
+    return Path.home()/'.config/sadique/office-history'/kind/(Path(path).stem+'-'+digest)
 def list_versions(kind,path):
     try:
         folder=version_dir(kind,path)
@@ -981,19 +984,7 @@ if not sheet:
         with tempfile.NamedTemporaryFile(dir=Path(path).parent,delete=False) as tmp:name=tmp.name
         export(name)
         os.replace(name,path)
-        if make_version:
-            try:
-                stamp=datetime.datetime.now().strftime('%Y%m%d-%H%M%S')
-                history=Path.home()/'.config/sadique/office-history'/'writer'/Path(path).stem
-                history.mkdir(parents=True,exist_ok=True)
-                version=history/f'{stamp}-{Path(path).name}'
-                n=1
-                while version.exists():
-                    version=history/f'{stamp}-{n}-{Path(path).name}';n+=1
-                shutil.copy2(path,version)
-                for old in sorted(history.iterdir(),key=lambda p:p.stat().st_mtime,reverse=True)[10:]:
-                    if old.is_file():old.unlink(missing_ok=True)
-            except (OSError,TypeError,ValueError):pass
+        if make_version:save_version('writer',path)
         Gtk.RecentManager.get_default().add_item(Path(path).resolve().as_uri())
     def save_as(*_):
         global dirty
@@ -1065,15 +1056,12 @@ if not sheet:
             if not version.is_file():return
             if dialog('Replace the current document with '+model[it][0]+'?',Gtk.ButtonsType.YES_NO)!=Gtk.ResponseType.YES:return
             try:
-                # Snapshot the live document before replacing it, so restore is reversible.
-                before=Path.home()/'.config/sadique/office-history'/'writer'/'__restore_backup'
-                try:
-                    before.parent.mkdir(parents=True,exist_ok=True)
-                    write_doc(str(before),make_version=False)
-                    undo_stack.append(snapshot())
-                except Exception:
-                    pass
-                read(version);reset_history()
+                # Live document snapshot stays as the previous undo state so
+                # Restore version is reversible until another edit is saved.
+                before_state=snapshot()
+                read(version)
+                undo_stack[:]=[before_state,snapshot()]
+                redo_stack.clear()
                 global dirty
                 dirty=True
                 filename.set_text(Path(path).name)

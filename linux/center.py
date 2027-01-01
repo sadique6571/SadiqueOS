@@ -535,28 +535,69 @@ def home():
     _update_status_async(update_home_status)
 
 def _display_outputs():
-    """Parse connected xrandr outputs and modes without trusting shell text."""
+    """Parse connected xrandr outputs, modes, active/preferred rates and scale."""
+    import re as _re
     raw=call('xrandr','--query')
-    outputs=[]
+    outputs=[];current=None
+    mode_re=_re.compile(r'^(\d{3,5}x\d{3,5})\s+(.+)$')
+    rate_re=_re.compile(r'^(\d{2,3}(?:\.\d+)?)([*+]*)$')
     for line in raw.splitlines():
-        if not line or line.startswith('Screen ') or line.startswith(' '):continue
-        parts=line.split()
-        if len(parts)<2 or parts[1]!='connected':continue
-        item={'name':parts[0],'primary':len(parts)>2 and parts[2]=='primary',
-              'geometry':None,'rotation':'normal','modes':[],'rates':[],'x':0,'y':0}
-        import re as _re
-        m=_re.search(r'(\d+)x(\d+)\+(\d+)\+(\d+)',line)
-        if m:
-            item['geometry']=(int(m.group(1)),int(m.group(2)))
-            item['x'],item['y']=int(m.group(3)),int(m.group(4))
-        for rot in ('normal','left','inverted','right'):
-            if '('+rot+')' in line:item['rotation']=rot
-        for mode in _re.findall(r'\b(\d{3,5}x\d{3,5})\b',line):
-            if mode not in item['modes']:item['modes'].append(mode)
-        for rate in _re.findall(r'\b(\d{2,3}\.\d+)\*?\b',line):
-            val=float(rate)
-            if 20<=val<=240 and val not in item['rates']:item['rates'].append(val)
-        outputs.append(item)
+        stripped=line.strip()
+        if not stripped:continue
+        if not line[:1].isspace():
+            current=None
+            parts=stripped.split()
+            if len(parts)>=2 and parts[1]=='connected':
+                item={'name':parts[0],'primary':len(parts)>2 and parts[2]=='primary',
+                      'geometry':None,'rotation':'normal','modes':[],'rates':[],
+                      'mode_rates':{},'active_mode':None,'active_rate':None,
+                      'preferred_rate':None,'scale':1.0,'x':0,'y':0}
+                m=_re.search(r'(\d+)x(\d+)\+(\d+)\+(\d+)',stripped)
+                if m:
+                    item['geometry']=(int(m.group(1)),int(m.group(2)))
+                    item['x'],item['y']=int(m.group(3)),int(m.group(4))
+                tail=stripped[m.end():] if m else stripped
+                before=tail.split('(',1)[0].split()
+                for rot in ('normal','left','inverted','right'):
+                    if rot in before:item['rotation']=rot;break
+                current=item;outputs.append(item)
+            continue
+        if current is None:continue
+        m=mode_re.match(stripped)
+        if not m:continue
+        mode=m.group(1)
+        if mode not in current['modes']:current['modes'].append(mode)
+        rates=current['mode_rates'].setdefault(mode,[])
+        for token in m.group(2).split():
+            rm=rate_re.match(token)
+            if not rm:continue
+            rate=float(rm.group(1));flags=rm.group(2)
+            if not 20<=rate<=240:continue
+            if rate not in rates:rates.append(rate)
+            if rate not in current['rates']:current['rates'].append(rate)
+            if '*' in flags:
+                current['active_mode']=mode;current['active_rate']=rate
+            if '+' in flags:current['preferred_rate']=rate
+    verbose=call('xrandr','--verbose')
+    scales={};name=None
+    for line in verbose.splitlines():
+        stripped=line.strip()
+        if not stripped:continue
+        if not line[:1].isspace():
+            parts=stripped.split()
+            name=parts[0] if len(parts)>=2 and parts[1]=='connected' else None
+            continue
+        if name and stripped.startswith('Transform:'):
+            nums=_re.findall(r'-?\d+(?:\.\d+)?',stripped)
+            if len(nums)>=9:
+                try:
+                    a=float(nums[0]);e=float(nums[4])
+                    off=[float(nums[i]) for i in (1,2,3,5,6,7)]
+                    if a>0 and abs(a-e)<.002 and all(abs(v)<.002 for v in off):
+                        scale=round(1/a,2)
+                        if .25<=scale<=4.0:scales[name]=scale
+                except (TypeError,ValueError):pass
+    for item in outputs:item['scale']=scales.get(item['name'],1.0)
     return outputs
 
 def display_settings():
@@ -588,23 +629,40 @@ def display_settings():
         frame=box(False);frame.set_name('card');frame.set_spacing(px(8))
         frame.add(label(out['name'],'appname'))
         res=Gtk.ComboBoxText()
-        for mode in out['modes']:res.append(mode,mode)
+        modes=list(out['modes'])
+        geo=None
         if out['geometry']:
             geo=f"{out['geometry'][0]}x{out['geometry'][1]}"
-            if geo not in out['modes']:res.append(geo,geo)
-            res.set_active_id(geo)
-        elif out['modes']:
-            res.set_active(0)
+            if geo not in modes:modes.append(geo)
+        for mode in modes:res.append(mode,mode)
+        initial=out.get('active_mode') if out.get('active_mode') in modes else (geo if geo in modes else (modes[0] if modes else None))
+        if initial:res.set_active_id(initial)
+        elif modes:res.set_active(0)
         rate=Gtk.ComboBoxText()
-        for r in out['rates'] or [60.0]:rate.append_text(f'{r:.2f}')
-        rate.set_active(0)
+        def update_rates(*_,_res=res,_rate=rate,_out=out):
+            mode=_res.get_active_id() or _res.get_active_text() or ''
+            rates=_out.get('mode_rates',{}).get(mode) or _out.get('rates') or [60.0]
+            _rate.remove_all()
+            for r in rates:_rate.append_text(f'{r:.2f}')
+            target=_out.get('active_rate') if mode==_out.get('active_mode') else None
+            if target is None:target=_out.get('preferred_rate')
+            if target is None or all(abs(target-r)>.001 for r in rates):target=rates[0]
+            wanted=f'{target:.2f}'
+            model=_rate.get_model()
+            for idx,row in enumerate(model):
+                if row[0]==wanted:_rate.set_active(idx);break
+            else:_rate.set_active(0)
+        update_rates();res.connect('changed',update_rates)
         rot=Gtk.ComboBoxText()
         for value,title in [('normal','Normal'),('left','90° left'),('right','90° right'),('inverted','180°')]:
             rot.append(value,title)
         rot.set_active_id(out['rotation'])
         scale_btn=Gtk.ComboBoxText()
-        for value in ('1.0','1.25','1.5','1.75','2.0'):scale_btn.append_text(value)
-        scale_btn.set_active(0)
+        scale_values=['1.0','1.25','1.5','1.75','2.0']
+        current_scale=f"{float(out.get('scale',1.0)):g}"
+        if current_scale not in scale_values:scale_values.append(current_scale)
+        for value in scale_values:scale_btn.append_text(value)
+        scale_btn.set_active(scale_values.index(current_scale))
         pos_x=Gtk.SpinButton.new_with_range(0,16384,1);pos_x.set_value(out['x'])
         pos_y=Gtk.SpinButton.new_with_range(0,16384,1);pos_y.set_value(out['y'])
         for title,ctrl in [('Resolution',res),('Refresh',rate),('Rotation',rot),('Scale',scale_btn),('X',pos_x),('Y',pos_y)]:
@@ -652,11 +710,16 @@ def display_settings():
         original=_display_outputs()
         prev_cmds=[]
         for out in original:
-            if out['geometry']:
-                w,h=out['geometry']
-                args=['xrandr','--output',out['name'],'--mode',f'{w}x{h}','--rotate',out['rotation'] or 'normal','--pos',f"{out['x']}x{out['y']}"]
-                if out['rates']:
-                    args+=['--rate',f"{out['rates'][0]:.2f}"]
+            mode=out.get('active_mode')
+            if not mode and out['geometry']:
+                mode=f"{out['geometry'][0]}x{out['geometry'][1]}"
+            if mode:
+                args=['xrandr','--output',out['name'],'--mode',mode]
+                if out.get('active_rate'):
+                    args+=['--rate',f"{out['active_rate']:.2f}"]
+                args+=['--rotate',out.get('rotation') or 'normal',
+                       '--scale',f"{float(out.get('scale',1.0)):g}",
+                       '--pos',f"{out.get('x',0)}x{out.get('y',0)}"]
                 prev_cmds.append(args)
         commands=[]
         for out,res,rate,rot,scale_btn,pos_x,pos_y in wrappers:
@@ -766,9 +829,7 @@ def updates():
     check=button('Check for updates',lambda:launch('xterm','-hold','-e','sh','-c','sudo apt-get update && apt list --upgradable'),'save')
     check.set_halign(Gtk.Align.CENTER);check.set_size_request(ref_px(270),ref_px(50))
     page.add(check)
-    auto=Gtk.Switch(active=bool(ui.options.get('auto_updates',True)),valign=Gtk.Align.CENTER)
-    auto.connect('notify::active',lambda w,_:ui.change('auto_updates',w.get_active()))
-    card2('Automatic updates','Download and install updates automatically',auto,'preferences-system')
+    card2('Automatic updates','Not enabled in this build — use Check for updates to install updates manually.',Gtk.Label(label='Off',name='muted'),'preferences-system')
     # Snapshot before updating + rollback plan.  The helper is honest
     # about ext4 (restore point) vs btrfs (bootable snapshot); full OS
     # rollback is a live-USB reinstall.
@@ -1097,10 +1158,12 @@ def privacy():
     fw_col.add(label('Default: block incoming, allow outgoing. '
                      'No ports are opened automatically.','tag'))
     fw_row.pack_start(fw_col,True,True,0)
-    fw_row.add(button('Turn on',lambda:launch(
-        'xterm','-hold','-e','sh','-c',
-        'sudo ufw default deny incoming && sudo ufw default allow '
-        'outgoing && sudo ufw --force enable && sudo ufw status verbose')))
+    def firewall_on(*_):
+        if confirm('Turn the firewall on? Incoming connections will be blocked by default.'):
+            launch('xterm','-hold','-e','sh','-c',
+                   'sudo ufw default deny incoming && sudo ufw default allow '
+                   'outgoing && sudo ufw --force enable && sudo ufw status verbose')
+    fw_row.add(button('Turn on',firewall_on))
     fw_row.add(button('Turn off',lambda:launch(
         'xterm','-hold','-e','sh','-c','sudo ufw disable') if confirm(
             'Turn the firewall off? Incoming connections will no '

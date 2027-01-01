@@ -264,6 +264,14 @@ find_next=Gtk.Button(label='↓',tooltip_text='Next match')
 find_close=Gtk.Button(label='Close')
 for b in (find_prev,find_next,find_close):find_bar.add(b)
 find_bar.set_no_show_all(True);find_bar.hide()
+def _find_done(view,result,_data=None):
+    try:
+        value=view.evaluate_javascript_finish(result)
+        if hasattr(value,'to_boolean'):found=bool(value.to_boolean())
+        else:found=bool(value)
+        find_status.set_text('Found' if found else 'No matches')
+    except Exception:
+        find_status.set_text('')
 def _find_js(text,forward=True):
     import json as _json
     tab=current[0]
@@ -273,7 +281,7 @@ def _find_js(text,forward=True):
         'window.find('+_json.dumps(text)+',false,'+('true' if forward else 'false')+',true);')
     try:
         if hasattr(view,'evaluate_javascript'):
-            view.evaluate_javascript(js,-1,None,None,None,None,None)
+            view.evaluate_javascript(js,-1,None,None,None,_find_done,None)
             return
     except Exception:
         pass
@@ -284,10 +292,11 @@ def _find_js(text,forward=True):
         except Exception:pass
 def find_in_page(forward=True):
     text=find_entry.get_text()
-    if not text:return
+    if not text:
+        find_status.set_text('');return
     find_bar.show_all()
+    find_status.set_text('')
     _find_js(text,forward)
-    find_status.set_text('Found' if not forward else '')
 find_entry.connect('changed',lambda *_:find_in_page(True))
 find_entry.connect('activate',lambda *_:find_in_page(True))
 find_next.connect('clicked',lambda *_:find_in_page(True))
@@ -553,6 +562,13 @@ def go(tab,url):
         external=shutil.which('netsurf-gtk') or shutil.which('firefox') or shutil.which('chromium')
         if external:
             subprocess.Popen([external,url])
+            tab['uri']=url
+            tab['title']=url
+            tab['label'].set_text(url)
+            record_history(url,tab.get('title') or '')
+            if tab is current[0]:
+                win.set_title(url+' — Sadique Browser')
+                refresh_chrome()
         else:
             tab['label'].set_text('No web engine installed')
         return
@@ -663,20 +679,22 @@ star.connect('clicked',toggle_bookmark)
 def keys(_win,event):
     ctrl=event.state & Gdk.ModifierType.CONTROL_MASK
     alt=event.state & Gdk.ModifierType.MOD1_MASK
-    key=Gdk.keyval_name(event.keyval)
-    if ctrl and key=='t':new_tab();return True
-    if ctrl and key=='l':address.grab_focus();address.select_region(0,-1);return True
-    if ctrl and event.state & Gdk.ModifierType.SHIFT_MASK and key=='t':
-        if closed_tabs:new_tab(closed_tabs.pop(0));return True
-    if ctrl and key=='w':close_tab(current[0]);return True
-    if ctrl and key=='p':print_page();return True
-    if ctrl and key=='f':show_find();return True
-    if ctrl and key in ('plus','equal','KP_Add'):set_zoom(zoom_level[0]+.1);return True
-    if ctrl and key in ('minus','KP_Subtract'):set_zoom(zoom_level[0]-.1);return True
+    key=Gdk.keyval_name(event.keyval) or ''
+    kl=key.lower()
+    if ctrl and (event.state & Gdk.ModifierType.SHIFT_MASK) and kl=='t':
+        if closed_tabs:new_tab(closed_tabs.pop(0))
+        return True
+    if ctrl and kl=='t':new_tab();return True
+    if ctrl and kl=='l':address.grab_focus();address.select_region(0,-1);return True
+    if ctrl and kl=='w':close_tab(current[0]);return True
+    if ctrl and kl=='p':print_page();return True
+    if ctrl and kl=='f':show_find();return True
+    if ctrl and kl in ('plus','equal','kp_add'):set_zoom(zoom_level[0]+.1);return True
+    if ctrl and kl in ('minus','kp_subtract'):set_zoom(zoom_level[0]-.1);return True
     if ctrl and key=='0':set_zoom(1.0);return True
-    if ctrl and key=='h':show_history();return True
-    if ctrl and key=='j':show_downloads();return True
-    if (ctrl and key=='r') or key=='F5':
+    if ctrl and kl=='h':show_history();return True
+    if ctrl and kl=='j':show_downloads();return True
+    if (ctrl and kl=='r') or key=='F5':
         reload_current()
         return True
     if alt and key=='Left' and current[0]['view']:current[0]['view'].go_back();return True

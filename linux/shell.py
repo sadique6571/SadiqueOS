@@ -4632,11 +4632,35 @@ def load_notifications():
             if stamp.tzinfo is None:stamp=stamp.replace(tzinfo=zone)
         except (ValueError,TypeError):stamp=datetime.datetime.now(zone)
         _notification_history.append((title,str(row.get('body') or ''),stamp,None))
+    try:notifications_watch.file_mtime=notifications_mtime()
+    except Exception:pass
+
+def notifications_mtime():
+    try:return notifications_file.stat().st_mtime
+    except OSError:return 0
+
+def notifications_watch():
+    mtime=notifications_mtime()
+    changed=False
+    if not mtime:
+        if _notification_history:
+            _notification_history[:]=[];changed=True
+        notifications_watch.file_mtime=0
+    elif mtime!=getattr(notifications_watch,'file_mtime',0):
+        notifications_watch.file_mtime=mtime
+        load_notifications();changed=True
+    if changed and notification_center_win is not None:
+        refresh=getattr(notification_center_win,'_sadique_refresh',None)
+        if callable(refresh):
+            try:refresh()
+            except Exception:pass
+    return True
 
 def save_notifications():
     if not ui.options.get('notifications_history',True):
         try:notifications_file.unlink(missing_ok=True)
         except OSError:pass
+        notifications_watch.file_mtime=0
         return
     rows=[]
     for title,body,stamp,action in _notification_history[:30]:
@@ -4644,6 +4668,7 @@ def save_notifications():
         except AttributeError:when=str(stamp)
         rows.append({'title':title,'body':body,'time':when})
     _write_state_file(notifications_file,rows)
+    notifications_watch.file_mtime=notifications_mtime()
 
 def clipboard_text():
     try:
@@ -4724,13 +4749,13 @@ def open_clipboard():
     w.set_keep_above(True);w.set_skip_taskbar_hint(True)
     w.set_skip_pager_hint(True)
     ui.round_edges(w,px(22))
-    popup_transition_200(w,origin=None,direction='up',max_bottom=dock_top()-ref_px(42))
+    popup_transition_200(w,origin=None,direction='up',max_bottom=dock_top()-ref_px(24))
     dismiss_when_unfocused(w)
     body=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=px(8),border_width=px(14))
     pw=min(ref_px(503),rect.width-px(32))
     ph=min(ref_px(560),rect.height-px(120))
-    place_panel(w,pw,ph,rect.x+rect.width-pw-ref_px(12),dock_top()-ref_px(42)-ph,
-                max_bottom=dock_top()-ref_px(42))
+    place_panel(w,pw,ph,rect.x+rect.width-pw-ref_px(12),dock_top()-ref_px(24)-ph,
+                max_bottom=dock_top()-ref_px(24))
     body.set_size_request(pw-px(28),ph-px(28))
     w.add(body)
     head=Gtk.Box(spacing=px(10));head.pack_start(Gtk.Label(label='Clipboard',name='heading',xalign=0),True,True,0)
@@ -4816,7 +4841,6 @@ def open_clipboard():
     w.connect('destroy',lambda *_:globals().update(_clipboard_history_w=None) if _clipboard_history_w is w else None)
     w.connect('key-press-event',nav_keys)
     fill()
-    w.connect('size-allocate',lambda win,a:win.move(rect.x+(rect.width-a.width)//2,rect.y+(rect.height-a.height)//2))
     w.show_all();w.present();search.grab_focus()
     return True
 
@@ -4837,13 +4861,13 @@ def open_notification_center():
     w.set_wmclass('sadique-shell','sadique-shell')
     w.set_keep_above(True);w.set_skip_taskbar_hint(True);w.set_skip_pager_hint(True)
     ui.round_edges(w,px(22))
-    popup_transition_200(w,origin=None,direction='up',max_bottom=dock_top()-ref_px(42))
+    popup_transition_200(w,origin=None,direction='up',max_bottom=dock_top()-ref_px(24))
     dismiss_when_unfocused(w)
     body=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=px(8),border_width=px(14))
     pw=min(ref_px(503),rect.width-px(32))
     ph=min(ref_px(560),rect.height-px(120))
-    place_panel(w,pw,ph,rect.x+rect.width-pw-ref_px(12),dock_top()-ref_px(42)-ph,
-                max_bottom=dock_top()-ref_px(42))
+    place_panel(w,pw,ph,rect.x+rect.width-pw-ref_px(12),dock_top()-ref_px(24)-ph,
+                max_bottom=dock_top()-ref_px(24))
     body.set_size_request(pw-px(28),ph-px(28))
     w.add(body)
     head=Gtk.Box(spacing=px(10));head.pack_start(Gtk.Label(label='Notifications',name='heading',xalign=0),True,True,0)
@@ -4914,12 +4938,10 @@ def open_notification_center():
             for card,remove,record in state['cards']:
                 if focus in (card,remove):remove_record(record);return True
         return False
+    w._sadique_refresh=fill
     w.connect('destroy',lambda *_:globals().update(notification_center_win=None) if notification_center_win is w else None)
     w.connect('key-press-event',nav_keys)
     fill()
-    w.connect('size-allocate',lambda win,a:win.move(
-        rect.x+rect.width-a.width-ref_px(12),
-        max(rect.y+ref_px(8),dock_top()-a.height-ref_px(24))))
     w.show_all();w.present()
     return True
 
@@ -5020,6 +5042,8 @@ if not ui.options.get('notifications_history',True):
     except OSError:pass
 else:
     load_notifications()
+notifications_watch.file_mtime=notifications_mtime()
+GLib.timeout_add(700,notifications_watch)
 
 # --- Desktop context menu --------------------------------------------------
 def _desktop_context_menu(event):

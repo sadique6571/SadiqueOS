@@ -2,6 +2,7 @@
 """Sadique Files. Browse local folders and open notes."""
 from pathlib import Path
 import subprocess, shutil, sys, mimetypes, datetime, time, os
+from urllib.parse import quote, unquote
 import gi
 gi.require_version('Gtk','3.0')
 from gi.repository import Gtk, Gdk, GdkPixbuf, Gio, GLib
@@ -309,15 +310,18 @@ def move_to_trash(path):
     target=unique_destination(trash_dir,path.name)
     info=trash_info/(target.name+'.trashinfo')
     stamp=datetime.datetime.now().strftime('%Y-%m-%dT%H:%M:%S')
-    info.write_text(f'[Trash Info]\nPath={path}\nDeletionDate={stamp}\n')
-    shutil.move(str(path),str(target))
+    info.write_text(f'[Trash Info]\nPath={quote(str(path),safe="/")}\nDeletionDate={stamp}\n')
+    try:shutil.move(str(path),str(target))
+    except OSError:
+        info.unlink(missing_ok=True)
+        raise
 def restore_trash(path):
     info=trash_info/(path.name+'.trashinfo')
     if not info.exists():
         show_error('Trash metadata missing for '+path.name);return
     original=None
     for line in info.read_text(errors='replace').splitlines():
-        if line.startswith('Path='):original=Path(line[5:]);break
+        if line.startswith('Path='):original=Path(unquote(line[5:]));break
     if original is None:
         show_error('Trash metadata invalid for '+path.name);return
     original.parent.mkdir(parents=True,exist_ok=True)
@@ -362,6 +366,8 @@ def delete_selected(permanent=None):
             try:
                 if source.is_dir() and not source.is_symlink():shutil.rmtree(source)
                 else:source.unlink()
+                if source.parent==trash_dir:
+                    (trash_info/(source.name+'.trashinfo')).unlink(missing_ok=True)
             except OSError as exc:show_error(exc)
     else:
         for source in paths:
