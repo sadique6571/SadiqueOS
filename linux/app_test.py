@@ -153,13 +153,16 @@ if mode=='shell':
     assert _sdx+_sd.get_allocation().width>=dock_w-2,(_sdx,_sd.get_allocation().width,dock_w)
     assert _sd.get_allocation().width<=ui.ref_px(20,Gdk.Screen.width(),Gdk.Screen.height()),_sd.get_allocation().width
     assert 'show_desktop_hotspot' not in data
-    # Clipboard/notification panel taskbar se 24ref gap par, right side.
+    # Clipboard/notification panel taskbar se shared 18ref gap par,
+    # right side. Sab panels ka bottom gap ek hi helper se aata hai.
     _shell_file=Path(__file__).resolve().parent/'shell.py'
     if not _shell_file.exists():_shell_file=Path('/usr/local/bin/sadique-shell')
     if not _shell_file.exists():_shell_file=Path('linux/shell.py')
     _shell=_shell_file.read_text()
     assert 'pw=min(ref_px(503),rect.width-px(32))' in _shell
-    assert 'dock_top()-ref_px(24)-ph' in _shell
+    assert 'PANEL_BOTTOM_GAP=18' in _shell
+    assert 'return dock_top()-ref_px(PANEL_BOTTOM_GAP)' in _shell
+    assert 'panel_bottom()-ph' in _shell
     assert "w.connect('size-allocate',lambda win,a:win.move(rect.x+(rect.width-a.width)//2,rect.y+(rect.height-a.height)//2))" not in _shell
     assert "rect.x+rect.width-a.width-ref_px(12)" not in _shell
     # One glass level + black-snapshot guard.
@@ -366,7 +369,7 @@ if mode=='shell':
         wait_shown(popup,'popup-'+asset)
         # Geometry proof proportional hai: width design ref-px se,
         # height content se, panel screen ke andar, dock glass se
-        # oopar settled gap (42 ref-px) ke qareeb.
+        # oopar shared settled gap (18 ref-px) ke qareeb.
         ref_px=data['close_popup'].__globals__['ref_px']
         px,py=popup.get_position();pw,ph=popup.get_size()
         dock_top=data['close_popup'].__globals__['dock_top']()
@@ -374,7 +377,9 @@ if mode=='shell':
         assert ph>=ref_px(min_h_ref),(asset,'height content se kam',ph,ref_px(min_h_ref))
         assert px>=0 and py>=0 and px+pw<=Gdk.Screen.width() \
             and py+ph<=Gdk.Screen.height(),(asset,px,py,pw,ph)
-        assert dock_top-(py+ph)>=ref_px(32),(asset,'popup dock ke qareeb/overlap',py+ph,dock_top,ref_px(42))
+        _gap=dock_top-(py+ph)
+        assert ref_px(14)<=_gap<=ref_px(26), \
+            (asset,'popup dock gap ghalat',_gap,py+ph,dock_top,ref_px(18))
         assert_content_rows(popup,expected,min_rows,'popup-'+asset)
         if asset=='volume':
             sliders=[w for w in walk(popup) if isinstance(w,Gtk.Scale)
@@ -429,7 +434,9 @@ if mode=='shell':
     assert lw>=ref_px(660) and lh>=ref_px(580),('launcher size',lw,lh,ref_px(689),ref_px(605))
     assert lx>=0 and ly>=0 and lx+lw<=Gdk.Screen.width() \
         and ly+lh<=Gdk.Screen.height(),('launcher screen se bahir',lx,ly,lw,lh)
-    assert dock_top-(ly+lh)>=ref_px(32),('launcher dock ke qareeb/overlap',ly+lh,dock_top)
+    _gap=dock_top-(ly+lh)
+    assert ref_px(14)<=_gap<=ref_px(26), \
+        ('launcher dock gap ghalat',_gap,ly+lh,dock_top,ref_px(18))
     assert_content_rows(data['win'],{'Pinned','All apps'},6,'launcher')
     entries=[w for w in walk(data['win']) if isinstance(w,Gtk.Entry)
              and w.get_visible() and w.get_mapped()
