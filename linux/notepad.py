@@ -20,7 +20,7 @@ button {background: linear-gradient(115deg,rgba(34,59,113,.77),rgba(12,23,57,.78
 headerbar button {background: transparent; border: none; padding: 4px;}
 #tools button#save {background: linear-gradient(110deg,#385ce2,#7933d4); font-weight: bold;}
 button:hover, headerbar button:hover {background: linear-gradient(135deg,rgba(70,140,230,.55),rgba(20,50,130,.65)); border-color:#45c8f2;}
-textview, textview text {background: linear-gradient(125deg,#211a4c,#131e43,#102648);
+textview, textview text {background: transparent;
  color: #e2edff; caret-color: #54f6ff; font: 16px "DejaVu Sans";}
 textview text selection {background: #6346cf; color: white;}
 #paper {border: 1px solid #3a4880; border-radius: 12px;}
@@ -234,10 +234,12 @@ class Editor(Gtk.Window):
         return True
 
 def theme():
-    # Glass family: outer .40 / header .14 / inner .16 / entry .22 from the
-    # midnight API, editor surface ~0.72 so text stays readable over a
-    # bright streak while the wallpaper still glows through.  Provider
-    # 740 sits above midnight's shared glass layer (730).
+    # Glass family (run 223 defect 8): outer .40 / header .14 /
+    # inner .16 / entry .22 from the midnight API — the editor
+    # surface is the shared INNER surface like every other app, not
+    # a private darker wash, so wallpaper/streak stays halki nazar
+    # aur Notepad baqi apps jaisa frosted lagta hai. Provider 740
+    # sits above midnight's shared glass layer (730).
     alphas={}
     try:
         import midnight as ui;ui.install()
@@ -277,7 +279,7 @@ button {{background-image:{inner_bg};border:1px solid rgba(140,205,255,.20);}}
 button:hover {{background-image:{entry_bg};}}
 headerbar button {{background:transparent;background-image:none;border:0;box-shadow:none;}}
 #tools button#save {{background-image:linear-gradient(110deg,#385ce2,#7933d4);color:white;}}
-textview, textview text {{background-image:linear-gradient(125deg,rgba(33,26,76,.30),rgba(19,30,67,.30),rgba(16,38,72,.30));color:#eef5ff;text-shadow:none;}}
+textview, textview text {{background-image:{inner_bg};color:#eef5ff;text-shadow:none;}}
 #paper {{border:1px solid rgba(120,200,255,.17);border-radius:12px;background:transparent;}}
 entry, combobox button {{background-image:{entry_bg};border:1px solid rgba(92,140,205,{border});color:white;}}
 label {{text-shadow:0 1px 3px rgba(0,4,24,.55);}}

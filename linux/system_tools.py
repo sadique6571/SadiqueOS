@@ -164,6 +164,29 @@ def _cpu_times(stat_text):
     return sum(fields), idle
 
 
+def cpu_percent_between(previous, current):
+    """Busy % between two (total, idle) /proc/stat samples.
+
+    Returns None when there is no usable interval (first sample,
+    counter reset, zero span) — callers must seed and wait for the
+    next sample instead of falling back to the since-boot average.
+    That fallback was run 223's Task Manager defect: the first
+    sample measured busy-since-boot (~50% right after boot) and,
+    with the refresh timer dying while the window was hidden
+    during its open transition, the meter stayed at 50% forever
+    while the per-process interval list summed to ~2%.
+    """
+    if previous is None or current is None:
+        return None
+    total0, idle0 = previous
+    total1, idle1 = current
+    span = total1 - total0
+    if span <= 0:
+        return None
+    busy = 100.0 * (1.0 - (idle1 - idle0) / span)
+    return max(0.0, min(100.0, busy))
+
+
 def idle_performance(seconds=2.0, proc='/proc'):
     """Measure idle CPU/RAM/load over a short window from /proc.
 

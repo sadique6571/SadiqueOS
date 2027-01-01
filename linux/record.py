@@ -47,7 +47,7 @@ fps=10
 encoder=None if dual else subprocess.Popen(['ffmpeg','-loglevel','error','-y','-use_wallclock_as_timestamps','1','-f','rawvideo','-pix_fmt','rgb24','-s','1280x720','-framerate',str(fps),'-i','-','-an','-fps_mode','vfr','-c:v','libx264','-preset','ultrafast','-threads','2','-crf','19','-pix_fmt','yuv420p',mode+'.mp4'],stdin=subprocess.PIPE)
 # QEMU QKeyCode naam: pagedown/pageup nahi, pgdn/pgup hai (build 155).
 _QCODE_VALID=set('abcdefghijklmnopqrstuvwxyz0123456789')|{
- 'shift','alt','ctrl','esc','ret','tab','spc','home','end','pgup','pgdn',
+ 'shift','alt','ctrl','esc','ret','tab','spc','home','end','pgup','pgdn','print',
  'left','up','down','right','insert','delete','backspace','minus','equal',
  'bracket_left','bracket_right','semicolon','apostrophe','comma','dot',
  'slash','backslash','grave_accent'}|{'f%d'%i for i in range(1,13)}
@@ -592,6 +592,29 @@ def _window_visible(frame):
 def _desktop_visible(frame):
     mean,changed=_desktop_diff(frame)
     return mean<=3.2 and changed<=.025
+def _desktop_whole(frame):
+    """Run 223 defect 2 ka pixel proof: panel/app band honay ke baad
+    desktop ke asal hisse (clock, weather card, desktop icons)
+    reference desktop se miltay hain — sliver/half-cut/ghayab nahi.
+    Sirf stats + shot ke liye hai (weather/clock halki animation
+    badalti rehti hai); gate _desktop_visible hi rehta hai."""
+    if dock_reference[0] is None:return None
+    boxes={'clock':(.015,.085,.22,.175),'weather':(.02,.21,.30,.48),
+           'icons':(.015,.36,.10,.66)}
+    out={}
+    for name,box in boxes.items():
+        mean,changed=_frame_diff(dock_reference[0],frame,box)
+        out[name]=(round(mean,2),round(changed,3))
+    whole=(out['icons'][0]<3.0 and out['icons'][1]<.05
+           and out['weather'][1]<.12 and out['clock'][1]<.15)
+    out['whole']=whole
+    return out
+def _launcher_whole(before,frame):
+    """Launcher ka apps-grid hissa badla hai ya sirf search strip
+    (run 223 defect 1)? Grid box mein bara changed fraction hi
+    poora panel hai; strip sirf oopar wali patti badaltay hai."""
+    mean,changed=_frame_diff(before,frame,(.32,.30,.68,.80))
+    return round(mean,2),round(changed,3)
 def _dock_diff(frame):
     if dock_reference[0] is None:
         return 999,1.0
@@ -1112,7 +1135,7 @@ def tour_app(shortcut,name,escape=False):
     # tha, shortcut hi wahid rasta tha aur dock launch kabhi prove
     # hi nahi huwa). Click diff-proof se fail ho to shortcut route.
     dock_centre=_dock_app_centre(before,name) if name in (
-        'files','writer','player','settings','store') else None
+        'files','writer','player','settings','store','browser') else None
     # Pehle se khuli app par dock click launch nahi, minimize hai
     # (run126 show-desktop ke baad Files khula reh gaya tha).
     # Aisi haalat mein shortcut se focus/raise karo, dock click nahi.
@@ -1169,6 +1192,9 @@ def tour_app(shortcut,name,escape=False):
         mean,changed=_frame_diff(normal,closed,(.08,.05,.92,.85))
         print(name,'escape close diff',round(mean,2),round(changed,3),
               'desktop-diff',tuple(round(v,3) for v in _desktop_diff(closed)),flush=True)
+        print(name,'desktop-whole after close',_desktop_whole(closed),flush=True)
+        if name=='launcher':
+            print('launcher grid proof (before->open)',_launcher_whole(before,normal),flush=True)
         if not _desktop_visible(closed):
             raise RuntimeError(name+' did not close on Esc: '+str((mean,changed)))
     else:
@@ -1320,6 +1346,60 @@ def _soft(label,fn,*args,**kwargs):
         except Exception:
             pass
 
+def panel_tour():
+    """Run 223 defect 9: jin surfaces ki koi picture hi preview mein
+    nahi thi — Terminal, Clipboard panel, Notifications panel aur
+    Screenshot annotate. Har step ki apni settled picture; sab
+    _soft mein hain (screenshot/OCR proof fragile, tour aagay)."""
+    mark('tour panels')
+    # Terminal: Launcher search se kholo (Ctrl+Alt+M), 'terminal'
+    # type karke Enter. Phir weather.log ka saboot screen par:
+    # cat ~/.cache/sadique/weather.log ki picture hi batayegi ke
+    # Offline kyun hai (network nahi ya request fail) — host guest
+    # file nahi parh sakta, is liye yehi asal evidence hai.
+    def _terminal():
+        key('ctrl','alt','m');record(1.6)
+        type_text('terminal');record(1.2)
+        # Enter ka activate reversed-grid pehla button dabata hai;
+        # Terminal label par asal click hi deterministic hai.
+        click_text('tour-terminal-click',['terminal'],
+                   region=(.25,.15,.85,.92),fallback=(.5,.45))
+        record(2.4)
+        _settled('tour-terminal')
+        type_text('cat ~/.cache/sadique/weather.log')
+        key('ret');record(1.2)
+        shot('tour-weather-log')
+        close();record(1.2)
+    _soft('terminal',_terminal)
+    # Clipboard panel: Ctrl+Alt+C (Control Center nahi — tray
+    # switches hai). Toggle hai: aik press, picture, Esc se band;
+    # dobara press kabhi nahi jab tak band prove na ho.
+    def _clipboard():
+        key('ctrl','alt','c');record(1.6)
+        _settled('tour-clipboard-panel')
+        key('esc');record(1.0)
+        _settled('tour-clipboard-closed')
+        print('clipboard closed desktop-diff',
+              tuple(round(v,3) for v in _desktop_diff(shot('tour-clipboard-closed'))),flush=True)
+    _soft('clipboard',_clipboard)
+    # Notifications panel: Ctrl+Alt+N.
+    def _notifications():
+        key('ctrl','alt','n');record(1.6)
+        _settled('tour-notifications-panel')
+        key('esc');record(1.0)
+        _settled('tour-notifications-closed')
+    _soft('notifications',_notifications)
+    # Screenshot + annotate: Print -> preview -> Annotate button.
+    def _screenshot():
+        key('print');record(2.2)
+        _settled('tour-screenshot-preview')
+        click_text('tour-screenshot-annotate-btn',['annotate'],
+                   region=(.25,.55,.85,.95),fallback=(.5,.8))
+        record(1.6)
+        _settled('tour-screenshot-annotate')
+        key('esc');record(.8);close();record(.8)
+    _soft('screenshot',_screenshot)
+
 def full_tour():
     dock_reference[0]=shot('tour-desktop-dock-reference')
     _soft('cursor-sweep',cursor_sweep)
@@ -1328,7 +1408,8 @@ def full_tour():
     _soft('control-center',tour_app,'c','control-center',escape=True)
     _soft('tray-popups',tray_popup_tour)
     _soft('show-desktop',show_desktop_tour)
-    for shortcut,name in [('f','files'),('w','writer'),('x','sheets'),('v','player'),('s','settings'),('a','store'),('t','tasks')]:
+    _soft('panels',panel_tour)
+    for shortcut,name in [('f','files'),('w','writer'),('x','sheets'),('v','player'),('s','settings'),('a','store'),('t','tasks'),('b','browser')]:
         _soft(name,tour_app,shortcut,name)
     _soft('power',tour_app,'p','power',escape=True)
 cmd('cont')

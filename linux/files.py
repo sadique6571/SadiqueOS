@@ -353,6 +353,20 @@ def paste_here():
     if cut:clipboard_state['mode']=None;clipboard_state['paths']=[]
     if errors:show_error('\n'.join(errors))
     visit(current)
+def empty_trash(*_):
+    """Trash khaali karo (defect 13 essentials): saari items + un ki
+    .trashinfo metadata permanant delete, confirm ke baad."""
+    try:items=list(trash_dir.iterdir()) if trash_dir.is_dir() else []
+    except OSError:items=[]
+    if not items:show_error('Trash is already empty.');return
+    if not ask_confirm('Empty Trash?','%d item(s) will be deleted permanently.'%len(items)):return
+    for source in items:
+        try:
+            if source.is_dir() and not source.is_symlink():shutil.rmtree(source)
+            else:source.unlink()
+            (trash_info/(source.name+'.trashinfo')).unlink(missing_ok=True)
+        except OSError as exc:show_error(exc)
+    visit(current)
 def delete_selected(permanent=None):
     paths=current_selection()
     if not paths:
@@ -635,7 +649,9 @@ def show_context_menu(event,widget=None):
                         ('Cut',lambda *_:copy_selection(True)),
                         ('Copy',lambda *_:copy_selection(False)),
                         ('Delete permanently' if in_trash else 'Move to Trash',lambda *_:delete_selected())])
-        if in_trash:entries.append(('Restore',lambda *_:restore_selected()))
+        if in_trash:
+            entries.append(('Restore',lambda *_:restore_selected()))
+            entries.append(('Empty Trash',lambda *_:empty_trash()))
         entries.append(('Properties',lambda *_:properties()))
     entries.extend([('Paste',lambda *_:paste_here()),
                     ('New folder',lambda *_:new_folder(None)),

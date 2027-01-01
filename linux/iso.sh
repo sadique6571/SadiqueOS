@@ -29,14 +29,22 @@ insmod all_video
 insmod gfxterm
 insmod jpeg
 set gfxmode=1920x1080,2560x1440,3840x2160,1680x1050,1440x900,1280x1024,1280x720,1024x768,800x600
+# Mode pehle, theme baad mein (run 223 doubling): pehle terminal_output
+# theme load honay ke baad ata tha, GRUB pehle chhoti fallback mode
+# (640x480 text window) par menu paint kar ke phir bari mode par
+# dobara draw karta — purani jagah par faint duplicate title/entries/
+# countdown reh jati thi. Ab pehla frame hi full-screen gfx mode hai,
+# clear saaf canvas deta hai, theme usi ek mode par aik dafa banta hai.
+terminal_output gfxterm
+clear
 if loadfont unicode; then
-  terminal_output gfxterm
   insmod png
   loadfont /boot/grub/sadique.pf2
   insmod gfxmenu
   set gfxpayload=keep
   set theme=/boot/grub/theme.txt
   export theme
+  clear
 fi
 function sadique_loading {
   if [ -n "$theme" ]; then
