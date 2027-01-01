@@ -3992,6 +3992,15 @@ def themed_dialog(parent,title_text,body,actions,default=None,warning=False):
     def keys(_widget,event):
         if event.keyval==Gdk.KEY_Escape:
             answer(default);return True
+        # Explicit Alt+mnemonic: GTK mnemonic focus par nirbhar hai,
+        # dialog focus na mile to Alt+I kahin nahi jata aur modal
+        # dialog installer ko atka deta hai (build 231 dual result
+        # timeout shak). Label ke _x se seedha answer karo.
+        if event.state & Gdk.ModifierType.MOD1_MASK:
+            pressed=chr(event.keyval).lower() if 32<=event.keyval<127 else ''
+            for label,response,_kind in actions:
+                if '_' in label and pressed==label.split('_',1)[1][:1].lower():
+                    answer(response);return True
         return False
     def _dialog_gone(*_):
         if _parent_opacity[0] is not None:
@@ -4020,8 +4029,14 @@ def themed_dialog(parent,title_text,body,actions,default=None,warning=False):
     def _reveal_dialog():
         dialog.queue_draw()
         dialog.set_opacity(1)
+        dialog.present()
+        if default in buttons:
+            buttons[default].grab_focus()
         return False
     GLib.idle_add(_reveal_dialog)
+    # Idle starve ho to dialog invisible modal ban kar installer
+    # atka sakta hai; timeout reveal lazmi hai.
+    GLib.timeout_add(150,_reveal_dialog)
     if default in buttons:
         buttons[default].grab_focus()
     loop.run()

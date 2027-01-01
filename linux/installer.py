@@ -948,6 +948,20 @@ def navigate(_,event):
             if select.get_active()!=0:select.set_active(0)
             else:choose()
         return True
+    # Alt+U: Use all space seedha ON (idempotent, toggle nahi).
+    # Build 231: tick pehle se ON tha lekin tour ka fixed pixel
+    # band layout shift (bara font/table) par tick se 50px oopar
+    # reh gaya, bright=0 aur click bhi purani jagah par gaya.
+    # Asal state route resolution se azaad hai: dobara dabnay se
+    # tick ulta nahi hota, exact-MB entry saaf, slider end par.
+    if page_index==0 and event.state & Gdk.ModifierType.MOD1_MASK \
+            and event.keyval in (Gdk.KEY_u,Gdk.KEY_U):
+        if active() and not active()['root']:
+            size.set_text('')
+            use_all.set_active(True)
+            size_changed()
+            validate()
+        return True
     if event.state & Gdk.ModifierType.MOD1_MASK and event.keyval==Gdk.KEY_n:
         advance()
         return True

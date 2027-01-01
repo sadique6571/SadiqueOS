@@ -644,6 +644,14 @@ if mode=='installer':
     # but Review stays gated by password + both checkboxes.
     assert data['active']()['disk']['path']=='/dev/vda'
     assert data['forward'].get_sensitive() and data['options'].get_visible()
+    # Alt+U idempotent: unticked se ON, dobara dabnay se OFF nahi.
+    import types as _types
+    _alt_u=_types.SimpleNamespace(keyval=Gdk.KEY_u,state=Gdk.ModifierType.MOD1_MASK)
+    data['use_all'].set_active(False);data['size'].set_text('20000')
+    assert scope['navigate'](None,_alt_u)
+    assert data['use_all'].get_active() and data['size'].get_text()==''
+    assert scope['navigate'](None,_alt_u)
+    assert data['use_all'].get_active()
     for direction,index in [('back',-1),('back',-2),('forward',-1),('forward',0)]:
         data[direction].clicked()
         assert scope['page_index']==index and not data['start'].get_sensitive()

@@ -370,21 +370,42 @@ def root_size_all_space(frame):
     filled=slider_filled(frame)
     return use_all_ticked(frame) and .73<filled<.77
 def use_all_bright(frame):
-    # Indicator interior, lekin tick ki jagah layout se shift hoti
-    # hai: run 207 tick right hisse mein tha (purani band
-    # .419-.427 bright=55), run 218 mein tick left hisse mein
-    # aya aur wahi band bright=12 de kar sahi ticked haalat ko
-    # reject kar gayi, halanke installer poora tha, Use all space
-    # tick tha, slider .741/.759 aur Next cyan tha. Band
-    # .405-.427 dono asal frames par ticked 136/59 deti hai;
-    # unticked Encrypt box isi band mein 20/8 hai, label ka 'U'
-    # .427 se aage hai is liye andar nahi ata. Threshold >=40
-    # dono taraf margin rakhta hai.
+    # Adaptive tick scan (build 231): fixed band .405-.427 x
+    # .528-.541 layout shift par asal tick se ~50px oopar reh
+    # gaya (bara installer font + table height), tick ON tha,
+    # slider .759 tha, phir bhi bright=0 har attempt par.
+    # Ab tick cluster dhoondho jahan woh hai: content column
+    # x .36-.46 (slider highlight is se right hai, Format tick
+    # is se left/neeche hai), y .48-.67 (table selected row is
+    # se oopar, Format row is se neeche). Sab se oopar wala
+    # chhota cyan cluster hi Use-all tick hai; count wapas karo.
     w,h=frame.size
-    return sum(1 for y in range(int(h*.528),int(h*.541)) for x in range(int(w*.405),int(w*.427))
-               if (lambda p:p[1]>170 and p[2]>190)(frame.getpixel((x,y))))
+    points={(x,y) for y in range(int(h*.48),int(h*.67))
+            for x in range(int(w*.36),int(w*.46))
+            if (lambda p:p[1]>170 and p[2]>190)(frame.getpixel((x,y)))}
+    best=0
+    while points:
+        # Connected component: wallpaper streak / label / slider
+        # tick se alag component hain, row-union unhein mila deta tha.
+        seed=points.pop();stack=[seed];component=[seed]
+        while stack:
+            x,y=stack.pop()
+            for dx in (-1,0,1):
+                for dy in (-1,0,1):
+                    q=(x+dx,y+dy)
+                    if q in points:
+                        points.discard(q);stack.append(q);component.append(q)
+        xs=[p[0] for p in component];ys=[p[1] for p in component]
+        width=max(xs)-min(xs)+1;height=max(ys)-min(ys)+1
+        # Tick box chhota aur takreeban square hai.
+        if (10<=width<=max(30,int(w*.03)) and 10<=height<=40
+                and len(component)>best):
+            best=len(component)
+    return best
 def use_all_ticked(frame):
-    return use_all_bright(frame)>=40
+    # Local measured: ticked cluster 278, unticked sab se bara
+    # label-letter cluster 117. 140 dono taraf margin hai.
+    return use_all_bright(frame)>=140
 def drive_selected_band(frame):
     # Selected blank-disk row is a wide cyan band (run 103: 25003
     # pixels; desktop 15, review 50). Options/slider only exist
@@ -1885,19 +1906,23 @@ try:
                     if size_proven(frame,result):
                         shot('size-selected');break
                 if not use_all_ticked(frame):
-                    # Unticked hai: label click ON karega. Indicator
-                    # aur label dono rotate karo, har dafa pehle
-                    # settled check ke tick lag to nahi gaya.
-                    if attempt%2==0:
+                    # Alt+U asal-state route hai (tick seedha ON,
+                    # toggle nahi, resolution se azaad). Click sirf
+                    # fallback hai, measured label region ke saath;
+                    # purana fallback y=.533 asal row (.589) se
+                    # oopar table par parta tha (build 231).
+                    if attempt%3!=2:
+                        click(.48,.175);record(.3);key('alt','u')
+                    elif attempt%2==0:
                         click_text(f'size-attempt{attempt}-useall-label',
                                    ['use all space','use all'],
-                                   region=(.34,.49,.70,.57),
-                                   fallback=(.462,.533))
+                                   region=(.34,.48,.70,.67),
+                                   fallback=(.462,.589))
                     else:
                         click_text(f'size-attempt{attempt}-useall',
                                    ['use all space','use all'],
-                                   dx=-.010,region=(.34,.49,.70,.57),
-                                   fallback=(.428,.533),anchor='left')
+                                   dx=-.010,region=(.34,.48,.70,.67),
+                                   fallback=(.434,.589),anchor='left')
                 record(.8)
                 frame,result=size_state(f'size-attempt{attempt}-done')
                 diagnostics.append(f"attempt{attempt}-done bright={use_all_bright(frame)} "
@@ -2144,21 +2169,43 @@ try:
         # ruk gaya. OCR proof miss ho to bhi Alt+I try karo (dialog na
         # ho to review page par yeh kuch nahi karta), phir asal state
         # (installing / still-on-review) se faisla karo.
-        key('alt','i');record(2)
-        probe=ocr('confirmation-after-alt-i')
-        if dialog_visible(probe):
-            click_text('confirmation-click',['install'],region=(.45,.45,.95,.95))
-            record(2)
-        # Prove we left the review page; fuzzy, polled, so one OCR
-        # misread of 'installing' cannot fail a started install.
-        probe=''
-        for _ in range(6):
-            probe=ocr('install-started')
-            if any(_phrase_matches(probe,t) for t in ('installing','installation complete','copying','preparing')):break
-            if not _phrase_matches(probe,'backed up important'):break
-            record(2)
-        if _phrase_matches(probe,'backed up important') and not _phrase_matches(probe,'installing'):
-            raise RuntimeError('Install did not start (still on review): '+probe[:440])
+        # Build 231 dual: result wait 360s burn huwa, OCR poll mein
+        # sirf account/review sidebar aata raha -- dialog/review
+        # par atka install result kabhi nahi deta. Ab har attempt
+        # par asal state prove karo: installing/complete dikhe to
+        # aage, dialog dikhe to Alt+I / Install click rotate,
+        # review dikhe to Review dobara. Stuck state par 360s
+        # wait nahi, saaf error ke saath rukna hai.
+        probe='';started=False
+        for attempt in range(8):
+            key('alt','i');record(2)
+            probe=ocr(f'confirmation-accept{attempt}')
+            stage=_installer_measure(shot(f'confirmation-stage{attempt}'))['stage']
+            print('confirmation attempt',attempt,'stage',stage,
+                  'dialog',dialog_visible(probe),probe[:160],flush=True)
+            if any(_phrase_matches(probe,t) for t in
+                   ('installing','installation complete','copying','preparing')):
+                started=True;break
+            if dialog_visible(probe):
+                click_text(f'confirmation-click{attempt}',['install on','install'],
+                           region=(.40,.40,.97,.97))
+                record(2);continue
+            if _phrase_matches(probe,'backed up important') or stage=='review':
+                # Dialog band/review par wapas: Review button dobara,
+                # phir agla attempt Alt+I karega.
+                measure=_installer_measure(shot('review-remeasure'))
+                if measure['nav']:
+                    click(measure['nav'][0],measure['nav'][1])
+                else:
+                    key('alt','r')
+                record(2);continue
+            # Na dialog, na review, na installing OCR: sidebar stage
+            # install ho to copy chal raha hai, OCR miss hai.
+            if stage=='install':
+                started=True;break
+            record(1.5)
+        if not started:
+            raise RuntimeError('Install did not start (confirmation stuck): '+probe[:440])
         wait_text('result',['installation complete','remove the live usb','restart now'],360)
         mark('install including completion detection',start_copy)
         record(3)
