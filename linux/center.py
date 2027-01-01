@@ -116,7 +116,11 @@ switch slider {min-width:28px;min-height:28px;}
 #searchResult {padding:12px 16px;border-radius:14px;}
 #revertBanner {border:1px solid #ffb84d;border-radius:14px;padding:10px 14px;background:rgba(80,45,5,.55);color:#ffe1a8;}
 #card,#homeCard,#searchResult,#side button,#action,#cancel,button,#dockChoice {transition:background-image 170ms ease-out,border-color 170ms ease-out,box-shadow 170ms ease-out;}
-''')
+'''.replace(b'#0077c8',ui._shade(ui.accent_color(),0.72).encode())
+ .replace(b'#0098d8',ui._shade(ui.accent_color(),0.82).encode())
+ .replace(b'#00c8ec',ui.accent_color().encode())
+ .replace(b'#18dcf2',ui._shade(ui.accent_color(),1.18).encode())
+ .replace(b'#20d8f2',ui._shade(ui.accent_color(),1.18).encode()))
 Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(),style,661)
 # Approved glass family (outer .40 / inner .16 / search .22 / sidebar .12 / header .14
 # header from midnight API).  Priority 740 sits above midnight's shared
@@ -132,7 +136,7 @@ label {{text-shadow:0 1px 3px rgba(0,4,24,.55);}}
 #side.tasks {{padding:{px(14)}px {px(12)}px;}}
 #side button {{background-image:none;background:transparent;border:1px solid transparent;box-shadow:none;}}
 #side button:hover {{background-image:{ui.inner_surface()};border-color:rgba(140,205,255,.35);}}
-#side button#selected {{background-image:linear-gradient(130deg,#0098d8,#00c8ec 55%,#18dcf2);border-color:#7ff4ff;color:white;}}
+#side button#selected {{background-image:linear-gradient(130deg,{ui._shade(ui.accent_color(),0.82)},{ui.accent_color()} 55%,{ui._shade(ui.accent_color(),1.18)});border-color:#7ff4ff;color:white;}}
 #side entry, headerbar entry {{background-image:{ui.entry_surface()};border:1px solid rgba(92,140,205,{ui.TOKENS['glass_border_alpha']});box-shadow:inset 0 1px 0 rgba(190,240,255,{ui.TOKENS['glass_highlight_alpha']});}}
 #card,#homeCard,#tasktable,#market,#segmented,#pointerPreview {{background-image:{ui.inner_surface()};border:1px solid rgba(140,205,255,.20);box-shadow:inset 0 1px 0 rgba(190,240,255,{ui.TOKENS['glass_highlight_alpha']});}}
 #action,#cancel {{background-image:{ui.inner_surface()};border:1px solid rgba(140,205,255,.24);}}
@@ -274,6 +278,18 @@ def appearance():
         overlay.add_overlay(badge);overlay.set_overlay_pass_through(badge,True)
         b.add(overlay);b.set_size_request(tw,th);b.set_relief(Gtk.ReliefStyle.NONE);b.set_valign(Gtk.Align.CENTER)
         choices.append(b);badges.append(badge);walls.add(b)
+    custom_row=card2('Custom wallpaper','Choose your own picture, or clear it to use the theme wallpaper')
+    def choose_custom():
+        dialog=Gtk.FileChooserDialog(title='Choose wallpaper',transient_for=win,action=Gtk.FileChooserAction.OPEN)
+        dialog.add_buttons('Cancel',Gtk.ResponseType.CANCEL,'Open',Gtk.ResponseType.OK)
+        filt=Gtk.FileFilter();filt.set_name('Images')
+        for pattern in ('*.jpg','*.jpeg','*.png','*.webp'):filt.add_pattern(pattern)
+        dialog.add_filter(filt)
+        if dialog.run()==Gtk.ResponseType.OK and dialog.get_filename():
+            ui.change('custom_wallpaper',dialog.get_filename())
+        dialog.destroy()
+    custom_row.add(button('Choose picture',choose_custom,'theme'))
+    custom_row.add(button('Clear',lambda:ui.change('custom_wallpaper',''),'theme'))
     theme=card('Theme')
     seg=Gtk.Box(name='segmented',spacing=0,homogeneous=True)
     seg.set_size_request(ref_px(600),ref_px(54))
@@ -292,18 +308,107 @@ def appearance():
         b.set_tooltip_text('Cyan Crystal wallpaper' if i==1 else name)
         seg.add(b);style_buttons.append(b)
     theme.add(seg)
-    row=card('Accent color')
+    row=card('Theme color')
+    row.set_spacing(ref_px(8))
     accents=[]
     def swatch(n):
+        # Theme color sirf accent nahi: poori UI palette isi seed se
+        # banti hai (midnight theme_css 745 layer).
+        ui.options['theme_color']=n
+        ui.options['adaptive_theme']=False
         ui.change('accent',n)
-        for i,widget in enumerate(accents):widget.set_label('✓' if i==n else '')
+        for i,widget in enumerate(accents):
+            widget.set_label('✓' if i==n else ('+' if i==len(ui.colors) else ''))
+    def paint_swatch(widget,background):
+        paint=getattr(widget,'_swatch_paint',None)
+        if paint is None:
+            paint=Gtk.CssProvider();widget._swatch_paint=paint
+            widget.get_style_context().add_provider(paint,755)
+        paint.load_from_data(('button {background:'+background+';border-radius:10px;padding:0;color:#041132;box-shadow:inset 0 2px 0 rgba(255,255,255,.45),inset 0 -8px 12px rgba(0,0,0,.25),0 4px 10px rgba(0,8,36,.35);}').encode())
     for i,color in enumerate(ui.colors):
         b=button('✓' if i==ui.options['accent'] else '',lambda n=i:swatch(n),'accentbtn')
-        b.set_size_request(ref_px(42),ref_px(42))
-        paint=Gtk.CssProvider()
-        paint.load_from_data(('button {background:'+color+';border-radius:10px;padding:0;color:#041132;box-shadow:inset 0 2px 0 rgba(255,255,255,.45),inset 0 -8px 12px rgba(0,0,0,.25),0 4px 10px rgba(0,8,36,.35);}').encode())
-        b.get_style_context().add_provider(paint,730)
+        b.set_size_request(ref_px(40),ref_px(42));ui.above_tooltip(b,color)
+        paint_swatch(b,color)
         row.add(b);accents.append(b)
+    # Custom color: rainbow swatch, click par color chooser; chuna rang
+    # custom_accent mein save hota hai aur accent index len(colors) hai.
+    custom_index=len(ui.colors)
+    custom=button('✓' if ui.options.get('accent')==custom_index else '+',
+                  lambda:None,'accentbtn')
+    custom.set_size_request(ref_px(40),ref_px(42))
+    ui.above_tooltip(custom,'Custom theme color')
+    def paint_custom():
+        chosen=str(ui.options.get('custom_accent','') or '')
+        if ui.options.get('accent')==custom_index and len(chosen)==7:
+            paint_swatch(custom,chosen)
+        else:
+            paint_swatch(custom,'linear-gradient(135deg,#ff687e,#ffd23d 35%,#2ee66b 65%,#588bff)')
+    def choose_custom_color(_widget):
+        # Theme-matched picker: undecorated glass dialog (WM titlebar
+        # purani lagti thi, corners kaale thay), andar GTK color
+        # chooser widget, Cancel/Select glass buttons.
+        dialog=Gtk.Window(title='Custom theme color',name='sadiqueDialog',
+                          modal=True,decorated=False,resizable=False,
+                          transient_for=win)
+        dialog.set_position(Gtk.WindowPosition.CENTER_ON_PARENT)
+        ui.round_edges(dialog)
+        shell=Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        dialog.add(shell)
+        header=Gtk.Box(name='dialogHeader',spacing=ref_px(14))
+        try:
+            logo=ui.icon('logo',ref_px(42));logo.set_valign(Gtk.Align.CENTER)
+            header.add(logo)
+        except Exception:
+            pass
+        heading=Gtk.Label(name='dialogTitle',label='Custom theme color',
+                          xalign=0,valign=Gtk.Align.CENTER)
+        header.pack_start(heading,True,True,0)
+        shell.add(header)
+        chooser=Gtk.ColorChooserWidget()
+        chooser.set_use_alpha(False)
+        chooser.set_margin_start(ref_px(20));chooser.set_margin_end(ref_px(20))
+        chooser.set_margin_top(ref_px(16))
+        rgba=Gdk.RGBA();rgba.parse(ui.accent_color());chooser.set_rgba(rgba)
+        shell.add(chooser)
+        row=Gtk.Box(spacing=ref_px(14),border_width=ref_px(20))
+        row.set_halign(Gtk.Align.END);shell.add(row)
+        result={'ok':False,'rgba':None}
+        loop=GLib.MainLoop()
+        def answer(ok):
+            # Destroy ke baad get_rgba kaala deta tha (save #000000):
+            # rang pehle capture karo, phir dialog band karo.
+            if ok:
+                picked=chooser.get_rgba()
+                result['rgba']=(picked.red,picked.green,picked.blue)
+            result['ok']=ok;dialog.destroy();loop.quit()
+        cancel=Gtk.Button(label='Cancel',name='dialogBtn')
+        cancel.set_size_request(ref_px(150),ref_px(54))
+        cancel.connect('clicked',lambda *_:answer(False));row.add(cancel)
+        select=Gtk.Button(label='Select',name='dialogBtnPrimary')
+        select.set_size_request(ref_px(150),ref_px(54))
+        select.connect('clicked',lambda *_:answer(True));row.add(select)
+        dialog.connect('delete-event',lambda *_:(answer(False),True)[1])
+        dialog.connect('key-press-event',
+            lambda _w,e:answer(False) if e.keyval==Gdk.KEY_Escape else False)
+        dialog.show_all();loop.run()
+        if result['ok'] and result['rgba']:
+            red,green,blue=result['rgba']
+            hex_color='#%02x%02x%02x'%(round(red*255),round(green*255),round(blue*255))
+            # Save: custom_accent pehle options mein, phir change()
+            # accent index ke saath poori prefs file likhta hai.
+            ui.options['custom_accent']=hex_color
+            ui.options['custom_theme_color']=hex_color
+            ui.options['theme_color']=custom_index
+            ui.options['adaptive_theme']=False
+            ui.change('accent',custom_index)
+            for i,widget in enumerate(accents):
+                widget.set_label('✓' if i==custom_index else '')
+            custom._sadique_tip_text='Custom theme color '+hex_color
+            paint_custom()
+    custom.connect('clicked',choose_custom_color)
+    paint_custom()
+    row.add(custom);accents.append(custom)
+    toggle('Adaptive AI theme coloring','adaptive_theme','Poori theme wallpaper ke rang se khud match ho jaye')
     slider('Transparency','glass',30,95)
     slider('Glass blur','glass_blur',0,20)
     toggle('Desktop weather','desktop_weather','Weather card under the desktop clock; Control Center weather stays')
@@ -321,9 +426,14 @@ def appearance():
         db=button(title,lambda v=value:choose_dock(v),'selected' if ui.options.get('dock',44)==value else 'dockChoice')
         db.get_style_context().add_class('dockChoice')
         dock_row.add(db);dock_choices.append(db)
-    card('Dock',dock_row)
-    dock_hint=label('Dock size is saved and applied live by the desktop shell.','tag')
+    card('Taskbar size',dock_row)
+    dock_hint=label('Taskbar size is saved and applied live by the desktop shell.','tag')
     page.add(dock_hint)
+    toggle('Desktop icons','desktop_icons','Show My Computer and Trash on the desktop')
+    slider('Desktop icon size','desktop_icon_size',44,84)
+    slider('Text size','size',13,21)
+    toggle('High contrast','contrast','Solid surfaces and stronger text contrast')
+    toggle('24-hour clock','clock_24h','Use 14:30 instead of 2:30 PM on desktop and taskbar')
 
 def accessibility():
     page.set_spacing(ref_px(13))
@@ -1059,7 +1169,7 @@ def store():
     #market #caption {font-size:1.12em;}
     #creative {padding:12px 24px;}
     #creative #hero {font-size:2.15em;}
-    ''' if compact else b''))
+    ''' if compact else b'').replace(b'#0098d8',ui._shade(ui.accent_color(),0.82).encode()).replace(b'#19c8ef',ui.accent_color().encode()))
     Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(),style,675)
     search=Gtk.SearchEntry(placeholder_text='Search apps, tools, and more',width_chars=54)
     if mode=='Store':
@@ -1401,12 +1511,12 @@ SETTINGS_INDEX=[
     ('Network','Wi-Fi and wired connections','network nmtui interfaces'),
     ('Bluetooth','Bluetooth devices','pair devices'),('Bluetooth','Wireless adapters','rfkill'),
     ('Accounts','Accounts','user password login'),('Appearance','Wallpaper','background theme indigo midnight violet'),
-    ('Appearance','Theme','dark light auto'),('Appearance','Accent color','colors swatch'),
+    ('Appearance','Theme','dark light auto'),('Appearance','Theme color','colors swatch'),
     ('Appearance','Transparency','transparency glass opacity blur'),
     ('Appearance','Glass blur','transparency blur effects'),('Appearance','Desktop weather','clock weather card'),
     ('Appearance','Window tiling','tiles super+t'),('Appearance','Visual effects','compositor blur shadows'),
     ('Appearance','Reduce motion','animations transitions motion'),
-    ('Appearance','Dock','dock size compact medium large'),
+    ('Appearance','Theme color','theme color adaptive ai coloring custom wallpaper match'),('Appearance','Taskbar size','dock size compact medium large'),('Appearance','Custom wallpaper','own picture image background'),('Appearance','Desktop icons','icons show hide size'),('Appearance','Text size','font larger smaller'),('Appearance','High contrast','contrast accessibility'),('Appearance','24-hour clock','time format'),
     ('Apps','App Store','apps install store'),('Language','Keyboard','language keyboard layout input'),
     ('Printers','Printers','print queue cups paper margins'),
     ('Accessibility','Accessibility','text size pointer sticky keys screen reader on-screen keyboard animations contrast'),

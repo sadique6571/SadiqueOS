@@ -99,3 +99,5 @@ cryptsetup-initramfs
 ufw
 fwupd
 onboard
+xdotool
+tesseract-ocr

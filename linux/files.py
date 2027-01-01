@@ -220,7 +220,10 @@ list_scroll.set_no_show_all(True)
 main.add(Gtk.Label(label='Devices and drives',xalign=0,margin=px(8),margin_top=px(18),name='heading'))
 main.add(drive)
 mounts=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=px(5))
-main.add(mounts)
+# Drives zyada hon to scroll lazmi, neeche cut nahi honge.
+_msc=Gtk.ScrolledWindow();_msc.set_policy(Gtk.PolicyType.NEVER,Gtk.PolicyType.AUTOMATIC)
+_msc.set_overlay_scrolling(True);_msc.set_max_content_height(px(260))
+_msc.set_propagate_natural_height(True);_msc.add(mounts);main.add(_msc)
 def volumes():
     for item in mounts.get_children():item.destroy()
     for m in Gio.VolumeMonitor.get().get_mounts():

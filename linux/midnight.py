@@ -155,18 +155,10 @@ def glass_gradient(light=False,alpha=None):
     if alpha is None:alpha=glass_alpha()
     if options.get('contrast'):
         return 'linear-gradient(128deg,#060816,#000000,#060816)'
-    if light:
-        return ('linear-gradient(128deg,rgba(233,243,255,%.3f),'
-                'rgba(215,227,255,%.3f),rgba(202,218,250,%.3f))'
-                % (alpha,alpha,alpha))
-    # Gehra frosted tint, alpha wahi approved: halka neela tint
-    # (96,156,232) peeche ki safed branding/time ko saaf parhne
-    # deta tha aur Files text se takrata tha (user glass check
-    # 2026-12-27).  Gehra tint streak ko halki blurred rakhta
-    # hai, safed text ka contrast barhta hai, solid slab nahi.
-    return ('linear-gradient(128deg,rgba(52,96,190,%.3f),'
-            'rgba(30,58,140,%.3f),rgba(52,66,160,%.3f))'
-            % (alpha,alpha,alpha))
+    stops=theme_palette(light)['stops']
+    return ('linear-gradient(128deg,rgba(%d,%d,%d,%.3f),'
+            'rgba(%d,%d,%d,%.3f),rgba(%d,%d,%d,%.3f))'
+            % (stops[0]+(alpha,)+stops[1]+(alpha,)+stops[2]+(alpha,)))
 
 def inner_gradient(light=False):
     return glass_gradient(light,inner_alpha())
@@ -191,11 +183,10 @@ def frost_overlay(light=False,angle=145):
     """
     if options.get('contrast'):return ''
     frost=frost_alpha()
-    if light:
-        return ('linear-gradient(%ddeg,rgba(233,243,255,%.3f),'
-                'rgba(215,227,255,%.3f))'%(angle,frost,frost))
-    return ('linear-gradient(%ddeg,rgba(16,34,84,%.3f),'
-            'rgba(10,22,60,%.3f))'%(angle,frost,frost))
+    stops=theme_palette(light)['frost']
+    return ('linear-gradient(%ddeg,rgba(%d,%d,%d,%.3f),'
+            'rgba(%d,%d,%d,%.3f))'%(angle,stops[0][0],stops[0][1],stops[0][2],frost,
+                                     stops[1][0],stops[1][1],stops[1][2],frost))
 
 def stack_surface(*layers):
     """Join CSS background-image layers, skipping empty contrast layers."""
@@ -228,8 +219,8 @@ def sidebar_surface(light=None,angle=145):
 
 def maximized_surface(light=None):
     if options.get('contrast'):return '#000000'
-    if _light_mode(light):return 'rgba(226,237,255,.96)'
-    return 'rgba(7,14,48,.94)'
+    pal=theme_palette(_light_mode(light))['maximized']
+    return 'rgba(%d,%d,%d,.94)'%pal
 
 def glass_css():
     """Final shared-glass layer, loaded above app-local CSS.
@@ -331,6 +322,12 @@ def glass_css():
       box-shadow:inset 0 1px 0 rgba(190,240,255,{highlight}),
         0 14px 36px rgba(0,8,36,.40),0 0 12px rgba(0,174,255,{glow});
     }}
+    tooltip, tooltip.background {{
+      background-image:{dialog_s};background-color:{theme_palette(light)['tooltip']};
+      border-color:{_rgba(theme_palette(light)['border'],0.72)};
+      box-shadow:inset 0 1px 0 rgba(190,240,255,{highlight});
+    }}
+    tooltip label {{background:transparent;background-image:none;box-shadow:none;}}
     dialog button, messagedialog button, filechooser button,
     popover button, menuitem, popover modelbutton {{
       background-image:{dlg_btn_s};
@@ -697,6 +694,7 @@ def daylight_css():
       box-shadow: inset 0 1px 0 rgba(255,255,255,.85),
                   0 16px 38px rgba(30,60,120,.28);
     }
+    tooltip { box-shadow: inset 0 1px 0 rgba(255,255,255,.85); }
     dialog label, messagedialog label, popover label, menu label,
     menuitem, popover modelbutton, tooltip label { color: #142651; }
     menuitem:hover, menuitem:selected, popover modelbutton:hover,
@@ -1014,11 +1012,11 @@ def contrast_css():
     return surfaces
 
 colors = ['#00def8','#588bff','#7262ff','#aa7aff','#ff76cf','#ff687e','#ff8a3d','#ffd23d','#8fe33d','#2ee66b','#12d8c8']
-defaults = dict(accent=0, glass=70, glass_blur=17, glass_blur_v=1, size=16, motion=True, contrast=False,
+defaults = dict(accent=0, custom_accent='', glass=70, glass_blur=17, glass_blur_v=1, size=16, motion=True, contrast=False,
                 pointer=24, wallpaper=0, dock=44, theme=0, sticky=False, effects=True,
                 timezone='Asia/Karachi',
                 tiling=True, keyboard='us', paper='oficio', margins='narrow',
-                desktop_weather=True, dnd=False, auto_updates=False, clipboard_history=True, notifications_history=True)
+                desktop_weather=True, desktop_icons=True, desktop_icon_size=62, clock_24h=False, custom_wallpaper='', adaptive_accent=False, theme_color=-1, custom_theme_color='', adaptive_theme=False,ai_apps=True,ai_files=True,ai_settings=False, dnd=False, auto_updates=False, clipboard_history=True, notifications_history=True)
 options = defaults.copy()
 
 # Printer default: Oficio page, narrow margins (user hidayat 2026-12-24).
@@ -1055,6 +1053,7 @@ def print_settings():
     return settings
 provider = Gtk.CssProvider()
 glass_provider = Gtk.CssProvider()
+theme_provider = Gtk.CssProvider()
 daylight_provider = Gtk.CssProvider()
 contrast_provider = Gtk.CssProvider()
 stamp = None
@@ -1163,6 +1162,8 @@ def _is_composited(widget=None):
         return False
 
 def _wallpaper_file():
+    custom=str(options.get('custom_wallpaper','') or '')
+    if custom and Path(custom).is_file():return Path(custom)
     mode=options.get('wallpaper',0)
     names=[]
     if daylight():names.append('crystal.jpg')
@@ -1316,12 +1317,10 @@ def _paint_outer_glass(widget,cr,radius):
         alpha=max(alpha,0.92)
     if options.get('contrast'):
         stops=((0.0,(6,8,24,1.0)),(0.58,(0,0,0,1.0)),(1.0,(6,8,24,1.0)))
-    elif daylight():
-        stops=((0.0,(233,243,255,alpha)),(0.58,(215,227,255,alpha)),
-               (1.0,(202,218,250,alpha)))
     else:
-        stops=((0.0,(52,96,190,alpha)),(0.58,(30,58,140,alpha)),
-               (1.0,(52,66,160,alpha)))
+        pal=theme_palette(daylight())['stops']
+        stops=((0.0,pal[0]+(alpha,)),(0.58,pal[1]+(alpha,)),
+               (1.0,pal[2]+(alpha,)))
     # 128deg-ish diagonal, matching the CSS gradient direction.
     gradient=cairo.LinearGradient(0,0,width*0.78,height)
     for offset,(r,g,b,a) in stops:
@@ -1588,8 +1587,292 @@ def daylight(now=None):
     hour=now.hour+now.minute/60
     return sunrise[now.month-1]<=hour<sunset[now.month-1]
 
+def _hex_rgb(value):
+    return tuple(int(value[i:i+2],16)/255 for i in (1,3,5))
+
+def _shade(value,factor):
+    return '#%02x%02x%02x'%tuple(max(0,min(255,round(c*255*factor)))
+                                  for c in _hex_rgb(value))
+
+_adaptive_cache={}
+def adaptive_accent_color():
+    """Wallpaper matching adaptive coloring: wallpaper ke sab se
+    numaya saturated rang se accent banao (hue bucket weighted),
+    phir saturation/brightness boost taake accent saaf dikhe."""
+    path=_wallpaper_file()
+    if path is None:return None
+    try:
+        key=(str(path),path.stat().st_mtime_ns)
+    except OSError:
+        return None
+    if key in _adaptive_cache:return _adaptive_cache[key]
+    try:
+        import colorsys
+        pix=GdkPixbuf.Pixbuf.new_from_file_at_scale(str(path),72,72,True)
+        data=pix.get_pixels();stride=pix.get_rowstride();channels=pix.get_n_channels()
+        buckets={}
+        for y in range(pix.get_height()):
+            for x in range(pix.get_width()):
+                i=y*stride+x*channels
+                r,g,b=data[i]/255,data[i+1]/255,data[i+2]/255
+                h,sv,v=colorsys.rgb_to_hsv(r,g,b)
+                if sv<0.35 or v<0.25:continue
+                bucket=int(h*24)%24
+                weight=sv*v
+                acc=buckets.setdefault(bucket,[0,0,0,0])
+                acc[0]+=r*weight;acc[1]+=g*weight;acc[2]+=b*weight;acc[3]+=weight
+        if not buckets:
+            _adaptive_cache.clear();_adaptive_cache[key]=None;return None
+        r,g,b,w=max(buckets.values(),key=lambda a:a[3])
+        h,sv,v=colorsys.rgb_to_hsv(r/w,g/w,b/w)
+        r,g,b=colorsys.hsv_to_rgb(h,min(1.0,max(0.75,sv)),min(1.0,max(0.85,v)))
+        result='#%02x%02x%02x'%(round(r*255),round(g*255),round(b*255))
+    except Exception:
+        _adaptive_cache.clear();_adaptive_cache[key]=None;return None
+    _adaptive_cache.clear();_adaptive_cache[key]=result
+    return result
+
+def theme_seed():
+    """Poori theme ka seed rang: adaptive AI wallpaper se, warna
+    chuna hua preset/custom theme color.  None = asal Midnight Indigo."""
+    if options.get('adaptive_theme') or options.get('adaptive_accent'):
+        derived=adaptive_accent_color()
+        if derived:return derived
+    custom=str(options.get('custom_theme_color','') or '')
+    if options.get('theme_color')==len(colors) and re.fullmatch(r'#[0-9a-fA-F]{6}',custom):
+        return custom.lower()
+    index=options.get('theme_color',-1)
+    if isinstance(index,int) and 0<=index<len(colors):
+        return colors[index]
+    return None
+
+def _rgba(value,alpha):
+    r,g,b=_hex_rgb(value)
+    return 'rgba(%d,%d,%d,%.3f)'%(round(r*255),round(g*255),round(b*255),alpha)
+
+def _rel_luminance(rgb):
+    def channel(c):
+        return c/12.92 if c<=0.03928 else ((c+0.055)/1.055)**2.4
+    r,g,b=(channel(c) for c in rgb)
+    return 0.2126*r+0.7152*g+0.0722*b
+
+def _contrast(first,second):
+    hi,lo=sorted((_rel_luminance(first),_rel_luminance(second)),reverse=True)
+    return (hi+0.05)/(lo+0.05)
+
+def _readable_label(backgrounds,hue,light=False):
+    """Adaptive label ink: theme hue ki halki/gehrri tint mein se woh
+    rang chuno jis ka sab se kamzor background par bhi contrast sab
+    se zyada ho.  Peela/hara/cyan selected par safed label dhul jata
+    tha aur kuch muted labels glass mein ghayab ho jate thay."""
+    import colorsys
+    candidates=[]
+    for sat,val in ((0.0,1.0),(0.06,1.0),(0.14,0.98),(0.30,0.94),
+                    (0.55,0.20),(0.72,0.13),(0.85,0.07),(0.0,0.0)):
+        candidates.append(colorsys.hsv_to_rgb(hue%1.0,sat,val))
+    def score(rgb):
+        return min(_contrast(rgb,bg) for bg in backgrounds)
+    best=max(candidates,key=score)
+    # Muted label bhi readable rahe: border tint ko ink ki taraf
+    # barhao jab tak har background par kam az kam 4.5:1 na ho jaye.
+    tint=colorsys.hsv_to_rgb(hue%1.0,0.55,0.96 if not light else 0.42)
+    muted=tint
+    for step in range(21):
+        mix=step/20
+        muted=tuple(tint[i]*(1-mix)+best[i]*mix for i in range(3))
+        if score(muted)>=4.5:
+            break
+    def hx(rgb):
+        return '#%02x%02x%02x'%tuple(round(c*255) for c in rgb)
+    return hx(best),hx(muted)
+
+def theme_palette(light=False):
+    seed=theme_seed()
+    if seed is None:
+        if light:
+            stops=((233,243,255),(215,227,255),(202,218,250))
+            label,muted=_readable_label(
+                [tuple(c/255 for c in stop) for stop in stops],0.54,True)
+            return dict(seed='#00c8ec',stops=stops,
+                        frost=((233,243,255),(215,227,255)),border='#45c8f2',
+                        tooltip='#eaf3ff',maximized=(226,237,255),ink=label,
+                        label=label,muted=muted,selected_ink='#10203a')
+        stops=((52,96,190),(30,58,140),(52,66,160))
+        # Glass asal mein wallpaper ke oopar alpha parat hai; label
+        # contrast usi mili hui satah par napo, khaali stop par nahi.
+        label,muted=_readable_label(
+            [tuple((c*0.40+base*0.60)/255 for c,base in
+                   zip(stop,(6,13,43))) for stop in stops],0.54)
+        return dict(seed='#00c8ec',stops=stops,
+                    frost=((16,34,84),(10,22,60)),border='#45d9f5',
+                    tooltip='#0a1a42',maximized=(7,14,48),ink=label,
+                    label=label,muted=muted,selected_ink='#10203a')
+    import colorsys
+    r,g,b=_hex_rgb(seed); h,sv,v=colorsys.rgb_to_hsv(r,g,b)
+    def rgb(hh,ss,vv):
+        rr,gg,bb=colorsys.hsv_to_rgb(hh%1.0,max(0.0,min(1.0,ss)),max(0.0,min(1.0,vv)))
+        return (round(rr*255),round(gg*255),round(bb*255))
+    def hx(t):return '#%02x%02x%02x'%t
+    sat=max(0.45,min(0.78,sv))
+    # Transparency mehsoos bhi waisi rahe: peela/hara/cyan rang neelay
+    # ke muqable mein alpha wahi honay par bhi zyada solid lagta hai,
+    # is liye roshan hue ki value luminance ke hisaab se kam karo taake
+    # glass ki parat indigo jitni hi halki lage, rang phir bhi wahi.
+    lum=sum(c*w for c,w in zip((r,g,b),(0.299,0.587,0.114)))
+    dim=max(0.52,min(1.0,0.46/max(lum,0.05)))
+    selected_bg=[_hex_rgb(_shade(seed,factor)) for factor in (0.72,1.0,1.18)]
+    selected_ink,_=_readable_label(selected_bg,h,light)
+    if light:
+        stops=(rgb(h,0.10,0.98),rgb(h,0.17,0.94),rgb(h,0.24,0.89))
+        label,muted=_readable_label(
+            [tuple(c/255 for c in stop) for stop in stops],h,True)
+        return dict(seed=seed,stops=stops,
+                    frost=(rgb(h,0.08,0.99),rgb(h,0.14,0.95)),border=hx(rgb(h,sat,0.72)),
+                    tooltip=hx(rgb(h,0.12,0.97)),maximized=rgb(h,0.16,0.95),
+                    ink=label,label=label,muted=muted,
+                    selected_ink=selected_ink)
+    stops=(rgb(h,sat,0.50*dim),rgb(h+0.012,sat+0.08,0.34*dim),
+           rgb(h-0.025,sat,0.43*dim))
+    label,muted=_readable_label(
+        [tuple((c*0.40+base*0.60)/255 for c,base in
+               zip(stop,(6,13,43))) for stop in stops],h)
+    return dict(seed=seed,stops=stops,
+                frost=(rgb(h,sat+0.05,0.23*dim),rgb(h,sat+0.10,0.15*dim)),border=hx(rgb(h,max(0.65,sat),0.96)),
+                tooltip=hx(rgb(h,sat+0.08,0.19*dim)),maximized=rgb(h,sat+0.08,0.17*dim),
+                ink=label,label=label,muted=muted,selected_ink=selected_ink)
+
+def accent_color():
+    seed=theme_seed()
+    if seed:return seed
+    custom=str(options.get('custom_accent','') or '')
+    if options.get('accent')==len(colors) and re.fullmatch(r'#[0-9a-fA-F]{6}',custom):
+        return custom.lower()
+    return colors[options.get('accent',0) % len(colors)]
+
+def theme_css():
+    """745 layer: chuna/adaptive theme rang poori UI par live lagta hai,
+    app-local 740 surfaces ke oopar.  Default Indigo par khaali hai
+    taake asal demo coloring bilkul waisi rahe."""
+    if theme_seed() is None or options.get('contrast'):
+        return '/* default Midnight Indigo */'
+    light=daylight(); pal=theme_palette(light); seed=pal['seed']; ink=pal['ink']
+    outer=glass_gradient(light,glass_alpha()); inner=glass_gradient(light,inner_alpha())
+    entry=glass_gradient(light,entry_alpha()); side=sidebar_surface(light)
+    head=header_surface(light); dialog=glass_gradient(light,dialog_alpha())
+    dlg_btn=glass_gradient(light,dialog_button_alpha()); accent=accent_alpha()
+    border=_rgba(pal['border'],0.55); soft=_rgba(pal['border'],0.28)
+    selected_ink=pal['selected_ink']
+    css="""
+    window, #panel, #launcher, #dockGlass, #commandbar, #switcher,
+    #browserWindow, #filesWindow, #suite, #terminalWindow,
+    #installerWindow, #sadiqueDialog, #shotPreview {
+      background-image:__OUTER__;color:__INK__;border-color:__BORDER__;
+      box-shadow:inset 0 1px 0 __B35__,0 10px 28px rgba(0,0,0,.30),0 0 12px __SEED28__;}
+    headerbar, #suite headerbar, #dialogHeader {
+      background-image:__HEAD__;color:__INK__;border-bottom:1px solid __SOFT__;}
+    #side, filechooser placessidebar {
+      background-image:__SIDE__;color:__INK__;border-right:1px solid __SOFT__;}
+    #card, #homeCard, #bar, #drive, #transport, #office, #weather,
+    #segmented, #pointerPreview, #tasktable, button {
+      background-image:__INNER__;color:__INK__;border-color:__SOFT__;}
+    entry, searchentry, spinbutton, #launcher entry, #commandbar entry {
+      background-image:__ENTRY__;color:__INK__;border-color:__BORDER__;}
+    dialog, messagedialog, filechooser, popover, menu, combobox window {
+      background-image:__DIALOG__;color:__INK__;border-color:__BORDER__;}
+    tooltip, tooltip.background {
+      background-image:__DIALOG__;background-color:__TOOLTIP__;
+      color:__INK__;border:1px solid __B72__;
+      box-shadow:inset 0 1px 0 __B35__;}
+    tooltip label {color:__INK__;background:transparent;}
+    dialog button, messagedialog button, filechooser button,
+    popover button, menuitem, popover modelbutton, #dialogBtn {
+      background-image:__DLGBTN__;color:__INK__;border-color:__SOFT__;}
+    #dock button, #launcher #app, #side button, #subtle {
+      background:transparent;background-image:none;border-color:transparent;box-shadow:none;color:__INK__;}
+    #dock button:hover, #launcher #app:hover, #side button:hover {
+      background-image:radial-gradient(circle at 50% 50%,__SEED24__,__SEED08__ 62%,transparent 78%);
+      border-color:__BORDER__;}
+    #selected, #side button#selected, #save, button:checked,
+    switch:checked, button.suggested-action, button.default,
+    #dialogBtnPrimary, #segmented button#selected, #dockChoice#selected,
+    menuitem:hover, menuitem:selected, popover modelbutton:hover,
+    popover modelbutton:selected, list row:selected {
+      background-image:linear-gradient(130deg,__SEL1__,__SEL2__ 55%,__SEL3__);
+      border-color:__B80__;color:__SELINK__;}
+    scale trough, progressbar trough {background:__TROUGH__;border-color:__SOFT__;}
+    scale highlight, progressbar progress {
+      background-image:linear-gradient(105deg,__SEED82__,__SEED__);}
+    scale slider {border-color:__BCOLOR__;box-shadow:0 0 10px __SEED65__;}
+    scrollbar slider {background:__SEED55__;}
+    switch {background:__TROUGH__;border-color:__SOFT__;}
+    #checkbadge {background:__SEED__;color:__SELINK__;}
+    button#selected.wallthumb {border-color:__SEED__;box-shadow:0 0 16px __SEED55__;}
+    #approval {background-image:__INNER__;color:__INK__;
+      border:1.5px solid __B72__;
+      box-shadow:inset 0 1px 0 __B35__,0 8px 20px rgba(0,0,0,.34),
+       0 0 16px __SEED28__;}
+    #bubbleUser label {color:__SELINK__;text-shadow:none;}
+    button#approve, button#send {color:__SELINK__;}
+    #approval label {color:__INK__;}
+    #approval #tag {color:__MUTED__;}
+    /* Labels adaptive coloring: har theme rang par contrast nap kar
+       chuna gaya ink, muted bhi kam az kam 4.5:1 readable. */
+    label, button label, #title, #heading, #hero, #brand, #status,
+    #dialogTitle, #dialogBody, #side label, #side button label,
+    #panel label, #panel button label, #launcher label,
+    #launcher #app label, #dockGlass label, #desktop label,
+    #weather label, #weatherDetail, #weatherHour, menuitem label,
+    popover label, dialog label, messagedialog label,
+    headerbar label, headerbar label.title, headerbar label.subtitle,
+    #queue label, #queue list row label, #tablabel, #tasklabel,
+    #filesview, #suite label, #playerWin label {
+      color:__INK__;}
+    #muted, .dim-label, label:disabled, #hint, #subtle, #cmdSub,
+    #cardSub, #previewText, #statusText, #fieldHint, #strengthLabel,
+    #suite #muted, #suite .dim-label, #suite label:disabled,
+    #playerWin #muted, #playerWin .dim-label,
+    #playerWin label:disabled {color:__MUTED__;}
+    #selected label, #side button#selected label, #save label,
+    button:checked label, button.suggested-action label,
+    button.default label, #dialogBtnPrimary label,
+    #segmented button#selected label, #dockChoice#selected label,
+    menuitem:hover label, menuitem:selected label,
+    popover modelbutton:hover label,
+    popover modelbutton:selected label,
+    list row:selected label {color:__SELINK__;}
+    /* Desktop/ghost/pointer transparent rehne chahiyein — upar wala
+       window selector inhein bhi rang deta tha. */
+    #desktop, #desktopFixed, #dock, #sadiqueGhost, #sadiquePointer,
+    #panel #plainPower,
+    #showDesktopHotspot {
+      background:transparent;background-image:none;border:0;
+      box-shadow:none;}
+    """
+    values=dict(__OUTER__=outer,__INNER__=inner,__ENTRY__=entry,__SIDE__=side,
+        __HEAD__=head,__DIALOG__=dialog,__DLGBTN__=dlg_btn,__INK__=ink,
+        __BORDER__=border,__SOFT__=soft,__TOOLTIP__=pal['tooltip'],
+        __B35__=_rgba(pal['border'],0.35),__B72__=_rgba(pal['border'],0.72),
+        __B80__=_rgba(pal['border'],0.80),__BCOLOR__=pal['border'],
+        __SEED__=seed,__SEED28__=_rgba(seed,0.28),__SEED24__=_rgba(seed,0.24),
+        __SEED08__=_rgba(seed,0.08),__SEED65__=_rgba(seed,0.65),
+        __SEED55__=_rgba(seed,0.55),__SEED82__=_shade(seed,0.82),
+        # Selected parat label ink ke hisaab se: gehra ink ho to
+        # parat roshan rakho, safed ink ho to gehri, warna gradient
+        # ke ek kinare par label dhul jata tha.
+        __SEL1__=_rgba(_shade(seed,1.0 if _rel_luminance(
+            _hex_rgb(selected_ink))<0.2 else 0.52),accent),
+        __SEL2__=_rgba(_shade(seed,1.08 if _rel_luminance(
+            _hex_rgb(selected_ink))<0.2 else 0.62),accent),
+        __SEL3__=_rgba(_shade(seed,1.18 if _rel_luminance(
+            _hex_rgb(selected_ink))<0.2 else 0.72),accent),
+        __SELINK__=selected_ink,
+        __TROUGH__=_rgba(_shade(seed,0.45),0.55),
+        __MUTED__=pal['muted'])
+    for token,value in values.items():css=css.replace(token,value)
+    return css
+
 def apply():
-    accent = colors[options['accent'] % len(colors)]
+    accent = accent_color()
     surface = '#000000' if options['contrast'] else '#060d2b'
     tint = '#060816' if options['contrast'] else '#10275e'
     # Preserve the established text size at 1672x941 and 1920x1080, then let
@@ -1631,18 +1914,18 @@ def apply():
     scrolledwindow, viewport {background:transparent;}
     list, #process.view {background:#091436;color:#ecf2ff;}
     list row {border-radius:13px;margin:3px 6px;}
-    list row:selected {background:linear-gradient(130deg,#008fd2,#00c8ec);
+    list row:selected {background:linear-gradient(130deg,__ACCENT_DARK__,ACCENT);
       border-radius:13px;color:white;}
     #process.view:selected {background:transparent;color:white;}
     flowboxchild {border-radius:14px;margin:3px;}
-    flowboxchild:selected {background:linear-gradient(130deg,#008fd2,#00c8ec);
+    flowboxchild:selected {background:linear-gradient(130deg,__ACCENT_DARK__,ACCENT);
       border-radius:14px;color:white;}
-    iconview:selected {background:linear-gradient(130deg,#008fd2,#00c8ec);
+    iconview:selected {background:linear-gradient(130deg,__ACCENT_DARK__,ACCENT);
       border-radius:14px;color:white;}
-    calendar:selected {background:linear-gradient(130deg,#008fd2,#00c8ec);
+    calendar:selected {background:linear-gradient(130deg,__ACCENT_DARK__,ACCENT);
       border-radius:50%;color:white;}
     notebook > header tab {border-radius:12px 12px 0 0;margin:2px;}
-    notebook > header tab:checked {background:linear-gradient(130deg,#008fd2,#00c8ec);
+    notebook > header tab:checked {background:linear-gradient(130deg,__ACCENT_DARK__,ACCENT);
       border-radius:12px 12px 0 0;color:white;}
     #bar {background:rgba(13,25,65,__A_INNER__);padding:__PAD_SM__px;border-radius:__RADIUS_CONTROL__px;}
     #transport {background:rgba(10,20,58,__A_INNER__);border:1px solid rgba(57,98,148,__A_BORDER__);padding:__PAD_SM__px;border-radius:__RADIUS_CARD__px;}
@@ -1739,7 +2022,24 @@ def apply():
     dialog button, messagedialog button, filechooser button, popover button {
       background:linear-gradient(115deg,rgba(34,59,113,__A_DLG_BTN__),rgba(12,23,57,__A_DLG_BTN__));
     }
-    popover, menu, tooltip {padding:__PAD_SM__px;}
+    popover, menu {padding:__PAD_SM__px;}
+    /* Tooltip chhoti window hai: bara outer shadow gol corners ke
+       bahir kaala bhar deta tha (Appearance preview). Sirf inset
+       highlight, background transparent, radius control wala. */
+    tooltip, tooltip.background, #sadiqueTooltip {padding:__PAD_SM__px __PAD_MD__px;margin:0;
+      background-image:linear-gradient(135deg,rgba(16,39,94,__A_DIALOG__),rgba(6,13,43,__A_DIALOG__) 58%,rgba(19,23,72,__A_DIALOG__));
+      background-color:#0a1a42;
+      border:1px solid rgba(69,217,245,.72);
+      border-radius:__RADIUS_CONTROL__px;color:white;
+      box-shadow:inset 0 1px 0 rgba(190,240,255,__A_HIGHLIGHT__);}
+    tooltip label {padding:0;background:transparent;background-image:none;border:0;box-shadow:none;}
+    /* Color chooser theme matching: swatches gol, safed slab nahi. */
+    colorchooser, colorchooser box, colorchooser grid {background:transparent;}
+    colorchooser colorswatch {border-radius:10px;border:1px solid rgba(140,205,255,.35);}
+    colorchooser colorswatch:selected {border:2px solid #7ff4ff;box-shadow:0 0 10px rgba(0,205,255,.55);}
+    colorchooser button {border-radius:12px;}
+    colorchooser button:not(colorswatch) {background-image:linear-gradient(115deg,rgba(34,59,113,.85),rgba(12,23,57,.85));color:white;border:1px solid rgba(140,205,255,.35);}
+    colorchooser label {color:white;}
     menuitem, popover modelbutton {border-radius:__RADIUS_CONTROL__px;padding:__PAD_SM__px __PAD_MD__px;color:white;}
     menuitem:hover, menuitem:selected, popover modelbutton:hover, popover modelbutton:selected {
       background:linear-gradient(130deg,rgba(0,143,210,__A_ACCENT__),rgba(0,200,236,__A_ACCENT__),rgba(32,216,242,__A_ACCENT__));color:white;
@@ -1841,9 +2141,11 @@ def apply():
     if not options.get('motion',True):
         import re as _re_motion
         css=_re_motion.sub(r'transition\s*:[^;}]+;', '', css)
+    css=css.replace('__ACCENT_DARK__',_shade(accent,0.72)).replace('__ACCENT_LIGHT__',_shade(accent,1.18))
     provider.load_from_data(css.replace('TINT',tint).replace('SURFACE',surface)
                            .replace('SIZE',str(size)).replace('ACCENT',accent).encode())
     glass_provider.load_from_data(glass_css().encode())
+    theme_provider.load_from_data(theme_css().encode())
     daylight_provider.load_from_data(daylight_css().encode())
     contrast_provider.load_from_data(contrast_css().encode())
     # The outer glass of app-paintable windows is painted in cairo
@@ -1988,13 +2290,113 @@ def rounded_tree_selection(view):
     GLib.idle_add(attach)
     return view
 
+
+_tooltip_watcher=None
+def _shape_tooltip(win):
+    """GTK tooltip window ka backing kaala hota hai; CSS radius ke
+    bahir corners kaale reh jate thay (Appearance preview). Window
+    ki X shape hi gol kar do taake corner exist hi na kare."""
+    if getattr(win,'_sadique_tooltip_shaped',False):return
+    win._sadique_tooltip_shaped=True
+    def shape(w,*_):
+        gdk=w.get_window()
+        if gdk is None:return False
+        width,height=gdk.get_width(),gdk.get_height()
+        if min(width,height)<8:return False
+        rim=max(6,min(token_px('radius_control'),width//2,height//2))
+        # Shape ko CSS rounded border se aik pixel andar rakho.
+        # Purani round() wali shape border se bahir nikalti thi aur
+        # GTK ka kaala backing bottom-right samet har kinare par
+        # kaale daant ki tarah dikhta tha.
+        region=cairo.Region(cairo.RectangleInt(1,rim,width-2,height-2*rim))
+        for y in range(rim):
+            inset=math.ceil(rim-math.sqrt(max(0,rim**2-(rim-y-.5)**2)))+1
+            for v in (y,height-y-1):
+                region.union(cairo.RectangleInt(inset,v,width-inset*2,1))
+        gdk.shape_combine_region(region,0,0)
+        return False
+    win.connect('map',shape)
+    win.connect('size-allocate',shape)
+    shape(win)
+
+def _watch_tooltips():
+    global _tooltip_watcher
+    if _tooltip_watcher is not None:return
+    def scan():
+        for win in Gtk.Window.list_toplevels():
+            try:
+                if win.get_type_hint()==Gdk.WindowTypeHint.TOOLTIP:
+                    _shape_tooltip(win)
+            except Exception:
+                pass
+        return True
+    _tooltip_watcher=GLib.timeout_add(200,scan)
+
+def above_tooltip(widget,text):
+    """Tooltip hamesha widget ke UPAR, mouse pointer ke neeche nahi.
+
+    GTK ka apna tooltip pointer ke neeche khulta hai aur pointer ko
+    chupa deta hai (custom theme swatch par user ne pakra). Yeh chota
+    glass popup widget ke top se gap rakh kar upar khulta hai, is liye
+    pointer aur swatch dono saaf nazar aate hain. Text baad mein
+    widget._sadique_tip_text badal kar update ho sakta hai.
+    """
+    widget.set_has_tooltip(False)
+    widget._sadique_tip_text=text
+    state={'win':None,'timer':None}
+    def hide(*_):
+        if state['timer']:
+            GLib.source_remove(state['timer']);state['timer']=None
+        if state['win'] is not None:
+            state['win'].destroy();state['win']=None
+        return False
+    def show():
+        state['timer']=None
+        if state['win'] is not None or not widget.get_mapped():
+            return False
+        win=Gtk.Window(type=Gtk.WindowType.POPUP,name='sadiqueTooltip')
+        win.set_type_hint(Gdk.WindowTypeHint.TOOLTIP)
+        label=Gtk.Label(label=widget._sadique_tip_text)
+        label.set_margin_start(14);label.set_margin_end(14)
+        label.set_margin_top(8);label.set_margin_bottom(8)
+        win.add(label)
+        win.show_all()
+        _shape_tooltip(win)
+        alloc=widget.get_allocation()
+        origin=widget.get_window().get_origin()
+        wx,wy=origin.x+alloc.x,origin.y+alloc.y
+        req=win.get_preferred_size()[1]
+        tw,th=max(req.width,win.get_size()[0]),max(req.height,win.get_size()[1])
+        win.resize(tw,th)
+        screen=Gdk.Display.get_default().get_monitor(0).get_geometry()
+        x=wx+(alloc.width-tw)//2
+        x=max(screen.x+8,min(x,screen.x+screen.width-tw-8))
+        y=wy-th-10  # widget ke upar, pointer se door
+        if y<screen.y+8:
+            y=wy+alloc.height+10
+        win.move(x,y)
+        state['win']=win
+        return False
+    def enter(*_):
+        hide()
+        state['timer']=GLib.timeout_add(350,show)
+        return False
+    widget.connect('enter-notify-event',enter)
+    widget.connect('leave-notify-event',hide)
+    widget.connect('button-press-event',hide)
+    widget.connect('destroy',hide)
+    return widget
+
+
 def install():
     read()
     apply()
+    _watch_tooltips()
     Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(),provider,650)
     # Above app-local layout CSS (<=720): only surface intensity is
     # normalized here, so every app keeps its layout/accent states.
     Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(),glass_provider,730)
+    Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(),theme_provider,745)
     # Above app-local glass (740), below high contrast (760): reloaded
     # light-theme glass so live day/night switches repaint open apps.
     Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(),daylight_provider,750)
@@ -2839,8 +3241,6 @@ def _open_transition(win,attempt=0):
         ghost_transition(pixbuf,frm,final,200,0.17,1.0,'out',done,
                          mode='plain',ready=win.hide,hold_ms=60)
     elif final[2]>1150 or final[3]>760:
-        # Bari window par genie funnel ghost atakta tha (Settings);
-        # plain offset fade saaf hai, funnel nahi.
         frm=_popup_offset_rect(final,'up',None)
         ghost_transition(pixbuf,frm,final,220,0.25,1.0,'out',done,
                          mode='plain',ready=win.hide,hold_ms=60)
@@ -3522,45 +3922,18 @@ def themed_dialog(parent,title_text,body,actions,default=None,warning=False):
     else:
         dialog.set_position(Gtk.WindowPosition.CENTER)
     round_edges(dialog)
-    # Dim backdrop over the parent window (run 223 double footer):
-    # the dialog is centred and smaller than the installer, so the
-    # parent's Back/Review footer stayed visible below it beside
-    # Cancel/Install. An opaque-enough dim sheet covering the whole
-    # parent leaves exactly one footer on screen. Click-through
-    # (empty input shape) so it never steals the dialog's events.
-    backdrop=None
-    if parent is not None:
+    # Dim the parent itself (run 223 double footer, build 224 blur):
+    # a separate backdrop POPUP stayed stacked above the dialog and
+    # picom blur-background smeared the dialog text until OCR could
+    # not read it. Parent opacity dims Back/Review behind the dialog
+    # while the dialog window itself stays sharp and bright.
+    _parent_opacity=[None]
+    if parent is not None and parent.get_visible():
         try:
-            pw,ph=parent.get_size()
-            px_,py_=parent.get_position()
+            _parent_opacity[0]=parent.get_opacity()
+            parent.set_opacity(0.38)
         except Exception:
-            pw=ph=0
-        if pw>=40 and ph>=40 and parent.get_visible():
-            backdrop=Gtk.Window(type=Gtk.WindowType.POPUP,decorated=False,
-                                resizable=False,name='dialogBackdrop')
-            backdrop.set_skip_taskbar_hint(True)
-            backdrop.set_skip_pager_hint(True)
-            backdrop.set_keep_above(True)
-            bscreen=backdrop.get_screen()
-            bvisual=bscreen.get_rgba_visual() if bscreen else None
-            if bvisual is not None and bscreen.is_composited():
-                backdrop.set_visual(bvisual)
-            backdrop.set_app_paintable(True)
-            def _dim(_w,cr):
-                cr.save();cr.set_operator(cairo.OPERATOR_SOURCE)
-                cr.set_source_rgba(0,0,0,0);cr.paint();cr.restore()
-                _rounded_rect_path(cr,0.5,0.5,pw-1,ph-1,ref_px(24))
-                cr.set_source_rgba(0.01,0.03,0.10,0.62);cr.fill()
-                cr.restore()
-                return False
-            backdrop.connect('draw',_dim)
-            backdrop.set_default_size(pw,ph)
-            backdrop.move(px_,py_)
-            backdrop.show_all()
-            if backdrop.get_window() is not None:
-                try:backdrop.get_window().input_shape_combine_region(cairo.Region(),0,0)
-                except Exception:pass
-    _backdrop_holder=[backdrop]
+            _parent_opacity[0]=None
     rect=Gdk.Display.get_default().get_monitor(0).get_geometry()
     dialog.set_default_size(min(ref_px(760),rect.width-ref_px(80)),-1)
     shell=Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
@@ -3606,10 +3979,10 @@ def themed_dialog(parent,title_text,body,actions,default=None,warning=False):
             answer(default);return True
         return False
     def _dialog_gone(*_):
-        if _backdrop_holder[0] is not None:
-            try:_backdrop_holder[0].destroy()
+        if _parent_opacity[0] is not None:
+            try:parent.set_opacity(_parent_opacity[0])
             except Exception:pass
-            _backdrop_holder[0]=None
+            _parent_opacity[0]=None
         if loop.is_running():loop.quit()
     dialog.connect('destroy',_dialog_gone)
     dialog.connect('key-press-event',keys)
@@ -3623,7 +3996,8 @@ def themed_dialog(parent,title_text,body,actions,default=None,warning=False):
         return False
     header.add_events(Gdk.EventMask.BUTTON_PRESS_MASK)
     header.connect('button-press-event',drag)
-    dialog.show_all()
+    dialog.set_keep_above(True)
+    dialog.show_all();dialog.present()
     if default in buttons:
         buttons[default].grab_focus()
     loop.run()

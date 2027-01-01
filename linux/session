@@ -231,6 +231,8 @@ else:
     text=re.sub(r'(<theme>\s*<name>)[^<]*(</name>)',r'\g<1>Midnight\g<2>',text,count=1)
     text=re.sub(r'(<font place="ActiveWindow">\s*<name>)[^<]*(</name>)',r'\g<1>Lato\g<2>',text,count=1)
     text=re.sub(r'(<font place="InactiveWindow">\s*<name>)[^<]*(</name>)',r'\g<1>Lato\g<2>',text,count=1)
+    # Stock rc font size 8 se titlebar patli/kali lagti thi: size bhi set.
+    text=re.sub(r'(<font place="(?:Active|Inactive)Window">.*?<size>)[^<]*(</size>)',r'\g<1>11\g<2>',text,count=2,flags=re.S)
 if text!=original:
     path.write_text(text)
 PYEOF

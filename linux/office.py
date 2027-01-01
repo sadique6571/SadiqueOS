@@ -277,12 +277,12 @@ selectors={}
 def activate_tab(name):
     ribbon.set_visible_child_name(name)
     for k,b in selectors.items():b.set_name('selected' if name==k else 'tab')
-for name in (['Home','Insert','Formulas','Data','View'] if sheet else ['File','Home','Insert','Layout','Review','View']):
+for name in (['Home','Insert','Formulas','Data','AI','View'] if sheet else ['File','Home','Insert','Layout','Review','AI','View']):
     group=Gtk.Box(spacing=ref_px(4 if sheet else 7),valign=Gtk.Align.CENTER,halign=Gtk.Align.FILL)
     groups[name]=group
     ribbon.add_named(group,name)
     selector=Gtk.Button(label=name);selector.set_halign(Gtk.Align.CENTER);selector.set_valign(Gtk.Align.CENTER)
-    tab_w={'File':54,'Home':92,'Insert':72,'Layout':80,'Review':80,'View':64}
+    tab_w={'File':54,'Home':92,'Insert':72,'Layout':80,'Review':80,'AI':54,'View':64}
     selector.set_size_request(ref_px(72 if sheet and name=='Home' else 34+9*len(name) if sheet else tab_w[name]),ref_px(34))
     selector.get_child().set_xalign(.5);selector.get_child().set_yalign(.5)
     selector.connect('clicked',lambda _,n=name:activate_tab(n))
@@ -3200,6 +3200,47 @@ else:
     button('Version history',show_sheet_versions,tools,'document-open-recent')
     sync_tabs()
     status.set_text('')
+# --- Local AI (offline, halka): summary / suggestions / insights ---
+def _ai_text():
+    if sheet:
+        vals=[]
+        for row in cells.iter_rows(min_row=1,max_row=200,max_col=16):
+            for cell in row:
+                if isinstance(cell.value,(int,float)):vals.append(cell.value)
+        return vals
+    sel=buf.get_selection_bounds()
+    if sel:return buf.get_text(sel[0],sel[1],True)
+    return buf.get_text(buf.get_start_iter(),buf.get_end_iter(),True)
+def _ai_insert(text):
+    if sheet:
+        status.set_text('AI result copy ho gaya — cell mein paste kar dein')
+        cb=Gtk.Clipboard.get(Gdk.SELECTION_CLIPBOARD);cb.set_text(text,-1);cb.store()
+    else:
+        buf.insert_at_cursor('\n'+text+'\n');changed()
+def _ai_run(_b=None):
+    import localai
+    localai.learn('app:'+kind)
+    data=_ai_text()
+    sections=localai.analyze_numbers(data) if sheet else localai.analyze_text(data)
+    localai.show_panel(win,'Sadique Local AI — '+kind,sections,_ai_insert)
+def _ai_clean(_b=None):
+    import localai
+    if sheet:
+        _ai_run();return
+    if dialog('Clean text formatting hata dega. Undo (Ctrl+Z) se wapas '
+              'aa sakta hai. Kar dein?',Gtk.ButtonsType.YES_NO)!=Gtk.ResponseType.YES:
+        return
+    cleaned=localai.clean_text(buf.get_text(buf.get_start_iter(),buf.get_end_iter(),True))
+    buf.begin_user_action()
+    buf.delete(buf.get_start_iter(),buf.get_end_iter())
+    buf.insert(buf.get_start_iter(),cleaned)
+    buf.end_user_action()
+    changed();status.set_text('Local AI: text saaf ho gaya (Ctrl+Z undo)')
+button('✦ AI Summary',_ai_run,groups['AI'])
+button('Clean text' if not sheet else 'AI Numbers',_ai_clean,groups['AI'])
+_ai_note=Gtk.Label(label='Offline · On-device · Data bahar nahi jata',valign=Gtk.Align.CENTER)
+groups['AI'].pack_start(_ai_note,False,False,ref_px(8))
+
 def office_close(*_):
     if not dirty:return False
     return dialog('Discard unsaved changes?',Gtk.ButtonsType.YES_NO)!=Gtk.ResponseType.YES

@@ -1835,12 +1835,14 @@ try:
             if dialog_visible(confirmation):break
             if any(_phrase_matches(confirmation,t) for t in ('tick both boxes','backed up important')):
                 key('alt','r')
-        if not dialog_visible(confirmation):
-            raise RuntimeError('Installer confirmation dialog missing: '+confirmation[:440])
         start_copy=time.monotonic()
         # Accept button mnemonic is Alt+I; OCR click is the backup, region
         # keeps it off the dialog body text. Default response is Cancel, so
-        # never press Enter here.
+        # never press Enter here. Build 224: dialog screen par tha lekin
+        # backdrop blur ki wajah se OCR nahi parh saka aur tour yahin
+        # ruk gaya. OCR proof miss ho to bhi Alt+I try karo (dialog na
+        # ho to review page par yeh kuch nahi karta), phir asal state
+        # (installing / still-on-review) se faisla karo.
         key('alt','i');record(2)
         probe=ocr('confirmation-after-alt-i')
         if dialog_visible(probe):

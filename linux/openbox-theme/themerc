@@ -4,18 +4,18 @@
 border.width: 1
 window.active.border.color: #45d9f5
 window.inactive.border.color: #2d487b
-window.active.title.bg: raised gradient vertical bevel1
-window.active.title.bg.color: #17366f
-window.active.title.bg.colorTo: #071131
+window.active.title.bg: raised gradient vertical border
+window.active.title.bg.color: #2b4c9e
+window.active.title.bg.colorTo: #121f52
 window.active.title.bg.border.color: #45d9f5
-window.inactive.title.bg: raised gradient vertical bevel1
+window.inactive.title.bg: raised gradient vertical border
 window.inactive.title.bg.color: #10275e
 window.inactive.title.bg.colorTo: #060d2b
 window.inactive.title.bg.border.color: #2d487b
 window.active.label.text.color: #ffffff
 window.inactive.label.text.color: #c3d6f9
 window.label.text.justify: left
-window.label.text.font: Lato:bold:size=11
+window.label.text.font: Lato:bold:size=12
 menu.items.font: Lato:size=11
 menu.title.font: Lato:bold:size=11
 osd.label.text.font: Lato:size=11
@@ -23,19 +23,19 @@ window.active.handle.bg: solid
 window.active.handle.bg.color: #0b173d
 window.inactive.handle.bg: solid
 window.inactive.handle.bg.color: #060d2b
-window.handle.width: 2
+window.handle.width: 0
 window.client.padding.width: 0
 window.client.padding.height: 0
 window.title.padding.width: 14
-window.title.padding.height: 9
-window.button.padding.width: 7
-window.button.padding.height: 5
-window.active.button.unpressed.bg: raised gradient vertical bevel1
+window.title.padding.height: 12
+window.button.padding.width: 9
+window.button.padding.height: 7
+window.active.button.unpressed.bg: raised gradient vertical border
 window.active.button.unpressed.bg.color: #20396d
 window.active.button.unpressed.bg.colorTo: #0b173d
 window.active.button.unpressed.bg.border.color: #416da8
 window.active.button.unpressed.image.color: #ffffff
-window.active.button.hover.bg: raised gradient vertical bevel1
+window.active.button.hover.bg: raised gradient vertical border
 window.active.button.hover.bg.color: #24569a
 window.active.button.hover.bg.colorTo: #17366f
 window.active.button.hover.bg.border.color: #62d8ff
@@ -49,7 +49,7 @@ window.active.button.disabled.image.color: #7286ad
 window.inactive.button.unpressed.bg: solid
 window.inactive.button.unpressed.bg.color: #10275e
 window.inactive.button.unpressed.image.color: #c3d6f9
-window.active.button.close.hover.bg: raised gradient vertical bevel1
+window.active.button.close.hover.bg: raised gradient vertical border
 window.active.button.close.hover.bg.color: #b33868
 window.active.button.close.hover.bg.colorTo: #7d1f4c
 window.active.button.close.hover.bg.border.color: #ff8fab
@@ -57,7 +57,7 @@ menu.border.width: 1
 menu.border.color: #45d9f5
 menu.overlap.x: -4
 menu.overlap.y: 0
-menu.title.bg: raised gradient vertical bevel1
+menu.title.bg: raised gradient vertical border
 menu.title.bg.color: #17366f
 menu.title.bg.colorTo: #071131
 menu.title.text.color: #ffffff
@@ -65,7 +65,7 @@ menu.title.text.justify: left
 menu.items.bg: solid
 menu.items.bg.color: #0b173d
 menu.items.text.color: #ffffff
-menu.items.active.bg: raised gradient vertical bevel1
+menu.items.active.bg: raised gradient vertical border
 menu.items.active.bg.color: #00a9dd
 menu.items.active.bg.colorTo: #0077c8
 menu.items.active.text.color: #ffffff
@@ -78,7 +78,7 @@ menu.separator.padding.height: 4
 menu.separator.color: #2d487b
 osd.border.width: 1
 osd.border.color: #45d9f5
-osd.bg: raised gradient vertical bevel1
+osd.bg: raised gradient vertical border
 osd.bg.color: #17366f
 osd.bg.colorTo: #071131
 osd.label.text.color: #ffffff
@@ -86,3 +86,5 @@ osd.unhilight.bg: solid
 osd.unhilight.bg.color: #10275e
 osd.hilight.bg: solid
 osd.hilight.bg.color: #00c8ec
+window.active.label.bg: parentrelative
+window.inactive.label.bg: parentrelative

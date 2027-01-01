@@ -1,0 +1,8 @@
+[Desktop Entry]
+Name=Sadique AI
+Comment=Local AI chat — offline, on-device
+Exec=/usr/local/bin/sadique-ai
+Icon=/usr/local/share/sadique/ai.svg
+Type=Application
+Categories=Utility;
+Terminal=false

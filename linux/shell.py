@@ -166,13 +166,14 @@ def _desktop_icon_y(index):
     # Right column: installed mein top se, live mein Install icon
     # (y=36, height=118) ke neeche se, taake overlap na ho.
     base=182 if install_icon is not None else 36
-    return ref_px(base)+index*ref_px(128)
+    step=max(128,max(44,min(84,int(ui.options.get('desktop_icon_size',62))))+56)
+    return ref_px(base)+index*ref_px(step)
 def _desktop_icon(label,art,handler,column):
     button=Gtk.Button(name='desktopIcon',tooltip_text=label)
     button.get_accessible().set_name(label)
     cell=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=ref_px(7),
                  halign=Gtk.Align.CENTER,valign=Gtk.Align.CENTER)
-    glyph=Gtk.Image.new_from_pixbuf(ui.centered_pix(art,ref_px(62)))
+    glyph=Gtk.Image.new_from_pixbuf(ui.centered_pix(art,ref_px(max(44,min(84,int(ui.options.get('desktop_icon_size',62)))))));button._sadique_art=art;button._sadique_glyph=glyph
     glyph.set_halign(Gtk.Align.CENTER)
     cell.add(glyph)
     caption=Gtk.Label(label=label,justify=Gtk.Justification.CENTER,
@@ -193,9 +194,10 @@ def _open_trash(button):
     launch('sadique-files','--trash',origin=widget_rect(button))
 _desktop_icon('My Computer','computer',_open_computer,0)
 _desktop_icon('Trash','trash',_open_trash,1)
+_desktop_icon('Sadique AI','ai',lambda b:launch('sadique-ai',origin=widget_rect(b)),2)
 def tick():
     now=datetime.datetime.now(_display_zone())
-    clock.set_text(now.strftime('%I:%M %p'))
+    clock.set_text(now.strftime('%H:%M' if ui.options.get('clock_24h') else '%I:%M %p'))
     today.set_text(now.strftime('%A, %d %B'))
     GLib.timeout_add_seconds(60-now.second,tick)
     return False
@@ -219,7 +221,7 @@ style.load_from_data(f"""
 #dockGlass {{background-image:linear-gradient(150deg,rgba(24,68,150,.72),rgba(8,24,74,.82));border:1px solid rgba(100,210,255,.48);border-bottom:0;border-radius:{px(10)}px {px(10)}px 0 0;box-shadow:inset 0 1px 0 rgba(210,250,255,.22),0 -4px 18px rgba(0,0,0,.32),0 0 14px rgba(0,190,255,.16);}}
 #dock #dockCell, #dock #trayCell {{background:transparent;background-image:none;border:0;box-shadow:none;}}
 #dock.dockGlow #dockGlass {{border-color:rgba(170,248,255,.85);}}
-tooltip {{padding:{ref_px(8)}px {ref_px(12)}px;font-size:{ref_px(14)}px;background-image:linear-gradient(128deg,rgba(52,96,190,{glass_a:.3f}),rgba(30,58,140,{glass_a:.3f}),rgba(52,66,160,{glass_a:.3f}));border:1px solid rgba(170,248,255,.42);border-radius:{ref_px(14)}px;color:white;box-shadow:0 10px 26px rgba(0,0,0,.40),0 0 16px rgba(0,205,255,.25);}} tooltip label {{color:white;background:transparent;}}
+tooltip {{padding:{ref_px(8)}px {ref_px(12)}px;font-size:{ref_px(14)}px;background-image:linear-gradient(128deg,rgba(52,96,190,{glass_a:.3f}),rgba(30,58,140,{glass_a:.3f}),rgba(52,66,160,{glass_a:.3f}));border:1px solid rgba(170,248,255,.42);border-radius:{ref_px(14)}px;color:white;background-color:transparent;box-shadow:inset 0 1px 0 rgba(190,240,255,.35);}} tooltip label {{color:white;background:transparent;}}
 #dock separator {{background:#527399;min-width:1px;}}
 #dock button {{padding:0;border-radius:{ref_px(16)}px;background:transparent;border:1px solid transparent;box-shadow:none;}} #dock separator {{min-width:1px;}} #dock button image, #dock button label {{margin:0;padding:0;}} #runDot {{color:#19f6ff;font-size:{ref_px(9)}px;font-weight:700;text-shadow:0 0 6px #19f6ff;}} #dockBtn {{}} #dockBtn.running {{border-bottom:2px solid rgba(25,246,255,.78);}} #dockBtn.focused {{background:linear-gradient(150deg,rgba(45,138,226,.52),rgba(10,45,110,.42));border-bottom:3px solid #19f6ff;}} #dock button:hover {{background:transparent;background-image:none;border-color:transparent;box-shadow:none;}}
 #launcher, #panel {{background-image:{ui.outer_surface()};}}
@@ -278,7 +280,7 @@ button:focus, entry:focus {{outline:none;border-color:#19f6ff;box-shadow:0 0 0 1
 #panel {{background:radial-gradient(circle at 0 0,rgba(220,255,255,0.12),rgba(0,235,255,0.06) 10%,transparent 30%),radial-gradient(circle at 100% 0,rgba(220,255,255,0.12),rgba(0,235,255,0.06) 10%,transparent 30%),radial-gradient(circle at 0 100%,rgba(220,255,255,0.11),rgba(0,235,255,0.05) 10%,transparent 30%),radial-gradient(circle at 100% 100%,rgba(220,255,255,0.11),rgba(0,235,255,0.05) 10%,transparent 30%),linear-gradient(125deg,rgba(52,96,190,{glass_a:.3f}),rgba(30,58,140,{glass_a:.3f}),rgba(52,66,160,{glass_a:.3f}));background-size:cover;border:1px solid rgba(170,248,255,0.38);border-radius:{px(22)}px;box-shadow:inset 0 2px 0 rgba(240,255,255,0.28),inset 0 -2px 0 rgba(200,250,255,0.22),inset 2px 0 0 rgba(220,255,255,0.22),inset -2px 0 0 rgba(220,255,255,0.22),inset 6px 6px 6px rgba(0,235,255,0.12),inset -6px 6px 6px rgba(0,235,255,0.12),inset 6px -6px 6px rgba(0,235,255,0.11),inset -6px -6px 6px rgba(0,235,255,0.11),0 0 12px rgba(0,225,255,0.15),0 0 4px rgba(190,250,255,0.19);}}
 /* Embossed glass: bright top rim + inner top light, deep bottom shade,
    side rims and a soft drop shadow so every tile/bar reads raised. */
-#panel button {{border-radius:{ref_px(18)}px;padding:{ref_px(6)}px;background:linear-gradient(165deg,rgba(86,138,215,{inner_a:.3f}),rgba(30,56,125,{inner_a:.3f}) 46%,rgba(13,26,72,{inner_a:.3f}));border:1px solid rgba(155,222,255,.38);box-shadow:inset 0 2px 0 rgba(230,250,255,.62),inset 0 12px 20px rgba(140,210,255,.20),inset 0 -12px 20px rgba(0,5,35,.28),inset 2px 0 0 rgba(190,238,255,.22),inset -2px 0 0 rgba(0,5,35,.18),0 7px 18px rgba(0,0,0,.28),0 0 14px rgba(0,190,255,.20);}}
+#panel button {{border-radius:{ref_px(18)}px;padding:{ref_px(10)}px {ref_px(14)}px;background:linear-gradient(165deg,rgba(86,138,215,{inner_a:.3f}),rgba(30,56,125,{inner_a:.3f}) 46%,rgba(13,26,72,{inner_a:.3f}));border:1px solid rgba(155,222,255,.38);box-shadow:inset 0 2px 0 rgba(230,250,255,.62),inset 0 12px 20px rgba(140,210,255,.20),inset 0 -12px 20px rgba(0,5,35,.28),inset 2px 0 0 rgba(190,238,255,.22),inset -2px 0 0 rgba(0,5,35,.18),0 7px 18px rgba(0,0,0,.28),0 0 14px rgba(0,190,255,.20);}}
 #panel button:hover {{background:linear-gradient(165deg,rgba(110,165,240,.34),rgba(40,75,160,.36) 46%,rgba(17,35,92,.42));border-color:rgba(190,242,255,.85);box-shadow:inset 0 2px 0 rgba(245,253,255,.78),inset 0 12px 22px rgba(160,225,255,.30),inset 0 -12px 20px rgba(0,5,35,.52),inset 2px 0 0 rgba(210,246,255,.30),inset -2px 0 0 rgba(0,5,35,.34),0 9px 22px rgba(0,0,0,.50),0 0 20px rgba(0,215,255,.38);}}
 #panel button:active {{box-shadow:inset 0 4px 14px rgba(0,5,35,.68),inset 0 -2px 0 rgba(200,240,255,.38),inset 2px 0 6px rgba(0,5,35,.35),0 3px 10px rgba(0,0,0,.45),0 0 10px rgba(0,190,255,.22);}}
 #panel #bar {{background:linear-gradient(165deg,rgba(86,138,215,{inner_a:.3f}),rgba(28,52,118,{inner_a:.3f}) 46%,rgba(12,24,68,{inner_a:.3f}));border:1px solid rgba(155,222,255,.38);padding:{ref_px(6)}px {ref_px(18)}px;border-radius:{ref_px(18)}px;box-shadow:inset 0 2px 0 rgba(230,250,255,.58),inset 0 12px 20px rgba(140,210,255,.18),inset 0 -12px 20px rgba(0,5,35,.28),inset 2px 0 0 rgba(190,238,255,.20),inset -2px 0 0 rgba(0,5,35,.18),0 7px 18px rgba(0,0,0,.28),0 0 14px rgba(0,190,255,.18);}}
@@ -291,6 +293,17 @@ button:focus, entry:focus {{outline:none;border-color:#19f6ff;box-shadow:0 0 0 1
 #panel button:checked, #panel #selected {{background:linear-gradient(165deg,#35c4ff,#0098ff 42%,#0a5cff 78%,#224aff);border:1px solid rgba(200,250,255,.9);color:white;box-shadow:inset 0 2px 0 rgba(240,254,255,.85),inset 0 14px 24px rgba(170,240,255,.38),inset 0 -14px 24px rgba(0,20,120,.55),inset 2px 0 0 rgba(220,250,255,.35),inset -2px 0 0 rgba(0,20,120,.40),0 8px 22px rgba(0,0,0,.48),0 0 24px rgba(0,170,255,.65);}}
 #launcher {{background:radial-gradient(circle at 0 0,rgba(220,255,255,0.12),rgba(0,235,255,0.06) 10%,transparent 30%),radial-gradient(circle at 100% 0,rgba(220,255,255,0.12),rgba(0,235,255,0.06) 10%,transparent 30%),radial-gradient(circle at 0 100%,rgba(220,255,255,0.11),rgba(0,235,255,0.05) 10%,transparent 30%),radial-gradient(circle at 100% 100%,rgba(220,255,255,0.11),rgba(0,235,255,0.05) 10%,transparent 30%),linear-gradient(125deg,rgba(52,96,190,{glass_a:.3f}),rgba(30,58,140,{glass_a:.3f}),rgba(52,66,160,{glass_a:.3f}));background-size:cover;border:1px solid rgba(170,248,255,0.38);border-radius:{px(22)}px;box-shadow:inset 0 2px 0 rgba(240,255,255,0.28),inset 0 -2px 0 rgba(200,250,255,0.22),inset 2px 0 0 rgba(220,255,255,0.22),inset -2px 0 0 rgba(220,255,255,0.22),inset 6px 6px 6px rgba(0,235,255,0.12),inset -6px 6px 6px rgba(0,235,255,0.12),inset 6px -6px 6px rgba(0,235,255,0.11),inset -6px -6px 6px rgba(0,235,255,0.11),0 0 12px rgba(0,225,255,0.15),0 0 4px rgba(190,250,255,0.19);}}
 #launcherBody, #panelBody {{background:transparent;background-image:none;border:0;box-shadow:none;}}
+/* Calendar: Gtk.Calendar default white hai, Midnight Indigo glass par
+   white slab theme se takrata hai. Inner glass, safed text, cyan
+   selected din, doosre mahine ke din halke. */
+#panel calendar {{background:linear-gradient(160deg,rgba(18,58,125,{inner_a:.3f}),rgba(21,68,121,{inner_a:.3f}) 45%,rgba(10,35,87,{inner_a:.3f}));background-image:linear-gradient(160deg,rgba(18,58,125,{inner_a:.3f}),rgba(21,68,121,{inner_a:.3f}) 45%,rgba(10,35,87,{inner_a:.3f}));color:white;border:1px solid rgba(140,220,255,.45);border-radius:{ref_px(18)}px;padding:{ref_px(12)}px;box-shadow:inset 0 2px 0 rgba(220,250,255,.35),inset 0 -12px 20px rgba(0,5,35,.25);}}
+#panel calendar.header {{background:transparent;background-image:none;color:white;border:0;border-bottom:1px solid rgba(140,220,255,.30);font-weight:700;}}
+#panel calendar.button {{background:transparent;background-image:none;color:#bfe9ff;border:0;box-shadow:none;}}
+#panel calendar.button:hover {{background:rgba(0,190,255,.22);color:white;border-radius:{ref_px(10)}px;}}
+#panel calendar.highlight {{background:transparent;background-image:none;color:#9fd8ff;font-weight:700;}}
+#panel calendar:selected {{background:linear-gradient(165deg,#35e0ff,#0098ff);background-image:linear-gradient(165deg,#35e0ff,#0098ff);color:white;border-radius:{ref_px(12)}px;font-weight:700;}}
+#panel calendar:indeterminate {{color:rgba(190,215,255,.38);}}
+
 
 #launcher entry {{background:linear-gradient(165deg,rgba(86,138,215,{entry_a:.3f}),rgba(28,52,118,{entry_a:.3f}) 46%,rgba(12,24,68,{entry_a:.3f}));box-shadow:inset 0 2px 0 rgba(230,250,255,.55),inset 0 12px 20px rgba(140,210,255,.16),inset 0 -12px 20px rgba(0,5,35,.28),inset 2px 0 0 rgba(190,238,255,.20),inset -2px 0 0 rgba(0,5,35,.18),0 7px 18px rgba(0,0,0,.45),0 0 14px rgba(0,190,255,.18);color:white;border-color:#385784;padding:{ref_px(12)}px {ref_px(16)}px {ref_px(12)}px {ref_px(54)}px;border-radius:{ref_px(16)}px;font-size:{ref_px(18)}px;min-height:{ref_px(30)}px;}} #launcher entry placeholder {{color:#d7e6ff;opacity:1;}} #launcher #searchHint {{color:#c9dcf7;font-size:{ref_px(18)}px;}}
 #launcher #filter, #launcher #selected {{padding:{ref_px(10)}px;border-radius:{ref_px(16)}px;font-size:{ref_px(18)}px;}} #launcher #filter {{background:linear-gradient(165deg,rgba(86,138,215,{inner_a:.3f}),rgba(28,52,118,{inner_a:.3f}) 46%,rgba(12,24,68,{inner_a:.3f}));border:1px solid rgba(155,222,255,.58);box-shadow:inset 0 2px 0 rgba(230,250,255,.58),inset 0 12px 20px rgba(140,210,255,.18),inset 0 -12px 20px rgba(0,5,35,.56),inset 2px 0 0 rgba(190,238,255,.20),inset -2px 0 0 rgba(0,5,35,.36),0 7px 18px rgba(0,0,0,.46),0 0 14px rgba(0,190,255,.18);}} #launcher #selected {{background:linear-gradient(165deg,#35e0ff,#00b7f2 45%,#0098ff);border:1px solid rgba(200,250,255,.9);color:white;box-shadow:inset 0 2px 0 rgba(240,254,255,.85),inset 0 14px 24px rgba(170,240,255,.38),inset 0 -14px 24px rgba(0,20,120,.45),0 8px 22px rgba(0,0,0,.48),0 0 24px rgba(0,200,255,.65);}} #launcher #app {{border-radius:{ref_px(16)}px;}} #launcher #app:hover {{background:linear-gradient(165deg,rgba(86,138,215,.28),rgba(28,52,118,.32) 46%,rgba(12,24,68,.38));border:1px solid rgba(155,222,255,.55);box-shadow:inset 0 2px 0 rgba(230,250,255,.55),inset 0 -12px 20px rgba(0,5,35,.50),0 7px 18px rgba(0,0,0,.45),0 0 16px rgba(0,200,255,.35);}} #launcher #app image, #launcher #app label {{margin:0;padding:0;}}
@@ -337,8 +350,16 @@ def wallpaper():
     if light:desk.get_style_context().add_class('light')
     else:desk.get_style_context().remove_class('light')
     filename='crystal.jpg' if light else 'violet.jpg' if mode==2 else 'wall.jpg'
-    photo=GdkPixbuf.Pixbuf.new_from_file_at_scale(str(base/filename),rect.width,rect.height,False)
-    wallpaper_image.set_from_pixbuf(photo.flip(True) if mode==1 and not light else photo)
+    custom=str(ui.options.get('custom_wallpaper','') or '')
+    source=custom if custom and Path(custom).is_file() else str(base/filename)
+    try:
+        photo=GdkPixbuf.Pixbuf.new_from_file_at_scale(source,rect.width,rect.height,False)
+    except Exception:
+        # Kharab custom picture shell na giraye: theme wallpaper wapas.
+        photo=GdkPixbuf.Pixbuf.new_from_file_at_scale(
+            str(base/filename),rect.width,rect.height,False)
+        custom=''
+    wallpaper_image.set_from_pixbuf(photo.flip(True) if mode==1 and not light and not custom else photo)
 wallpaper()
 desk.show_all()
 dock=Gtk.Window(name="dock",decorated=False,resizable=False)
@@ -375,12 +396,19 @@ def dock_top():
     if height<10:height=ref_px(60+DOCK_HEADROOM)
     return (rect.y+rect.height-ref_px(dock_bottom_margin)-height
             +ref_px(DOCK_HEADROOM))
+# Sab panels/popups ka aik hi gap (user 2027-01-01: neeche space
+# zyada thi, S menu aur Control Center ka gap ek jesa ho).
+# Bottom 18 ref taskbar se, right 24 ref screen kinare se.
+PANEL_BOTTOM_GAP=18
+PANEL_RIGHT_GAP=24
+def panel_bottom():
+    return dock_top()-ref_px(PANEL_BOTTOM_GAP)
 def place_panel(win,width,height,x,y,max_bottom=None):
     # Demo-measured panel geometry (1672x941 refs): set size+position
     # before show with static gravity.  Moving only inside size-allocate
     # let the WM place the panel offset from its demo spot.
     # max_bottom: settled panel ka bottom is se neechay kabhi nahi
-    # (Control Center dock top se 42px oopar, dock par overlap kabhi na ho).
+    # (panel_bottom(), dock par overlap kabhi na ho).
     win.set_gravity(Gdk.Gravity.STATIC)
     win.set_default_size(width,height)
     # Size lock (run 223 Launcher strip): default size alone was
@@ -1161,7 +1189,7 @@ def menu(origin=None):
     w.set_skip_taskbar_hint(True)
     dismiss_when_unfocused(w)
     w.connect('key-press-event',lambda _,e:popup_close_200(w) if e.keyval==Gdk.KEY_Escape else False)
-    popup_transition_200(w,origin=origin,max_bottom=dock_top()-ref_px(42))
+    popup_transition_200(w,origin=origin,max_bottom=panel_bottom())
     body=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=ref_px(10),border_width=ref_px(22),name='launcherBody')
     w.add(body)
     head=Gtk.Box(spacing=px(15))
@@ -1187,7 +1215,7 @@ def menu(origin=None):
         ('dock_pdf','PDF',lambda:pick('PDF')),
         ('drive','Tasks',lambda:launch('sadique-center','Tasks')),
         ('drive','Install SadiqueOS',lambda:launch('sadique-installer')),
-        ('page','Notepad',lambda:launch('sadique-notepad')),('switches','Controls',lambda:control(None)),('drive','Terminal',lambda:launch('sadique-terminal')),('folder','Documents',lambda:launch('sadique-files',str(Path.home()/'Documents')))]
+        ('page','Notepad',lambda:launch('sadique-notepad')),('ai','Sadique AI',lambda:launch('sadique-ai')),('switches','Controls',lambda:control(None)),('drive','Terminal',lambda:launch('sadique-terminal')),('folder','Documents',lambda:launch('sadique-files',str(Path.home()/'Documents')))]
     if not live_session:
         shortcuts=[a for a in shortcuts if a[1]!='Install SadiqueOS']
     filters=Gtk.Box(spacing=ref_px(20),homogeneous=True)
@@ -1303,7 +1331,7 @@ def menu(origin=None):
     bottom.add(power)
     # Demo 02-S-menu panel, weather strip removed (weather lives on the
     # desktop under the clock now): 689x605 ref, horizontally centred,
-    # bottom edge 44 ref above the dock top.
+    # bottom edge PANEL_BOTTOM_GAP ref above the dock top.
     pw,ph=ref_px(689),ref_px(605)
     # Weather card se overlap nahi (offline compact 380, online 445):
     # centred jagah agar card ke andar jaye to launcher utna right
@@ -1316,7 +1344,7 @@ def menu(origin=None):
     weather_right=rect.x+ref_px(37)+weather_width+ref_px(10)
     if desktop_weather.get_visible() and lx<weather_right:
         lx=min(weather_right,rect.x+rect.width-pw-ref_px(8))
-    place_panel(w,pw,ph,lx,dock_top()-ref_px(44)-ph,max_bottom=dock_top()-ref_px(44))
+    place_panel(w,pw,ph,lx,panel_bottom()-ph,max_bottom=panel_bottom())
     w.show_all()
     w.present()
     search.grab_focus()
@@ -1336,8 +1364,9 @@ apps=[
     ('store','Store',lambda:launch('sadique-center','Store')),
     ('photos','Photos',lambda:pick('Pictures')),
     ('browser','Browser',lambda:launch('sadique-browser')),
-    ('video','Player',lambda:launch('sadique-player')),('dock_control','Settings',settings)]
-apps=[apps[i] for i in (0,1,5,4,3,2,6,7)]
+    ('video','Player',lambda:launch('sadique-player')),
+    ('ai','Sadique AI',lambda:launch('sadique-ai')),('dock_control','Settings',settings)]
+apps=[apps[i] for i in (0,1,5,4,3,2,6,7,8)]
 if live_session:
     apps.insert(1,('drive','Install SadiqueOS',lambda:launch('sadique-installer')))
 preview=None
@@ -1360,6 +1389,7 @@ DOCK_INFO={
     'Store':'Yeh App Store hai. Yahan se nayi apps install aur mojooda apps update ki ja sakti hain.',
     'Writer':'Yeh Writer hai. Is mein documents likhay aur edit kiye ja sakte hain.',
     'Player':'Yeh Player hai. Is mein music aur video chalaye ja sakte hain.',
+    'Sadique AI':'Yeh Sadique AI hai. Local AI chat jo offline computer chala sakti hai; change se pehle approval aur password maangti hai.',
     'Settings':'Yeh Settings hai. Yahan se system ki tamam settings badli ja sakti hain.',
 }
 
@@ -1416,6 +1446,8 @@ def _dock_window_match(title,info):
         return 100 if 'viewer' in name or 'sadique-viewer' in cls else 0
     if title=='Store':
         return 100 if name=='app store' else 0
+    if title=='Sadique AI':
+        return 100 if name=='sadique ai' or 'sadique-ai' in cls else 0
     if title=='Settings':
         return 100 if name=='settings' else 0
     if title=='Writer':
@@ -2518,6 +2550,7 @@ def command_items():
         ('dock_sheets','Sheets','App',lambda:launch('sadique-office','sheets')),
         ('drive','Terminal','App',lambda:launch('sadique-terminal')),
         ('page','Notepad','App',lambda:launch('sadique-notepad')),
+        ('ai','Sadique AI','App',lambda:launch('sadique-ai')),
         ('switches','Control Center','System',lambda:control(None)),
         ('clipboard','Clipboard History','System',open_clipboard),
         ('notifications-disabled','Notification Center','System',open_notification_center),
@@ -3394,13 +3427,17 @@ def control(button=None):
     w.set_keep_above(True)
     w.set_skip_taskbar_hint(True)
     w.connect('key-press-event',lambda _,e:popup_close_200(w) if e.keyval==Gdk.KEY_Escape else False)
-    # Slide frame mein bhi bottom dock top se kam az kam 24px oopar
-    # (max_bottom), settled 42px oopar (place_panel neechay).
+    # Slide aur settled dono mein bottom panel_bottom() par.
     popup_transition_200(w,origin=widget_rect(button) if button is not None else None,
-                         max_bottom=dock_top()-ref_px(42))
+                         max_bottom=panel_bottom())
     dismiss_when_unfocused(w)
     b=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,name='panelBody')
-    w.add(b)
+    # Cheezein zyada hon to scroll lazmi: choti screen par Control
+    # Center cut nahi hoga, andar scroll aa jayega.
+    _csc=Gtk.ScrolledWindow()
+    _csc.set_policy(Gtk.PolicyType.NEVER,Gtk.PolicyType.AUTOMATIC)
+    _csc.set_overlay_scrolling(True)
+    _csc.add(b);w.add(_csc)
     hdr=Gtk.Box(spacing=ref_px(12),margin_start=ref_px(6))
     hdr.pack_start(Gtk.Label(label='Control Center',name='heading',xalign=0),True,True,0)
     power=Gtk.Button(tooltip_text='Power',name='plainPower',halign=Gtk.Align.CENTER,valign=Gtk.Align.CENTER)
@@ -3437,10 +3474,10 @@ def control(button=None):
     # Weather compact hai to panel bhi content jitna: offline card
     # chhota, panel ke neeche khaali slab nahi.  Online detail anay
     # par fit_control() height wapas barha deta hai.
-    pw=ref_px(503)
-    ph=ref_px(657 if forecast and forecast.get('current') else 548)
-    place_panel(w,pw,ph,rect.x+rect.width-pw-ref_px(12),dock_top()-ref_px(42)-ph,
-                max_bottom=dock_top()-ref_px(42))
+    pw=ref_px(530)
+    ph=ref_px(760 if forecast and forecast.get('current') else 650)
+    place_panel(w,pw,ph,rect.x+rect.width-pw-ref_px(PANEL_RIGHT_GAP),panel_bottom()-ph,
+                max_bottom=panel_bottom())
     b.set_border_width(ref_px(20))
     b.set_spacing(ref_px(14))
     def pair():
@@ -3573,13 +3610,24 @@ def control(button=None):
         # panel bottom dock-gap par fixed rakh kar height fit karo.
         if not w.get_visible():
             return False
-        preferred=b.get_preferred_height_for_width(pw)[1]
-        target=max(ref_px(520),min(ref_px(657),preferred))
-        if abs(w.get_size()[1]-target)>2:
-            w.resize(pw,target)
-            w._sadique_expected_size=(pw,target)
-            w.move(rect.x+rect.width-pw-ref_px(12),
-                   dock_top()-ref_px(42)-target)
+        # Asal content locked pw/ph se bara ho sakta hai (detailed
+        # weather + DND/Reduce row): position hamesha asal size se
+        # rakho, warna right side aur taskbar dono par cut hota hai
+        # (user report build 224 preview). Right/bottom gap unified.
+        pref_w=b.get_preferred_width()[1]
+        pref_h=b.get_preferred_height_for_width(max(pw,pref_w))[1]
+        avail_h=panel_bottom()-ref_px(16)
+        target_w=max(pw,min(pref_w,rect.width-ref_px(48)))
+        target_h=max(ref_px(520),min(pref_h,avail_h))
+        if abs(w.get_size()[0]-target_w)>2 or abs(w.get_size()[1]-target_h)>2:
+            w.resize(target_w,target_h)
+            w._sadique_expected_size=(target_w,target_h)
+        aw,ah=w.get_size()
+        aw=max(aw,target_w);ah=max(ah,target_h)
+        tx=rect.x+rect.width-aw-ref_px(PANEL_RIGHT_GAP)
+        ty=panel_bottom()-ah
+        if w.get_position()!=(tx,ty):
+            w.move(tx,ty)
         return True
     GLib.timeout_add(300,fit_control)
     w.show_all()
@@ -3605,23 +3653,31 @@ def make_popup(button,title,width=340,anchor=None,placement='dock'):
     ui.round_edges(w,px(18));w.set_keep_above(True);w.set_skip_taskbar_hint(True)
     w.connect('key-press-event',lambda _,e:close_popup() if e.keyval==Gdk.KEY_Escape else False)
     anchor=anchor or (widget_rect(button) if button is not None else None)
-    popup_transition_200(w,origin=anchor,max_bottom=dock_top()-ref_px(42))
+    popup_transition_200(w,origin=anchor,max_bottom=panel_bottom())
     dismiss_when_unfocused(w)
-    box=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=px(10),border_width=px(16))
-    box.set_size_request(ref_px(width),-1);w.add(box)
+    box=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=ref_px(12),border_width=ref_px(20))
+    box.set_size_request(ref_px(width),-1)
+    # Wi-Fi networks / lambi list ho to popup ke andar scroll lazmi,
+    # cheezein screen se bahir cut nahi hongi.
+    _psc=Gtk.ScrolledWindow()
+    _psc.set_policy(Gtk.PolicyType.NEVER,Gtk.PolicyType.AUTOMATIC)
+    _psc.set_overlay_scrolling(True)
+    _psc.set_max_content_height(ref_px(640))
+    _psc.set_propagate_natural_height(True)
+    _psc.add(box);w.add(_psc)
     title_label=Gtk.Label(label=title,name='heading',xalign=0);box.add(title_label)
     def locate(obj,a):
-        # Dock-anchored (Wi-Fi/Volume): settled bottom dock top se 42px
-        # oopar, slide mein kam az kam 24px; dock par overlap kabhi nahi.
+        # Dock-anchored (Wi-Fi/Volume/Calendar): settled bottom
+        # panel_bottom() par, right gap PANEL_RIGHT_GAP; overlap nahi.
         if placement=='below-anchor' and anchor:
             left=anchor[0]+anchor[2]//2-a.width//2
             top=anchor[1]+anchor[3]+ref_px(10)
-            top=min(top,dock_top()-ref_px(24)-a.height)
+            top=min(top,panel_bottom()-a.height)
         else:
             centre=anchor[0]+anchor[2]//2 if anchor else rect.x+rect.width//2
             left=centre-a.width//2
-            top=dock_top()-ref_px(42)-a.height
-        left=max(rect.x+8,min(left,rect.x+rect.width-a.width-8))
+            top=panel_bottom()-a.height
+        left=max(rect.x+ref_px(PANEL_RIGHT_GAP),min(left,rect.x+rect.width-a.width-ref_px(PANEL_RIGHT_GAP)))
         top=max(rect.y+8,top)
         if obj.get_position()!=(left,top):obj.move(left,top)
     w.connect('size-allocate',locate)
@@ -3784,7 +3840,7 @@ def calendar_popup(_widget=None,_event=None):
     made=make_popup(taskbar_clock,now.strftime('%A, %d %B %Y'),340)
     if not made:return True
     w,box=made
-    cal=Gtk.Calendar()
+    cal=Gtk.Calendar(name='calendarGlass')
     cal.set_display_options(Gtk.CalendarDisplayOptions.SHOW_HEADING
                             |Gtk.CalendarDisplayOptions.SHOW_DAY_NAMES
                             |Gtk.CalendarDisplayOptions.SHOW_WEEK_NUMBERS)
@@ -3794,7 +3850,7 @@ def calendar_popup(_widget=None,_event=None):
     offset=now.strftime('%z')
     pretty=('UTC'+offset[:3]+':'+offset[3:]) if offset else ''
     box.add(Gtk.Label(
-        label='%s  ·  %s'%(now.strftime('%I:%M %p'),pretty),
+        label='%s  ·  %s'%(now.strftime('%H:%M' if ui.options.get('clock_24h') else '%I:%M %p'),pretty),
         name='muted',xalign=0))
     w.show_all();w.present()
     return True
@@ -3816,7 +3872,7 @@ show_desktop_button.connect(
 tray_row.pack_start(show_desktop_button,False,False,0)
 def update_taskbar_clock():
     now=datetime.datetime.now(_display_zone())
-    taskbar_time.set_text(now.strftime('%I:%M %p'))
+    taskbar_time.set_text(now.strftime('%H:%M' if ui.options.get('clock_24h') else '%I:%M %p'))
     taskbar_date.set_text(now.strftime('%d %b %Y'))
     return True
 update_taskbar_clock();GLib.timeout_add_seconds(1,update_taskbar_clock)
@@ -4036,13 +4092,13 @@ try:
 except Exception:
     pass
 def refresh_theme(force=False):
-    before=ui.options['wallpaper']
+    before=(ui.options['wallpaper'],ui.options.get('custom_wallpaper',''))
     was_light=desk.get_style_context().has_class('light')
     changed_read=ui.read()
     if changed_read or force or was_light!=ui.daylight():
         apply_dock_size()
         if not force:ui.apply()
-        if force or before!=ui.options['wallpaper'] or was_light!=ui.daylight():wallpaper()
+        if force or before!=(ui.options['wallpaper'],ui.options.get('custom_wallpaper','')) or was_light!=ui.daylight():wallpaper()
         if ui.daylight():dock.get_style_context().add_class('light')
         else:dock.get_style_context().remove_class('light')
         if globals().get('controls'):
@@ -4244,7 +4300,7 @@ def entry_animation():
     GLib.timeout_add(16,tick)
 entry_animation()
 _desktop_covered=[None]
-_desktop_icons_shown=[True]  # desktop right-click > Show desktop icons
+_desktop_icons_shown=[bool(ui.options.get('desktop_icons',True))]  # Settings + right-click, saved
 def sync_desktop():
     ui.read()  # Desktop weather toggle applies at once, not in 2s
     active=Gdk.Screen.get_default().get_active_window()
@@ -4299,9 +4355,15 @@ def sync_desktop():
                            and ui.options.get('desktop_weather',True))
     if install_icon is not None:
         set_visible_if_changed(install_icon,not covered)
+    icon_px=ref_px(max(44,min(84,int(ui.options.get('desktop_icon_size',62)))))
     for widget in desktop_icon_buttons:
+        if getattr(widget,'_sadique_icon_px',None)!=icon_px:
+            widget._sadique_icon_px=icon_px
+            try:widget._sadique_glyph.set_from_pixbuf(ui.centered_pix(widget._sadique_art,icon_px))
+            except Exception:pass
+            cell_px=icon_px+ref_px(56);widget.set_size_request(cell_px,cell_px)
         set_visible_if_changed(widget,not covered
-                               and _desktop_icons_shown[0])
+                               and ui.options.get('desktop_icons',True))
     # Dead desktop capture hata diya: cache kahin parha hi nahi jata
     # tha, lekin har 5s full-screen XGetImage + bina compositor
     # redirect/expose desktop ka damage kharab kar deta tha --
@@ -4924,13 +4986,13 @@ def open_clipboard():
     w.set_keep_above(True);w.set_skip_taskbar_hint(True)
     w.set_skip_pager_hint(True)
     ui.round_edges(w,px(22))
-    popup_transition_200(w,origin=None,direction='up',max_bottom=dock_top()-ref_px(24))
+    popup_transition_200(w,origin=None,direction='up',max_bottom=panel_bottom())
     dismiss_when_unfocused(w)
     body=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=px(8),border_width=px(14))
     pw=min(ref_px(503),rect.width-px(32))
     ph=min(ref_px(560),rect.height-px(120))
-    place_panel(w,pw,ph,rect.x+rect.width-pw-ref_px(12),dock_top()-ref_px(24)-ph,
-                max_bottom=dock_top()-ref_px(24))
+    place_panel(w,pw,ph,rect.x+rect.width-pw-ref_px(PANEL_RIGHT_GAP),panel_bottom()-ph,
+                max_bottom=panel_bottom())
     body.set_size_request(pw-px(28),ph-px(28))
     w.add(body)
     head=Gtk.Box(spacing=px(10));head.pack_start(Gtk.Label(label='Clipboard',name='heading',xalign=0),True,True,0)
@@ -5037,13 +5099,13 @@ def open_notification_center():
     w.set_wmclass('sadique-shell','sadique-shell')
     w.set_keep_above(True);w.set_skip_taskbar_hint(True);w.set_skip_pager_hint(True)
     ui.round_edges(w,px(22))
-    popup_transition_200(w,origin=None,direction='up',max_bottom=dock_top()-ref_px(24))
+    popup_transition_200(w,origin=None,direction='up',max_bottom=panel_bottom())
     dismiss_when_unfocused(w)
     body=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=px(8),border_width=px(14))
     pw=min(ref_px(503),rect.width-px(32))
     ph=min(ref_px(560),rect.height-px(120))
-    place_panel(w,pw,ph,rect.x+rect.width-pw-ref_px(12),dock_top()-ref_px(24)-ph,
-                max_bottom=dock_top()-ref_px(24))
+    place_panel(w,pw,ph,rect.x+rect.width-pw-ref_px(PANEL_RIGHT_GAP),panel_bottom()-ph,
+                max_bottom=panel_bottom())
     body.set_size_request(pw-px(28),ph-px(28))
     w.add(body)
     head=Gtk.Box(spacing=px(10));head.pack_start(Gtk.Label(label='Notifications',name='heading',xalign=0),True,True,0)
@@ -5268,7 +5330,7 @@ def _new_desktop_folder(*_):
     launch('sadique-files',str(target))
     return False
 def _toggle_desktop_icons(item):
-    _desktop_icons_shown[0]=bool(item.get_active())
+    _desktop_icons_shown[0]=bool(item.get_active());ui.change('desktop_icons',_desktop_icons_shown[0])
     _desktop_covered[0]=None
     sync_desktop()
     return False
@@ -5284,7 +5346,7 @@ def _desktop_context_menu(event):
            ('Display Settings',lambda:launch('sadique-center','System')),
            ('About SadiqueOS',lambda:launch('sadique-center','Home'))]
     icons_item=Gtk.CheckMenuItem(label='Show Desktop Icons')
-    icons_item.set_active(_desktop_icons_shown[0])
+    icons_item.set_active(bool(ui.options.get('desktop_icons',True)))
     icons_item.connect('toggled',_toggle_desktop_icons)
     menu.append(icons_item)
     for label,action in items:

@@ -202,12 +202,15 @@ def update_history_title(url,title):
             item['title']=title;break
     save_list(history_file,history)
 
+HOME_URL='https://www.google.com/'  # Homepage: Google
+SEARCH_URL='https://www.google.com/search?q='  # Default search: Google
+WEB_STORE_URL='https://chromewebstore.google.com/'
 def normalize(text):
     text=text.strip()
     if not text:return None
     if text.startswith(('http://','https://','file://','about:')):return text
     if ' ' in text or '.' not in text.split('/')[0]:
-        return 'https://www.google.com/search?q='+quote_plus(text)
+        return SEARCH_URL+quote_plus(text)
     return 'https://'+text
 
 tabs=[]          # dicts: button, label, page (stack child), view, uri, title
@@ -229,12 +232,12 @@ def square_button(glyph,tooltip,size=54,icon_size=28):
 back=square_button('back','Back')
 forward=square_button('forward','Forward')
 reload_btn=square_button('reload','Reload')
-home_btn=square_button('go-home','Home')
+home_btn=square_button('go-home','Home — Google')
 star=square_button('starred','Bookmark this page')
 address_box=Gtk.Box(name='address',spacing=px(10),valign=Gtk.Align.CENTER)
 lock_icon=ui.symbol('web-browser',ref_px(22));lock_icon.set_valign(Gtk.Align.CENTER)
 address_box.add(lock_icon)
-address=Gtk.Entry(placeholder_text='Search or enter address',valign=Gtk.Align.CENTER)
+address=Gtk.Entry(placeholder_text='Search Google or enter address',valign=Gtk.Align.CENTER)
 address_box.pack_start(address,True,True,0)
 address_box.set_size_request(-1,ref_px(54))
 navbar=Gtk.Box(spacing=px(9),valign=Gtk.Align.CENTER)
@@ -400,6 +403,113 @@ def show_clear_data(*_):
     except Exception:
         pass
 
+
+# --- Extensions: built-in halke tools + Chrome Web Store ka rasta ---
+# Note: Sadique Browser WebKit par hai; Chrome ki .crx extensions is
+# engine mein nahi chalti. Is liye built-in extensions (ad block, dark
+# pages, reader) asal mein kaam karti hain, aur Web Store button se
+# store khulta hai. On/off state save hoti hai.
+extensions_file=Path.home()/'.config/sadique/browser-extensions.json'
+BUILTIN_EXTENSIONS=[
+ ('adblock','Ad blocker','Aam ads aur trackers chupata hai',
+  "document.querySelectorAll('[class*=ad-],[id*=ad-],[class~='ads'],[class*='-ads'],[class*='ads-'],[id*=banner],iframe[src*=doubleclick],iframe[src*=googlesyndication]').forEach(e=>e.style.display='none')"),
+ ('dark','Dark pages','Har page ko dark kar deta hai',
+  "if(!document.getElementById('sadique-dark')){var s=document.createElement('style');s.id='sadique-dark';s.textContent='html{filter:invert(1) hue-rotate(180deg)}img,video{filter:invert(1) hue-rotate(180deg)}';document.head.appendChild(s)}"),
+ ('reader','Reader saaf view','Page ka sirf asal text bara kar deta hai',
+  "document.body.style.maxWidth='760px';document.body.style.margin='40px auto';document.body.style.fontSize='20px';document.body.style.lineHeight='1.7'"),
+]
+def load_extensions():
+    try:
+        data=json.loads(extensions_file.read_text())
+        return {k:bool(data.get(k)) for k,_n,_d,_j in BUILTIN_EXTENSIONS}
+    except Exception:
+        return {k:False for k,_n,_d,_j in BUILTIN_EXTENSIONS}
+extensions_state=load_extensions()
+def save_extensions():
+    try:
+        extensions_file.parent.mkdir(parents=True,exist_ok=True)
+        extensions_file.write_text(json.dumps(extensions_state))
+    except OSError:pass
+def apply_extensions(view):
+    if view is None:return
+    for key,_n,_d,js in BUILTIN_EXTENSIONS:
+        if extensions_state.get(key):
+            try:view.run_javascript(js,None,None,None)
+            except Exception:pass
+def show_extensions(*_):
+    rows=[]
+    dialog=Gtk.Window(name='sadiqueDialog',modal=True,decorated=False,
+                      resizable=False,transient_for=win)
+    dialog.set_default_size(ref_px(760),ref_px(620))
+    try:ui.round_edges(dialog)
+    except Exception:pass
+    body=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=ref_px(14),
+                 border_width=ref_px(22))
+    dialog.add(body)
+    head=Gtk.Box(spacing=ref_px(12));head.add(ui.icon('browser',ref_px(34)))
+    head.add(Gtk.Label(label='Extensions',name='dialogTitle',xalign=0))
+    body.add(head)
+    body.add(Gtk.Label(label='Built-in extensions asal mein chalti hain. '
+        'Chrome Web Store ki .crx extensions WebKit engine mein nahi '
+        'chalti — store dekhne ke liye neeche wala button hai.',
+        xalign=0,wrap=True))
+    for key,name,desc,_js in BUILTIN_EXTENSIONS:
+        row=Gtk.Box(spacing=ref_px(12))
+        texts=Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        texts.add(Gtk.Label(label=name,name='dialogTitle',xalign=0))
+        texts.add(Gtk.Label(label=desc,xalign=0))
+        row.pack_start(texts,True,True,0)
+        switch=Gtk.Switch(active=extensions_state.get(key,False),
+                          valign=Gtk.Align.CENTER)
+        def _toggle(sw,_ps,k=key):
+            extensions_state[k]=sw.get_active();save_extensions()
+            tab=current[0]
+            if tab and tab.get('view') is not None:
+                if sw.get_active():
+                    apply_extensions(tab['view'])
+                else:
+                    # OFF ka asar foran: page reload se purana style gaya.
+                    try:tab['view'].reload()
+                    except Exception:pass
+        switch.connect('notify::active',_toggle)
+        row.pack_end(switch,False,False,0)
+        body.add(row)
+    btns=Gtk.Box(spacing=ref_px(12),halign=Gtk.Align.END)
+    store_btn=Gtk.Button(label='Chrome Web Store',name='dialogBtn')
+    store_btn.set_size_request(ref_px(230),ref_px(54))
+    store_btn.connect('clicked',lambda _b:(dialog.destroy(),new_tab(WEB_STORE_URL)))
+    btns.add(store_btn)
+    close=Gtk.Button(label='Close',name='dialogBtnPrimary')
+    close.set_size_request(ref_px(150),ref_px(54))
+    close.connect('clicked',lambda _b:dialog.destroy())
+    btns.add(close);body.add(btns)
+    dialog.set_position(Gtk.WindowPosition.CENTER_ON_PARENT)
+    dialog.show_all()
+def ai_summarize_page(*_):
+    import localai
+    localai.learn('app:Browser')
+    tab=current[0];view=tab.get('view') if tab else None
+    if view is None:
+        localai.show_panel(win,'Sadique Local AI — Browser',
+            [('Local AI','Pehle koi page kholo, phir AI us ka summary dega. '
+                         'Sab offline, isi device par.')])
+        return
+    def _done(_v,result,_d=None):
+        text=''
+        try:
+            value=view.run_javascript_finish(result)
+            js=value.get_js_value() if hasattr(value,'get_js_value') else value
+            text=js.to_string() if js is not None else ''
+        except Exception:
+            text=''
+        localai.show_panel(win,'Sadique Local AI — Browser',
+                           localai.analyze_text(text[:20000]))
+    try:
+        view.run_javascript("document.body?document.body.innerText:''",None,_done,None)
+    except Exception:
+        localai.show_panel(win,'Sadique Local AI — Browser',
+            [('Local AI','Is page ka text nahi mila.')])
+
 menu_btn=square_button('open-menu','Menu',44,24)
 header.pack_end(menu_btn)
 menu_popover=Gtk.Popover.new(menu_btn)
@@ -417,6 +527,9 @@ for label,fn in [
         ('Zoom in',lambda:set_zoom(zoom_level[0]+.1)),
         ('Zoom out',lambda:set_zoom(zoom_level[0]-.1)),
         ('Reset zoom',lambda:set_zoom(1.0)),
+        ('✦ AI summary (offline)',ai_summarize_page),
+        ('Extensions',show_extensions),
+        ('Chrome Web Store',lambda:new_tab(WEB_STORE_URL)),
         ('Print',print_page),
         ('Clear browsing data…',show_clear_data)]:
     b=Gtk.Button(label=label,name='menuItem')
@@ -441,12 +554,12 @@ def new_tab_page(tab):
     page.add(logo)
     title=Gtk.Label(label='Sadique Browser',name='ntpTitle',halign=Gtk.Align.CENTER)
     page.add(title)
-    sub=Gtk.Label(label='Search the web or pick a shortcut',name='ntpSub',halign=Gtk.Align.CENTER)
+    sub=Gtk.Label(label='Search Google or pick a shortcut',name='ntpSub',halign=Gtk.Align.CENTER)
     page.add(sub)
     search_box=Gtk.Box(name='ntpSearch',spacing=px(10),halign=Gtk.Align.CENTER)
     search_icon=ui.symbol('system-search',ref_px(24));search_icon.set_valign(Gtk.Align.CENTER)
     search_box.add(search_icon)
-    search=Gtk.Entry(placeholder_text='Search the web',valign=Gtk.Align.CENTER)
+    search=Gtk.Entry(placeholder_text='Search Google',valign=Gtk.Align.CENTER)
     search.set_size_request(ref_px(520),ref_px(54))
     search.connect('activate',lambda e:go(tab,normalize(e.get_text())))
     search_box.add(search)
@@ -506,7 +619,7 @@ def make_view(tab):
     settings.set_user_agent_with_application_details('SadiqueBrowser','1.0')
     view.connect('notify::title',lambda v,_p:tab_title(tab,v.get_title()))
     view.connect('notify::uri',lambda v,_p:tab_uri(tab,v.get_uri()))
-    view.connect('load-changed',lambda *_:refresh_chrome())
+    view.connect('load-changed',lambda v,e:(refresh_chrome(),apply_extensions(v) if str(e).endswith('FINISHED') or e==3 else None))
     view.connect('create',lambda _v,_a:new_tab())
     view.connect('decide-policy',decide_policy)
     try:view.connect('load-failed',lambda v,load_event,failed_uri,error:show_load_error(tab,failed_uri,error) or True)
@@ -656,14 +769,7 @@ forward.connect('clicked',lambda _:current[0]['view'] and current[0]['view'].go_
 reload_btn.connect('clicked',reload_current)
 def go_home(_=None):
     tab=current[0]
-    if tab is None:return
-    if tab['page'] is not None:
-        try:stack.remove(tab['page'])
-        except Exception:pass
-    tab['page']=new_tab_page(tab)
-    stack.add_named(tab['page'],tab['id'])
-    tab['uri']='';tab['title']='New Tab';tab['label'].set_text('New Tab')
-    select_tab(tab)
+    if tab is not None:go(tab,HOME_URL)
 home_btn.connect('clicked',go_home)
 address.connect('activate',lambda e:go(current[0],normalize(e.get_text())))
 def toggle_bookmark(_):
@@ -737,7 +843,7 @@ if len(sys.argv)>1:
 else:
     restore_session()
 if not tabs:
-    new_tab()
+    new_tab(HOME_URL)
 GLib.timeout_add_seconds(10,lambda:(save_session(),True)[1])
 win.show_all()
 if __name__=='__main__':

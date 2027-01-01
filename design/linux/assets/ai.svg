@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <defs>
+    <linearGradient id="tile" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#1b2a6e"/>
+      <stop offset=".55" stop-color="#141b4d"/>
+      <stop offset="1" stop-color="#2a1060"/>
+    </linearGradient>
+    <linearGradient id="sgrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#19e8f2"/>
+      <stop offset=".38" stop-color="#2f6bff"/>
+      <stop offset=".68" stop-color="#5b2ee5"/>
+      <stop offset="1" stop-color="#b120ff"/>
+    </linearGradient>
+    <linearGradient id="sheen" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff" stop-opacity=".28"/>
+      <stop offset=".5" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <rect x="4" y="4" width="56" height="56" rx="16" fill="url(#tile)"/>
+  <rect x="4" y="4" width="56" height="56" rx="16" fill="url(#sheen)"/>
+  <rect x="4" y="4" width="56" height="56" rx="16" fill="none" stroke="#7fd8ff" stroke-opacity=".55" stroke-width="2"/>
+  <path d="M43 21c-2.6-4.4-7.2-6.6-11.6-6.6C24.6 14.4 20 18.6 20 24.4c0 12.4 23.6 7.8 23.6 17.6 0 5.8-5.2 9.6-11.4 9.6-5.2 0-10-2.8-12.4-7.4" fill="none" stroke="url(#sgrad)" stroke-width="7" stroke-linecap="round"/>
+  <path d="M48 7l1.6 5.4L55 14l-5.4 1.6L48 21l-1.6-5.4L41 14l5.4-1.6z" fill="#dffbff"/>
+  <circle cx="16" cy="50" r="2.6" fill="#19e8f2"/>
+</svg>

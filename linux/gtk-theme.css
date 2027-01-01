@@ -94,7 +94,13 @@ popover, menu, .menu, combobox window, tooltip, .tooltip {
   box-shadow: inset 0 1px 0 rgba(190,240,255,.22), 0 14px 36px rgba(0,0,0,.40), 0 0 12px rgba(0,174,255,.10);
 }
 
-tooltip label, .tooltip label { color: @sadique_text; padding: 4px 6px; }
+tooltip, .tooltip {
+  background-color: transparent;
+  border-radius: 14px;
+  padding: 8px 14px;
+  box-shadow: inset 0 1px 0 rgba(190,240,255,.22);
+}
+tooltip label, .tooltip label { color: @sadique_text; background: transparent; padding: 0; }
 
 menuitem, .menuitem, popover modelbutton, combobox cellview {
   color: @sadique_text;

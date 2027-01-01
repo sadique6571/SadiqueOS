@@ -31,7 +31,9 @@ dialog, messagedialog, filechooser, popover, menu, tooltip, combobox window {
  background: linear-gradient(135deg,#10275e,#060d2b 58%,#131748); color: white;
  border: 1px solid #45d9f5; border-radius: 20px;
  box-shadow: inset 0 1px 8px rgba(45,220,255,.34), 0 18px 48px rgba(0,0,0,.48);}
-popover, menu, tooltip {padding: 8px;}
+popover, menu {padding: 8px;}
+tooltip {padding: 8px 14px; background-color: transparent; border-radius: 14px; box-shadow: inset 0 1px 0 rgba(45,220,255,.34);}
+tooltip label {background: transparent;}
 menuitem, popover modelbutton {border-radius: 12px; padding: 8px 12px; color: white;}
 menuitem:hover, menuitem:selected, popover modelbutton:hover {
  background: linear-gradient(130deg,#008fd2,#00c8ec,#20d8f2); color: white;}
@@ -75,6 +77,10 @@ class Editor(Gtk.Window):
             key, mods = Gtk.accelerator_parse("<Control>" + shortcut)
             button.add_accelerator("clicked", group, key, mods, Gtk.AccelFlags.VISIBLE)
             tools.add(button)
+        ai_btn = Gtk.Button(label="✦ AI")
+        ai_btn.set_tooltip_text("Local AI: summary, keywords, action items (offline)")
+        ai_btn.connect("clicked", lambda _b: self.local_ai())
+        tools.pack_end(ai_btn, False, False, 0)
         focus = Gtk.ToggleButton(label="Focus")
         focus.connect("toggled", lambda b: self.set_focus_mode(b.get_active()))
         tools.pack_end(focus, False, False, 0)
@@ -142,6 +148,15 @@ class Editor(Gtk.Window):
             except (OSError,json.JSONDecodeError,TypeError):
                 pass
         return True
+
+    def local_ai(self):
+        import localai
+        localai.learn('app:Notes')
+        text = self.buf.get_text(self.buf.get_start_iter(),
+                                 self.buf.get_end_iter(), True)
+        localai.show_panel(self, "Sadique Local AI — Notes",
+                           localai.analyze_text(text),
+                           lambda t: self.buf.insert_at_cursor("\n" + t + "\n"))
 
     def set_focus_mode(self, active):
         margin = max(22, (self.get_allocated_width()-600)//2) if active else 22
