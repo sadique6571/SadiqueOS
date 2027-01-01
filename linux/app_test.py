@@ -611,6 +611,14 @@ if mode=='files':
     assert data['ui'].pix('games',64).get_has_alpha()
 if mode=='installer':
     assert not data['start'].get_sensitive()
+    # Table text ellipsize lazmi: baghair is ke lamba device naam
+    # column minimum ban kar 800x600 par window screen se bahir
+    # le jata tha (817px, build 230). Snapshot width assert ke
+    # saath yeh wajah bhi pakki check ho.
+    for _col in data['part_view'].get_columns():
+        for _ren in _col.get_cells():
+            if hasattr(_ren.props,'ellipsize'):
+                assert _ren.props.ellipsize!=0,'part table renderer ellipsize missing'
     # Use the same enumeration, table rendering and click handlers as the live image.
     scope=data['refresh'].__globals__
     assert not scope['live']

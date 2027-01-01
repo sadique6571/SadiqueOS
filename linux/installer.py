@@ -3,7 +3,7 @@ import gi, subprocess, threading, json, os, time, base64, hashlib, io, re, secre
 import cairo
 from pathlib import Path
 gi.require_version('Gtk','3.0')
-from gi.repository import Gtk,Gdk,GLib,GdkPixbuf
+from gi.repository import Gtk,Gdk,GLib,GdkPixbuf,Pango
 import midnight as ui
 from disks import available, swaps, valid_size
 import system_tools as systools
@@ -365,14 +365,21 @@ part_view.set_headers_visible(True)
 part_view.set_enable_search(False)
 for title,col,width in [('Device',0,ref_px(190)),('Size',1,ref_px(105)),
                         ('Filesystem',2,ref_px(130)),('Free',3,ref_px(105))]:
-    renderer=Gtk.CellRendererText(ypad=ref_px(8),xpad=ref_px(12))
+    # Ellipsize lazmi hai: baghair is ke lamba device text
+    # ('/dev/vdc3 · Linux partition') column ki minimum chauraai
+    # ban jata tha aur 800x600 par poori installer window 817px
+    # ho kar screen se bahir chali jati thi (build 230). Column
+    # min_width hi asal hadd hai; zyada text … se kat jaye.
+    renderer=Gtk.CellRendererText(ypad=ref_px(8),xpad=ref_px(12),
+                                  ellipsize=Pango.EllipsizeMode.END)
     column=Gtk.TreeViewColumn(title,renderer,text=col)
     column.set_min_width(width)
     part_view.append_column(column)
 mount_choices=Gtk.ListStore(str)
 for choice in ('/','/boot/efi','swap','Do not use'):mount_choices.append([choice])
 mount_renderer=Gtk.CellRendererCombo(model=mount_choices,text_column=0,editable=False,
-                                     has_entry=False,ypad=ref_px(4),xpad=ref_px(10))
+                                     has_entry=False,ypad=ref_px(4),xpad=ref_px(10),
+                                     ellipsize=Pango.EllipsizeMode.END)
 mount_column=Gtk.TreeViewColumn('Mount point',mount_renderer,text=4)
 mount_column.set_min_width(ref_px(150))
 part_view.append_column(mount_column)
@@ -1710,23 +1717,27 @@ def open_partition_manager(source=None):
     view.set_enable_search(False)
     for title,col,width in [('Partition',1,ref_px(210)),('Size',5,ref_px(110)),
                             ('Flags',6,ref_px(170)),('Pending',7,ref_px(190))]:
-        renderer=Gtk.CellRendererText(ypad=ref_px(5),xpad=ref_px(10))
+        renderer=Gtk.CellRendererText(ypad=ref_px(5),xpad=ref_px(10),
+                                      ellipsize=Pango.EllipsizeMode.END)
         column=Gtk.TreeViewColumn(title,renderer,text=col)
         column.set_min_width(width);view.append_column(column)
     # Filesystem dropdown: the format type is chosen here, not only ext4.
     fs_model=Gtk.ListStore(str)
     for fs in pm_core.FILESYSTEMS:fs_model.append([fs])
     fs_renderer=Gtk.CellRendererCombo(model=fs_model,text_column=0,editable=False,
-                                      has_entry=False,ypad=ref_px(3),xpad=ref_px(10))
+                                      has_entry=False,ypad=ref_px(3),xpad=ref_px(10),
+                                      ellipsize=Pango.EllipsizeMode.END)
     fs_column=Gtk.TreeViewColumn('Filesystem',fs_renderer,text=2)
     fs_column.set_min_width(ref_px(150));view.insert_column(fs_column,1)
     mount_model=Gtk.ListStore(str)
     for mount in pm_core.MOUNTS:mount_model.append([mount])
     mount_renderer_pm=Gtk.CellRendererCombo(model=mount_model,text_column=0,editable=False,
-                                            has_entry=False,ypad=ref_px(3),xpad=ref_px(10))
+                                            has_entry=False,ypad=ref_px(3),xpad=ref_px(10),
+                                            ellipsize=Pango.EllipsizeMode.END)
     mount_column_pm=Gtk.TreeViewColumn('Mount point',mount_renderer_pm,text=3)
     mount_column_pm.set_min_width(ref_px(150));view.insert_column(mount_column_pm,2)
-    label_renderer=Gtk.CellRendererText(editable=True,ypad=ref_px(5),xpad=ref_px(10))
+    label_renderer=Gtk.CellRendererText(editable=True,ypad=ref_px(5),xpad=ref_px(10),
+                                        ellipsize=Pango.EllipsizeMode.END)
     label_column=Gtk.TreeViewColumn('Label',label_renderer,text=4)
     label_column.set_min_width(ref_px(170));view.insert_column(label_column,3)
     pm['model'],pm['view']=model,view
