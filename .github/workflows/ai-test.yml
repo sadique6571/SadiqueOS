@@ -63,11 +63,14 @@ jobs:
           cd linux
           HOME="$(mktemp -d)" GDK_BACKEND=x11 GDK_GL=disable xvfb-run -a -s '-screen 0 1672x941x24' python3 - <<'PY'
           import aibar
-          # Pill banti hai, auto-hide/close/preview wiring maujood hai.
+          # Pill banti hai, auto-hide/close/direct wiring maujood hai.
+          # small_preview jaan boojh kar small_direct ban chuka hai:
+          # choti change pehle Enter par foran apply hoti hai,
+          # alag preview/confirm nahi (user ka faisla).
           assert aibar.win is not None
           assert callable(aibar.close_pill)
           assert callable(aibar._sync_pill_visibility)
-          assert callable(aibar.small_preview)
+          assert callable(aibar.small_direct)
           aibar.win.show_all()
           print('ai pill smoke ok')
           PY
