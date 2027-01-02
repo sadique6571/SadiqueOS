@@ -144,7 +144,7 @@ mkdir -p "$root/tmp/test/design/linux"
 cp linux/{test_editor,notepad,app_test,test_appfeed,test_version,record,appfeed,test_system_tools,test_localai,test_ai_work,test_theme_window,snapshot,system_tools,partitions,aibar,ai,shell,midnight,office,theme_window,localai,browser,files,center,video,installer,disks,greeter}.py "$root/tmp/test/"
 cp linux/{session,picom.conf,effects.sh,version.txt,theme.txt} "$root/tmp/test/"
 cp linux/appfeed-sign.py "$root/tmp/test/"
-cp linux/copy-system.sh "$root/tmp/test/"
+cp linux/copy-system.sh linux/check-disk.sh "$root/tmp/test/"
 mkdir -p "$root/tmp/test/sounds"
 cp linux/sounds/make_sounds.py "$root/tmp/test/sounds/"
 python3 linux/sounds/make_sounds.py "$root/tmp/test/sounds" >/dev/null

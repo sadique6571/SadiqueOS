@@ -223,21 +223,28 @@ class SlimIso(unittest.TestCase):
     def test_system_sounds_original(self):
         # User 2027-01-02: login/logout/device/notification/error
         # sounds. OpenKylin files copy nahi, original generator se.
-        import wave
-        for name in ('login', 'logout', 'device-connected',
-                     'device-disconnected', 'notification', 'error',
-                     'screenshot'):
-            path = next((p for p in (ROOT / 'linux' / 'sounds' / (name + '.wav'),
-                                     HERE / 'sounds' / (name + '.wav'))
-                         if p.is_file()), None)
-            self.assertIsNotNone(path, name)
-            with wave.open(str(path)) as wav:
-                self.assertEqual(wav.getframerate(), 44100)
-                self.assertGreater(wav.getnframes(), 4000)
-        generator = next(p.read_text(encoding='utf-8') for p in
-                         (ROOT / 'linux' / 'sounds' / 'make_sounds.py',
-                          HERE / 'sounds' / 'make_sounds.py') if p.is_file())
-        self.assertIn('original', generator)
+        # Wav binary repo mein nahi hain, build mein generator se
+        # banti hain.  check.py runner par repo se chalta hai, is
+        # liye test khud generator chala kar temp mein check kare.
+        import subprocess, tempfile, wave
+        generator_path = next(
+            (p for p in (ROOT / 'linux' / 'sounds' / 'make_sounds.py',
+                         HERE / 'sounds' / 'make_sounds.py')
+             if p.is_file()), None)
+        self.assertIsNotNone(generator_path, 'make_sounds.py')
+        self.assertIn('original',
+                      generator_path.read_text(encoding='utf-8'))
+        with tempfile.TemporaryDirectory() as tmp:
+            subprocess.run([sys.executable, str(generator_path), tmp],
+                           check=True, capture_output=True)
+            for name in ('login', 'logout', 'device-connected',
+                         'device-disconnected', 'notification', 'error',
+                         'screenshot'):
+                path = Path(tmp) / (name + '.wav')
+                self.assertTrue(path.is_file(), name)
+                with wave.open(str(path)) as wav:
+                    self.assertEqual(wav.getframerate(), 44100)
+                    self.assertGreater(wav.getnframes(), 4000)
         midnight = read('linux/midnight.py')
         self.assertIn('def play_sound(name):', midnight)
         self.assertIn('system_sounds=True', midnight)
