@@ -2166,7 +2166,7 @@ try:
             ready=(_phrase_matches(page,'account ready')
                    or (ready_measure['stage']=='account'
                        and ready_measure['nav']
-                       and ready_measure['nav'][6]>3000))
+                       and ready_measure['nav'][6]>800))
             print('account attempt',attempt,'ready',ready,
                   ready_measure['stage'],page[:200],flush=True)
             if picture_dialog_visible(page):
@@ -2174,7 +2174,14 @@ try:
             if ready_measure['stage']=='review' \
                     and not account_visible(page):break
             if not ready:
-                record(1.0);continue
+                # Build 246: ready proof (OCR + cyan count) miss huwa
+                # to tour advance try hi nahi karta tha aur Account
+                # par atka raha, phir Review checks fail huway.
+                # Disabled Next par click/Alt+N harmless hai, is liye
+                # proof miss par bhi ek advance try karo; asal state
+                # (Review page) hi faisla karegi, proof nahi.
+                print('account ready proof miss, trying advance anyway',
+                      flush=True)
             # Advance measured nav pill / sidebar-focus+Alt+N rotate.
             _click_installer_forward('account-next',attempt)
             record(1.6)
@@ -2219,19 +2226,25 @@ try:
             key('alt','b');record(.5)
             key('alt','c');record(1.0)
             measure=_installer_measure(shot('review-checks'))
-            if (measure['nav'] and measure['nav'][6]>3000
+            if (measure['nav'] and measure['nav'][6]>800
                     and measure['stage']=='review'):
                 review_ready=True;break
             if attempt%3==2:
                 click(column+.08,backup_y);record(.5)
                 click(column+.08,backup_y+48/1080);record(1.0)
                 measure=_installer_measure(shot('review-checks'))
-                if (measure['nav'] and measure['nav'][6]>3000
+                if (measure['nav'] and measure['nav'][6]>800
                         and measure['stage']=='review'):
                     review_ready=True;break
             print('review checks attempt',attempt,'nav',measure['nav'],flush=True)
         if not review_ready:
-            raise RuntimeError('Review checks did not enable Review button')
+            # Build 246: proof miss par yahin rukna ghalat hai --
+            # tick asal mein ON ho sakte hain aur sirf cyan count
+            # ya stage parhna miss huwa ho. Dialog loop Alt+R try
+            # kar ke asal state se faisla karega; dialog na khule
+            # to confirmation loop saaf error dega.
+            print('TOUR WARNING review button proof miss, '
+                  'trying dialog anyway',flush=True)
         # Review button is bottom-right; region excludes heading/entry/status.
         # Poll for the dialog with fuzzy matching: exact substrings
         # ('wrong-drive', 'install on') missed OCR misreads of a
