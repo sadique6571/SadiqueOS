@@ -952,6 +952,28 @@ def _cyan_bbox(frame,box):
          for x in range(int(w*box[0]),int(w*box[2]))
          if (lambda q:q[0]<90 and q[1]>100 and q[2]>140)(frame.getpixel((x,y)))]
     if len(pts)<800:return None
+    # Build 232 dual: bbox min/max par tha, chand stray cyan pixels
+    # (x1249) aur scan region ki right hadd (.92, button .932 tak)
+    # ne centre .785 kar diya jo Back button ke andar tha -- Review
+    # ki jagah Back dab gaya, installer Account par wapas gaya aur
+    # confirmation loop wahan Alt+I dabata raha. Ab sirf ghani
+    # columns/rows rakho (asal pill har column mein darjanon cyan
+    # pixels deta hai, stray chand) aur sab se bara contiguous
+    # x cluster lo, taake centre hamesha asal pill ke andar ho.
+    from collections import Counter
+    cols=Counter(x for x,_y in pts)
+    col_floor=max(10,max(cols.values())*3//10)
+    dense=sorted(x for x,c in cols.items() if c>=col_floor)
+    clusters=[[dense[0]]]
+    for x in dense[1:]:
+        if x-clusters[-1][-1]<=4:clusters[-1].append(x)
+        else:clusters.append([x])
+    cluster=max(clusters,key=lambda c:sum(cols[x] for x in c))
+    pts=[(x,y) for x,y in pts if cluster[0]<=x<=cluster[-1]]
+    rows=Counter(y for _x,y in pts)
+    row_floor=max(10,max(rows.values())*3//10)
+    pts=[(x,y) for x,y in pts if rows[y]>=row_floor]
+    if len(pts)<800:return None
     xs=[q[0] for q in pts];ys=[q[1] for q in pts]
     return ((min(xs)+max(xs))/2/w,(min(ys)+max(ys))/2/h,
             min(xs)/w,min(ys)/h,max(xs)/w,max(ys)/h,len(pts))
@@ -966,7 +988,9 @@ def _installer_measure(frame):
     'next'/'installation' heading/status mein bhi mil sakta hai,
     cyan pill kabhi nahi.
     """
-    nav=_cyan_bbox(frame,(.65,.72,.92,.93))
+    # Right hadd .97: dual Review button .932 tak jata hai, purani
+    # .92 hadd bbox ko kaat kar centre left khainchti thi (232).
+    nav=_cyan_bbox(frame,(.65,.72,.97,.93))
     # Sidebar current pill: cyan rows ka sab se bara cluster.
     w,h=frame.size;clusters=[];current=[]
     for y in range(int(h*.15),int(h*.75)):
@@ -2189,6 +2213,18 @@ try:
             if dialog_visible(probe):
                 click_text(f'confirmation-click{attempt}',['install on','install'],
                            region=(.40,.40,.97,.97))
+                record(2);continue
+            if stage=='account':
+                # Build 232: ghalat click Back par gaya, installer
+                # Account par wapas tha aur Alt+I wahan kuch nahi
+                # karta, loop 8 dafa wahi dabata raha. Account se
+                # measured Next dabao, phir Review button, taake
+                # agla attempt dialog par Alt+I kar sake.
+                _click_installer_forward(f'confirmation-recover{attempt}',0)
+                record(2)
+                measure=_installer_measure(shot('review-remeasure'))
+                if measure['stage']=='review' and measure['nav']:
+                    click(measure['nav'][0],measure['nav'][1])
                 record(2);continue
             if _phrase_matches(probe,'backed up important') or stage=='review':
                 # Dialog band/review par wapas: Review button dobara,
