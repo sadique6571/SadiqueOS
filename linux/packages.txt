@@ -1,8 +1,13 @@
 # SadiqueOS rootfs packages - aik line aik package.
 # Is file ka hash rootfs cache key mein hai: package badlo to cache khud invalid.
+# Halki ISO (2027-01-02): language sirf Urdu/English/Roman Urdu.
+# fonts-noto-core (42MB, 65 zabanen) bahir - sirf Noto Nastaliq Urdu
+# regular+bold build mein usi package se nikaal kar OFL licence ke saath lagta hai.
+# fonts-dejavu-core bahir - terminal Liberation Mono, baqi Lato.
+# mupdf bahir - PDF viewer Poppler use karta hai, MuPDF code mein
+# kahin istemal nahi tha (86MB installed).
 python3-gi
 gir1.2-gtk-3.0
-fonts-dejavu-core
 adwaita-icon-theme
 hicolor-icon-theme
 appstream
@@ -44,7 +49,6 @@ python3-pil
 fonts-liberation
 python3-docx
 python3-openpyxl
-mupdf
 gir1.2-webkit2-4.1
 mpv
 abiword
@@ -93,7 +97,6 @@ printer-driver-escpr
 printer-driver-brlaser
 printer-driver-foo2zjs
 printer-driver-splix
-fonts-noto-core
 cryptsetup
 cryptsetup-initramfs
 ufw
@@ -101,3 +104,91 @@ fwupd
 onboard
 xdotool
 tesseract-ocr
+# Wi-Fi + GPU firmware LAZMI hai (user 2027-01-02: "Wifi gpu chahiye
+# laazmi") - asal PC par Wi-Fi card/GPU in ke baghair nahi chalte.
+# Poora linux-firmware meta (462MB, server/switch/ARM hisse samet)
+# nahi liya; Ubuntu 26.04 mein firmware vendor hisso mein banta hai,
+# sirf Wi-Fi+GPU walay hisse liye hain (~347MB installed, firmware
+# pehle se zstd compressed hota hai is liye ISO mein bhi takreeban
+# itna hi barhega). linux-firmware-minimal NA lagana: woh sirf
+# Recommends hai aur install --no-install-recommends se hota hai,
+# yani kuch bhi nahi aayega.
+linux-firmware-intel-wireless
+linux-firmware-intel-graphics
+linux-firmware-amd-graphics
+linux-firmware-nvidia-graphics
+linux-firmware-broadcom-wireless
+linux-firmware-realtek
+linux-firmware-mediatek
+linux-firmware-qualcomm-wireless
+linux-firmware-marvell-wireless
+# Intel sound bhi lazmi (user 2027-01-02: "Lagao") - naye Intel
+# laptops par sound DSP firmware ke baghair nahi chalta.
+# firmware-sof-signed ~3MB deb (installed topology files samet
+# ~40-57MB lekin achi compress hoti hain, ISO asar chota),
+# linux-firmware-intel-misc ~9.3MB deb (baqi Intel devices).
+firmware-sof-signed
+linux-firmware-intel-misc
+# Lazmi 7 cheezen (user 2027-01-02: "Lazmi 7 cheezen laga do").
+# 1. Sound server: PipeWire + WirePlumber. Sirf ALSA par browser aur
+# Player ek saath awaz nahi de sakte thay, Bluetooth headphone/mic
+# bhi nahi chalta tha. pipewire-pulse PulseAudio wali apps ke liye,
+# pipewire-alsa ALSA wali apps (amixer/alsamixer) ko PipeWire par
+# lata hai, libspa-0.2-bluetooth Bluetooth audio ke liye.
+pipewire
+wireplumber
+pipewire-pulse
+pipewire-alsa
+libspa-0.2-bluetooth
+# 2. USB automount: Files app Gio.VolumeMonitor dekhta hai, peeche
+# gvfs/udisks2/polkit na ho to USB khud mount nahi hoti thi.
+gvfs
+gvfs-backends
+udisks2
+polkitd
+# 3. Browser video codecs: WebKit GStreamer use karta hai, good/libav
+# na ho to YouTube/website video ki awaz ya video ruk sakti hai.
+gstreamer1.0-plugins-good
+gstreamer1.0-libav
+# 4. CPU microcode: security/stability fix, initramfs mein jata hai.
+intel-microcode
+amd64-microcode
+# 5. Emoji font: na ho to WhatsApp/web par emoji khali dabay bante hain.
+fonts-noto-color-emoji
+# 6. Archive: download ki zip/7z khulni chahiye.
+unzip
+zip
+p7zip-full
+# 7. Laptop power: low battery warning/action, power profiles,
+# Intel thermal. Lid sleep logind config se ci.sh mein hai.
+upower
+power-profiles-daemon
+thermald
+# PC wali 3 cheezen (user 2027-01-02: "Lgao") - desktop i5 4th gen
+# Haswell, HD Graphics 4600, 8GB RAM, SSD.
+# 1. VAAPI: Haswell ke liye i965-va-driver hai, intel-media-va-driver
+# NA lagana woh Broadwell (5th gen) se aagay ke liye hai aur Haswell
+# par nahi chalta. mesa-va-drivers AMD/Nouveau ke liye, vainfo check
+# ke liye. gstreamer1.0-vaapi WebKit browser video hardware decode
+# ke liye. Baghair in ke har video CPU software decode hoti thi.
+i965-va-driver
+mesa-va-drivers
+vainfo
+gstreamer1.0-vaapi
+# 2. zram: RAM ke andar compressed swap, config ci.sh mein
+# /etc/systemd/zram-generator.conf (ram ka aadha, zyada se zyada 4GiB).
+# Swap file ka installer default bhi 4 GiB kar diya hai.
+systemd-zram-generator
+# 3. OOM protection: earlyoom RAM bharne par sab se bhari app band kar
+# ke desktop bachata hai. systemd-oomd PSI/cgroup mangta hai aur
+# Openbox session mein us ka asar pakka nahi, earlyoom seedha hai.
+earlyoom
+# Sab storage support (user 2027-01-02: "Nvme m2sata aur sb storage
+# supports b add karo"). NVMe/M.2 SATA/SATA/USB/eMMC/SD installer
+# pehchanta hai (linux/disks.py), kernel modules initramfs mein
+# ci.sh se lazmi jate hain. Tools: NVMe check, disk health, SSD
+# secure erase/trim check, f2fs (SD/eMMC ke liye acha filesystem).
+nvme-cli
+smartmontools
+hdparm
+f2fs-tools

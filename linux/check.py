@@ -5,8 +5,17 @@ class Safety(unittest.TestCase):
     def test_empty(self):
         self.assertTrue(eligible(disk))
         self.assertTrue(eligible(dict(disk,path='/dev/nvme0n1')))
+        # Sab storage (user 2027-01-02): eMMC/SD (mmcblk) aur USB
+        # storage bhi install target ban sakti hai.
+        self.assertTrue(eligible(dict(disk,path='/dev/mmcblk0',rm=True,tran='mmc')))
+        self.assertTrue(eligible(dict(disk,path='/dev/sdb',rm=True,tran='usb')))
+    def test_live_medium_kabhi_target_nahi(self):
+        from unittest.mock import patch
+        with patch('disks.live_disk',return_value='/dev/sdb'):
+            self.assertFalse(eligible(dict(disk,path='/dev/sdb',rm=True,tran='usb')))
+            self.assertTrue(eligible(dict(disk,path='/dev/sda')))
     def test_unsafe(self):
-        for props in [dict(size=1),dict(rm=True),dict(ro=True),dict(tran='usb'),
+        for props in [dict(size=1),dict(ro=True),
                       dict(path='/dev/loop0'),dict(mountpoints=['/cdrom']),
                       dict(children=[dict(type='part',mountpoints=['/'])]),
                       dict(children=[dict(type='part',mountpoints=[None],fstype='crypto_LUKS')])]:

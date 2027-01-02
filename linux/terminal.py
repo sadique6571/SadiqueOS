@@ -689,7 +689,7 @@ class Session:
 
     # -- geometry -----------------------------------------------------
     def apply_font(self):
-        desc = Pango.FontDescription("DejaVu Sans Mono")
+        desc = Pango.FontDescription("Liberation Mono")
         desc.set_absolute_size(int(self.app.font_px * Pango.SCALE))
         self.view.override_font(desc)
         self._metrics()
@@ -1074,7 +1074,7 @@ class TerminalApp(Gtk.Window):
         #chip {{ background:linear-gradient(145deg,rgba(44,74,140,.85),rgba(18,32,78,.9));
           border:1px solid #5c80be; border-radius:{px(12)}px; padding:{px(8)}px {px(16)}px;
           box-shadow:inset 0 1px 0 rgba(190,240,255,.35),inset 0 -6px 12px rgba(0,10,40,.35); }}
-        #chipGlyph {{ color:#6eeBff; font-family:"DejaVu Sans Mono"; font-weight:bold; }}
+        #chipGlyph {{ color:#6eeBff; font-family:"Liberation Mono"; font-weight:bold; }}
         #chipText {{ color:#dceBff; }}
         #tabbar {{ padding:{px(12)}px {px(24)}px; border-top:1px solid rgba(90,160,220,.18); }}
         #tab, #tabActive {{ border-radius:{px(13)}px; padding:{px(6)}px 0;
@@ -1110,7 +1110,7 @@ class TerminalApp(Gtk.Window):
           box-shadow:inset 0 0 12px rgba(0,200,255,.18); }}
         scrolledwindow, viewport, #splitpane {{ background:transparent; }}
         textview#term, textview#term text {{ background:transparent; color:#eef6ff;
-          font-family:"DejaVu Sans Mono"; }}
+          font-family:"Liberation Mono"; }}
         textview#term text selection {{ background:#6346cf; color:white; }}
         scrollbar {{ background:transparent; border:0; }}
         scrollbar slider {{ background:linear-gradient(180deg,#1e8cc8,#105a96);

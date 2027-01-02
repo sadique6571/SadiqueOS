@@ -1258,7 +1258,10 @@ def choose(*_):
     # of fstab and failed the dual check-disk grep silently (build 87).
     existing=swaps(p) if p and p['root'] else []
     if existing:swap.set_active_id(existing[0])
-    else:swap.set_active(0)
+    # Swap file default 4 GiB (user 2027-01-02): 8GB RAM par bhi
+    # Browser + AI model bhar jayen to swap + zram system bachate
+    # hain. User chahe to No swap khud chun sakta hai.
+    else:swap.set_active_id('4')
     # Use all storage pakka default: har choose par tick ON, exact
     # size khali, slider aakhir par aur band, label All space.
     if p and not p['root']:
@@ -1302,7 +1305,7 @@ def refresh():
         elif devices:status.set_text('Selected plan is highlighted. Click another partition to change it.')
         else:
             layout=subprocess.run(['lsblk','-nlo','NAME,FSTYPE,MOUNTPOINTS'],capture_output=True,text=True).stdout
-            summary='   '.join(' '.join(l.split()) for l in layout.splitlines() if l.startswith(('sd','nvme','vd')))
+            summary='   '.join(' '.join(l.split()) for l in layout.splitlines() if l.startswith(('sd','nvme','vd','mmcblk')))
             status.set_text('No eligible target. Check partition types and mounted volumes. '+summary[:165])
     except (OSError,ValueError,subprocess.SubprocessError,KeyError):
         devices=[]

@@ -21,7 +21,7 @@ headerbar button {background: transparent; border: none; padding: 4px;}
 #tools button#save {background: linear-gradient(110deg,#385ce2,#7933d4); font-weight: bold;}
 button:hover, headerbar button:hover {background: linear-gradient(135deg,rgba(70,140,230,.55),rgba(20,50,130,.65)); border-color:#45c8f2;}
 textview, textview text {background: transparent;
- color: #e2edff; caret-color: #54f6ff; font: 16px "DejaVu Sans";}
+ color: #e2edff; caret-color: #54f6ff; font: 16px Lato, "Noto Nastaliq Urdu", sans-serif;}
 textview text selection {background: #6346cf; color: white;}
 #paper {border: 1px solid rgba(110,190,255,.45); border-radius: 12px; background: linear-gradient(160deg,rgba(16,44,102,.55),rgba(8,22,64,.60));}
 #tools button {padding: 6px 14px;} #tools button image {margin-right: 6px;}

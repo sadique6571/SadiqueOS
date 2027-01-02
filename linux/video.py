@@ -406,7 +406,11 @@ def play(i):
     stack.set_visible_child_name('play')
     surface.realize()
     xid=surface.get_window().get_xid()
+    # --hwdec=auto-safe: VAAPI mile to H.264 hardware decode (Haswell
+    # HD 4600, i965 driver), na mile to khud software par gir jata hai.
+    # HEVC/VP9 is PC par hardware nahi, woh software hi chalenge.
     player=subprocess.Popen(['mpv','--no-config','--no-osc','--no-input-default-bindings',
+        '--hwdec=auto-safe',
         '--audio-display=no','--volume='+str(int(volume.get_value())),'--wid='+str(xid),
         '--input-ipc-server='+ipc,'--',str(path)])
     threading.Thread(target=observe,args=(player,ipc),daemon=True).start()

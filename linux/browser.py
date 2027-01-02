@@ -663,6 +663,11 @@ def make_view(tab):
     settings.set_enable_javascript(True)
     settings.set_enable_media_stream(True)
     settings.set_enable_webaudio(True)
+    # Hardware acceleration hamesha: VAAPI (i965/mesa) + gstreamer
+    # vaapi plugin se website video GPU decode kare, CPU na ghise.
+    # Driver na mile to WebKit khud software par gir jata hai.
+    try:settings.set_hardware_acceleration_policy(WebKit2.HardwareAccelerationPolicy.ALWAYS)
+    except Exception:pass
     settings.set_user_agent_with_application_details('SadiqueBrowser','1.0')
     view.connect('notify::title',lambda v,_p:tab_title(tab,v.get_title()))
     def _favicon(v,_p):

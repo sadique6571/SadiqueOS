@@ -720,6 +720,7 @@ def launch(*args,origin=None):
     try:
         subprocess.Popen(args,env=env)
     except OSError:
+        ui.play_sound('error')
         # Notification ka asal caller: app na khulay to khamoshi
         # nahi, saaf notification (pehle show_notification kahin
         # se call hi nahi hoti thi).
@@ -5832,6 +5833,7 @@ def show_notification(title,body='',action=None):
         try:notifications_file.unlink(missing_ok=True)
         except OSError:pass
     if ui.options.get('dnd',False):return None
+    ui.play_sound('notification')
     for old in list(_notifications):
         if getattr(old,'_sadique_title',None)==title:
             old._sadique_count=getattr(old,'_sadique_count',1)+1
@@ -6002,6 +6004,19 @@ def _desk_button(_widget,event):
 desk.add_events(Gdk.EventMask.BUTTON_PRESS_MASK)
 desk.connect('button-press-event',_desk_button)
 
+# System sounds (user 2027-01-02): login awaz desktop aate hi, USB/
+# storage device lage ya nikle to device awaz. Volume monitor gvfs
+# se aata hai; na mile to khamoshi, shell kabhi nahi rukta.
+GLib.timeout_add(900,lambda:(ui.play_sound('login'),False)[1])
+try:
+    from gi.repository import Gio as _Gio
+    _volume_monitor=_Gio.VolumeMonitor.get()
+    _volume_monitor.connect('drive-connected',
+        lambda *_:ui.play_sound('device-connected'))
+    _volume_monitor.connect('drive-disconnected',
+        lambda *_:ui.play_sound('device-disconnected'))
+except Exception:
+    _volume_monitor=None
 
 Gtk.main()
 

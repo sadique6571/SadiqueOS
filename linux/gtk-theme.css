@@ -28,7 +28,7 @@ window, dialog, messagedialog, filechooser, popover, menu, .menu,
 tooltip, .tooltip, combobox window, treeview.view, textview, textview text {
   background-color: transparent;
   color: @sadique_text;
-  font-family: Lato, "DejaVu Sans", sans-serif;
+  font-family: Lato, "Noto Nastaliq Urdu", sans-serif;
 }
 
 window {

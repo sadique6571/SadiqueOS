@@ -975,6 +975,8 @@ def system():
     page.add(idle_row)
     card(f'Display    {screen.width} × {screen.height}',button('Configure',display_settings))
     card('Sound',button('Mixer',lambda:launch('xterm','-e','alsamixer')))
+    toggle('System sounds','system_sounds','Login, logout, device, notification aur error ki awaz')
+    slider('System sound volume','system_sound_volume',0,100)
     card('Processes and memory',button('Task Manager',lambda:launch('sadique-center','Tasks')))
     device_label=label('Devices: checking storage and hardware…')
     def refresh_devices():
@@ -2333,8 +2335,11 @@ def power():
                      run,'poweroff' if action=='poweroff' else None)
     if 'boot=casper' not in Path('/proc/cmdline').read_text():
         power_button('Lock','power-lock',lambda:(launch('dm-tool','lock'),win.destroy()))
-        power_button('Log out','power-logout',
-                     lambda:(launch('openbox','--exit'),win.destroy()) if confirm('Log out now? Save open documents first.') else None)
+        def logout():
+            if confirm('Log out now? Save open documents first.'):
+                ui.play_sound('logout')
+                launch('openbox','--exit');win.destroy()
+        power_button('Log out','power-logout',logout)
     cancel=button('Cancel',win.destroy,'cancel')
     cancel.set_halign(Gtk.Align.CENTER)
     cancel.set_margin_top(ref_px(26))

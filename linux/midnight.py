@@ -500,6 +500,15 @@ def surface_css():
     list row:selected {{
       background-image:{selected_gradient()};
     }}
+    # Disabled primary button selected gradient nahi lega:
+    # warna band Next bhi cyan enabled lagta hai aur tour ka
+    # nav pixel proof jhoota ho jata hai (build 243).
+    #save:disabled, #navBack:disabled, button.suggested-action:disabled,
+    button.default:disabled, #dialogBtnPrimary:disabled {{
+      background-image:linear-gradient(145deg,rgba(52,66,104,.55),rgba(30,40,72,.60));
+      background-color:rgba(52,66,104,.55);color:#8d9cb8;
+      border-color:rgba(92,110,155,.45);box-shadow:none;
+    }}
     window.maximized, window.fullscreen {{
       background-image:none;background-color:{maximized_surface()};
       border:0;border-radius:0;box-shadow:none;
@@ -1119,8 +1128,39 @@ defaults = dict(accent=0, custom_accent='', glass=70, glass_blur=17, glass_blur_
                 pointer=24, wallpaper=0, dock=44, theme=0, sticky=False, effects=True,
                 timezone='Asia/Karachi',
                 tiling=True, keyboard='us', paper='oficio', margins='narrow',
-                desktop_weather=True, desktop_icons=True, desktop_icon_size=62, clock_24h=False, custom_wallpaper='', adaptive_accent=False, theme_color=-1, custom_theme_color='', adaptive_theme=False,ai_apps=True,ai_files=True,ai_settings=False, dnd=False, auto_updates=False, clipboard_history=True, notifications_history=True)
+                desktop_weather=True, desktop_icons=True, desktop_icon_size=62, clock_24h=False, custom_wallpaper='', adaptive_accent=False, theme_color=-1, custom_theme_color='', adaptive_theme=False,ai_apps=True,ai_files=True,ai_settings=False, dnd=False, auto_updates=False, clipboard_history=True, notifications_history=True, system_sounds=True, system_sound_volume=70)
 options = defaults.copy()
+
+SYSTEM_SOUNDS = ('login', 'logout', 'device-connected',
+                 'device-disconnected', 'notification', 'error',
+                 'screenshot')
+
+def play_sound(name):
+    """Central system sound (user 2027-01-02): login/logout/device/
+    notification/error. Ek hi on/off aur ek hi volume Settings se.
+    Sound file ya player na mile to khamoshi, kabhi rukawat nahi."""
+    if name not in SYSTEM_SOUNDS:return False
+    if not options.get('system_sounds', True):return False
+    if name == 'notification' and options.get('dnd', False):return False
+    volume = max(0, min(100, int(options.get('system_sound_volume', 70))))
+    if volume == 0:return False
+    for candidate in (assets/'sounds'/(name + '.wav'),
+                      Path(__file__).resolve().parent/'sounds'/(name + '.wav')):
+        if candidate.is_file():
+            path = str(candidate); break
+    else:
+        return False
+    for argv in (['pw-play', '--volume=%.2f' % (volume / 100.0), path],
+                 ['paplay', '--volume=%d' % int(65536 * volume / 100), path],
+                 ['aplay', '-q', path]):
+        if shutil.which(argv[0]):
+            try:
+                subprocess.Popen(argv, stdout=subprocess.DEVNULL,
+                                 stderr=subprocess.DEVNULL)
+                return True
+            except OSError:
+                return False
+    return False
 
 # Printer default: Oficio page, narrow margins (user hidayat 2026-12-24).
 PAPER_MM = {'oficio': (216.0, 340.0), 'a4': (210.0, 297.0),
@@ -2036,6 +2076,10 @@ def accent_css():
             '#runDot {background-color:%s;}'
             '#launcher button:hover, #panel button:hover'
             ' {border-color:%s;}'
+            '#market #save:disabled, #creative #save:disabled '
+            '{background-image:linear-gradient(145deg,'
+            'rgba(52,66,104,.55),rgba(30,40,72,.60));'
+            'color:#8d9cb8;box-shadow:none;}'
             % (grad,accent,accent,accent,
                glass_gradient(daylight(),glass_alpha()),
                grad,accent,accent,accent))

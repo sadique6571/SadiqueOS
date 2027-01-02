@@ -809,7 +809,7 @@ if not sheet:
         groups['Layout'].add(tool)
     for spacing in (0,5,10,15):
         button('Spacing '+str(spacing),lambda _,v=spacing:text.set_pixels_below_lines(v),groups['Layout'])
-    fonts=['Noto Nastaliq Urdu','Segoe UI','Lato','Liberation Serif','Liberation Sans','Liberation Mono','DejaVu Sans']
+    fonts=['Noto Nastaliq Urdu','Segoe UI','Lato','Liberation Serif','Liberation Sans','Liberation Mono']
     sizes=[10,11,12,14,16,18,20,24,28,32,40]
     family_tags={family:buf.create_tag('font-'+family,family=family) for family in fonts}
     size_tags={pt:buf.create_tag('pt-'+str(pt),size_points=float(pt)) for pt in sizes}
@@ -1723,7 +1723,7 @@ else:
         cell.font=f
         grid.queue_draw()
         changed()
-    for prop,options in [('name',['Lato','Segoe UI','Liberation Sans','Liberation Serif','DejaVu Sans']),('sz',['11','12','14','16','18','20','24'])]:
+    for prop,options in [('name',['Lato','Segoe UI','Liberation Sans','Liberation Serif']),('sz',['11','12','14','16','18','20','24'])]:
         combo=Gtk.ComboBoxText()
         for item in options:combo.append_text(item)
         combo.set_active(0);combo.set_size_request(ref_px(118 if prop=='name' else 58),ref_px(36));combo.set_valign(Gtk.Align.CENTER)

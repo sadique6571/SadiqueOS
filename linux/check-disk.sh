@@ -71,8 +71,11 @@ if [[ $theme_count -ne 1 ]]; then echo "FAIL check-disk grub-theme-count: $theme
 debugfs -R 'cat /boot/grub/themes/midnight/theme.txt' system.ext4 > theme.txt
 need 'menu.jpg' theme.txt theme-menu
 if [[ $1 == manual ]]; then
-    if grep -q ' swap ' fstab.txt; then echo 'FAIL check-disk manual: unexpected swap in fstab.txt' >&2; cat fstab.txt >&2; exit 1; fi
-    echo "PASS manual use-all-space root, recovery reserve and no swap" | tee validation.txt
+    # Swap file default 4 GiB hai (user 2027-01-02): fstab mein
+    # /swapfile wali entry lazmi hai, koi aur swap entry nahi.
+    need '^/swapfile none swap' fstab.txt swapfile-default
+    if grep ' swap ' fstab.txt | grep -qv '^/swapfile none swap'; then echo 'FAIL check-disk manual: unexpected extra swap in fstab.txt' >&2; cat fstab.txt >&2; exit 1; fi
+    echo "PASS manual use-all-space root, recovery reserve and 4 GiB swap file default" | tee validation.txt
 else
     need 'Windows Boot Manager' boot.txt windows-entry
     need 'bootmgfw.efi' boot.txt windows-chainloader

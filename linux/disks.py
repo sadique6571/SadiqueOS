@@ -11,9 +11,26 @@ GIB=1024**3
 def idle(d):
     return not d.get('ro',True) and not any(d['mountpoints']) and not d.get('children')
 
+def live_disk():
+    # Live boot medium (USB/SD jis se boot huwa) kabhi install target
+    # nahi banna chahiye, warna apni hi live disk mit jayegi. Casper
+    # medium /cdrom ya /run/live/medium par mount karta hai.
+    for mount in ('/cdrom','/run/live/medium','/isodevice'):
+        try:
+            src=subprocess.check_output(['findmnt','-no','SOURCE',mount],
+                                        text=True).strip()
+        except Exception:
+            continue
+        m=re.fullmatch(r'(/dev/(?:sd[a-z]+|vd[a-z]+|nvme[0-9]+n[0-9]+|mmcblk[0-9]+))(?:p?[0-9]+)?',src)
+        if m:return m.group(1)
+    return ''
+
 def safe_disk(d):
-    return bool(re.fullmatch(r'/dev/(sd[a-z]+|vd[a-z]+|nvme[0-9]+n[0-9]+)',d['path'])
-                and d['type']=='disk' and not d['rm'] and d.get('tran')!='usb'
+    # Sab storage (user 2027-01-02): NVMe, M.2 SATA/SATA (sd), USB
+    # storage, eMMC aur SD card (mmcblk), virtio (vd, VM). Sirf live
+    # boot medium aur mounted/read-only disk bahir rehti hai.
+    return bool(re.fullmatch(r'/dev/(sd[a-z]+|vd[a-z]+|nvme[0-9]+n[0-9]+|mmcblk[0-9]+)',d['path'])
+                and d['type']=='disk' and d['path']!=live_disk()
                 and not d['ro'] and not any(d['mountpoints']) and not d.get('fstype')
                 and all(c['type']=='part' and idle(c) for c in d.get('children',[])))
 

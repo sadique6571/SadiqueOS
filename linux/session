@@ -275,6 +275,12 @@ if command -v xsettingsd >/dev/null 2>&1; then
 fi
 ) &
 openbox &
+# USB automount ka volume monitor: Openbox xdg autostart nahi chalata,
+# is liye gvfs udisks2 monitor yahin se uthao warna Files app mein
+# USB drive nazar hi nahi aati.
+for _vm in /usr/libexec/gvfs-udisks2-volume-monitor /usr/lib/gvfs/gvfs-udisks2-volume-monitor; do
+    if [ -x "$_vm" ]; then "$_vm" & break; fi
+done
 # Full-quality compositor effects (blur/shadow/fade); self-disables
 # without GPU or when turned off in Settings > Appearance.
 if command -v sadique-effects >/dev/null 2>&1; then

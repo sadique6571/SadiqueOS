@@ -1024,16 +1024,26 @@ def _installer_measure(frame):
     # .92 hadd bbox ko kaat kar centre left khainchti thi (232).
     nav=_cyan_bbox(frame,(.55,.80,.99,.99))  # full-screen footer neeche hai
     # Sidebar current pill: cyan rows ka sab se bara cluster.
-    w,h=frame.size;clusters=[];current=[]
+    w,h=frame.size;clusters=[];current=[];counts={}
     for y in range(int(h*.05),int(h*.85)):
         count=sum(1 for x in range(int(w*.04),int(w*.30))
                   if (lambda q:q[0]<90 and q[1]>100 and q[2]>140)(frame.getpixel((x,y))))
-        if count>80:current.append(y)
+        counts[y]=count
+        if count>max(24,int(w*.035)):current.append(y)
         elif current:clusters.append(current);current=[]
     if current:clusters.append(current)
+    # Pill text wali row par count dip se cluster do hisso mein
+    # bant sakta hai (800x600 account); qareebi cluster merge karo
+    # aur sab se ghana (kul cyan) cluster chuno, lamba nahi --
+    # done marker ka ring bhi utna hi lamba ho sakta hai.
+    merged=[]
+    for cluster in clusters:
+        if merged and cluster[0]-merged[-1][-1]<=4:
+            merged[-1].extend(cluster)
+        else:merged.append(list(cluster))
     sidebar=None
-    if clusters:
-        rows=max(clusters,key=len)
+    if merged:
+        rows=max(merged,key=lambda c:sum(counts[y] for y in c))
         sidebar=_cyan_bbox(frame,(.02,rows[0]/h-.01,.32,rows[-1]/h+.01))
     # Sidebar current pill ka centre hi page ka pixel proof hai
     # (run 128: Disk .440, Account .516; baqi rows .077 ke faslay par).
@@ -1041,10 +1051,19 @@ def _installer_measure(frame):
     # account page ko Disk samajh kar dobara Next nahi dabta.
     stage=None
     if sidebar:
-        # Full-screen sidebar oopar se shuru: centres ~.14-.52.
-        for name,centre in [('welcome',.141),('language',.217),
-                            ('disk',.293),('account',.369),
-                            ('review',.444),('install',.520)]:
+        # Full-screen sidebar centres asal frame se measured
+        # (1920x1080 local proof: disk .337, account .412,
+        # review .488, fasla .076). Purane centres .044 oopar
+        # thay, is liye har stage ek aagay parha jata tha:
+        # account review samajh kar fill skip ho gaya aur
+        # confirmation loop account screen par atka (build 243).
+        # Centres resolution ke saath badaltay hain (ref scale):
+        # pehla centre 175ref, pitch 71ref. 1920 par .186/.337/
+        # .412/.488, 800x600 par bhi nearest sahi parta hai.
+        _ref=max(.35,min(1.8,w/1672,h/941))
+        for i,name in enumerate(
+                ('welcome','language','disk','account','review','install')):
+            centre=(175+71*i)*_ref/h
             if abs(sidebar[1]-centre)<=.032:stage=name
     print('installer measure nav',nav,'sidebar',sidebar,'stage',stage,flush=True)
     return {'nav':nav,'sidebar':sidebar,'stage':stage}
@@ -2109,7 +2128,8 @@ try:
         for attempt in range(7):
             page=ocr('account')
             stage=_installer_measure(shot('account-stage'))['stage']
-            if stage=='review' or review_visible(page):break
+            if (stage=='review' or review_visible(page)) \
+                    and not account_visible(page):break
             if picture_dialog_visible(page):
                 print('choose-picture dialog open, closing it',flush=True)
                 close_picture_dialog()
@@ -2151,18 +2171,21 @@ try:
                   ready_measure['stage'],page[:200],flush=True)
             if picture_dialog_visible(page):
                 close_picture_dialog();continue
-            if ready_measure['stage']=='review':break
+            if ready_measure['stage']=='review' \
+                    and not account_visible(page):break
             if not ready:
                 record(1.0);continue
             # Advance measured nav pill / sidebar-focus+Alt+N rotate.
             _click_installer_forward('account-next',attempt)
             record(1.6)
             page=ocr('account-after-next')
-            if (_installer_measure(shot('account-after-stage'))['stage']=='review'
-                    or review_visible(page)):break
+            if ((_installer_measure(shot('account-after-stage'))['stage']=='review'
+                    or review_visible(page))
+                    and not account_visible(page)):break
         page=ocr('review-proof')
-        if (_installer_measure(shot('review-stage'))['stage']!='review'
-                and not review_visible(page)):
+        if ((_installer_measure(shot('review-stage'))['stage']!='review'
+                and not review_visible(page))
+                or account_visible(page)):
             print('TOUR WARNING review proof miss',page[:200],flush=True)
             if not any(_phrase_matches(page,t) for t in ('backed','confirm','review')):
                 _click_installer_forward('installer-review-soft',0);record(2)
@@ -2196,13 +2219,15 @@ try:
             key('alt','b');record(.5)
             key('alt','c');record(1.0)
             measure=_installer_measure(shot('review-checks'))
-            if measure['nav'] and measure['nav'][6]>3000:
+            if (measure['nav'] and measure['nav'][6]>3000
+                    and measure['stage']=='review'):
                 review_ready=True;break
             if attempt%3==2:
                 click(column+.08,backup_y);record(.5)
                 click(column+.08,backup_y+48/1080);record(1.0)
                 measure=_installer_measure(shot('review-checks'))
-                if measure['nav'] and measure['nav'][6]>3000:
+                if (measure['nav'] and measure['nav'][6]>3000
+                        and measure['stage']=='review'):
                     review_ready=True;break
             print('review checks attempt',attempt,'nav',measure['nav'],flush=True)
         if not review_ready:
@@ -2266,7 +2291,7 @@ try:
                 # karta, loop 8 dafa wahi dabata raha. Account se
                 # measured Next dabao, phir Review button, taake
                 # agla attempt dialog par Alt+I kar sake.
-                _click_installer_forward(f'confirmation-recover{attempt}',0)
+                _click_installer_forward(f'confirmation-recover{attempt}',attempt)
                 record(2)
                 measure=_installer_measure(shot('review-remeasure'))
                 if measure['stage']=='review' and measure['nav']:

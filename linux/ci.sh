@@ -91,6 +91,17 @@ cp design/linux/assets/*.svg "$root/usr/local/share/sadique/"
 cp design/linux/assets/COLLOID-*.txt design/linux/assets/PAPIRUS-*.txt "$root/usr/local/share/sadique/"
 convert -background none design/linux/assets/logo.svg -resize 32x32 "$root/usr/local/share/sadique/note-icon.png"
 share="$root/usr/local/share/sadique"
+# Urdu font: poora fonts-noto-core (42MB, 65 zabanen) install nahi,
+# sirf Noto Nastaliq Urdu regular+bold usi package se nikaal kar
+# lagao, OFL licence ke saath. Binary font repo mein nahi rakha.
+# /usr/local/share/fonts fontconfig khud scan karta hai.
+_font_tmp=$(mktemp -d)
+( cd "$_font_tmp" && apt-get download fonts-noto-core >/dev/null )
+dpkg-deb -x "$_font_tmp"/fonts-noto-core_*.deb "$_font_tmp/x"
+install -Dm644 "$_font_tmp/x/usr/share/fonts/truetype/noto/NotoNastaliqUrdu-Regular.ttf" "$root/usr/local/share/fonts/truetype/sadique-urdu/NotoNastaliqUrdu-Regular.ttf"
+install -Dm644 "$_font_tmp/x/usr/share/fonts/truetype/noto/NotoNastaliqUrdu-Bold.ttf" "$root/usr/local/share/fonts/truetype/sadique-urdu/NotoNastaliqUrdu-Bold.ttf"
+rm -rf "$_font_tmp"
+install -Dm644 linux/fonts/OFL.txt "$share/NotoNastaliqUrdu-OFL.txt"
 install -m644 linux/{midnight,theme_window,disks,partitions,system_tools,localai,aibar}.py "$root/usr/local/bin/"
 install -m755 linux/snapshot.py "$root/usr/local/bin/sadique-snapshot"
 # Alag app update system: helper + sirf public key.  Private key
@@ -98,6 +109,9 @@ install -m755 linux/snapshot.py "$root/usr/local/bin/sadique-snapshot"
 install -m755 linux/appfeed.py "$root/usr/local/bin/sadique-appupdate"
 install -Dm644 linux/appfeed-pubkey.txt "$root/usr/local/share/sadique/appfeed-pubkey.txt"
 install -Dm644 linux/version.txt "$root/usr/local/share/sadique/version.txt"
+# System sounds original hain, build mein generator se banti hain,
+# OpenKylin files copy nahi kein. Binary wav repo mein nahi.
+python3 linux/sounds/make_sounds.py "$root/usr/local/share/sadique/sounds"
 install -m755 linux/center.py "$root/usr/local/bin/sadique-center"
 install -m755 linux/greeter.py "$root/usr/local/bin/sadique-greeter"
 install -m755 linux/installer.py "$root/usr/local/bin/sadique-installer"
@@ -131,9 +145,12 @@ cp linux/{test_editor,notepad,app_test,test_appfeed,test_version,record,appfeed,
 cp linux/{session,picom.conf,effects.sh,version.txt,theme.txt} "$root/tmp/test/"
 cp linux/appfeed-sign.py "$root/tmp/test/"
 cp linux/copy-system.sh "$root/tmp/test/"
+mkdir -p "$root/tmp/test/sounds"
+cp linux/sounds/make_sounds.py "$root/tmp/test/sounds/"
+python3 linux/sounds/make_sounds.py "$root/tmp/test/sounds" >/dev/null
 mkdir -p "$root/tmp/test/.github/workflows"
 cp .github/workflows/*.yml "$root/tmp/test/.github/workflows/"
-cp RELEASE-NOTES.md linux/stage.sh linux/iso.sh "$root/tmp/test/"
+cp RELEASE-NOTES.md linux/stage.sh linux/iso.sh linux/packages.txt linux/ci.sh "$root/tmp/test/"
 trap 'cp "$root"/tmp/test/*-test.png work/ 2>/dev/null || :; mkdir -p .cache/chroot-apt; cp "$root"/var/cache/apt/archives/*.deb .cache/chroot-apt/ 2>/dev/null || :; umount "$root/sys" 2>/dev/null || :; umount "$root/proc" 2>/dev/null || :; umount "$root/dev" 2>/dev/null || :' EXIT
 if [[ ! -s $cache_tar ]]; then
 printf '#!/bin/sh\nexit 101\n' > "$root/usr/sbin/policy-rc.d"
@@ -152,7 +169,6 @@ chroot "$root" /bin/bash -e -c "
 export DEBIAN_FRONTEND=noninteractive
 apt-get -o Acquire::Retries=3 update
 apt-get install -y --no-install-recommends $pkgs
-if apt-cache show arandr >/dev/null 2>&1; then apt-get install -y --no-install-recommends arandr; fi
 # Local AI engine chota hai, ISO mein; model (1.12 GB) ISO mein NAHI, baad mein user download karega.
 if apt-cache show llama.cpp >/dev/null 2>&1; then apt-get install -y --no-install-recommends llama.cpp libgomp1; fi
 "
@@ -170,12 +186,87 @@ cat > /etc/fonts/conf.d/65-sadique-urdu.conf <<'FONTCONF'
   <match target="pattern"><test name="lang" compare="contains"><string>ur</string></test>
     <edit name="family" mode="prepend" binding="strong"><string>Noto Nastaliq Urdu</string></edit></match>
   <alias><family>sans-serif</family><prefer><family>Lato</family><family>Noto Nastaliq Urdu</family></prefer></alias>
+  <alias><family>emoji</family><prefer><family>Noto Color Emoji</family></prefer></alias>
 </fontconfig>
 FONTCONF
 if [ -f /etc/cups/cups-pdf.conf ]; then
   sed -i 's|^#\?Out .*|Out ${HOME}/PDF|; s|^#\?AnonDirName .*|AnonDirName /var/spool/cups-pdf/ANONYMOUS|' /etc/cups/cups-pdf.conf
 fi
 systemctl enable cups cups-browsed avahi-daemon 2>/dev/null || true
+# Lazmi 7 cheezen (user 2027-01-02) ki service/config.
+# Sound: PipeWire user units socket se khud uthte hain, --global
+# enable har user ke liye lazmi hai warna login par awaz nahi aati.
+systemctl --global enable pipewire.socket pipewire-pulse.socket wireplumber.service 2>/dev/null || true
+# Bluetooth service pehle enable hi nahi thi; headphone/mic ke liye
+# bluez + PipeWire bluetooth dono chahiye.
+systemctl enable bluetooth udisks2 polkit upower power-profiles-daemon thermald 2>/dev/null || true
+# PC wali 3 cheezen (user 2027-01-02: "Lgao") - i5 Haswell, 8GB, SSD.
+# zram: RAM ka aadha, zyada se zyada 4GiB, zstd. Swap file se pehle
+# istemal ho is liye priority zyada (100) rakhi hai.
+mkdir -p /etc/systemd
+cat > /etc/systemd/zram-generator.conf <<'ZRAM'
+[zram0]
+zram-size = min(ram / 2, 4096)
+compression-algorithm = zstd
+swap-priority = 100
+ZRAM
+# OOM protection: RAM 5% aur swap 5% se neeche jaye to sab se bhari
+# app band, desktop freeze nahi hota. System/session process mehfooz.
+if [ -f /etc/default/earlyoom ]; then
+  sed -i 's|^#\?EARLYOOM_ARGS=.*|EARLYOOM_ARGS="-m 5 -s 5 -r 60 --avoid (^\|/)(init\|systemd\|Xorg\|openbox\|lightdm\|pipewire\|wireplumber)"|' /etc/default/earlyoom
+fi
+systemctl enable earlyoom 2>/dev/null || true
+# SSD trim haftay mein ek dafa, warna SSD waqt ke saath sust hoti hai.
+systemctl enable fstrim.timer 2>/dev/null || true
+# Sab storage ke kernel modules initramfs mein lazmi (user
+# 2027-01-02): NVMe, M.2 SATA/SATA (ahci), USB storage (uas +
+# usb_storage), eMMC/SD card (mmc_block + sdhci), virtio (VM).
+# MODULES=most aam tor par yeh lata hai, lekin naam likh kar pakka
+# kar diya hai taake kisi bhi storage se boot/install na ruke.
+mkdir -p /etc/initramfs-tools
+cat >> /etc/initramfs-tools/modules <<'MODULES'
+nvme
+nvme_core
+ahci
+sd_mod
+sr_mod
+usb_storage
+uas
+xhci_pci
+ehci_pci
+mmc_block
+sdhci
+sdhci_pci
+virtio_blk
+virtio_pci
+MODULES
+# USB mount par password na mange: active local user ko udisks2 ki
+# mount/eject ijazat. Polkit agent desktop mein nahi hai, rule ke
+# baghair Files app USB khol hi nahi sakta tha.
+mkdir -p /etc/polkit-1/rules.d
+cat > /etc/polkit-1/rules.d/49-sadique-udisks.rules <<'POLKIT'
+polkit.addRule(function(action, subject) {
+    if (subject.active && subject.local &&
+        (action.id == "org.freedesktop.udisks2.filesystem-mount" ||
+         action.id == "org.freedesktop.udisks2.filesystem-mount-system" ||
+         action.id == "org.freedesktop.udisks2.eject-media" ||
+         action.id == "org.freedesktop.udisks2.power-off-drive")) {
+        return polkit.Result.YES;
+    }
+});
+POLKIT
+# Laptop power: lid band = sleep, power button = band. Low battery
+# par UPower pehle warning, phir khud sleep taake kaam na ure.
+mkdir -p /etc/systemd/logind.conf.d
+cat > /etc/systemd/logind.conf.d/10-sadique-power.conf <<'LOGIND'
+[Login]
+HandleLidSwitch=suspend
+HandleLidSwitchExternalPower=suspend
+HandlePowerKey=poweroff
+LOGIND
+if [ -f /etc/UPower/UPower.conf ]; then
+  sed -i 's|^#\?PercentageLow=.*|PercentageLow=20|; s|^#\?PercentageCritical=.*|PercentageCritical=10|; s|^#\?PercentageAction=.*|PercentageAction=5|; s|^#\?CriticalPowerAction=.*|CriticalPowerAction=Suspend|' /etc/UPower/UPower.conf
+fi
 mkdir -p /var/crash /etc/xdg/autostart /etc/systemd/network
 chmod 1777 /var/crash
 hooks=/usr/share/initramfs-tools/scripts/casper-bottom
@@ -207,6 +298,40 @@ chmod 440 /etc/sudoers.d/sadique-live
 visudo -cf /etc/sudoers.d/sadique-live
 echo 'COMPRESS=zstd' > /etc/initramfs-tools/conf.d/sadique
 echo 'COMPRESSLEVEL=2' >> /etc/initramfs-tools/conf.d/sadique
+# Halki ISO: language sirf Urdu/English/Roman Urdu.  Har package apni
+# translations darjanon zabanon mein lata hai; ur/en rakho baqi saaf.
+# Licence/copyright files lazmi rehti hain, sirf changelog/news/readme
+# aur examples jate hain.
+for d in /usr/share/locale/*/; do
+  case "$(basename "$d")" in ur|ur_*|en|en_*) ;; *) rm -rf "$d";; esac
+done
+for d in /usr/share/man/*/; do
+  case "$(basename "$d")" in man[0-9]*|ur|ur_*|en|en_*) ;; *) rm -rf "$d";; esac
+done
+find /usr/share/doc -mindepth 2 -maxdepth 2 \( -name 'changelog*' -o -name 'NEWS*' -o -name 'README*' -o -name 'FAQ*' -o -name '*.md' -o -name '*.md.gz' \) -delete
+find /usr/share/doc -mindepth 2 -maxdepth 2 -type d -name examples -prune -exec rm -rf {} +
+# Installed system par baad ke apt install/update bhi halke rahen:
+# dpkg path-exclude, ur/en aur copyright hamesha include.
+mkdir -p /etc/dpkg/dpkg.cfg.d
+cat > /etc/dpkg/dpkg.cfg.d/91-sadique-slim <<'DPKG'
+path-exclude=/usr/share/locale/*
+path-include=/usr/share/locale/ur/*
+path-include=/usr/share/locale/ur_*/*
+path-include=/usr/share/locale/en/*
+path-include=/usr/share/locale/en_*/*
+path-include=/usr/share/locale/locale.alias
+path-exclude=/usr/share/man/??/*
+path-exclude=/usr/share/man/??_??/*
+path-include=/usr/share/man/ur*/*
+path-include=/usr/share/man/en*/*
+path-exclude=/usr/share/doc/*/changelog*
+path-exclude=/usr/share/doc/*/NEWS*
+path-exclude=/usr/share/doc/*/README*
+path-exclude=/usr/share/doc/*/FAQ*
+path-exclude=/usr/share/doc/*/*.md
+path-exclude=/usr/share/doc/*/*.md.gz
+path-exclude=/usr/share/doc/*/examples/*
+DPKG
 SYS
 mark system-config-done
 # Cache tar: app files, apt lists/debs, tmp aur test cheezain bahar.
@@ -222,7 +347,7 @@ tar --zstd -cpf "$cache_tar.tmp" -C "$root" \
   --exclude='./usr/local/bin/sadique-*' --exclude='./usr/local/bin/*.py' \
   --exclude='./usr/local/sbin/sadique-*' --exclude='./usr/local/share/applications/sadique-*' \
   --exclude=./etc/lightdm/lightdm-gtk-greeter.conf.d/90-midnight.conf \
-  --exclude=./usr/local/share/sadique \
+  --exclude=./usr/local/share/sadique --exclude=./usr/local/share/fonts \
   --exclude=./usr/share/themes/Midnight --exclude=./usr/share/plymouth/themes/midnight \
   .
 mv "$cache_tar.tmp" "$cache_tar"
@@ -260,6 +385,7 @@ for kdir in /lib/modules/*/; do
     fi
     test -s "/boot/initrd.img-$kver" || { echo "ci: initrd missing /boot/initrd.img-$kver" >&2; ls -la /boot >&2; exit 1; }
 done
+fc-cache -f /usr/local/share/fonts >/dev/null 2>&1 || true
 echo "ci: live initramfs done, app tests starting"
 export PYTHONPATH=/usr/local/bin
 cd /tmp/test

@@ -118,5 +118,154 @@ class BetaSafety(unittest.TestCase):
         self.assertIn('get_primary_monitor()', installer)
 
 
+class SlimIso(unittest.TestCase):
+    """Halki ISO: language sirf Urdu/English/Roman Urdu (2027-01-02)."""
+
+    def test_bhari_packages_bahir(self):
+        pkgs = [l.strip() for l in read('linux/packages.txt').splitlines()
+                if l.strip() and not l.startswith('#')]
+        for gone in ('fonts-noto-core', 'fonts-dejavu-core', 'mupdf'):
+            self.assertNotIn(gone, pkgs)
+        for kept in ('fonts-lato', 'fonts-liberation',
+                     'gir1.2-poppler-0.18'):
+            self.assertIn(kept, pkgs)
+
+    def test_wifi_gpu_firmware_lazmi(self):
+        # User 2027-01-02: "Wifi gpu chahiye laazmi". Asal PC par
+        # Wi-Fi/GPU firmware ke baghair nahi chalte, yeh hisse kabhi
+        # slimming mein na hatein. Poora meta/minimal bhi na aaye:
+        # meta server/ARM hisse lata hai, minimal sirf Recommends hai
+        # aur --no-install-recommends mein kuch nahi lata.
+        pkgs = [l.strip() for l in read('linux/packages.txt').splitlines()
+                if l.strip() and not l.startswith('#')]
+        for kept in ('linux-firmware-intel-wireless',
+                     'linux-firmware-intel-graphics',
+                     'linux-firmware-amd-graphics',
+                     'linux-firmware-nvidia-graphics',
+                     'linux-firmware-broadcom-wireless',
+                     'linux-firmware-realtek',
+                     'linux-firmware-mediatek',
+                     'linux-firmware-qualcomm-wireless',
+                     'linux-firmware-marvell-wireless',
+                     # Intel sound DSP (user 2027-01-02: "Lagao").
+                     'firmware-sof-signed',
+                     'linux-firmware-intel-misc'):
+            self.assertIn(kept, pkgs)
+        self.assertNotIn('linux-firmware', pkgs)
+        self.assertNotIn('linux-firmware-minimal', pkgs)
+
+    def test_lazmi_7_cheezen(self):
+        # User 2027-01-02: "Lazmi 7 cheezen laga do" - sound server,
+        # USB automount, browser codecs, microcode, emoji, archive,
+        # laptop power. Sirf package nahi, service/config bhi lazmi.
+        pkgs = [l.strip() for l in read('linux/packages.txt').splitlines()
+                if l.strip() and not l.startswith('#')]
+        for kept in ('pipewire', 'wireplumber', 'pipewire-pulse',
+                     'pipewire-alsa', 'libspa-0.2-bluetooth',
+                     'gvfs', 'udisks2', 'polkitd',
+                     'gstreamer1.0-plugins-good', 'gstreamer1.0-libav',
+                     'intel-microcode', 'amd64-microcode',
+                     'fonts-noto-color-emoji',
+                     'unzip', 'zip', 'p7zip-full',
+                     'upower', 'power-profiles-daemon', 'thermald'):
+            self.assertIn(kept, pkgs)
+        ci = read('linux/ci.sh')
+        self.assertIn('systemctl --global enable pipewire.socket', ci)
+        self.assertIn('wireplumber.service', ci)
+        self.assertIn('systemctl enable bluetooth udisks2 polkit', ci)
+        self.assertIn('49-sadique-udisks.rules', ci)
+        self.assertIn('org.freedesktop.udisks2.filesystem-mount', ci)
+        self.assertIn('HandleLidSwitch=suspend', ci)
+        self.assertIn('CriticalPowerAction=Suspend', ci)
+        self.assertIn('Noto Color Emoji', ci)
+        session = read('linux/session')
+        self.assertIn('gvfs-udisks2-volume-monitor', session)
+
+    def test_pc_wali_3_cheezen(self):
+        # User 2027-01-02: "Lgao" - desktop i5 4th gen Haswell,
+        # HD 4600, 8GB RAM, SSD. VAAPI + zram/swap + OOM + fstrim.
+        pkgs = [l.strip() for l in read('linux/packages.txt').splitlines()
+                if l.strip() and not l.startswith('#')]
+        for kept in ('i965-va-driver', 'mesa-va-drivers', 'vainfo',
+                     'gstreamer1.0-vaapi', 'systemd-zram-generator',
+                     'earlyoom'):
+            self.assertIn(kept, pkgs)
+        # intel-media-va-driver Haswell par nahi chalta (Broadwell+).
+        self.assertNotIn('intel-media-va-driver', pkgs)
+        self.assertIn('--hwdec=auto-safe', read('linux/video.py'))
+        self.assertIn('HardwareAccelerationPolicy.ALWAYS',
+                      read('linux/browser.py'))
+        self.assertIn("swap.set_active_id('4')", read('linux/installer.py'))
+        ci = read('linux/ci.sh')
+        self.assertIn('zram-generator.conf', ci)
+        self.assertIn('swap-priority = 100', ci)
+        self.assertIn('systemctl enable earlyoom', ci)
+        self.assertIn('systemctl enable fstrim.timer', ci)
+        self.assertIn('/swapfile none swap', read('linux/check-disk.sh'))
+
+    def test_sab_storage_support(self):
+        # User 2027-01-02: "Nvme m2sata aur sb storage supports b
+        # add karo" - NVMe, M.2 SATA, SATA, USB, eMMC, SD card.
+        pkgs = [l.strip() for l in read('linux/packages.txt').splitlines()
+                if l.strip() and not l.startswith('#')]
+        for kept in ('nvme-cli', 'smartmontools', 'hdparm', 'f2fs-tools',
+                     'dosfstools', 'e2fsprogs', 'btrfs-progs', 'xfsprogs',
+                     'exfatprogs', 'ntfs-3g', 'parted', 'gdisk'):
+            self.assertIn(kept, pkgs)
+        disks = read('linux/disks.py')
+        self.assertIn('mmcblk[0-9]+', disks)
+        self.assertIn('live_disk()', disks)
+        ci = read('linux/ci.sh')
+        for module in ('nvme', 'ahci', 'usb_storage', 'uas',
+                       'mmc_block', 'sdhci_pci'):
+            self.assertIn('\n' + module + '\n', ci)
+
+    def test_system_sounds_original(self):
+        # User 2027-01-02: login/logout/device/notification/error
+        # sounds. OpenKylin files copy nahi, original generator se.
+        import wave
+        for name in ('login', 'logout', 'device-connected',
+                     'device-disconnected', 'notification', 'error',
+                     'screenshot'):
+            path = next((p for p in (ROOT / 'linux' / 'sounds' / (name + '.wav'),
+                                     HERE / 'sounds' / (name + '.wav'))
+                         if p.is_file()), None)
+            self.assertIsNotNone(path, name)
+            with wave.open(str(path)) as wav:
+                self.assertEqual(wav.getframerate(), 44100)
+                self.assertGreater(wav.getnframes(), 4000)
+        generator = next(p.read_text(encoding='utf-8') for p in
+                         (ROOT / 'linux' / 'sounds' / 'make_sounds.py',
+                          HERE / 'sounds' / 'make_sounds.py') if p.is_file())
+        self.assertIn('original', generator)
+        midnight = read('linux/midnight.py')
+        self.assertIn('def play_sound(name):', midnight)
+        self.assertIn('system_sounds=True', midnight)
+        self.assertIn('system_sound_volume=70', midnight)
+        shell = read('linux/shell.py')
+        for event in ('login', 'notification', 'error',
+                      'device-connected', 'device-disconnected'):
+            self.assertIn("play_sound('%s')" % event, shell)
+        center = read('linux/center.py')
+        self.assertIn("play_sound('logout')", center)
+        self.assertIn("'system_sounds'", center)
+        self.assertIn("'system_sound_volume'", center)
+        self.assertIn('make_sounds.py "$root/usr/local/share/sadique/sounds"', read('linux/ci.sh'))
+
+    def test_locale_safai_ur_en_copyright_mehfooz(self):
+        ci = read('linux/ci.sh')
+        self.assertIn('ur|ur_*|en|en_*', ci)
+        self.assertIn('path-include=/usr/share/locale/ur/*', ci)
+        self.assertIn('path-include=/usr/share/locale/en/*', ci)
+        # Licence/copyright kabhi delete nahi.
+        self.assertNotIn("name 'copyright'", ci)
+        self.assertNotIn('arandr', ci)
+        # Urdu font: poora noto-core install nahi, sirf Nastaliq
+        # regular+bold package se nikaal kar, OFL licence ke saath.
+        self.assertIn('apt-get download fonts-noto-core', ci)
+        self.assertIn('NotoNastaliqUrdu-Regular.ttf', ci)
+        self.assertIn('linux/fonts/OFL.txt', ci)
+
+
 if __name__ == '__main__':
     unittest.main(verbosity=2)

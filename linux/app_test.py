@@ -724,7 +724,8 @@ if mode=='installer':
     data['part_view'].get_selection().select_path(Gtk.TreePath.new_from_string('0'))
     assert data['active']()['disk']['path']=='/dev/vda'
     assert data['part_model'][0][4]=='/' and data['part_model'][0][5]
-    assert data['swap'].get_active_id()=='0'
+    # Swap file default 4 GiB hai (user 2027-01-02), No swap nahi.
+    assert data['swap'].get_active_id()=='4'
     data['full_name'].set_text('Ali Raza')
     data['username'].set_text('ali_raza')
     # A common/weak password must keep the account (and therefore Start)
