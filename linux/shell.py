@@ -130,14 +130,26 @@ fixed=Gtk.Fixed(name='desktopFixed')
 desk.add(fixed)
 wallpaper_image=Gtk.Image()
 fixed.put(wallpaper_image,0,0)
-brand=Gtk.Box(spacing=ref_px(6))
-brand.add(ui.icon('logo',ref_px(48)))
-brand.add(Gtk.Label(label='SadiqueOS',name='brand'))
-fixed.put(brand,ref_px(27),ref_px(25))
-clock=Gtk.Label(name='time')
-today=Gtk.Label(name='date')
-fixed.put(clock,ref_px(34),ref_px(87))
-fixed.put(today,ref_px(38),ref_px(163))
+brand_inner=Gtk.Box(spacing=ref_px(6),halign=Gtk.Align.CENTER)
+brand_inner.add(ui.icon('logo',ref_px(48)))
+brand_inner.add(Gtk.Label(label='SadiqueOS',name='brand'))
+brand=Gtk.Box()
+brand.set_size_request(ref_px(470),-1)
+brand.pack_start(brand_inner,True,False,0)
+clock=Gtk.Label(name='time',xalign=.5)
+today=Gtk.Label(name='date',xalign=.5)
+clock.set_size_request(ref_px(470),-1);today.set_size_request(ref_px(470),-1)
+def _brand_clock_homes():
+    # SadiqueOS branding time ke oopar, time/date screen ke centre
+    # mein lekin thora top ki taraf (user 2027-01-02).  Ek hi jagah
+    # se position: resolution badlay/refresh/entry sab yahi use karte
+    # hain, taake koi purani bottom-right/centre jagah par na reh jaye.
+    cx=rect.width//2-ref_px(235)
+    clock_y=rect.height//2-ref_px(180)
+    return [(brand,cx,clock_y-ref_px(80)),(clock,cx,clock_y),
+            (today,cx,clock_y+ref_px(118))]
+for _widget,_x,_y in _brand_clock_homes():
+    fixed.put(_widget,_x,_y)
 # Live session only: Ubuntu-style Install icon on the desktop (and dock
 # below).  Installed systems never show it.  SADIQUE_LIVE=1 is the
 # preview/test override.
@@ -157,7 +169,7 @@ if live_session:
     cell.add(caption)
     install_icon.add(cell)
     install_icon.set_size_request(ref_px(118),ref_px(118))
-    fixed.put(install_icon,rect.width-ref_px(154),ref_px(36))
+    fixed.put(install_icon,ref_px(24),ref_px(24))
 # Default desktop shortcuts: My Computer and Trash.  They share the same
 # glass button language as the live Install shortcut and stay hidden when a
 # maximized app covers the desktop (sync_desktop handles that).
@@ -165,7 +177,7 @@ desktop_icon_buttons=[]
 def _desktop_icon_y(index):
     # Right column: installed mein top se, live mein Install icon
     # (y=36, height=118) ke neeche se, taake overlap na ho.
-    base=182 if install_icon is not None else 36
+    base=170 if install_icon is not None else 24
     step=max(128,max(44,min(84,int(ui.options.get('desktop_icon_size',62))))+56)
     return ref_px(base)+index*ref_px(step)
 def _desktop_icon(label,art,handler,column):
@@ -177,12 +189,12 @@ def _desktop_icon(label,art,handler,column):
     glyph.set_halign(Gtk.Align.CENTER)
     cell.add(glyph)
     caption=Gtk.Label(label=label,justify=Gtk.Justification.CENTER,
-                      halign=Gtk.Align.CENTER,ellipsize=3,max_width_chars=12)
+                      halign=Gtk.Align.CENTER,ellipsize=3,max_width_chars=16)
     cell.add(caption)
     button.add(cell)
-    button.set_size_request(ref_px(118),ref_px(118))
+    button.set_size_request(ref_px(132),ref_px(118))
     button.connect('clicked',handler)
-    fixed.put(button,rect.width-ref_px(154),_desktop_icon_y(column))
+    fixed.put(button,ref_px(24),_desktop_icon_y(column))
     desktop_icon_buttons.append(button)
     return button
 def _open_computer(button):
@@ -219,10 +231,10 @@ style.load_from_data(f"""
 #desktopIcon:hover {{border-color:rgba(190,242,255,.95);background:linear-gradient(165deg,rgba(110,165,240,.60),rgba(40,75,160,.62) 46%,rgba(17,35,92,.70));box-shadow:inset 0 2px 0 rgba(245,253,255,.78),inset 0 -12px 20px rgba(0,5,35,.46),0 10px 26px rgba(0,0,0,.46),0 0 26px rgba(0,220,255,.48);}}
 #desktopIcon:active {{box-shadow:inset 0 4px 14px rgba(0,5,35,.62),inset 0 -2px 0 rgba(200,240,255,.40),0 4px 12px rgba(0,0,0,.42);}}
 #desktopIcon label {{font-size:{ref_px(15)}px;font-weight:600;color:white;text-shadow:0 1px 6px rgba(0,5,35,.65);}}
-#time {{font-family:Lato;font-weight:300;font-size:{ref_px(67)}px;}}
-#date {{font-size:{ref_px(23)}px;}}
-#dock {{background:transparent;background-image:none;border:0;box-shadow:none;}} #taskbarTime {{font-size:{ref_px(13)}px;font-weight:700;color:white;}} #taskbarDate {{font-size:{ref_px(10)}px;color:#dceaff;}} #dockBtn {{min-width:{ref_px(52)}px;min-height:{ref_px(52)}px;padding:0;}} #dock #showDesktopBtn {{min-width:{ref_px(10)}px;padding:0;background:rgba(255,255,255,.14);background-image:none;border:0;border-left:1px solid rgba(170,248,255,.40);border-radius:0;box-shadow:none;}} #dock #showDesktopBtn:hover {{background:rgba(170,248,255,.28);}}
-#dockGlass {{background-image:linear-gradient(150deg,rgba(24,68,150,.72),rgba(8,24,74,.82));border:1px solid rgba(100,210,255,.48);border-bottom:0;border-radius:{px(10)}px {px(10)}px 0 0;box-shadow:inset 0 1px 0 rgba(210,250,255,.22),0 -4px 18px rgba(0,0,0,.32),0 0 14px rgba(0,190,255,.16);}}
+#time {{font-family:Lato;font-weight:300;font-size:{ref_px(86)}px;}}
+#date {{font-size:{ref_px(29)}px;}}
+#dock {{background:transparent;background-image:none;border:0;box-shadow:none;}} #taskbarTime {{font-size:{ref_px(21)}px;font-weight:700;color:white;}} #taskbarDate {{font-size:{ref_px(15)}px;color:#dceaff;}} #dockBtn {{min-width:{ref_px(52)}px;min-height:{ref_px(52)}px;padding:0;}} #dock #showDesktopBtn {{min-width:{ref_px(10)}px;padding:0;background:rgba(255,255,255,.14);background-image:none;border:0;border-left:1px solid rgba(170,248,255,.40);border-radius:0;box-shadow:none;}} #dock #showDesktopBtn:hover {{background:rgba(170,248,255,.28);}}
+#dockGlass {{background-image:linear-gradient(150deg,rgba(24,68,150,.72),rgba(8,24,74,.82));border:0;border-top:1px solid rgba(100,210,255,.48);border-radius:0;box-shadow:inset 0 1px 0 rgba(210,250,255,.22),0 -4px 18px rgba(0,0,0,.32),0 0 14px rgba(0,190,255,.16);}}
 #dock #dockCell, #dock #trayCell {{background:transparent;background-image:none;border:0;box-shadow:none;}}
 #dock.dockGlow #dockGlass {{border-color:rgba(170,248,255,.85);}}
 tooltip {{padding:{ref_px(8)}px {ref_px(12)}px;font-size:{ref_px(14)}px;background-image:linear-gradient(128deg,rgba(52,96,190,{glass_a:.3f}),rgba(30,58,140,{glass_a:.3f}),rgba(52,66,160,{glass_a:.3f}));border:1px solid rgba(170,248,255,.42);border-radius:{ref_px(14)}px;color:white;background-color:transparent;box-shadow:inset 0 1px 0 rgba(190,240,255,.35);}} tooltip label {{color:white;background:transparent;}}
@@ -300,13 +312,13 @@ button:focus, entry:focus {{outline:none;border-color:#19f6ff;box-shadow:0 0 0 1
 /* Calendar: Gtk.Calendar default white hai, Midnight Indigo glass par
    white slab theme se takrata hai. Inner glass, safed text, cyan
    selected din, doosre mahine ke din halke. */
-#panel calendar {{background:linear-gradient(160deg,rgba(18,58,125,{inner_a:.3f}),rgba(21,68,121,{inner_a:.3f}) 45%,rgba(10,35,87,{inner_a:.3f}));background-image:linear-gradient(160deg,rgba(18,58,125,{inner_a:.3f}),rgba(21,68,121,{inner_a:.3f}) 45%,rgba(10,35,87,{inner_a:.3f}));color:white;border:1px solid rgba(140,220,255,.45);border-radius:{ref_px(18)}px;padding:{ref_px(12)}px;box-shadow:inset 0 2px 0 rgba(220,250,255,.35),inset 0 -12px 20px rgba(0,5,35,.25);}}
-#panel calendar.header {{background:transparent;background-image:none;color:white;border:0;border-bottom:1px solid rgba(140,220,255,.30);font-weight:700;}}
-#panel calendar.button {{background:transparent;background-image:none;color:#bfe9ff;border:0;box-shadow:none;}}
-#panel calendar.button:hover {{background:rgba(0,190,255,.22);color:white;border-radius:{ref_px(10)}px;}}
-#panel calendar.highlight {{background:transparent;background-image:none;color:#9fd8ff;font-weight:700;}}
-#panel calendar:selected {{background:linear-gradient(165deg,#35e0ff,#0098ff);background-image:linear-gradient(165deg,#35e0ff,#0098ff);color:white;border-radius:{ref_px(12)}px;font-weight:700;}}
-#panel calendar:indeterminate {{color:rgba(190,215,255,.38);}}
+#panel #monthView {{background-image:linear-gradient(160deg,rgba(18,58,125,{inner_a:.3f}),rgba(21,68,121,{inner_a:.3f}) 45%,rgba(10,35,87,{inner_a:.3f}));border:1px solid rgba(140,220,255,.45);border-radius:{ref_px(18)}px;padding:{ref_px(10)}px;}}
+#panel #monthNav {{background-image:none;background-color:rgba(0,190,255,.16);color:white;border:1px solid rgba(140,220,255,.40);border-radius:{ref_px(10)}px;box-shadow:none;}}
+#panel #monthTitle {{color:white;font-weight:700;}}
+#panel #monthHead, #panel #monthWeek {{color:#9fd8ff;font-weight:700;}}
+#panel #monthDay {{color:white;}}
+#panel #monthOther {{color:rgba(190,215,255,.38);}}
+#panel #monthToday {{color:white;font-weight:700;background-image:linear-gradient(165deg,#35e0ff,#0098ff);border-radius:{ref_px(12)}px;}}
 
 
 #launcher entry {{background:linear-gradient(165deg,rgba(86,138,215,{entry_a:.3f}),rgba(28,52,118,{entry_a:.3f}) 46%,rgba(12,24,68,{entry_a:.3f}));box-shadow:inset 0 2px 0 rgba(230,250,255,.55),inset 0 12px 20px rgba(140,210,255,.16),inset 0 -12px 20px rgba(0,5,35,.28),inset 2px 0 0 rgba(190,238,255,.20),inset -2px 0 0 rgba(0,5,35,.18),0 7px 18px rgba(0,0,0,.45),0 0 14px rgba(0,190,255,.18);color:white;border-color:#385784;padding:{ref_px(12)}px {ref_px(16)}px {ref_px(12)}px {ref_px(54)}px;border-radius:{ref_px(16)}px;font-size:{ref_px(18)}px;min-height:{ref_px(30)}px;}} #launcher entry placeholder {{color:#d7e6ff;opacity:1;}} #launcher #searchHint {{color:#c9dcf7;font-size:{ref_px(18)}px;}}
@@ -379,7 +391,7 @@ dock.set_skip_taskbar_hint(True)
 dock.set_skip_pager_hint(True)
 dock.stick()
 dock_overlay=False  # purana autohide khatam: taskbar hamesha visible hai
-dock_bottom_margin=0  # full-width fixed taskbar; no floating bottom gap
+dock_bottom_margin=0  # Win11 taskbar: full-width, screen ke neeche kinare se chipki hui
 # Maximize target dock ke oopar rukay, strip na banay, dock neeche rahay.
 ui.dock_bottom_reserve=ref_px(60+dock_bottom_margin)
 # Magnification headroom: the dock WINDOW is taller than the glass box
@@ -589,7 +601,7 @@ def dock_update_shape():
     # Glass box rounded hai: shape bhi rounded, warna right/left
     # corners par kaala backing square nazar ata tha.  2px strips.
     import math as _math2
-    gy=ref_px(DOCK_HEADROOM);gh=height-gy;radius=px(10)
+    gy=ref_px(DOCK_HEADROOM);gh=height-gy;radius=0  # Win11 taskbar: kinare seedhay
     region=_cairo.Region()
     for strip_y in range(gy,gy+gh,2):
         centre=strip_y+1
@@ -890,7 +902,7 @@ def weather_card(compact=True):
             # widget par phail kar sooraj ke gird square backing
             # banate thay (user 2026-12-27). Sirf gol sooraj.
             cr.save();cr.arc(x,y,min(width,height)/2-1,0,2*math.pi);cr.clip()
-            t=state['frame']/4.0  # 250ms tick: t asal seconds mein
+            t=state['frame']/2.0  # 500ms tick: t asal seconds mein
             if not daytime:
                 for i in range(26):
                     sx=(i*47)%max(1,int(width));sy=(i*29)%max(1,int(height))
@@ -1093,12 +1105,12 @@ def weather_card(compact=True):
             if card.get_toplevel() is card or not ui.options['motion']:
                 state['animating']=False;return False
             icon=state.get('icon')
-            if icon is not None and icon.get_mapped() and card.get_visible():
+            if forecast and icon is not None and icon.get_mapped() and card.get_visible():
                 state['frame']+=1;icon.queue_draw()
             return True
         # 8fps ki jagah 4fps: paint_sky gradients mehngay hain,
         # badal/taaray 4fps par bhi naram lagtay hain, idle sasta.
-        GLib.timeout_add(250,animate)
+        GLib.timeout_add(500,animate)
     build()
     # Forecast badaltay hi card foran rebuild ho sakay; 1s timer sirf
     # background refresh hai, asal update us par latki nahi rehni chahiye.
@@ -1110,7 +1122,7 @@ def weather_card(compact=True):
             build()
             start_animation()
         return True
-    GLib.timeout_add_seconds(1,refresh)
+    GLib.timeout_add_seconds(30,refresh)
     return card
 
 desktop_weather=weather_card(compact=True)
@@ -1123,8 +1135,9 @@ def fit_desktop_weather_width():
 # Height bhi content ke hisab se (Offline chhota, online poora) —
 # branding/time ki jagah waisi ki waisi rehti hai.
 fit_desktop_weather_width()
-fixed.put(desktop_weather,ref_px(37),ref_px(205))
-desktop_weather.show_all()
+# User 2027-01-02: weather desktop se hata diya. Card sirf Control
+# Center mein khulta hai; desktop par branding/clock/icons rehte hain.
+desktop_weather.set_no_show_all(True);desktop_weather.hide()
 launcher=None
 def _fuzzy_score(query,text):
     """Subsequence fuzzy match: 'wrt' -> Writer. Lower is better."""
@@ -2223,7 +2236,7 @@ def refresh_dots():
                 GLib.timeout_add(150,lambda:(dock_magnify(None),False)[1])
         (_was_running.add if running else _was_running.discard)(title)
     return True
-refresh_dots();GLib.timeout_add(2000,refresh_dots)
+refresh_dots();GLib.timeout_add(3000,refresh_dots)
 # --- X11 window helpers (EWMH via libX11; Gdk.property_get/change are
 # broken/absent in this PyGObject build, so properties go through Xlib) ----
 import ctypes, struct, time
@@ -3497,6 +3510,7 @@ def control(button=None):
     # par fit_control() height wapas barha deta hai.
     pw=ref_px(530)
     ph=ref_px(760 if forecast and forecast.get('current') else 650)
+    ph=min(ph,panel_bottom()-ref_px(16))  # choti screen par slider na katay, andar scroll hai
     place_panel(w,pw,ph,rect.x+rect.width-pw-ref_px(PANEL_RIGHT_GAP),panel_bottom()-ph,
                 max_bottom=panel_bottom())
     b.set_border_width(ref_px(20))
@@ -3854,20 +3868,55 @@ except Exception:
     pass
 clock_event=Gtk.EventBox();clock_event.add(taskbar_clock);clock_event.set_visible_window(False)
 tray_row.pack_start(clock_event,False,False,0)
+def month_grid(today):
+    """Month view as equal-size cells. Gtk.Calendar right-aligns its
+    digits and gives no way to centre them, so the cells are labels."""
+    import calendar as month_calendar
+    weeks_of=month_calendar.Calendar(firstweekday=6).monthdatescalendar  # Sunday first
+    outer=Gtk.Box(name='monthView',orientation=Gtk.Orientation.VERTICAL,spacing=ref_px(6))
+    head=Gtk.Box(spacing=ref_px(6))
+    title=Gtk.Label(name='monthTitle',hexpand=True,xalign=.5)
+    back=Gtk.Button(label='‹',name='monthNav');forward=Gtk.Button(label='›',name='monthNav')
+    back.get_accessible().set_name('Previous month')
+    forward.get_accessible().set_name('Next month')
+    head.add(back);head.add(title);head.add(forward);outer.add(head)
+    grid=Gtk.Grid(column_homogeneous=True,row_homogeneous=True)
+    outer.add(grid)
+    shown=[today.year,today.month]
+    def cell(text,name,column,row):
+        label=Gtk.Label(label=text,name=name,xalign=.5,yalign=.5,
+                        halign=Gtk.Align.FILL,valign=Gtk.Align.FILL)
+        label.set_size_request(ref_px(36),ref_px(32))
+        grid.attach(label,column,row,1,1)
+    def fill():
+        year,month=shown
+        for child in grid.get_children():child.destroy()
+        title.set_text(datetime.date(year,month,1).strftime('%B %Y'))
+        for column,day in enumerate(('Sun','Mon','Tue','Wed','Thu','Fri','Sat'),1):
+            cell(day,'monthHead',column,0)
+        for row,week in enumerate(weeks_of(year,month),1):
+            # ISO week of that row's Monday.
+            cell(str(week[1].isocalendar()[1]),'monthWeek',0,row)
+            for column,day in enumerate(week,1):
+                name=('monthToday' if day==today else
+                      'monthDay' if day.month==month else 'monthOther')
+                cell(str(day.day),name,column,row)
+        grid.show_all()
+    def step(_button,delta):
+        index=shown[0]*12+shown[1]-1+delta
+        shown[0],shown[1]=index//12,index%12+1
+        fill()
+    back.connect('clicked',step,-1);forward.connect('clicked',step,1)
+    fill()
+    return outer
 def calendar_popup(_widget=None,_event=None):
     """Taskbar clock par click: calendar popup (defect 13 essentials).
     make_popup ka toggle hi close hai — dobara click band karta hai."""
     now=datetime.datetime.now(_display_zone())
-    made=make_popup(taskbar_clock,now.strftime('%A, %d %B %Y'),340)
+    made=make_popup(taskbar_clock,now.strftime('%A, %d %B %Y'),380)
     if not made:return True
     w,box=made
-    cal=Gtk.Calendar(name='calendarGlass')
-    cal.set_display_options(Gtk.CalendarDisplayOptions.SHOW_HEADING
-                            |Gtk.CalendarDisplayOptions.SHOW_DAY_NAMES
-                            |Gtk.CalendarDisplayOptions.SHOW_WEEK_NUMBERS)
-    cal.select_month(now.month-1,now.year)
-    cal.select_day(now.day)
-    box.add(cal)
+    box.add(month_grid(now.date()))
     offset=now.strftime('%z')
     pretty=('UTC'+offset[:3]+':'+offset[3:]) if offset else ''
     box.add(Gtk.Label(
@@ -3945,6 +3994,36 @@ def weather():
                                   fit_desktop_weather_width(),False)[2])
 
         except (OSError,ValueError,KeyError,TypeError) as exc:
+            # Dusra source: open-meteo kabhi VM network par nahi khulta
+            # halanke Browser online hota hai. wttr.in se wahi card bharo.
+            try:
+                wreq=urllib.request.Request('https://wttr.in/Okara?format=j1',headers={'User-Agent':'curl/8'})
+                with urllib.request.urlopen(wreq,timeout=10) as response:
+                    wdata=json.load(response)
+                cur=wdata['current_condition'][0];today=wdata['weather'][0]
+                code=int(cur.get('weatherCode',113))
+                forecast={'current':{'temperature_2m':float(cur['temp_C']),
+                    'apparent_temperature':float(cur['FeelsLikeC']),
+                    'weather_code':0 if code==113 else 2 if code in (116,119,122) else 61,
+                    'is_day':1 if 6<=datetime.datetime.now(zone).hour<18 else 0,
+                    'cloud_cover':float(cur.get('cloudcover',0)),
+                    'visibility':float(cur.get('visibility',10))*1000,
+                    'relative_humidity_2m':float(cur['humidity']),
+                    'wind_speed_10m':float(cur['windspeedKmph']),
+                    'wind_direction_10m':float(cur.get('winddirDegree',0)),
+                    'time':datetime.datetime.now(zone).strftime('%Y-%m-%dT%H:%M')},
+                    'air':{},'daily':{'time':[today['date']],
+                    'temperature_2m_max':[float(today['maxtempC'])],
+                    'temperature_2m_min':[float(today['mintempC'])],
+                    'sunrise':[today['date']+'T'+today['astronomy'][0]['sunrise']],
+                    'sunset':[today['date']+'T'+today['astronomy'][0]['sunset']]},
+                    'hourly':{'time':[],'temperature_2m':[],'precipitation_probability':[]}}
+                _weather_failures[0]=0
+                _weather_log('ok wttr fallback')
+                GLib.idle_add(lambda:(desktop_weather.refresh_weather(),False)[1])
+                return
+            except Exception as exc2:
+                _weather_log('wttr fallback fail %r'%exc2)
             # Khamoshi se nigalna band: wajah timestamp ke saath log,
             # retry main thread se backoff par (20s, 60s, 180s, phir
             # 600s cap) — pehle worker thread timer + 30min cadence
@@ -3955,7 +4034,7 @@ def weather():
             # sach mein na aya ho.
             _weather_failures[0]+=1
             _weather_log('fail #%d %r'%(_weather_failures[0],exc))
-            delay=(20,60,180,600)[min(_weather_failures[0]-1,3)]
+            delay=(5,15,45,120)[min(_weather_failures[0]-1,3)]
             GLib.idle_add(lambda d=delay:(GLib.timeout_add_seconds(d,retry),False)[1])
     threading.Thread(target=fetch,daemon=True).start()
     return True
@@ -4060,6 +4139,8 @@ def position(*_):
               +entry_dock_offset[0])
     dock_glass.set_margin_top(ref_px(DOCK_HEADROOM))
     dock_glass.set_margin_start(0);dock_glass.set_margin_end(0)
+    if dock_glass.get_size_request()[0]!=rect.width:
+        dock_glass.set_size_request(rect.width,_taskbar_h)
     # Left spacer tray jitna: app group (S icon समेत) asal centre par.
     try:
         _tray_w=tray_row.get_allocation().width
@@ -4094,19 +4175,17 @@ def _relayout_for_current_monitor(*_):
         pass
     wallpaper()
     # Fixed children ki nayi ghar-jagah (scaled positions).
-    for widget,x,y in ((brand,ref_px(27),ref_px(25)),(clock,ref_px(34),ref_px(87)),
-                       (today,ref_px(38),ref_px(163)),
-                       (desktop_weather,ref_px(37),ref_px(205))):
+    for widget,x,y in _brand_clock_homes()+[(desktop_weather,ref_px(37),ref_px(205))]:
         try:fixed.move(widget,x,y)
         except Exception:pass
     fit_desktop_weather_width()
     if install_icon is not None:
-        try:fixed.move(install_icon,rect.width-ref_px(154),ref_px(36))
+        try:fixed.move(install_icon,ref_px(24),ref_px(24))
         except Exception:pass
     for i,button in enumerate(desktop_icon_buttons):
         # Column order sorted state ke saath rakho (sort helper bhi
         # yahi coordinates lagata hai).
-        try:fixed.move(button,rect.width-ref_px(154),_desktop_icon_y(i))
+        try:fixed.move(button,ref_px(24),_desktop_icon_y(i))
         except Exception:pass
     apply_dock_size(True)
     position()
@@ -4187,8 +4266,9 @@ def refresh_theme(force=False):
             )
         glass.load_from_data((
           '#dock {background:transparent;background-image:none;border:0;box-shadow:none;} '
-          '#dockGlass, #panel, #launcher, #commandbar {background-image:'+outer_bg+
+          '#panel, #launcher, #commandbar {background-image:'+outer_bg+
           ';border:1px solid '+border+';color:'+text+';} '
+          '#dockGlass {background-image:'+outer_bg+';border:0;border-top:1px solid '+border+';border-radius:0;color:'+text+';} '
           +light_rules+
           '#dockPreview {background-image:'+preview_bg+
           ';border:1px solid '+border+';} '
@@ -4228,8 +4308,7 @@ def entry_animation():
         return
     entry_running[0]=True
     import time as _time
-    homes=[(brand,ref_px(27),ref_px(25)),(clock,ref_px(34),ref_px(87)),
-           (today,ref_px(38),ref_px(163)),(desktop_weather,ref_px(37),ref_px(205))]
+    homes=_brand_clock_homes()
     # Wallpaper: slightly oversized, drifting to rest = gentle zoom-out.
     zoom=None
     current=wallpaper_image.get_pixbuf()
@@ -4269,8 +4348,8 @@ def entry_animation():
             fixed.move(wallpaper_image,
                        round(-(zoom.get_width()-rect.width)*w),
                        round(-(zoom.get_height()-rect.height)*w))
-        for (widget,x,y),delay,dy in [(homes[0],0,-24),(homes[1],40,-24),
-                                      (homes[2],80,-18),(homes[3],110,36)]:
+        for (widget,x,y),delay,dy in [(homes[0],0,24),(homes[1],40,24),
+                                      (homes[2],80,18)]:
             t=phase(elapsed,delay,500)
             widget.set_opacity(t)
             fixed.move(widget,x,y+round(px(dy)*(1-t)))
@@ -4387,9 +4466,7 @@ def sync_desktop():
     set_visible_if_changed(brand,not covered)
     for item in (clock,today):
         set_visible_if_changed(item,not covered and not active_modes[1])
-    set_visible_if_changed(desktop_weather,not covered
-                           and not active_modes[1]
-                           and ui.options.get('desktop_weather',True))
+    set_visible_if_changed(desktop_weather,False)  # desktop weather removed
     if install_icon is not None:
         set_visible_if_changed(install_icon,not covered)
     icon_px=ref_px(max(44,min(84,int(ui.options.get('desktop_icon_size',62)))))
@@ -4416,13 +4493,13 @@ def sync_desktop():
         _desktop_covered[0]=(covered,shell_open)
         desk.queue_draw();dock.queue_draw()
     return True
-GLib.timeout_add(500,sync_desktop)
+GLib.timeout_add(750,sync_desktop)
 # Safety net sirf hai (taskbar hamesha show): 250ms ki jagah 1s.
 GLib.timeout_add(1000,dock_autohide)
 night_schedule_check()
 GLib.timeout_add_seconds(60,night_schedule_check)
 GLib.timeout_add_seconds(2,refresh_theme)
-GLib.timeout_add_seconds(6,lambda:(weather(),False)[1])
+GLib.timeout_add_seconds(1,lambda:(weather(),False)[1])
 GLib.timeout_add_seconds(1800,weather)
 import signal
 def open_menu():
@@ -5350,9 +5427,7 @@ def _refresh_desktop(*_):
     karta hai, aur weather card mojooda forecast se naya banta hai."""
     try:wallpaper()
     except Exception:pass
-    for widget,x,y in ((brand,ref_px(27),ref_px(25)),(clock,ref_px(34),ref_px(87)),
-                       (today,ref_px(38),ref_px(163)),
-                       (desktop_weather,ref_px(37),ref_px(205))):
+    for widget,x,y in _brand_clock_homes()+[(desktop_weather,ref_px(37),ref_px(205))]:
         try:fixed.move(widget,x,y)
         except Exception:pass
     try:
@@ -5370,7 +5445,7 @@ def _sort_desktop_icons(*_):
     buttons=sorted(desktop_icon_buttons,
                    key=lambda b:(b.get_tooltip_text() or ''))
     for i,button in enumerate(buttons):
-        try:fixed.move(button,rect.width-ref_px(154),_desktop_icon_y(i))
+        try:fixed.move(button,ref_px(24),_desktop_icon_y(i))
         except Exception:pass
     return False
 def _new_desktop_folder(*_):

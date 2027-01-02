@@ -22,6 +22,7 @@ terminal-height: "100%"
   width = 76%
   height = 54%
   menu_pixmap_style = "panel_*.png"
+  item_pixmap_style = "item_*.png"
   selected_item_pixmap_style = "active_*.png"
   item_color = "#EDF4FF"
   selected_item_color = "#FFFFFF"

@@ -74,6 +74,7 @@ install -m755 linux/session "$root/usr/local/bin/sadique-session"
 install -m755 linux/effects.sh "$root/usr/local/bin/sadique-effects"
 install -m755 linux/display-setup.sh "$root/usr/local/bin/sadique-display-setup"
 install -Dm644 linux/picom.conf "$root/usr/local/share/sadique/picom.conf"
+install -m755 linux/diag.sh "$root/usr/local/bin/sadique-diag"
 install -m755 linux/shell.py "$root/usr/local/bin/sadique-shell"
 cp -r design/linux/assets/nasa "$root/usr/local/share/sadique/"
 # NASA HMI sun is stored base64 (text) in the repo; decode over the old frame.

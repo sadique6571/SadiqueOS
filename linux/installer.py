@@ -82,7 +82,7 @@ window {border:1px solid rgba(69,200,242,.55);border-top:1px solid rgba(127,244,
 #warning, #warningCompact {min-width:__WARN_W__px;background:linear-gradient(100deg,rgba(92,58,14,.72),rgba(40,30,20,.78) 60%,rgba(24,22,40,.82));border:1px solid rgba(240,170,40,.85);border-radius:15px;padding:0;color:white;box-shadow:inset 0 1px 0 rgba(255,220,150,.35),inset 0 -14px 22px rgba(40,18,0,.45),0 6px 16px rgba(0,8,36,.40),0 0 12px rgba(240,170,40,.14);}
 #toolbox button {padding:0;color:white;border-radius:15px;background:linear-gradient(145deg,rgba(38,66,124,.85),rgba(14,28,72,.90));border:1px solid rgba(92,140,205,.55);box-shadow:inset 0 1px 0 rgba(190,240,255,.32),inset 0 -8px 14px rgba(0,10,40,.40),0 4px 12px rgba(0,8,36,.38),0 0 8px rgba(0,180,255,.08);}
 #toolbox button:hover {border-color:rgba(38,234,255,.85);box-shadow:inset 0 1px 0 rgba(210,250,255,.45),inset 0 -8px 14px rgba(0,10,40,.40),0 0 12px rgba(0,205,255,.20);}
-#navBack, #save {padding:0;font-size:1.05em;border-radius:15px;box-shadow:inset 0 1px 0 rgba(190,240,255,.32),inset 0 -10px 16px rgba(0,10,40,.40),0 5px 14px rgba(0,8,36,.40),0 0 9px rgba(0,180,255,.08);}
+#navBack, #save {padding:0 14px;font-size:1.05em;border-radius:15px;box-shadow:inset 0 1px 0 rgba(190,240,255,.32),inset 0 -10px 16px rgba(0,10,40,.40),0 5px 14px rgba(0,8,36,.40),0 0 9px rgba(0,180,255,.08);}
 #navBack {background:linear-gradient(145deg,rgba(38,66,124,.85),rgba(14,28,72,.90));border:1px solid rgba(92,140,205,.55);color:white;}
 #navBack:hover {border-color:rgba(38,234,255,.85);}
 #save {background:linear-gradient(130deg,rgba(0,119,200,.92),rgba(0,169,221,.90),rgba(18,198,238,.88));border:1px solid rgba(127,244,255,.75);color:white;}
@@ -281,7 +281,7 @@ def toggle_high_contrast(_btn):
         provider.load_from_data(b'''
 window, box, label, entry, button, treeview {background:#000000;color:#ffffff;}
 button, entry {border:2px solid #ffffff;border-radius:12px;}
-button:focus, entry:focus, checkbutton:focus {border:3px solid #ffe600;outline:3px solid #ffe600;}
+button:focus, entry:focus, checkbutton:focus {border-color:#19f6ff;outline:none;box-shadow:0 0 0 2px rgba(25,246,255,.65),0 0 14px rgba(25,246,255,.40);}
 #selected, button:checked {background:#ffe600;color:#000000;}
 ''')
         Gtk.StyleContext.add_provider_for_screen(screen,provider,790)
@@ -806,7 +806,8 @@ def write_account_payload():
         os.close(fd)
     account_payload_path=path
     return path
-details=Gtk.Label(name='detailsCard',xalign=0,wrap=True,max_width_chars=72)
+details=Gtk.Label(name='detailsCard',xalign=0,wrap=True,max_width_chars=56)
+details.set_line_wrap_mode(2)  # WORD_CHAR: lambi line card se bahir na katay
 review.add(details)
 review.add(Gtk.Label(label='Back up important files. Check the drive above is the one you mean.',xalign=0,name='warning',wrap=True))
 def confirm_row(text):
@@ -895,12 +896,12 @@ def stage(n):
             drive=p['disk']
             model=(drive.get('model') or 'Unknown model').strip()
             details.set_text('Drive    '+model+'    ·    '+drive_size(drive['size'])+'    ('+drive['path']+')'+'\nTarget    '+target(p)+'    ·    mount point /\n\n'+boot+('\nAdd Windows Boot Manager' if p['dual'] else '')+
-                '\nLinux root    '+root+'\n'+('Format as ext4 and erase the target' if fmt.get_active() else 'Reuse empty ext4 without formatting')+
+                '\nLinux root    '+root+'  ·  '+('Format as ext4 and erase the target' if fmt.get_active() else 'Reuse empty ext4 without formatting')+
                 '\nSwap    '+swap.get_active_text()+
                 '\nRecovery      4 GB from selected OS partition'+(' · keep my files' if recovery_boot and keep_files.get_active() else ' · factory reset' if recovery_boot else '')+
-                '\nEncryption    '+('LUKS2 — passphrase at every boot' if encrypt_check.get_active() else 'Off')+
+                '   ·   Encryption    '+('LUKS2 — passphrase at every boot' if encrypt_check.get_active() else 'Off')+
                 '\nAccount    '+username.get_text().strip()+
-                '   ·   Asia/Karachi'+('\nPIN sign-in    On' if pin.get_text() else '\nPIN sign-in    Off'))
+                '   ·   Asia/Karachi'+('   ·   PIN sign-in    On' if pin.get_text() else '   ·   PIN sign-in    Off'))
             confirm_label.set_label('_Confirm: install on '+model+' ('+target(p)+'). '
                             'Target will be '+('formatted and erased.' if fmt.get_active() else 'changed.'))
             backup_check.grab_focus()

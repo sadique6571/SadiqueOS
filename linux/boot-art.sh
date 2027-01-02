@@ -44,7 +44,8 @@ tile() {
     rm "$dir/tile.png"
 }
 tile panel '#0a1638d9' '#3d6ea8' 64 26 28
-tile active '#00b9dd' '#35e6ff' 44 16 18
+tile active '#00b9dd' '#35e6ff' 24 8 8
+tile item none none 24 8 8
 # Soft high-resolution dots: the old 8x8 hard circles looked pixelated/beaded.
 # Bhara huwa disc: pehle safed circle ke oopar chota cyan circle
 # ring bana deta tha (run 207 splash dot ring jaisa).

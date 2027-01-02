@@ -23,7 +23,8 @@ button:hover, headerbar button:hover {background: linear-gradient(135deg,rgba(70
 textview, textview text {background: transparent;
  color: #e2edff; caret-color: #54f6ff; font: 16px "DejaVu Sans";}
 textview text selection {background: #6346cf; color: white;}
-#paper {border: 1px solid #3a4880; border-radius: 12px;}
+#paper {border: 1px solid rgba(110,190,255,.45); border-radius: 12px; background: linear-gradient(160deg,rgba(16,44,102,.55),rgba(8,22,64,.60));}
+#tools button {padding: 6px 14px;} #tools button image {margin-right: 6px;}
 #status {padding: 12px 20px; font-size: 12px;}
 #brand {color: #85ecff; font-weight: bold; padding: 0 10px;}
 
@@ -292,6 +293,7 @@ def theme():
     css = Gtk.CssProvider()
     css.load_from_data(CSS + f"""
 window {{background-image:{outer_bg};border:1px solid rgba(69,200,242,{border});border-radius:24px;box-shadow:inset 0 1px 0 rgba(190,240,255,{highlight});}}
+window#notepad {{background-image:none;background-color:transparent;}}
 headerbar {{background-image:{header_bg};border:0;border-bottom:1px solid rgba(69,200,242,.14);border-radius:24px 24px 0 0;box-shadow:inset 0 1px 0 rgba(190,240,255,{highlight});}}
 #tools {{background:transparent;background-image:none;}}
 button {{background-image:{inner_bg};border:1px solid rgba(140,205,255,.20);}}

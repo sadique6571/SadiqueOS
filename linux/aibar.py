@@ -26,6 +26,7 @@ accent = ui.accent_color()
 BAR_W = min(ref_px(520), W - 40)  # compact Skydive pill
 
 win = Gtk.Window(title='Sadique AI')
+win.set_name('aibar')  # midnight.py gives it a denser glass floor
 win.set_wmclass('sadique-ai-bar', 'sadique-ai-bar')
 win.set_decorated(False)
 win.set_keep_above(True)
@@ -86,12 +87,17 @@ root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=px(6),
 win.add(root)
 
 bar_row = Gtk.Box(spacing=px(6))
-bar_row.pack_start(ui.icon('ai', ref_px(28)), False, False, 0)
+_ai_icon=ui.icon('ai', ref_px(30));_ai_icon.set_valign(Gtk.Align.CENTER);_ai_icon.set_margin_start(px(4))
+bar_row.pack_start(_ai_icon, False, False, 0)
 entry = Gtk.Entry(placeholder_text='AI ko bolo…')
 bar_row.pack_start(entry, True, True, 0)
-bar_row.pack_start(glass_button('🎤', lambda: set_status(
-    'Voice: chota model download hone ke baad chalegi — abhi likh kar bolo.')),
-    False, False, 0)
+mic_btn = glass_button('', lambda: set_status(
+    'Voice: chota model download hone ke baad chalegi — abhi likh kar bolo.'))
+mic_btn.set_image(ui.symbol('audio-input-microphone', ref_px(18)))
+mic_btn.set_always_show_image(True)
+mic_btn.set_tooltip_text('Voice')
+mic_btn.get_accessible().set_name('Voice')
+bar_row.pack_start(mic_btn, False, False, 0)
 stop_btn = glass_button('■ Stop', lambda: stop_work(), 'reject')
 stop_btn.set_no_show_all(True)
 bar_row.pack_start(stop_btn, False, False, 0)

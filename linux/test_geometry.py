@@ -107,9 +107,10 @@ def parse_constants():
         r'box=Gtk\.Box\(orientation=Gtk\.Orientation\.VERTICAL,'
         r'spacing=ref_px\(\d+\),border_width=ref_px\((\d+)\)\)', shell,
         'popup border').group(1))
-    m = _need(r"fixed\.put\(desktop_weather,ref_px\((\d+)\),"
-              r"ref_px\((\d+)\)\)", shell, 'desktop weather pos')
-    c['weather_x'], c['weather_y'] = int(m.group(1)), int(m.group(2))
+    # Desktop weather hata diya gaya (user 2027-01-02): card desktop par
+    # nahi lagta, sirf Control Center mein hai.
+    assert 'fixed.put(desktop_weather' not in shell
+    c['weather_x'], c['weather_y'] = 37, 205
     m = _need(r"desktop_weather\.set_size_request\(ref_px\((\d+) if online"
               r" else (\d+)\),-1\)", shell, 'desktop weather width')
     c['weather_w_on'], c['weather_w_off'] = int(m.group(1)), int(m.group(2))
@@ -387,6 +388,33 @@ class Geometry(unittest.TestCase):
             found = [v for w, h in MATRIX
                      for v in layout_violations(w, h, broken)]
             self.assertTrue(found, 'broken %s pakra nahi gaya' % key)
+
+    def test_grub_row_slices_match(self):
+        # GRUB shifts a row's text by its pixmap's top slice.  Unequal
+        # slices printed the selected row over the next one (build 233).
+        theme, art = _read('theme.txt'), _read('boot-art.sh')
+        self.assertIn('item_pixmap_style = "item_*.png"', theme)
+        pads = {name: pad for name, pad in re.findall(
+            r'^tile (active|item) .* (\d+)$', art, re.M)}
+        self.assertEqual(set(pads), {'active', 'item'}, pads)
+        self.assertEqual(pads['active'], pads['item'], pads)
+
+    def test_taskbar_win11_full_width_flush(self):
+        c = parse_constants()
+        self.assertEqual(c['dock_bottom_margin'], 0)
+        shell = _read('shell.py')
+        self.assertIn('dock_glass.set_margin_start(0)', shell)
+        self.assertIn('dock_glass.set_size_request(rect.width,-1)', shell)
+
+    def test_calendar_fits_popup(self):
+        shell = _read('shell.py')
+        cell = int(_need(r'label\.set_size_request\(ref_px\((\d+)\)', shell,
+                         'calendar cell').group(1))
+        popup = int(_need(r'make_popup\(taskbar_clock,.*?,(\d+)\)', shell,
+                          'calendar popup width').group(1))
+        # 8 columns (week number + 7 days), 10px padding and popup border.
+        border = parse_constants()['popup_border']
+        self.assertLessEqual(8 * cell + 2 * (10 + 1 + border), popup)
 
     def test_grub_config(self):
         iso = _read('iso.sh')

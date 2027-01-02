@@ -270,7 +270,7 @@ def glass_css():
        Glass lives on #dockGlass; the dock window itself is transparent
        above it (magnification headroom for 2.0x icons). */
     #dock {{background:transparent;background-image:none;border:0;box-shadow:none;}}
-    #dockGlass {{border:1px solid rgba(69,200,242,{border});border-radius:22px;}}
+    #dockGlass {{border:0;border-top:1px solid rgba(69,200,242,{border});border-radius:0;}}
     #dock #dockCell, #dock #trayCell, #launcher box {{
       background:transparent;background-image:none;
       border:0;box-shadow:none;
@@ -1314,9 +1314,11 @@ def _paint_outer_glass(widget,cr,radius):
         except Exception:
             pass
         alpha=max(alpha,floor)
-    if widget.get_name() in ('switcher','commandbar','launcher'):
-        # Bade panels doosri app ke white page ke oopar khulte hain;
-        # .55 par page saaf dikhta aur panel text se takrata tha.
+    if widget.get_name()=='aibar':
+        # AI pill: .82 par blur nazar hi nahi ata tha (user: blur km hai).
+        # .58 par picom blur saaf dikhta hai, entry glass text sambhalta hai.
+        alpha=max(alpha,0.58)
+    elif widget.get_name() in ('switcher','commandbar','launcher'):
         alpha=max(alpha,0.82)
     if maximized or fullscreen:
         # Maximized glass ghana frosted: alpha 0.40 par peeche ki
@@ -1966,7 +1968,8 @@ def apply():
     #badge {padding:2px 7px;border-radius:999px;color:white;background:linear-gradient(130deg,#008fd2,#20d8f2);font-weight:bold;}
     #tag {font-size:.85em;color:#bdccf0;}
     #card, #drive, #bar {box-shadow:inset 0 1px 0 rgba(190,240,255,__A_HIGHLIGHT__),inset 0 -8px 16px rgba(0,10,40,.20),0 6px 18px rgba(0,8,36,.30),0 0 12px rgba(0,180,255,__A_GLOW__);}
-    #panel, #launcher, #dockGlass {border:1px solid rgba(69,185,232,__A_BORDER__); border-radius:__RADIUS_PANEL__px;box-shadow:inset 0 1px 0 rgba(190,240,255,__A_HIGHLIGHT__),0 0 12px rgba(0,174,255,__A_GLOW__);}
+    #panel, #launcher {border:1px solid rgba(69,185,232,__A_BORDER__); border-radius:__RADIUS_PANEL__px;box-shadow:inset 0 1px 0 rgba(190,240,255,__A_HIGHLIGHT__),0 0 12px rgba(0,174,255,__A_GLOW__);}
+    #dockGlass {border:0;border-top:1px solid rgba(69,185,232,__A_BORDER__);border-radius:0;}
     #dock button, #app {background:transparent; border:1px solid transparent; box-shadow:none;} #dock button {padding:0;} #dock #tile {background:transparent;border:0;box-shadow:none;} button label, button image {margin:0;padding:0;}
     button, #panel button, #drive, #card {
       background:linear-gradient(115deg,rgba(34,59,113,__A_INNER__),rgba(12,23,57,__A_INNER__));
@@ -1988,7 +1991,7 @@ def apply():
     }
     button:focus, entry:focus, check:focus, radio:focus, switch:focus,
     scale:focus, combobox:focus, spinbutton:focus, searchentry:focus {
-      border-color:ACCENT; outline:2px solid ACCENT; outline-offset:2px;
+      border-color:ACCENT; outline:none; box-shadow:0 0 0 2px rgba(25,246,255,.55),0 0 14px rgba(25,246,255,.40);
     }
     #side button:focus, #dock button:focus, #panel button:focus,
     headerbar button.titlebutton:focus, menuitem:focus,
@@ -2071,7 +2074,7 @@ def apply():
       box-shadow:inset 0 1px 0 rgba(190,240,255,__A_HIGHLIGHT__);}
     #dialogTitle {font-size:1.32em;font-weight:bold;color:white;}
     #dialogBody {color:#e8f1ff;}
-    #dialogBtn, #dialogBtnPrimary, #dialogBtnDanger {padding:0;font-size:1.05em;
+    #dialogBtn, #dialogBtnPrimary, #dialogBtnDanger {padding:0 16px;font-size:1.05em;
       border-radius:__RADIUS_CONTROL__px;
       box-shadow:inset 0 1px 0 rgba(190,240,255,__A_HIGHLIGHT__),inset 0 -10px 16px rgba(0,10,40,.24),
         0 5px 14px rgba(0,8,36,.34),0 0 9px rgba(0,180,255,__A_GLOW__);}

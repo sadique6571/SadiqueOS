@@ -120,8 +120,10 @@ def capture_boot(frame):
     if w<1024 or h<720:return
     # Detect the native GRUB selection band or the Plymouth wordmark.
     if 'menu' not in boot_frames:
-        r,g,b=frame.getpixel((int(w*.58),int(h*.46)))
-        if r<65 and g>96 and b>145:
+        # First row of theme.txt's menu sits near 31% height; the bar
+        # spans the panel, so require cyan on both sides of the text.
+        if all(r<65 and g>96 and b>145 for r,g,b in
+               (frame.getpixel((int(w*x),int(h*.312))) for x in (.58,.80))):
             frame.save(mode+'-menu.png')
             boot_frames.add('menu')
     if frame.getpixel((w//5,h//2))[2]<43:

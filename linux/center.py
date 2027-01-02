@@ -574,7 +574,7 @@ def banner_pc():
     brand.add(ui.icon('logo',px(33)))
     brand.add(label('SadiqueOS PC','heading'))
     desc.add(brand)
-    spec=label('SadiqueOS 1.0 (Midnight Indigo)\n64-bit   |   '+cpu[:28]+f'   |   {mem:.0f} GB RAM','tag');spec.set_line_wrap(False);spec.set_ellipsize(3);desc.add(spec)
+    spec=label('SadiqueOS 1.0 (Midnight Indigo)\n64-bit   |   '+cpu[:28]+f'   |   {mem:.0f} GB RAM','tag');spec.set_line_wrap(True);spec.set_ellipsize(0);desc.add(spec)
     about=button('ⓘ   About',lambda:show('System'))
     about.set_halign(Gtk.Align.START)
     desc.add(about)
