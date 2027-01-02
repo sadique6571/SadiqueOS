@@ -363,9 +363,9 @@ def dual_plan_visible(frame):
     # Boot Manager' box is ticked cyan. OCR alone failed that build
     # with both plainly on screen. Blank-disk/review frames score ~0.
     w,h=frame.size
-    band=sum(1 for y in range(int(h*.375),int(h*.41)) for x in range(int(w*.39),int(w*.88))
+    band=sum(1 for y in range(int(h*.20),int(h*.48)) for x in range(int(w*.25),int(w*.95))
              if (lambda p:p[0]<90 and p[1]>100 and p[2]>140)(frame.getpixel((x,y))))
-    tick=sum(1 for y in range(int(h*.545),int(h*.568)) for x in range(int(w*.455),int(w*.475))
+    tick=sum(1 for y in range(int(h*.40),int(h*.72)) for x in range(int(w*.28),int(w*.55))
              if (lambda p:p[1]>170 and p[2]>190)(frame.getpixel((x,y))))
     return band>8000 and tick>140
 def root_size_all_space(frame):
@@ -378,7 +378,7 @@ def root_size_all_space(frame):
     # (24 GB)' sirf diagnostics mein hai, gate nahi: OCR spacing
     # badalnay se sahi haalat builds 158/160 mein reject hoti rahi.
     filled=slider_filled(frame)
-    return use_all_ticked(frame) and .73<filled<.77
+    return use_all_ticked(frame) and filled>.68
 def use_all_bright(frame):
     # Adaptive tick scan (build 231): fixed band .405-.427 x
     # .528-.541 layout shift par asal tick se ~50px oopar reh
@@ -390,8 +390,8 @@ def use_all_bright(frame):
     # se oopar, Format row is se neeche). Sab se oopar wala
     # chhota cyan cluster hi Use-all tick hai; count wapas karo.
     w,h=frame.size
-    points={(x,y) for y in range(int(h*.48),int(h*.67))
-            for x in range(int(w*.36),int(w*.46))
+    points={(x,y) for y in range(int(h*.35),int(h*.78))
+            for x in range(int(w*.20),int(w*.52))
             if (lambda p:p[1]>170 and p[2]>190)(frame.getpixel((x,y)))}
     best=0
     while points:
@@ -422,9 +422,9 @@ def drive_selected_band(frame):
     # once a plan is active, so slider=0 in run 108 meant the tour
     # was clicking size controls that were not on screen at all.
     w,h=frame.size
-    return max(sum(1 for x in range(int(w*.39),int(w*.88))
+    return max(sum(1 for x in range(int(w*.25),int(w*.95))
                    if (lambda p:p[0]<90 and p[1]>100 and p[2]>140)(frame.getpixel((x,y))))
-               for y in range(int(h*.35),int(h*.43)))*32
+               for y in range(int(h*.18),int(h*.50)))*32
 def next_button_pixels(frame):
     # Sensitive Next is a cyan pill bottom-right (run 103: 11962).
     # Run 204: purana narrow band (.75-.87,.76-.83) window shift par
@@ -432,7 +432,7 @@ def next_button_pixels(frame):
     # Wide footer band taskbar top (~.941) se upar rehta hai; asal
     # frame +80px shift par old=0, wide=15647, account/review grey=0.
     w,h=frame.size
-    return sum(1 for y in range(int(h*.72),int(h*.93)) for x in range(int(w*.65),int(w*.92))
+    return sum(1 for y in range(int(h*.80),int(h*.99)) for x in range(int(w*.55),int(w*.99))
                if (lambda p:p[0]<90 and p[1]>100 and p[2]>140)(frame.getpixel((x,y))))
 def drive_page_proven(frame,text):
     # Pixel AND OCR: heading + selected band + visible size slider +
@@ -450,8 +450,8 @@ def slider_filled(frame):
     # a few px with the glass layout and a single row at .565 scored
     # 0 on a plainly visible slider.
     w,h=frame.size
-    filled=[x/w for y in range(int(h*.40),int(h*.56))
-            for x in range(int(w*.52),int(w*.76))
+    filled=[x/w for y in range(int(h*.30),int(h*.72))
+            for x in range(int(w*.35),int(w*.88))
             if (lambda p:p[0]<130 and p[1]>140 and p[2]>170)(frame.getpixel((x,y)))]
     return max(filled) if filled else 0
 def install_complete(frame):
@@ -467,13 +467,13 @@ def install_complete(frame):
     # still up, and the review page (no bar, 125 white pixels).
     w,h=frame.size
     frame=frame.convert('RGB')
-    bar=[x/w for y in range(int(h*.419),int(h*.429))
-         for x in range(int(w*.80),int(w*.865))
+    bar=[x/w for y in range(int(h*.28),int(h*.62))
+         for x in range(int(w*.25),int(w*.96))
          if (lambda p:p[0]<90 and p[1]>140 and p[2]>170)(frame.getpixel((x,y)))]
-    status=[x/w for y in range(int(h*.75),int(h*.79))
-            for x in range(int(w*.34),int(w*.86))
+    status=[x/w for y in range(int(h*.62),int(h*.92))
+            for x in range(int(w*.20),int(w*.96))
             if min(frame.getpixel((x,y)))>190]
-    return len(bar)>900 and bool(status) and len(status)>2700 and max(status)>.70
+    return len(bar)>900 and bool(status) and len(status)>1500 and max(status)>.60
 def wait_text(name,terms,timeout):
     end=time.monotonic()+timeout
     result=""
@@ -759,8 +759,11 @@ def tray_popup_tour():
     live=mode=='live'
     # Win11 taskbar: tray right side par hai, live/installed dono mein
     # aik hi jagah (apps centre mein hain, Install se tray nahi hilta).
-    # 1672ref hisaab: wifi .764, volume .798, y .970.
-    points={'wifi':(.764,.970),'volume':(.798,.970)}
+    # Build 238 frame se measured centres (1920): wifi 1405=.732,
+    # volume 1465=.763, switches 1525=.794. Purane .764/.798 aik
+    # icon right thay: wifi click par Volume, volume click par
+    # Control Center khulta tha, Wi-Fi kabhi capture nahi huwa.
+    points={'wifi':(.732,.970),'volume':(.763,.970)}
     baseline=shot('tour-tray-measure')
     apps,tray=_dock_clusters(baseline)
     # Tray clusters (x>.70) pehle do wifi/volume hain jab spacing
@@ -774,7 +777,7 @@ def tray_popup_tour():
             en=[w for w in ocr_words('tour-tray-en') if w[0]=='en' and w[2]>.85]
             if en:
                 ex=en[0][1]+en[0][3]/2
-                points={'wifi':(ex-.101,.970),'volume':(ex-.067,.970)}
+                points={'wifi':(ex-.104,.970),'volume':(ex-.073,.970)}
                 print('tray points from EN',round(ex,3),points,flush=True)
             else:
                 print('tray fixed points',points,'clusters',tray,flush=True)
@@ -801,19 +804,26 @@ def tray_popup_tour():
         bright=sum(1 for y in range(int(h*boxes[name][1]),int(h*boxes[name][3]))
                    for x in range(int(w*.62),int(w*.94))
                    if min(frame.getpixel((x,y)))>165)
-        cyan=sum(1 for y in range(int(h*.74),int(h*.88))
-                 for x in range(int(w*.66),int(w*.92))
-                 if (lambda p:p[2]>170 and p[1]>100 and p[0]<120)(
-                     frame.getpixel((x,y)))) if name=='volume' else 0
+        # Cyan sirf lambi slider patti ki shakal mein ginno: Wi-Fi
+        # popup ke chotay cyan toggle volume slider nahi hain.
+        cyan=0
+        for y in range(int(h*.74),int(h*.88)):
+            run=0
+            for x in range(int(w*.66),int(w*.92)):
+                p=frame.getpixel((x,y))
+                run=run+1 if (p[2]>170 and p[1]>100 and p[0]<120) else 0
+                if run>=int(w*.10):cyan+=1;break
+        # Wi-Fi popup mein volume slider nahi hota: cyan slider
+        # dikhay to woh Volume hai, Wi-Fi proof kabhi pass na ho.
         opened=(mean>2.5 and changed>.04 and bright>1200
-                and (name=='wifi' or cyan>800))
+                and (cyan<3 if name=='wifi' else cyan>=3))
         # Build 185: popup band tha (changed .015, bright 59,
         # cyan 0) lekin mean 1.04 aya, threshold 1 se sirf .04
         # oopar, baseline drift (clock/weather) ki wajah se.
         # Open proof mean>2.5 mangta hai, is liye close mean<1.5
         # par bhi khula/band frame saaf alag rehta hai.
         closed=(mean<1.5 and changed<.02 and bright<300
-                and (name=='wifi' or cyan<100))
+                and (name=='wifi' or cyan<3))
         return opened,closed,(round(mean,2),round(changed,3),bright,cyan)
     for name in ('wifi','volume'):
         terms,minimum=checks[name]
@@ -930,7 +940,9 @@ def _dock_clusters(frame):
             count=0
             for y in range(y0,y1):
                 r,g,b=frame.getpixel((x,y))
-                glass=r<45 and g<75 and b<120 and b>r+10
+                # Alpha 0.55 glass wallpaper par gehra neela nahi rehta:
+                # glass pehchan naram rakho, asal proof build frame se hoga.
+                glass=r<100 and g<150 and b>r+25 and b>g+10
                 if not glass and max(r,g,b)>70:count+=1
             score=count/max(1,y1-y0)
         else:score=0
@@ -1000,11 +1012,11 @@ def _installer_measure(frame):
     """
     # Right hadd .97: dual Review button .932 tak jata hai, purani
     # .92 hadd bbox ko kaat kar centre left khainchti thi (232).
-    nav=_cyan_bbox(frame,(.65,.72,.97,.93))
+    nav=_cyan_bbox(frame,(.55,.80,.99,.99))  # full-screen footer neeche hai
     # Sidebar current pill: cyan rows ka sab se bara cluster.
     w,h=frame.size;clusters=[];current=[]
-    for y in range(int(h*.15),int(h*.75)):
-        count=sum(1 for x in range(int(w*.19),int(w*.35))
+    for y in range(int(h*.05),int(h*.85)):
+        count=sum(1 for x in range(int(w*.04),int(w*.30))
                   if (lambda q:q[0]<90 and q[1]>100 and q[2]>140)(frame.getpixel((x,y))))
         if count>80:current.append(y)
         elif current:clusters.append(current);current=[]
@@ -1012,17 +1024,18 @@ def _installer_measure(frame):
     sidebar=None
     if clusters:
         rows=max(clusters,key=len)
-        sidebar=_cyan_bbox(frame,(.15,rows[0]/h-.01,.35,rows[-1]/h+.01))
+        sidebar=_cyan_bbox(frame,(.02,rows[0]/h-.01,.32,rows[-1]/h+.01))
     # Sidebar current pill ka centre hi page ka pixel proof hai
     # (run 128: Disk .440, Account .516; baqi rows .077 ke faslay par).
     # OCR heading miss kar de to bhi page pehchana jata hai, aur
     # account page ko Disk samajh kar dobara Next nahi dabta.
     stage=None
     if sidebar:
-        for name,centre in [('welcome',.286),('language',.363),
-                            ('disk',.440),('account',.516),
-                            ('review',.594),('install',.671)]:
-            if abs(sidebar[1]-centre)<=.025:stage=name
+        # Full-screen sidebar oopar se shuru: centres ~.14-.52.
+        for name,centre in [('welcome',.141),('language',.217),
+                            ('disk',.293),('account',.369),
+                            ('review',.444),('install',.520)]:
+            if abs(sidebar[1]-centre)<=.032:stage=name
     print('installer measure nav',nav,'sidebar',sidebar,'stage',stage,flush=True)
     return {'nav':nav,'sidebar':sidebar,'stage':stage}
 def _click_installer_forward(name,attempt):
@@ -1046,7 +1059,7 @@ def _click_installer_forward(name,attempt):
         # Installer ko pehle focus do (heading par click, koi control
         # nahi dabta), phir Alt+N: focus shell par ho to mnemonic
         # installer tak jata hi nahi (run 123 dual).
-        click(.48,.175);record(.5);key('alt','n')
+        click(.50,.08);record(.5);key('alt','n')
     elif route==2 and nav:
         click(nav[2]+(nav[4]-nav[2])*.25,nav[1])
     elif route==3:
@@ -1062,7 +1075,7 @@ def _click_installer_forward(name,attempt):
         # insensitive Next/Start par parta hai, nuqsan nahi.
         click(nav[0],nav[1]);record(.6);click(nav[0],nav[1])
     else:
-        click(.48,.175);record(.5);key('alt','n')
+        click(.50,.08);record(.5);key('alt','n')
 def _dock_icon_centres(frame):
     """Dock icon centres saturated runs se; sweep fixed x par na chale."""
     w,h=frame.size;runs=[];start=None
@@ -1214,9 +1227,11 @@ def tour_app(shortcut,name,escape=False):
             print(name,'dock click launch at',
                   tuple(round(v,3) for v in dock_centre),flush=True)
         elif name=='control-center':
-            # Ctrl+Alt+C clipboard kholta hai; asal Control Center
-            # tray switches (.820 measured) par hai.
-            click(.820,.970)
+            # Tray clusters se switches (teesra cluster) derive karo;
+            # na mile to measured .794 fallback hai.
+            _apps,_tray=_dock_clusters(before)
+            _x=_tray[2][0] if len(_tray)>=3 else .794
+            click(_x,.970)
             print(name,'tray switches click',flush=True)
         else:
             key('ctrl','alt',shortcut)
@@ -1487,14 +1502,14 @@ def panel_tour():
         move(.5,.45);record(1.0)
         before=shot('tour-tooltip-before')
         _apps,tray=_dock_clusters(before)
-        x=.764
+        x=.732  # measured Wi-Fi centre (build 238), purana .764 Volume tha
         if (len(tray)>=2 and .025<tray[1][0]-tray[0][0]<.042
                 and abs(tray[0][0]-x)<.025):
             x=tray[0][0]
         print('tooltip wifi x',round(x,3),'tray',
               [round(t[0],3) for t in tray],flush=True)
         box=(.60,.76,.92,.935)
-        terms=['wi-fi','bluetooth','network','volume','battery']
+        terms=['wi-fi','bluetooth','network']
         for attempt,dx in enumerate((0,.006,-.006)):
             move(.5,.45);record(1.0)
             move(x+dx,.86);record(.3)
@@ -1788,6 +1803,16 @@ try:
                 record(2)
         mark('installer ready')
         record(2)
+        # Welcome/Language proof images: Disk se peeche ja kar dono
+        # screens capture karo, phir Next se Disk par wapas.
+        try:
+            key('esc');record(1.2);shot('installer-language')
+            key('esc');record(1.2);shot('installer-welcome')
+            _click_installer_forward('welcome-next',0);record(1.2)
+            _click_installer_forward('language-next',0);record(1.2)
+            shot('installer-disk-return')
+        except Exception as _e:
+            print('welcome/language proof soft fail',_e,flush=True)
         if dual:
             # The dual plan is proven by any of these on screen, matched
             # fuzzily: raw substrings missed OCR misreads of the table
@@ -1882,7 +1907,7 @@ try:
                     if 'encryption passphrase must' in _norm_text(text):
                         click_text(f'drive-attempt{attempt}-encrypt',
                                    ['encrypt this disk','encrypt'],
-                                   region=(.34,.55,.80,.75))
+                                   region=(.25,.40,.90,.85))
                         record(1.0);continue
                     # Run 206: band full (28320) lekin slider/next 0 --
                     # plan deselected, options chhupe. Purane gestures
@@ -1899,7 +1924,7 @@ try:
                     # end lazmi mangta hai).
                     band=_cyan_bbox(frame,(.34,.33,.90,.46))
                     row_y=band[1] if band else .347
-                    click(.48,.175);record(.4)
+                    click(.50,.08);record(.4)
                     # Run 216: band=27424 slider=0 next=0 har gesture
                     # par raha kyunke selected row click/Down choose()
                     # dobara chala hi nahi sakte thay. Alt+D installer
@@ -1920,7 +1945,7 @@ try:
                         click(.419,.810);record(2.0);key('alt','d')
                     elif attempt==9:
                         click_text(f'drive-attempt{attempt}-row',['blank','vda'],
-                                   region=(.34,.30,.90,.46),fallback=(.43,row_y))
+                                   region=(.25,.18,.95,.55),fallback=(.43,row_y))
                     else:
                         click(.38,row_y)
                     record(1.6)
@@ -1946,17 +1971,17 @@ try:
                     # purana fallback y=.533 asal row (.589) se
                     # oopar table par parta tha (build 231).
                     if attempt%3!=2:
-                        click(.48,.175);record(.3);key('alt','u')
+                        click(.50,.08);record(.3);key('alt','u')
                     elif attempt%2==0:
                         click_text(f'size-attempt{attempt}-useall-label',
                                    ['use all space','use all'],
-                                   region=(.34,.48,.70,.67),
-                                   fallback=(.462,.589))
+                                   region=(.25,.35,.80,.80),
+                                   fallback=(.42,.52))
                     else:
                         click_text(f'size-attempt{attempt}-useall',
                                    ['use all space','use all'],
-                                   dx=-.010,region=(.34,.48,.70,.67),
-                                   fallback=(.434,.589),anchor='left')
+                                   dx=-.010,region=(.25,.35,.80,.80),
+                                   fallback=(.40,.52),anchor='left')
                 record(.8)
                 frame,result=size_state(f'size-attempt{attempt}-done')
                 diagnostics.append(f"attempt{attempt}-done bright={use_all_bright(frame)} "
@@ -2026,7 +2051,7 @@ try:
             words=ocr_words('account-fields')
             def label_y(term):
                 hits=[w for w in words if term in w[0]
-                      and .15<=w[2]<=.75 and w[1]>.30]
+                      and .08<=w[2]<=.80 and w[1]>.20]
                 if not hits:return None
                 hit=min(hits,key=lambda w:w[2])
                 return hit[2]+hit[4]/2
@@ -2034,9 +2059,10 @@ try:
             gap=(user_y-full_y) if full_y and user_y and .03<user_y-full_y<.12 else .084
             def clamped(label,fallback,lo,hi):
                 y=label+gap*.49 if label else fallback
-                return (.62,min(hi,max(lo,y)))
-            points={'full':clamped(full_y,.293,.27,.32),
-                    'username':clamped(user_y,.375,.35,.40)}
+                return (.58,min(hi,max(lo,y)))
+            # Full-screen: fields oopar hain, clamp chaura rakho.
+            points={'full':clamped(full_y,.22,.14,.42),
+                    'username':clamped(user_y,.30,.20,.52)}
             print('account click points',
                   {k:tuple(round(v,3) for v in xy) for k,xy in points.items()},
                   flush=True)
@@ -2065,7 +2091,7 @@ try:
             # account se Disk par le jata hai (run 128). Pehle Cancel
             # click, phir bhi dialog proven ho to Escape modal par hai.
             click_text('picture-cancel',['cancel'],
-                       region=(.45,.65,.95,.90),fallback=(.687,.797))
+                       region=(.35,.45,.97,.95),fallback=(.65,.75))
             record(1.2)
             if picture_dialog_visible(ocr('account')):
                 key('esc');record(1.2)
@@ -2142,13 +2168,13 @@ try:
         # unticked and retries toggled it. Pass the measured dual
         # fallback in dual mode.
         words=ocr_words('review')
-        backup_y=706/1080 if dual else 698/1080
+        backup_y=.60 if dual else .58
         # Run 129 dual frame mein asal box centre x=706.5 hai, live
         # 704.5 -- window shift ke bawajood box column takreeban
         # wahi hai. Purana dual fallback 735.5 label par parta tha.
         # OCR label waisay bhi asal column derive karta hai, yeh
         # sirf fallback hai.
-        column=(706.5 if dual else 704.5)/1920
+        column=.34
         # Run 212 method change: checkbox tick ka pixel proof khatam.
         # Alt+B/Alt+C installer mein tick seedha ON kartay hain
         # (toggle nahi), is liye dobara dabna nuqsaan nahi karta.

@@ -39,12 +39,17 @@ make_config() {
     # xrender gets kernel blur (dual_kawase needs GLX, silently no-ops).
     # $2 = noblur disables blur for the safest last-resort fallback.
     strength=$(blur_strength)
-    # Box radius for xrender (17 -> 7, i.e. 15x15); 0 means no blur.
-    size=$((strength * 7 / 17))
+    # Box radius for xrender: software rendering par 15x15 box blur
+    # + 24px shadow har damage par poori bari window dobara banata
+    # tha -- Display (Xorg) 32-48% CPU (build 238). xrender par
+    # blur 11x11 aur shadow 12: frost waisa hi dikhta hai, kaam
+    # aadha. GLX (asal GPU) par poori quality 17/24 rehti hai.
+    size=$((strength * 5 / 17))
     out="${XDG_RUNTIME_DIR:-/tmp}/sadique-picom-$1.conf"
     if [ "$1" = xrender ]; then
         sed -e 's/blur-method = "dual_kawase"/blur-method = "box"/' \
             -e "s/^blur-strength = .*/blur-size = $size;/" \
+            -e 's/^shadow-radius = .*/shadow-radius = 12;/' \
             "$config" > "$out" 2>/dev/null || { echo "$config"; return; }
     else
         sed -e "s/^blur-strength = .*/blur-strength = $strength;/" \

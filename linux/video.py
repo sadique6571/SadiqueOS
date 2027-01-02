@@ -13,8 +13,8 @@ def _alpha(name,fallback):
     fn=getattr(ui,name,None)
     try:return float(fn()) if callable(fn) else fallback
     except Exception:return fallback
-OUTER=_alpha('glass_alpha',.40);INNER=_alpha('inner_alpha',.16)
-ENTRY=_alpha('entry_alpha',.22);SIDE_A=_alpha('sidebar_alpha',.12);HEAD_A=_alpha('header_alpha',.14)
+OUTER=_alpha('glass_alpha',.55);INNER=0.0  # ek hi transparency: andar alag layer nahi
+ENTRY=0.0;SIDE_A=0.0;HEAD_A=0.0
 # Frosted, not slab (user 2026-12-26: peeche se kuch nazar nahi ata):
 # midnight.py already owns the approved light levels (outer .40,
 # inner .16, entry .22, sidebar .12, header .14); do not scale them
@@ -80,7 +80,8 @@ art.set_halign(Gtk.Align.START);art.set_valign(Gtk.Align.START)
 art.set_size_request(round(bounds.width*.209),round(bounds.width*.209))
 brand.add(art)
 info=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,name='nowPlaying',spacing=round(bounds.height*.018),valign=Gtk.Align.START,margin_top=px(6))
-info.add(Gtk.Label(label='Now Playing',name='muted',xalign=0))
+now_label=Gtk.Label(label='Player',name='muted',xalign=0)
+info.add(now_label)
 brand.pack_start(info,True,True,0)
 title=Gtk.Label(label='Sadique Player',name='hero',xalign=0,ellipsize=3)
 info.add(title)
@@ -388,6 +389,7 @@ def stop(*_):
     seek.set_value(0)
     elapsed.set_text('00:00')
     total.set_text('00:00')
+    now_label.set_text('Player')
     transport(False)
 
 def play(i):
@@ -408,6 +410,8 @@ def play(i):
         '--audio-display=no','--volume='+str(int(volume.get_value())),'--wid='+str(xid),
         '--input-ipc-server='+ipc,'--',str(path)])
     threading.Thread(target=observe,args=(player,ipc),daemon=True).start()
+    now_label.set_text('Now Playing')
+    previous.set_sensitive(True);next_track.set_sensitive(True);pause.set_sensitive(True)
     transport(True)
 
 def save_queue_history():
@@ -828,7 +832,15 @@ def close_control():
     except OSError:pass
 threading.Thread(target=serve_control,daemon=True).start()
 win.connect('destroy',lambda *_:(close_control(),stop(),Gtk.main_quit()))
+previous.set_sensitive(bool(tracks));next_track.set_sensitive(bool(tracks))
+# Black flash khatam: pehla frame paint honay tak window invisible,
+# phir aik saath content. Fallback timer lazmi hai taake atke nahi.
+win.set_opacity(0)
 win.show_all()
+def _reveal_player():
+    win.queue_draw();win.set_opacity(1);return False
+GLib.idle_add(_reveal_player)
+GLib.timeout_add(400,_reveal_player)
 pause.grab_focus()
 GLib.timeout_add(550,poll)
 GLib.timeout_add_seconds(10,lambda:(save_queue_history(),True)[1])

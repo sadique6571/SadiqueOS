@@ -45,12 +45,13 @@ terminal-height: "100%"
   item_color = "#EDF4FF"
   selected_item_color = "#FFFFFF"
   item_font = "Sadique Regular 30"
-  item_height = 46
+  item_height = 40
   # 8px fasla: selected pill agli entry ko chooti nahi.
-  item_spacing = 8
+  item_spacing = 6
   item_padding = 24
   item_icon_space = 0
-  item_icon_size = 0
+  icon_width = 0
+  icon_height = 0
 }
 + label {
   id = "__timeout__"
@@ -65,7 +66,7 @@ terminal-height: "100%"
 }
 + label {
   left = 0%
-  top = 93.5%
+  top = 100%-76
   width = 100%
   height = 38
   font = "Sadique Regular 30"

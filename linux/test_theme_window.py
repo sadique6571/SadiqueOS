@@ -134,10 +134,44 @@ class Wiring(unittest.TestCase):
         office = (HERE / 'office.py').read_text()
         self.assertIn('#suite label {{color:white;opacity:1', office)
 
+    def test_show_password_everywhere(self):
+        # User 2027-01-02: "Show password nahi hai".  Har password
+        # field par aankh wala button: installer (password, confirm,
+        # PIN, confirm PIN, encryption), AI approval, login/PIN.
+        self.assertIn('def show_password_button(', MIDNIGHT)
+        self.assertIn('def password_row(', MIDNIGHT)
+        self.assertIn('#showPassword', MIDNIGHT)
+        installer = (HERE / 'installer.py').read_text()
+        # 4 call sites, 6 fields (encryption + PIN loop mein hain).
+        self.assertEqual(installer.count('ui.password_row('), 4)
+        ai = (HERE / 'ai.py').read_text()
+        self.assertIn("ui.password_row(pw, 'password')", ai)
+        greeter = (HERE / 'greeter.py').read_text()
+        self.assertIn('eye.set_visible(True)', greeter)
+        self.assertNotIn('eye.set_visible(not pin_mode)', greeter)
+
+    def test_widgets_no_forced_repaint(self):
+        # User 2027-01-02: "widget q repaint hote hain... widget ka
+        # jo kaam ho wo krte rahain load q barhana".  Panel
+        # khulne/band honay par poora widget queue_draw nahi hoga;
+        # clock sirf minute badalnay par, aur apni panels bari
+        # foreign app samajh kar widgets nahi chhupayengi.
+        block = SHELL[SHELL.index('def _repair_desktop_damage():'):]
+        block = block[:block.index('\ndef make_transparent')]
+        self.assertNotIn('queue_draw()', block)
+        sync = SHELL[SHELL.index('def sync_desktop():'):]
+        sync = sync[:sync.index('GLib.timeout_add(1000,sync_desktop)')]
+        self.assertNotIn('widget.queue_draw()', sync)
+        self.assertIn("'_clipboard_history_w','notification_center_win'",
+                      SHELL)
+        self.assertIn('if clock.get_text()!=text:', SHELL)
+        self.assertIn('GLib.timeout_add_seconds(61-now.second,tick)',
+                      SHELL)
+
     def test_midnight_helper_and_launcher_alpha(self):
         for needle in ('def themed_window(', 'def clamp_window_size(',
                        'def image_stats(', '#shotAnnotate',
-                       'max(alpha,.68)', '__LAUNCHER__',
+                       'glass_alpha()', '__LAUNCHER__',
                        'background-color:transparent;\n'
                        '      border-radius:'):
             self.assertIn(needle, MIDNIGHT, needle)

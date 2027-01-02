@@ -2,7 +2,7 @@
 """Sadique Browser. WebKit tabs in the Midnight Indigo glass style."""
 from pathlib import Path
 import json, shutil, subprocess, sys, time
-from urllib.parse import quote_plus
+from urllib.parse import quote_plus, urlparse
 import gi
 gi.require_version('Gtk','3.0')
 from gi.repository import Gtk, Gdk, GLib
@@ -13,8 +13,8 @@ def _alpha(name,fallback):
     fn=getattr(ui,name,None)
     try:return float(fn()) if callable(fn) else fallback
     except Exception:return fallback
-OUTER=_alpha('glass_alpha',.40);INNER=_alpha('inner_alpha',.16)
-ENTRY=_alpha('entry_alpha',.22);SIDE_A=_alpha('sidebar_alpha',.12);HEAD_A=_alpha('header_alpha',.14)
+OUTER=_alpha('glass_alpha',.55);INNER=0.0  # ek hi transparency: andar alag layer nahi
+ENTRY=0.0;SIDE_A=0.0;HEAD_A=0.0
 # Frosted, not slab (user 2026-12-26: peeche se kuch nazar nahi ata):
 # midnight.py already owns the approved light levels (outer .40,
 # inner .16, entry .22, sidebar .12, header .14); do not scale them
@@ -68,14 +68,14 @@ style.load_from_data(f"""
 #navbtn label, #navbtn image {{margin:0;padding:0;}}
 #tab {{padding:0 {px(8)}px;border-radius:{ref_px(10)}px {ref_px(10)}px {ref_px(6)}px {ref_px(6)}px;{EMBOSS}}}
 #tab:hover {{{EMBOSS_HOVER}}}
-#tabActive {{padding:0 {px(8)}px;border-radius:{ref_px(10)}px {ref_px(10)}px {ref_px(6)}px {ref_px(6)}px;background:linear-gradient(160deg,#35c4ff,#0098ff 44%,#0a72e8);border:1px solid rgba(200,250,255,.82);box-shadow:inset 0 2px 0 rgba(240,254,255,.82),inset 0 12px 20px rgba(170,240,255,.34),inset 0 -12px 20px rgba(0,20,120,.50),0 8px 20px rgba(0,0,0,.44),0 0 18px rgba(0,190,255,.42);color:white;}}
+#tabActive {{padding:0 {px(8)}px;border-radius:{ref_px(10)}px {ref_px(10)}px {ref_px(6)}px {ref_px(6)}px;background-image:{ui.entry_surface()};border:1px solid rgba(140,225,255,.65);border-bottom:2px solid {ui.accent_color()};box-shadow:inset 0 1px 0 rgba(190,240,255,.45),0 4px 14px rgba(0,0,0,.35);color:white;}}
 #tab label, #tabActive label {{margin:0;padding:0;font-size:{px(14)}px;}}
 #tabClose {{padding:0;border-radius:{ref_px(9)}px;background:transparent;border:1px solid transparent;box-shadow:none;}}
 #tabClose:hover {{background:rgba(179,56,104,.75);border-color:#ff8fab;}}
 #tabClose label {{margin:0;padding:0;}}
 #address {{border-radius:999px;border:1px solid rgba(155,222,255,.50);padding:0 {px(12)}px;background:linear-gradient(160deg,rgba(52,88,160,.52),rgba(8,18,58,.68) 52%,rgba(10,24,72,.80));box-shadow:inset 0 2px 0 rgba(230,250,255,.44),inset 0 10px 18px rgba(120,200,255,.13),inset 0 -10px 18px rgba(0,5,35,.54),0 6px 16px rgba(0,0,0,.42);}}
 #address entry {{background:transparent;border:0;box-shadow:none;padding:0;font-size:{px(15)}px;}}
-#browserWindow entry placeholder {{color:#d7e6ff;opacity:1;}}
+#browserWindow entry placeholder {{color:#ffffff;opacity:1;text-shadow:0 1px 4px rgba(0,4,28,.85);}}
 #bookmark {{padding:0 {px(10)}px;border-radius:999px;font-size:{px(13)}px;{EMBOSS}}}
 #bookmark:hover {{{EMBOSS_HOVER}}}
 #bookmark label, #bookmark image {{margin:0;padding:0;}}
@@ -103,7 +103,7 @@ _glass(f'''
 #browserWindow label {{text-shadow:0 1px 3px rgba(0,4,24,.55);}}
 #navbtn,#tab,#bookmark,#shortcut,#browserWindow headerbar button.titlebutton {{background-image:{ui.inner_surface()};border:1px solid rgba(140,205,255,.24);box-shadow:inset 0 1px 0 rgba(190,240,255,{ui.TOKENS['glass_highlight_alpha']});}}
 #navbtn:hover,#tab:hover,#bookmark:hover,#shortcut:hover {{background-image:{ui.entry_surface()};}}
-#tabActive {{background-image:linear-gradient(160deg,#35c4ff,#0098ff 44%,#0a72e8);color:white;}}
+#tabActive {{background-image:{ui.entry_surface()};border:1px solid rgba(140,225,255,.65);border-bottom:2px solid {ui.accent_color()};color:white;}}
 #address,#ntpSearch {{background-image:{ui.entry_surface()};border:1px solid rgba(92,140,205,{ui.TOKENS['glass_border_alpha']});box-shadow:inset 0 1px 0 rgba(190,240,255,{ui.TOKENS['glass_highlight_alpha']});}}
 #address entry,#ntpSearch entry {{background:transparent;background-image:none;border:0;box-shadow:none;}}
 #tabClose {{background:transparent;background-image:none;border:1px solid transparent;box-shadow:none;}}
@@ -580,7 +580,7 @@ def new_tab_page(tab):
         tile.set_size_request(ref_px(146),ref_px(96))
         inner=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=px(8),valign=Gtk.Align.CENTER,halign=Gtk.Align.CENTER)
         badge=Gtk.Label(halign=Gtk.Align.CENTER)
-        badge.set_markup(f'<span size="{px(22)*1024}" weight="bold" foreground="{color}">{letter}</span>')
+        badge.set_markup(f'<span size="{px(22)*1024}" weight="bold" foreground="{color}">{GLib.markup_escape_text(letter)}</span>')
         inner.add(badge)
         inner.add(Gtk.Label(label=name,halign=Gtk.Align.CENTER))
         tile.add(inner)
@@ -606,12 +606,49 @@ def refresh_chrome():
     for item in tabs:
         item['button'].set_name('tabActive' if item is tab else 'tab')
 
+_fav_tried=set()
+def _bookmark_icon(name,url):
+    # Asal favicon cache se; na ho to rang-daar letter badge aur
+    # peeche async fetch (offline par badge hi rehta hai, generic
+    # web-browser symbol sab par nahi lagta -- build 238 defect).
+    host=urlparse(url).hostname or ''
+    cache=Path.home()/'.cache/sadique/favicons'/(host+'.ico')
+    if host and cache.exists():
+        try:
+            from gi.repository import GdkPixbuf
+            pix=GdkPixbuf.Pixbuf.new_from_file_at_scale(str(cache),ref_px(16),ref_px(16),True)
+            img=Gtk.Image.new_from_pixbuf(pix);img.set_pixel_size(ref_px(16));return img
+        except Exception:pass
+    if host and host not in _fav_tried:
+        _fav_tried.add(host)
+        def fetch():
+            try:
+                import urllib.request
+                req=urllib.request.Request('https://'+host+'/favicon.ico',headers={'User-Agent':'SadiqueBrowser/1.0'})
+                data=urllib.request.urlopen(req,timeout=6).read(262144)
+                if data:
+                    # HTML error page cache zehar na banay: sirf
+                    # asal image (pixbuf parse ho) cache karo.
+                    _loader=GdkPixbuf.PixbufLoader();_loader.write(data);_loader.close()
+                    if _loader.get_pixbuf() is None:raise ValueError('not image')
+                    cache.parent.mkdir(parents=True,exist_ok=True)
+                    cache.write_bytes(data)
+                    GLib.idle_add(refresh_bookmarks)
+            except Exception:pass
+        import threading;threading.Thread(target=fetch,daemon=True).start()
+    known={n:(letter,color) for n,_u,letter,color in SHORTCUTS}
+    letter,color=known.get(name,((name[:1] or '?').upper(),'#35d6ff'))
+    badge=Gtk.Label(valign=Gtk.Align.CENTER)
+    badge.set_markup(f'<span weight="bold" foreground="{color}">{GLib.markup_escape_text(letter)}</span>')
+    badge.set_size_request(ref_px(16),-1)
+    return badge
+
 def refresh_bookmarks():
     for child in bookmark_bar.get_children():child.destroy()
     for name,url in bookmarks:
         chip=Gtk.Button(name='bookmark',tooltip_text=url,valign=Gtk.Align.CENTER)
         inner=Gtk.Box(spacing=px(7),valign=Gtk.Align.CENTER,halign=Gtk.Align.CENTER)
-        inner.add(ui.symbol('web-browser',ref_px(14)))
+        inner.add(_bookmark_icon(name,url))
         inner.add(Gtk.Label(label=name,valign=Gtk.Align.CENTER))
         chip.add(inner)
         chip.set_size_request(-1,ref_px(30))
@@ -628,6 +665,18 @@ def make_view(tab):
     settings.set_enable_webaudio(True)
     settings.set_user_agent_with_application_details('SadiqueBrowser','1.0')
     view.connect('notify::title',lambda v,_p:tab_title(tab,v.get_title()))
+    def _favicon(v,_p):
+        try:
+            surface=v.get_favicon()
+            if surface is None:return
+            from gi.repository import GdkPixbuf
+            pix=Gdk.pixbuf_get_from_surface(surface,0,0,surface.get_width(),surface.get_height())
+            if pix is None:return
+            pix=pix.scale_simple(ref_px(18),ref_px(18),GdkPixbuf.InterpType.BILINEAR)
+            tab['icon'].set_from_pixbuf(pix);tab['icon'].set_pixel_size(ref_px(18))
+        except Exception:pass
+    try:view.connect('notify::favicon',_favicon)
+    except Exception:pass
     view.connect('notify::uri',lambda v,_p:tab_uri(tab,v.get_uri()))
     view.connect('load-changed',lambda v,e:(refresh_chrome(),apply_extensions(v) if str(e).endswith('FINISHED') or e==3 else None))
     view.connect('create',lambda _v,_a:new_tab())
@@ -728,7 +777,7 @@ def new_tab(url=None):
     tab={'id':f'tab{len(tabs)}-{id(object())}','uri':'','title':'New Tab','view':None,'page':None}
     button=Gtk.Button(name='tab',valign=Gtk.Align.CENTER)
     inner=Gtk.Box(spacing=px(6),valign=Gtk.Align.CENTER)
-    inner.add(ui.icon('browser',ref_px(18)))
+    tab_icon=ui.icon('browser',ref_px(18));inner.add(tab_icon);tab['icon']=tab_icon
     label=Gtk.Label(label='New Tab',xalign=0,ellipsize=3,valign=Gtk.Align.CENTER)
     label.set_size_request(ref_px(140),-1)
     inner.add(label)

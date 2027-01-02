@@ -47,22 +47,20 @@ css = Gtk.CssProvider()
 # aur placeholder/status peeche ke text se nahi takrata.  Koi pink
 # border nahi — close/reject/stop sab theme ke cyan/white kinare par.
 css.load_from_data(f'''
-window {{background-image:{ui.glass_gradient(False, 0.74)};
+window {{background-image:{ui.glass_gradient(False, ui.glass_alpha())};
  border:1px solid rgba(140,205,255,.42);border-radius:{ref_px(30)}px;
  box-shadow:inset 0 1px 0 rgba(190,240,255,.40),0 14px 34px rgba(0,4,28,.50);}}
 label {{color:#ffffff;font-weight:600;
  text-shadow:0 1px 4px rgba(0,2,18,.85),0 0 2px rgba(0,2,18,.65);}}
 #tag {{color:#eaf4ff;}}
-#bubble {{background-image:linear-gradient(160deg,rgba(6,14,48,.88),
- rgba(10,24,74,.82));
+#bubble {{background-image:none;
  border:1px solid rgba(150,215,255,.55);
  border-radius:{ref_px(16)}px;padding:{px(7)}px {px(12)}px;
  color:#ffffff;font-weight:600;font-size:{ref_px(15)}px;}}
 #listening {{color:#7ff4ff;font-weight:bold;}}
 #task {{color:#e3d9ff;font-size:95%;}}
 #who {{font-weight:bold;}}
-entry {{background-image:linear-gradient(160deg,rgba(5,12,44,.90),
- rgba(9,22,70,.85));
+entry {{background-image:none;
  border:1px solid rgba(150,215,255,.70);border-radius:999px;
  padding:0 {px(14)}px;min-height:{ref_px(40)}px;color:#ffffff;
  font-size:{ref_px(16)}px;font-weight:600;
@@ -72,12 +70,12 @@ entry placeholder {{color:#ffffff;opacity:1;font-weight:bold;}}
 entry selection {{background-color:#1fb6e8;color:#ffffff;}}
 button {{border-radius:999px;padding:0;min-height:{ref_px(40)}px;min-width:{ref_px(40)}px;
  font-size:{ref_px(16)}px;
- background-image:{ui.glass_gradient(False, 0.42)};border:1px solid rgba(140,205,255,.42);
+ background-image:none;border:1px solid rgba(140,205,255,.42);
  color:white;box-shadow:inset 0 2px 0 rgba(225,250,255,.42),
   inset 0 -10px 16px rgba(0,5,35,.48),0 5px 14px rgba(0,0,0,.32);}}
 button:hover {{border-color:#7fe9ff;box-shadow:inset 0 2px 0 rgba(240,253,255,.60),
  0 0 16px rgba(0,210,255,.30);}}
-button#approve {{background-image:linear-gradient(130deg,{ui._shade(accent,0.82)},{accent} 55%,{ui._shade(accent,1.18)});
+button#approve {{background-image:linear-gradient(130deg,{ui._rgba(ui._shade(accent,0.82),ui.accent_alpha())},{ui._rgba(accent,ui.accent_alpha())} 55%,{ui._rgba(ui._shade(accent,1.18),ui.accent_alpha())});
  border:1px solid #7ff4ff;font-weight:600;}}
 button#reject,button#close {{border-color:rgba(190,225,255,.55);color:#ffffff;}}
 button#close {{font-size:{ref_px(21)}px;font-weight:700;padding:0;}}
@@ -85,7 +83,7 @@ button#mic {{padding:0;}}
 button#reject:hover,button#close:hover {{border-color:#ffffff;
  box-shadow:inset 0 2px 0 rgba(240,253,255,.60),0 0 14px rgba(140,205,255,.35);}}
 button label {{margin:0;padding:0;}}
-#panel {{background-image:{ui.glass_gradient(False, 0.74)};
+#panel {{background-image:none;
  border:1px solid rgba(140,205,255,.30);border-radius:{ref_px(16)}px;
  padding:{px(10)}px {px(12)}px;}}
 '''.encode())

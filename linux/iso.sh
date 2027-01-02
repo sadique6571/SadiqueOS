@@ -31,7 +31,7 @@ if [[ -s $root/boot/memtest86+.bin ]]; then
 fi
 cat > "$iso/boot/grub/grub.cfg" <<'EOF'
 set default=0
-set timeout=5
+set timeout=10
 set timeout_style=menu
 # Sirf woh module insmod karo jis ki .mod file asal mein maujood
 # hai. EFI par signed gcdx64.efi ke andar modules pehle se embedded
@@ -66,8 +66,11 @@ set gfxpayload=keep
 # Ab pehla frame hi full-screen gfx mode hai, theme aik dafa banta
 # hai, beech mein koi clear/paint nahi. Font na mile to saaf text
 # menu (entries phir bhi aik hi dafa).
-if loadfont unicode; then
-  loadfont /boot/grub/sadique.pf2
+# unicode font na mile to bhi theme lazmi chale: pehle poora
+# block loadfont unicode ke andar tha, woh fail ho to gfxterm aur
+# theme dono reh jate thay aur plain kala menu ata tha (build 238).
+loadfont unicode
+if loadfont /boot/grub/sadique.pf2; then
   terminal_output gfxterm
   set theme=/boot/grub/theme.txt
   export theme
@@ -118,6 +121,7 @@ if [ "$grub_platform" = efi ]; then
 menuentry "UEFI  ·  Firmware Settings" --hotkey=f { fwsetup }
 fi
 menuentry "Restart Computer" --hotkey=x { reboot }
+menuentry "Shutdown" --hotkey=s { halt }
 EOF
 grub-script-check "$iso/boot/grub/grub.cfg"
 # Entries aik hi dafa: koi title do dafa aye to ISO yahin ruk jaye,
@@ -127,7 +131,7 @@ test -z "$(grep '^menuentry' "$iso/boot/grub/grub.cfg" | sort | uniq -d)" || {
   grep '^menuentry' "$iso/boot/grub/grub.cfg" >&2
   exit 1
 }
-test "$(grep -c '^menuentry' "$iso/boot/grub/grub.cfg")" -eq 7
+test "$(grep -c '^menuentry' "$iso/boot/grub/grub.cfg")" -eq 8
 du -sb "$root" | cut -f1 > "$iso/casper/filesystem.size"
 cp work/packages.txt "$iso/casper/filesystem.manifest"
 # Parallel squashfs: saaray cores + zstd level 4. Default level 15 bohat

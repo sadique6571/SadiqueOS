@@ -13,8 +13,8 @@ def _alpha(name,fallback):
     fn=getattr(ui,name,None)
     try:return float(fn()) if callable(fn) else fallback
     except Exception:return fallback
-OUTER=_alpha('glass_alpha',.40);INNER=_alpha('inner_alpha',.16)
-ENTRY=_alpha('entry_alpha',.22);SIDE_A=_alpha('sidebar_alpha',.12);HEAD_A=_alpha('header_alpha',.14)
+OUTER=_alpha('glass_alpha',.55);INNER=0.0  # ek hi transparency: andar alag layer nahi
+ENTRY=0.0;SIDE_A=0.0;HEAD_A=0.0
 # Frosted, not slab (user 2026-12-26: peeche se kuch nazar nahi ata):
 # midnight.py already owns the approved light levels (outer .40,
 # inner .16, entry .22, sidebar .12, header .14); do not scale them
@@ -765,7 +765,7 @@ def recent():
     for child in side.get_children():child.set_name('selected' if child.get_label()=='Recent' else 'shortcut')
 shortcut('Home','user-home',lambda:visit(home))
 shortcut('Recent','document-open-recent',recent)
-for path,art in [(home/'Documents','folder-documents'),(home/'Downloads','folder-download'),(home/'Pictures','folder-pictures')]:
+for path,art in [(home/'Documents','folder-documents'),(home/'Downloads','folder-download'),(home/'Pictures','folder-pictures'),(home/'Music','folder-music'),(home/'Videos','folder-videos'),(home/'Games','folder-games'),(home/'PDF','folder-documents')]:
     if path.is_dir():shortcut(path.name,art,lambda v=path:visit(v),path)
 try:
     trash_dir.mkdir(parents=True,exist_ok=True);trash_info.mkdir(parents=True,exist_ok=True)

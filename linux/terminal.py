@@ -939,7 +939,19 @@ class TerminalApp(Gtk.Window):
         GLib.timeout_add(560, self._blink)
 
     def _round_edges(self):
-        """RGBA visual + X shape so the glass rim corners stay transparent."""
+        """Shared midnight glass: outer paint floor + rounded shape.
+
+        Pehle apna clear-backing handler tha: app-paintable window par
+        CSS outer glass paint hi nahi hota tha, sirf inner .16 reh
+        jata tha aur terminal zyada transparent tha (build 238).
+        ui.round_edges wahi paint floor deta hai jo baqi apps ko
+        milta hai; midnight na mile to purana shape fallback hai."""
+        try:
+            import midnight as _ui
+            _ui.round_edges(self, round(24 * self.scale))
+            return
+        except Exception:
+            pass
         screen = self.get_screen()
         visual = screen.get_rgba_visual() if screen else None
         if visual is not None and screen.is_composited():
@@ -1014,12 +1026,12 @@ class TerminalApp(Gtk.Window):
         alphas={}
         try:
             import midnight as _ui
-            for name,fallback in [('glass_alpha',.40),('inner_alpha',.16),
-                                  ('entry_alpha',.22),('header_alpha',.14)]:
+            for name,fallback in [('glass_alpha',.55),('inner_alpha',0.0),
+                                  ('entry_alpha',0.0),('header_alpha',0.0)]:
                 fn=getattr(_ui,name,None)
                 alphas[name]=float(fn()) if callable(fn) else fallback
         except Exception:
-            alphas={'glass_alpha':.40,'inner_alpha':.16,'entry_alpha':.22,'header_alpha':.14}
+            alphas={'glass_alpha':.55,'inner_alpha':0.0,'entry_alpha':0.0,'header_alpha':0.0}
         OUTER,INNER,ENTRY,HEAD_A=(alphas['glass_alpha'],alphas['inner_alpha'],
                                   alphas['entry_alpha'],alphas['header_alpha'])
         # midnight.py already returns the approved light levels; no
@@ -1040,11 +1052,11 @@ class TerminalApp(Gtk.Window):
                       f'rgba(30,58,140,{INNER}),rgba(52,66,160,{INNER}))')
             entry_bg=(f'linear-gradient(128deg,rgba(52,96,190,{ENTRY}),'
                       f'rgba(30,58,140,{ENTRY}),rgba(52,66,160,{ENTRY}))')
-            header_bg=(f'linear-gradient(145deg,rgba(16,34,84,.42),rgba(10,22,60,.42)),'
+            header_bg=(f'linear-gradient(145deg,rgba(16,34,84,0),rgba(10,22,60,0)),'
                        f'linear-gradient(128deg,rgba(52,96,190,{HEAD_A}),'
                        f'rgba(30,58,140,{HEAD_A}),rgba(52,66,160,{HEAD_A}))')
-            dialog_bg='linear-gradient(128deg,rgba(52,96,190,.92),rgba(30,58,140,.92),rgba(52,66,160,.92))'
-            max_bg='rgba(7,14,48,.94)';border=.30;highlight=.22;glow=.08
+            dialog_bg='linear-gradient(128deg,rgba(52,96,190,.55),rgba(30,58,140,.55),rgba(52,66,160,.55))'
+            max_bg='rgba(30,58,140,.55)';border=.30;highlight=.22;glow=.08
         s = self.scale
         def px(v):
             return str(round(v * s))

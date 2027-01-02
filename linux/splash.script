@@ -4,74 +4,83 @@
 // at any handover.
 Window.SetBackgroundTopColor(0.031, 0.071, 0.220);
 Window.SetBackgroundBottomColor(0.024, 0.051, 0.169);
-cx = Window.GetWidth()/2;
-cy = Window.GetHeight()/2;
-// Silk wallpaper peeche (greeter/desktop wali hi image, halki dark):
-// splash -> login -> desktop aik hi tasveer rehti hai, flat navy ya
-// kaala gap frame nahi ata.
-// Cover-fit: aspect barqarar, stretch nahi (4:3/ultrawide par silk
-// distort nahi hogi), darmiyan se crop hoga.
-sw = 960; sh = 540;
-scale = cx*2/sw;
-if (cy*2/sh > scale) scale = cy*2/sh;
-// +2px oversize: Math.Int truncation par kinare par 1-2px ki
-// khaali patti reh sakti thi jo kaali band jaisi lagti thi.
-// Background poori window se bara hai, centre se crop hota hai —
-// pehla frame hi full-screen hai, koi band nahi.
-bgimg = Image("splash-wall.png").Scale(Math.Int(sw*scale)+2,Math.Int(sh*scale)+2);
-bg = Sprite(bgimg);
-bg.SetPosition(cx-bgimg.GetWidth()/2,cy-bgimg.GetHeight()/2,-1);
-size = Math.Int(cy*0.72);
-logo = Image("mark.png").Scale(size,size);
-brand = Sprite(logo);
-brand.SetPosition(cx-size/2,cy-size*0.81,1);
-// Wordmark: scale by height and derive width from the PNG's real aspect
-// ratio.  The old independent cx*0.49 x cy*0.196 scale squashed the
-// title horizontally on 4:3 / 16:10 and stretched it on ultrawide.
-title0 = Image("title.png");
-tw0 = title0.GetWidth();
-th0 = title0.GetHeight();
-if (tw0 < 1) tw0 = 1;
-if (th0 < 1) th0 = 1;
-th = Math.Int(cy*0.196);
-if (th < 18) th = 18;
-tw = Math.Int(th*tw0/th0);
-title = title0.Scale(tw,th);
-word = Sprite(title);
-word.SetPosition(cx-title.GetWidth()/2,cy+size*0.28,2);
-edge = Image("edge.png").Scale(cx*2,Math.Int(cy*0.31));
-trace = Sprite(edge);
-trace.SetPosition(0,cy*2-edge.GetHeight(),0);
-// Orbit: a single round dot, NO ring/track.  Radius is 36 reference px
-// (1672x941 canvas), scaled with display height.  Plymouth calls the
-// refresh function at 50 Hz, so one revolution (period 1.4s) is
-// 2*pi/(1.4*50) = 0.08976 radians per refresh.  The script plugin
-// exposes no wall-clock, so the period is exact only at 50 Hz.
-dot = Math.Int(76*Window.GetHeight()/941);
-if (dot < 48) dot = 48;
-light = Image("ray.png").Scale(dot,dot);
-radius = Math.Int(64*Window.GetHeight()/941);
-if (radius < 30) radius = 30;
-beam = Sprite(light);
-orbit_y = cy*1.64;
-beam.SetPosition(cx-dot/2+radius,orbit_y-dot/2,3);
+// Layout aik function mein hai taake display size badlay to dobara
+// ban jaye: Plymouth aksar firmware ki choti mode (800x600) par
+// shuru hota hai aur KMS driver baad mein native mode lagata hai --
+// pehle layout sirf shuru mein banta tha, is liye splash choti
+// window mein dikh kar achanak full-screen ho jata tha (build 238).
+// Ab pulse() har refresh par size check karta hai aur badla ho to
+// usi frame mein poora layout naye size par ban jata hai.
+last_w = 0;
+last_h = 0;
 phase = 0;
+fun layout() {
+    global.last_w = Window.GetWidth();
+    global.last_h = Window.GetHeight();
+    cx = Window.GetWidth()/2;
+    cy = Window.GetHeight()/2;
+    // Silk wallpaper peeche (greeter/desktop wali hi image, halki
+    // dark): splash -> login -> desktop aik hi tasveer rehti hai,
+    // flat navy ya kaala gap frame nahi ata. Cover-fit: aspect
+    // barqarar, stretch nahi, darmiyan se crop.
+    sw = 960; sh = 540;
+    scale = cx*2/sw;
+    if (cy*2/sh > scale) scale = cy*2/sh;
+    // +2px oversize: Math.Int truncation par kinare par 1-2px ki
+    // khaali patti reh sakti thi jo kaali band jaisi lagti thi.
+    bgimg = Image("splash-wall.png").Scale(Math.Int(sw*scale)+2,Math.Int(sh*scale)+2);
+    if (global.bg) global.bg.SetImage(bgimg); else global.bg = Sprite(bgimg);
+    global.bg.SetPosition(cx-bgimg.GetWidth()/2,cy-bgimg.GetHeight()/2,-1);
+    size = Math.Int(cy*0.72);
+    logo = Image("mark.png").Scale(size,size);
+    if (global.brand) global.brand.SetImage(logo); else global.brand = Sprite(logo);
+    global.brand.SetPosition(cx-size/2,cy-size*0.81,1);
+    // Wordmark: scale by height, width PNG ke asal aspect se.
+    title0 = Image("title.png");
+    tw0 = title0.GetWidth();
+    th0 = title0.GetHeight();
+    if (tw0 < 1) tw0 = 1;
+    if (th0 < 1) th0 = 1;
+    th = Math.Int(cy*0.196);
+    if (th < 18) th = 18;
+    tw = Math.Int(th*tw0/th0);
+    title = title0.Scale(tw,th);
+    if (global.word) global.word.SetImage(title); else global.word = Sprite(title);
+    global.word.SetPosition(cx-title.GetWidth()/2,cy+size*0.28,2);
+    edge = Image("edge.png").Scale(cx*2,Math.Int(cy*0.31));
+    if (global.trace) global.trace.SetImage(edge); else global.trace = Sprite(edge);
+    global.trace.SetPosition(0,cy*2-edge.GetHeight(),0);
+    // Orbit: single round dot, NO ring/track. Radius 36 reference
+    // px (1672x941), height se scale. Plymouth refresh 50 Hz,
+    // period 1.4s => 2*pi/(1.4*50) = 0.08976 rad/refresh.
+    global.dot = Math.Int(76*Window.GetHeight()/941);
+    if (global.dot < 48) global.dot = 48;
+    light = Image("ray.png").Scale(global.dot,global.dot);
+    global.radius = Math.Int(64*Window.GetHeight()/941);
+    if (global.radius < 30) global.radius = 30;
+    if (global.beam) global.beam.SetImage(light); else global.beam = Sprite(light);
+    global.cx = cx;
+    global.orbit_y = cy*1.64;
+    global.beam.SetPosition(cx-global.dot/2+global.radius,global.orbit_y-global.dot/2,3);
+}
+layout();
 fun pulse() {
+    if (Window.GetWidth() != global.last_w || Window.GetHeight() != global.last_h) layout();
     global.phase = global.phase + 0.08976;
-    beam.SetPosition(cx-dot/2+radius*Math.Cos(global.phase),
-                     orbit_y-dot/2+radius*Math.Sin(global.phase),3);
+    global.beam.SetPosition(global.cx-global.dot/2+global.radius*Math.Cos(global.phase),
+                     global.orbit_y-global.dot/2+global.radius*Math.Sin(global.phase),3);
     // Dot breathes as it orbits; the brand mark pulses gently with it.
-    beam.SetOpacity(1);
-    brand.SetOpacity(0.90+0.10*Math.Cos(global.phase));
-    word.SetOpacity(0.92+0.08*Math.Cos(global.phase));
+    global.beam.SetOpacity(1);
+    global.brand.SetOpacity(0.90+0.10*Math.Cos(global.phase));
+    global.word.SetOpacity(0.92+0.08*Math.Cos(global.phase));
 }
 Plymouth.SetRefreshFunction(pulse);
 // On quit, settle at full opacity so the retained splash frame that
 // LightDM/X inherits is the finished artwork, not a dim pulse frame
 // (that retained frame is what prevents a black gap before login).
 fun quit() {
-    brand.SetOpacity(1);
-    word.SetOpacity(1);
-    beam.SetOpacity(1);
+    global.brand.SetOpacity(1);
+    global.word.SetOpacity(1);
+    global.beam.SetOpacity(1);
 }
 Plymouth.SetQuitFunction(quit);

@@ -102,8 +102,8 @@ def _alpha(name,fallback):
     fn=getattr(ui,name,None)
     try:return float(fn()) if callable(fn) else fallback
     except Exception:return fallback
-OUTER=_alpha('glass_alpha',.40);INNER=_alpha('inner_alpha',.16)
-ENTRY=_alpha('entry_alpha',.22);SIDE_A=_alpha('sidebar_alpha',.12);HEAD_A=_alpha('header_alpha',.14);LOGIN_A=_alpha('login_alpha',.44)
+OUTER=_alpha('glass_alpha',.55);INNER=0.0  # ek hi transparency: andar alag layer nahi
+ENTRY=0.0;SIDE_A=0.0;HEAD_A=0.0;LOGIN_A=_alpha('login_alpha',.55)
 _glass_provider=[None]
 def _glass(css):
     text=css.encode()
@@ -485,7 +485,8 @@ eye.add(eye_image)
 eye.get_accessible().set_name('Show password')
 def toggle_eye(btn):
     password.set_visibility(not password.get_visibility())
-    btn.set_tooltip_text('Hide password' if password.get_visibility() else 'Show password')
+    what='PIN' if mode in ('pin','reset-pin','reset-pin2') else 'password'
+    btn.set_tooltip_text(('Hide ' if password.get_visibility() else 'Show ')+what)
     btn.get_accessible().set_name(btn.get_tooltip_text())
     password.grab_focus()
 eye.connect('clicked',toggle_eye)
@@ -837,11 +838,15 @@ def set_mode(new_mode):
     entry_label.set_text(
         {'password':'Password','pin':'PIN','reset-password':'Reset PIN — your password',
          'reset-pin':'New 4-digit PIN','reset-pin2':'Confirm new PIN'}[mode])
-    password.set_alignment(0.5 if pin_mode else 0.0)
+    password.set_alignment(0.0)  # PIN caret beech mein nahi, shuru mein
     ctx=password.get_style_context()
     ctx.add_class('pin') if pin_mode else ctx.remove_class('pin')
     clear_error()
-    eye.set_visible(not pin_mode)
+    # Show password/PIN har mode mein (user 2027-01-02): aankh
+    # hamesha dikhe, mode badalnay par wapas hidden se shuru.
+    eye.set_visible(True)
+    eye.set_tooltip_text('Show PIN' if pin_mode else 'Show password')
+    eye.get_accessible().set_name(eye.get_tooltip_text())
     mode_btn.set_label({'password':'Use PIN','pin':'Use password',
                         'reset-password':'Back to PIN','reset-pin':'Cancel',
                         'reset-pin2':'Cancel'}[mode])
@@ -853,7 +858,7 @@ def set_mode(new_mode):
         set_hint('Enter your password to reset your PIN.')
     if mode not in ('reset-pin','reset-pin2'):new_pin_first=None
     password.set_sensitive(True)
-    go.set_sensitive(True)
+    go.set_sensitive(bool(password.get_text()))
     password.grab_focus()
 def prompt(g,caption,kind):
     global prompt_ready,pending_secret
@@ -866,7 +871,7 @@ def prompt(g,caption,kind):
         g.respond(secret)
         return
     password.set_sensitive(True)
-    go.set_sensitive(True)
+    go.set_sensitive(bool(password.get_text()))
     password.grab_focus()
 _fade_generation=[0]
 _fade_source=[None]
@@ -1015,6 +1020,7 @@ def caps_check(*_):
     return False
 def entry_changed(field):
     if _error_active[0]:clear_error()
+    go.set_sensitive(bool(field.get_text()))  # khaali field par arrow band
     if mode in ('pin','reset-pin','reset-pin2'):
         text=field.get_text();clean=''.join(c for c in text if c.isdigit())[:4]
         if clean!=text:

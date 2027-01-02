@@ -266,12 +266,12 @@ def theme():
     alphas={}
     try:
         import midnight as ui;ui.install()
-        for name,fallback in [('glass_alpha',.40),('inner_alpha',.16),
-                              ('entry_alpha',.22),('header_alpha',.14)]:
+        for name,fallback in [('glass_alpha',.55),('inner_alpha',0.0),
+                              ('entry_alpha',0.0),('header_alpha',0.0)]:
             fn=getattr(ui,name,None)
             alphas[name]=float(fn()) if callable(fn) else fallback
     except Exception:
-        alphas={'glass_alpha':.40,'inner_alpha':.16,'entry_alpha':.22,'header_alpha':.14}
+        alphas={'glass_alpha':.55,'inner_alpha':0.0,'entry_alpha':0.0,'header_alpha':0.0}
     outer,inner,entry,head=(alphas['glass_alpha'],alphas['inner_alpha'],
                             alphas['entry_alpha'],alphas['header_alpha'])
     # Shared surfaces keep app glass on the same palette/frost/contrast
@@ -281,7 +281,7 @@ def theme():
         entry_bg=ui.entry_surface()
         # header_surface() frost (.42) + header wash stack karta
         # hai; Notepad header sirf header wash hai taake solid na ho.
-        header_bg=ui.glass_gradient(ui.daylight(),head)
+        header_bg='none'  # ek hi layer: header alag glass nahi
         dialog_bg=ui.glass_gradient(False,ui.dialog_alpha())
         max_bg=ui.maximized_surface()
         border=ui.TOKENS['glass_border_alpha']
@@ -295,12 +295,11 @@ def theme():
                   f'rgba(30,58,140,{entry}),rgba(52,66,160,{entry}))')
         header_bg=(f'linear-gradient(128deg,rgba(52,96,190,{head}),'
                    f'rgba(30,58,140,{head}),rgba(52,66,160,{head}))')
-        dialog_bg='linear-gradient(135deg,rgba(16,39,94,.92),rgba(6,13,43,.92))'
-        max_bg='rgba(7,14,48,.94)';border=.30;highlight=.22
+        dialog_bg='linear-gradient(135deg,rgba(16,39,94,.55),rgba(6,13,43,.55))'
+        max_bg=ui.maximized_surface();border=.30;highlight=.22
     css = Gtk.CssProvider()
     css.load_from_data(CSS + f"""
 window {{background-image:{outer_bg};border:1px solid rgba(69,200,242,{border});border-radius:24px;box-shadow:inset 0 1px 0 rgba(190,240,255,{highlight});}}
-window#notepad {{background-image:none;background-color:transparent;}}
 headerbar {{background-image:{header_bg};border:0;border-bottom:1px solid rgba(69,200,242,.14);border-radius:24px 24px 0 0;box-shadow:inset 0 1px 0 rgba(190,240,255,{highlight});}}
 #tools {{background:transparent;background-image:none;}}
 button {{background-image:{inner_bg};border:1px solid rgba(140,205,255,.20);}}
@@ -308,7 +307,7 @@ button:hover {{background-image:{entry_bg};}}
 headerbar button {{background:transparent;background-image:none;border:0;box-shadow:none;}}
 #tools button#save {{background-image:linear-gradient(110deg,#385ce2,#7933d4);color:white;}}
 textview, textview text {{background:transparent;background-image:none;color:#eef5ff;text-shadow:none;}}
-#paper {{border:1px solid rgba(120,200,255,.17);border-radius:12px;background:transparent;background-image:none;}}
+#paper {{border:1px solid rgba(120,200,255,.17);border-radius:12px;background-image:{inner_bg};}}
 #tools, #status {{background:transparent;background-image:none;}}
 dialog, messagedialog, filechooser, popover, menu, tooltip {{background-image:{dialog_bg};}}
 entry, combobox button {{background-image:{entry_bg};border:1px solid rgba(92,140,205,{border});color:white;}}

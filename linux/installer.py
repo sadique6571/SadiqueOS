@@ -13,51 +13,35 @@ def _alpha(name,fallback):
     fn=getattr(ui,name,None)
     try:return float(fn()) if callable(fn) else fallback
     except Exception:return fallback
-OUTER=_alpha('glass_alpha',.40);INNER=_alpha('inner_alpha',.16)
-ENTRY=_alpha('entry_alpha',.22);SIDE_A=_alpha('sidebar_alpha',.12);HEAD_A=_alpha('header_alpha',.14)
+OUTER=_alpha('glass_alpha',.55);INNER=0.0  # ek hi transparency: andar alag layer nahi
+ENTRY=0.0;SIDE_A=0.0;HEAD_A=0.0
 def _glass(css):
     provider=Gtk.CssProvider();provider.load_from_data(css.encode())
     Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(),provider,740)
-win=Gtk.Window(title='SadiqueOS Installer')
-ui.round_edges(win)
-# ONE locked size everywhere (run 223 defect 3): pehle default
-# (1190x754 cap), place() (.696W x .80H) aur size-request/geometry
-# hints (1190..1240 x 592) aapas mein takra rahe thay — pehli
-# allocation kisi aik par atki, baqi content repaint nahi huwa:
-# drive page par sidebar/Back/Next ghayab, sirf table latka rehta.
-# Demo window 1164x695 hai 1672x941 par; place() wala nuska hi
-# asal final size tha (891x520 @1280x720), is liye wahi aik lock
-# hai jo default, size-request aur geometry hints — teeno par.
-_lock_w=max(340,min(round(Gdk.Screen.width()*.696),Gdk.Screen.width()-40))
-_lock_h=max(340,min(round(Gdk.Screen.height()*.80)-56,Gdk.Screen.height()-96))
-win.set_default_size(_lock_w,_lock_h)
-# Size lock: Installing page chota hai, window sikur jati thi.
-win.set_size_request(_lock_w,_lock_h)
-win._sadique_expected_size=(_lock_w,_lock_h)
-# Demo window is 1164x695 on the 1672x941 canvas and its bottom edge stays
-# above the dock strip (dock top is ~816 there), so the dock never covers it.
-ui.place(win,.696,.80,.487)
-# place() default size dobara set karta hai; lock wapas lagao.
-win.set_default_size(_lock_w,_lock_h)
-win.set_size_request(_lock_w,_lock_h)
-# Asal size lock (run 217): set_size_request sirf minimum hai, lock nahi.
-# choose() par options khulay to homogeneous stack ki natural height
-# window ko screen se bahir barha deti thi: neeche wala hissa repaint
-# nahi huwa, sidebar adha ghayb, Back/Next screen se bahir. Geometry
-# hints se height pakki bandh do; zyada content page scroller mein
-# scroll hoga, footer hamesha nazar ayega.
-_geo=Gdk.Geometry()
-_geo.min_width=_lock_w;_geo.max_width=_lock_w
-_geo.min_height=_lock_h;_geo.max_height=_lock_h
-win.set_geometry_hints(None,_geo,Gdk.WindowHints.MIN_SIZE|Gdk.WindowHints.MAX_SIZE)
+win=Gtk.Window(title='SadiqueOS Installer',name='installerWindow')
+# FULL SCREEN (user 2027-01-02: "Installation ko full screen kr do
+# ta k rola hi khatam ho"): window katai, size badalna, scroller
+# kinara, PIN hint/Review/swap row cut -- sab khatam. Window poori
+# screen hai, content centre mein capped chauraai par hai (frame
+# halign centre), Back/Next footer hamesha neeche nazar ata hai.
+# Central transparency/color wahi: outer paint ui.glass_alpha(),
+# andar koi alag layer nahi. Radius 0: gol konay full-screen par
+# kaale dabbe banatay thay.
+ui.round_edges(win,0)
+_screen_w,_screen_h=Gdk.Screen.width(),Gdk.Screen.height()
+win.set_default_size(_screen_w,_screen_h)
+win.set_size_request(_screen_w,_screen_h)
+win._sadique_expected_size=(_screen_w,_screen_h)
+win.move(0,0)
+win.set_resizable(False)
 def _installer_size_guard(_w=None,alloc=None):
-    # Allocation lock se hata ho (WM/stack transition) to foran
-    # wapas lao; match par kuch nahi — recurse kabhi nahi hoga
-    # kyunke resize ke baad size lock ke barabar aa jata hai.
+    # WM/stack transition allocation hata de to foran full-screen
+    # wapas lao; match par kuch nahi, recurse kabhi nahi hoga.
     if not win.get_visible():return False
     cw,ch=win.get_size()
-    if abs(cw-_lock_w)>2 or abs(ch-_lock_h)>2:
-        try:win.resize(_lock_w,_lock_h)
+    if abs(cw-_screen_w)>2 or abs(ch-_screen_h)>2:
+        try:
+            win.move(0,0);win.resize(_screen_w,_screen_h);win.fullscreen()
         except Exception:pass
     return False
 win.connect('size-allocate',_installer_size_guard)
@@ -164,13 +148,13 @@ Gtk.StyleContext.add_provider_for_screen(
 # check via ui.themed_dialog) are opaque glass so text behind them can
 # never overlap the dialog text.
 _glass(f'''
-window {{background-image:{ui.outer_surface()};}}
+window {{background-image:{ui.outer_surface()};border:0;border-radius:0;box-shadow:none;}}
 label {{text-shadow:0 1px 2px rgba(0,4,24,.35);}}
-#side {{background-image:{ui.sidebar_surface()};border:0;border-right:1px solid rgba(120,200,255,.20);border-radius:{ref_px(24)}px 0 0 {ref_px(24)}px;box-shadow:none;}}
+#side {{background-image:{ui.sidebar_surface()};border:0;border-right:1px solid rgba(120,200,255,.20);border-radius:0;box-shadow:none;}}
 #side #rail,#side #done {{background:transparent;background-image:none;border:0;box-shadow:none;}}
 #drive,#driveSelected,#detailsCard,#partScroll {{background-image:{ui.inner_surface()};border:1px solid rgba(140,205,255,.24);box-shadow:inset 0 1px 0 rgba(190,240,255,{ui.TOKENS['glass_highlight_alpha']});}}
 #driveSelected {{border-color:rgba(38,234,255,.95);}}
-#partTable {{background:rgba(10,20,52,{INNER});background-image:none;color:#eef5ff;}}
+#partTable {{background:transparent;background-image:none;color:#eef5ff;}}
 #partTable.view:selected,#partTable.view:selected:backdrop {{background-image:none;background-color:transparent;color:white;}}
 #save:disabled,#navBack:disabled {{background-image:linear-gradient(145deg,rgba(52,66,104,.55),rgba(30,40,72,.60));background-color:rgba(52,66,104,.55);color:#8d9cb8;border-color:rgba(92,110,155,.45);box-shadow:none;}}
 #partTable header button {{background-image:{ui.entry_surface()};color:#e8f4ff;}}
@@ -179,12 +163,22 @@ label {{text-shadow:0 1px 2px rgba(0,4,24,.35);}}
 entry {{background-image:{ui.entry_surface()};border:1px solid rgba(92,140,205,{ui.TOKENS['glass_border_alpha']});color:white;}}
 #warning,#warningCompact {{background-image:linear-gradient(100deg,rgba(92,58,14,.58),rgba(40,30,20,.58) 60%,rgba(24,22,40,.58));}}
 #pmWindow {{background-image:{ui.outer_surface()};}}
-#sadiqueDialog {{background-image:{ui.glass_gradient(False,0.80)};border:1px solid rgba(140,225,255,.55);border-radius:{ref_px(24)}px;box-shadow:inset 0 1px 0 rgba(220,250,255,.35),0 18px 48px rgba(0,0,0,.55);}}
+#sadiqueDialog {{background-image:{ui.glass_gradient(False,ui.glass_alpha())};border:1px solid rgba(140,225,255,.55);border-radius:{ref_px(24)}px;box-shadow:inset 0 1px 0 rgba(220,250,255,.35),0 18px 48px rgba(0,0,0,.55);}}
 #avatarBtn,#avatarBtn:hover,#presetBtn,#presetBtn:hover {{background:transparent;background-image:none;border:0;box-shadow:none;padding:0;}}
 #acctEntry {{min-height:{ref_px(36)}px;padding-top:{ref_px(3)}px;padding-bottom:{ref_px(3)}px;}}
 ''')
 frame=Gtk.Box(spacing=0,border_width=0)
-win.add(frame)
+# Content centre mein, capped chauraai: 2560 par text linein
+# poori screen tak na phailen, 800 par bhi poora fit ho.
+_content_w=min(_screen_w,max(720,ref_px(1500)))
+frame.set_size_request(_content_w,-1)
+frame.set_halign(Gtk.Align.CENTER)
+frame.set_valign(Gtk.Align.FILL)
+# Window child seedha fill hota hai, halign nahi manta: outer box
+# centre mein rakhta hai taake 2560 par content phaila na ho.
+_outer=Gtk.Box(halign=Gtk.Align.CENTER,valign=Gtk.Align.FILL)
+_outer.pack_start(frame,False,True,0)
+win.add(_outer)
 rail=Gtk.Box(name='side',width_request=ref_px(334),orientation=Gtk.Orientation.VERTICAL,spacing=ref_px(13))
 brand=Gtk.Box(spacing=ref_px(10),margin_top=ref_px(20),margin_left=ref_px(16),margin_bottom=ref_px(30))
 logo=ui.icon('logo',ref_px(54));logo.set_valign(Gtk.Align.CENTER);brand.add(logo)
@@ -252,7 +246,9 @@ def move(_,event):
     if event.button!=1:return False
     win.begin_move_drag(event.button,int(event.x_root),int(event.y_root),event.time)
     return True
-drag.connect('button-press-event',move)
+# Full-screen mein drag-move band: heading pakar kar window
+# screen se hat jati thi.
+#drag.connect('button-press-event',move)
 caption.pack_start(drag,True,True,0)
 # Accessibility from the first screen: large text, high contrast and an
 # on-screen keyboard, without leaving the installer.  Glass stays the
@@ -321,6 +317,7 @@ body.pack_start(stack,True,True,0)
 pages=[];page_scrollers=[]
 for n in range(4):
     page=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=px(12),border_width=px(3))
+    page.set_margin_bottom(ref_px(20))
     pages.append(page)
     # Zyada cheezain hon to page scroll ho, window screen se bahir
     # na jaye aur neeche wali cheezain kat na jayen.
@@ -370,8 +367,8 @@ part_model=Gtk.ListStore(str,str,str,str,str,bool,bool,int,str)
 part_view=Gtk.TreeView(model=part_model,name='partTable')
 part_view.set_headers_visible(True)
 part_view.set_enable_search(False)
-for title,col,width in [('Device',0,ref_px(190)),('Size',1,ref_px(105)),
-                        ('Filesystem',2,ref_px(130)),('Free',3,ref_px(105))]:
+for title,col,width in [('Device',0,ref_px(300)),('Size',1,ref_px(130)),
+                        ('Filesystem',2,ref_px(170)),('Free',3,ref_px(130))]:
     # Ellipsize lazmi hai: baghair is ke lamba device text
     # ('/dev/vdc3 · Linux partition') column ki minimum chauraai
     # ban jata tha aur 800x600 par poori installer window 817px
@@ -381,6 +378,7 @@ for title,col,width in [('Device',0,ref_px(190)),('Size',1,ref_px(105)),
                                   ellipsize=Pango.EllipsizeMode.END)
     column=Gtk.TreeViewColumn(title,renderer,text=col)
     column.set_min_width(width)
+    column.set_expand(col==0)  # full-screen: device naam poora dikhe, katay nahi
     part_view.append_column(column)
 mount_choices=Gtk.ListStore(str)
 for choice in ('/','/boot/efi','swap','Do not use'):mount_choices.append([choice])
@@ -468,7 +466,8 @@ encrypt_repeat=Gtk.Entry(visibility=False,max_length=128,
 for field in (encrypt_pass,encrypt_repeat):
     field.set_input_purpose(Gtk.InputPurpose.PASSWORD)
     field.set_name('acctEntry')
-    encrypt_row.pack_start(field,True,True,0)
+    encrypt_row.pack_start(ui.password_row(field,'encryption passphrase'),
+                           True,True,0)
 encrypt_row.set_no_show_all(True)
 options.add(encrypt_check)
 options.add(encrypt_row)
@@ -709,7 +708,8 @@ password=Gtk.Entry(visibility=False,placeholder_text='New password (at least 10 
 repeat=Gtk.Entry(visibility=False,placeholder_text='Confirm password')
 for field in (password,repeat):
     field.set_input_purpose(Gtk.InputPurpose.PASSWORD)
-account.add(password)
+account.add(Gtk.Label(label='Password',name='muted',xalign=0))
+account.add(ui.password_row(password,'password'))
 strength_row=Gtk.Box(spacing=ref_px(14))
 account.add(strength_row)
 strength_draw=Gtk.DrawingArea()
@@ -736,7 +736,8 @@ strength_draw.connect('draw',draw_strength)
 strength_row.pack_start(strength_draw,True,True,0)
 strength_label=Gtk.Label(name='strengthLabel',label='')
 strength_row.add(strength_label)
-account.add(repeat)
+account.add(Gtk.Label(label='Confirm password',name='muted',xalign=0))
+account.add(ui.password_row(repeat,'password'))
 pin_row=Gtk.Box(spacing=ref_px(14))
 account.add(pin_row)
 pin=Gtk.Entry(visibility=False,placeholder_text='4-digit PIN (optional)',max_length=4)
@@ -745,13 +746,13 @@ for field in (pin,pin_repeat):
     field.set_input_purpose(Gtk.InputPurpose.PIN if hasattr(Gtk.InputPurpose,'PIN')
                             else Gtk.InputPurpose.DIGITS)
     field.set_invisible_char('•')
-    pin_row.pack_start(field,True,True,0)
+    pin_row.pack_start(ui.password_row(field,'PIN'),True,True,0)
 pin_hint=Gtk.Label(name='fieldHint',xalign=0,yalign=0,wrap=True,
-                   label='Optional PIN sign-in. Reset it later with your password.')
+                   label='Optional PIN sign-in — reset later with your password.')
 # Hint ko do line ki poori jagah pakki do: tang chauraai par text
 # do line mein wrap hota hai aur purani 26px request par doosri
 # line aadhi kati nazar aati thi (scroller ke kinare par bhi).
-pin_hint.set_size_request(-1,ref_px(46))
+pin_hint.set_size_request(-1,ref_px(30))
 pin_hint.set_margin_top(ref_px(2))
 pin_hint.set_margin_bottom(ref_px(8))
 account.add(pin_hint)
@@ -819,7 +820,7 @@ def write_account_payload():
     return path
 # Body ki asal chauraai ke hisaab se chars cap: fixed 56/64/76
 # chars ki natural width lock se barh kar window ko chaura karti thi.
-_body_chars=max(36,int((_lock_w-ref_px(334)-px(64))/
+_body_chars=max(36,int((_content_w-ref_px(334)-px(64))/
                        max(7,_installer_font_px()*0.50)))
 details=Gtk.Label(name='detailsCard',xalign=0,yalign=0,wrap=True,
                   max_width_chars=_body_chars)
@@ -835,6 +836,7 @@ def confirm_row(text):
                     max_width_chars=max(32,_body_chars-4))
     label.set_use_underline(True)
     label.set_mnemonic_widget(box)
+    label.set_size_request(-1,ref_px(58))
     row=Gtk.Box(spacing=ref_px(8))
     row.add(box)
     row.pack_start(label,True,True,0)
@@ -917,19 +919,23 @@ def stage(n):
         if n==1:(username if not username.get_text().strip() else password).grab_focus()
         if n==2:
             p=active()
-            boot='Preserve EFI  '+p['efi'] if p['root'] else 'Create GPT, BIOS and EFI partitions'
-            root=(size.get_text()+' MB' if size.get_text() else 'All remaining space') if not p['root'] else p['root']
-            drive=p['disk']
-            model=(drive.get('model') or 'Unknown model').strip()
-            details.set_text('Drive    '+model+'    ·    '+drive_size(drive['size'])+'    ('+drive['path']+')'+'\nTarget    '+target(p)+'    ·    mount point /\n\n'+boot+('\nAdd Windows Boot Manager' if p['dual'] else '')+
-                '\nLinux root    '+root+'  ·  '+('Format as ext4 and erase the target' if fmt.get_active() else 'Reuse empty ext4 without formatting')+
-                '\nSwap    '+swap.get_active_text()+
-                '\nRecovery      4 GB from selected OS partition'+(' · keep my files' if recovery_boot and keep_files.get_active() else ' · factory reset' if recovery_boot else '')+
-                '   ·   Encryption    '+('LUKS2 — passphrase at every boot' if encrypt_check.get_active() else 'Off')+
-                '\nAccount    '+username.get_text().strip()+
-                '   ·   Asia/Karachi'+('   ·   PIN sign-in    On' if pin.get_text() else '   ·   PIN sign-in    Off'))
-            confirm_label.set_label('_Confirm: install on '+model+' ('+target(p)+'). '
-                            'Target will be '+('formatted and erased.' if fmt.get_active() else 'changed.'))
+            if p is None:
+                details.set_text('No drive selected yet. Go back and choose a drive first.')
+                confirm_label.set_label('_Confirm')
+            else:
+                boot='Preserve EFI  '+p['efi'] if p['root'] else 'Create GPT, BIOS and EFI partitions'
+                root=(size.get_text()+' MB' if size.get_text() else 'All remaining space') if not p['root'] else p['root']
+                drive=p['disk']
+                model=(drive.get('model') or 'Unknown model').strip()
+                details.set_text('Drive    '+model+'    ·    '+drive_size(drive['size'])+'    ('+drive['path']+')'+'\nTarget    '+target(p)+'    ·    mount point /\n\n'+boot+('\nAdd Windows Boot Manager' if p['dual'] else '')+
+                    '\nLinux root    '+root+'  ·  '+('Format as ext4 and erase the target' if fmt.get_active() else 'Reuse empty ext4 without formatting')+
+                    '\nSwap    '+swap.get_active_text()+
+                    '\nRecovery      4 GB from selected OS partition'+(' · keep my files' if recovery_boot and keep_files.get_active() else ' · factory reset' if recovery_boot else '')+
+                    '   ·   Encryption    '+('LUKS2 — passphrase at every boot' if encrypt_check.get_active() else 'Off')+
+                    '\nAccount    '+username.get_text().strip()+
+                    '   ·   Asia/Karachi'+('   ·   PIN sign-in    On' if pin.get_text() else '   ·   PIN sign-in    Off'))
+                confirm_label.set_label('_Confirm: install on '+model+' ('+target(p)+'). '+
+                    'Target will be '+('formatted and erased.' if fmt.get_active() else 'changed.'))
             backup_check.grab_focus()
             # Page hamesha oopar se khulay: pehle auto-scroll
             # neeche (checkbox tak) le jata tha aur summary ki
@@ -1045,7 +1051,7 @@ def validate(*_):
     encrypt_repeat.set_visible(encrypt_on)
     # Passphrase fields need room: shrink the partition list instead of
     # letting the fields slide under the footer.
-    table_h=105 if encrypt_on else 170 if recovery_boot else 210
+    table_h=130 if encrypt_on else 205 if recovery_boot else 245
     part_scroll.set_min_content_height(
         min(ref_px(table_h),int(Gdk.Screen.height()*0.32)))
     part_scroll.set_max_content_height(ref_px(table_h))
@@ -1874,16 +1880,20 @@ def finish(ok,reason=''):
         account_payload_path=None
     body.set_sensitive(True)
     heading.set_text('Installation complete' if ok else 'Installation failed')
-    progress.set_text('Complete' if ok else 'Stopped')
+    if ok:
+        # Install step par tick (dot nahi): saaray stage done.
+        for _row,_marker,_title in stages:
+            _marker.state='done';_marker.queue_draw();_row.set_name('done')
+    progress.set_text('100%   ·   Complete' if ok else 'Stopped')
     if ok:
         def _finish_tick():
             current=progress.get_fraction()
             progress.set_fraction(min(1.0,current+(1.0-current)*0.12+0.002))
             return progress.get_fraction()<1.0
         GLib.timeout_add(40,_finish_tick)
-    status.set_text('Installation complete. Shut down and remove the live USB before booting.' if ok else
+    status.set_text('Installation complete. Shut down, remove the live USB, then boot from the disk.' if ok else
                     'Installation failed. '+reason+' Do not boot the target. Inspect /var/log/sadique-install.log.')
-    start.set_label('Restart now' if ok else 'Try again');start.set_sensitive(True)
+    start.set_label('Shut down now' if ok else 'Try again');start.set_sensitive(True)
     # Stage 3 par start/shutdown hidden thay — complete par dono
     # dikhao (Shut Down sirf kamyabi par, USB nikaal kar band karna
     # hi mehfooz raasta hai), Back/Next band rakho.
@@ -1897,8 +1907,8 @@ def finish(ok,reason=''):
                    encrypt_pass,encrypt_repeat):widget.set_sensitive(False)
 def install(_):
     global busy
-    if start.get_label()=='Restart now':
-        subprocess.Popen(['systemctl','reboot']);return
+    if start.get_label() in ('Restart now','Shut down now'):
+        subprocess.Popen(['systemctl','poweroff']);return
     if start.get_label()=='Try again':
         # finish() ne saaray controls band kar diye thay aur label
         # 'Restart now'/'Try again' ho gaya tha: dobara koshish par
@@ -1925,7 +1935,7 @@ def install(_):
              'If this is not the drive you meant, cancel now. '
              'Installing on the wrong drive will destroy the data on it.\n'
              'Backup: you confirmed important files are backed up.\n')
-    if not plan['root']:summary+='Create GPT and new boot partitions. Root MB: '+(size.get_text() or 'remaining space')
+    if not plan['root']:summary+='Create GPT and new boot partitions. Root size: '+((size.get_text()+' MB') if size.get_text() else 'all remaining space')
     else:summary+='Reuse EFI '+plan['efi']+(' and add Windows Boot Manager' if plan['dual'] else '')
     summary+='\n'+('FORMAT AS EXT4. All files on the target will be lost.' if fmt.get_active() else 'Use empty ext4 without formatting.')
     summary+='\nRecovery: 4 GB from the selected OS partition only; Windows/neighbours not shrunk.'
@@ -1945,8 +1955,8 @@ def install(_):
     try:
         ok=ui.themed_dialog(
             win,'Wrong-drive check — read this before continuing.',summary,
-            [('_Cancel',Gtk.ResponseType.CANCEL,''),
-             ('_Install on '+target(plan),Gtk.ResponseType.YES,'primary')],
+            [('_Cancel — go back',Gtk.ResponseType.CANCEL,'primary'),
+             ('_Install on '+target(plan),Gtk.ResponseType.YES,'danger')],
             default=Gtk.ResponseType.CANCEL,warning=True)==Gtk.ResponseType.YES
     finally:
         nav.show();status.show()
@@ -1995,7 +2005,7 @@ def install(_):
     GLib.timeout_add(50,_progress_tick)
     def update(n,caption):
         progress_target[0]=n/6
-        progress.set_text(f'{n} / 6     {caption}')
+        progress.set_text(f'{round(n/6*100)}%   ·   Stage {n} / 6     {caption}')
         return False
     def worker():
         reason=''
@@ -2107,7 +2117,9 @@ edit.connect('clicked',editor)
 win.connect('delete-event',lambda *_:busy)
 win.connect('destroy',Gtk.main_quit)
 ui.install_transitions(win)
+win.fullscreen()
 win.show_all()
+win.fullscreen()
 refresh()
 size.connect('activate',advance)
 full_name.connect('activate',lambda *_:username.grab_focus())

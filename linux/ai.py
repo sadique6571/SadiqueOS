@@ -53,7 +53,7 @@ label {{text-shadow:0 1px 3px rgba(0,4,24,.55);color:#eef5ff;}}
  border:1px solid rgba(140,205,255,.24);border-radius:{ref_px(18)}px;
  box-shadow:inset 0 1px 0 rgba(190,240,255,.30),0 6px 16px rgba(0,8,36,.30);
  padding:{px(12)}px {px(16)}px;}}
-#bubbleUser {{background-image:linear-gradient(130deg,{ui._shade(accent,0.82)},{accent} 55%,{ui._shade(accent,1.18)});color:{bubble_ink};}}
+#bubbleUser {{background-image:linear-gradient(130deg,{ui._rgba(ui._shade(accent,0.82),ui.accent_alpha())},{ui._rgba(accent,ui.accent_alpha())} 55%,{ui._rgba(ui._shade(accent,1.18),ui.accent_alpha())});color:{bubble_ink};}}
 #bubbleUser label {{color:{bubble_ink};text-shadow:none;}}
 #bubbleUser {{
  border:1px solid #7ff4ff;border-radius:{ref_px(18)}px;
@@ -76,7 +76,7 @@ button:hover {{background-image:{ui.entry_surface()};border-color:#7fe9ff;
  box-shadow:inset 0 2px 0 rgba(240,253,255,.60),inset 0 -12px 18px rgba(0,5,35,.42),
   0 8px 20px rgba(0,0,0,.36),0 0 18px rgba(0,210,255,.30);}}
 button:active {{box-shadow:inset 0 3px 12px rgba(0,5,35,.60),0 3px 10px rgba(0,0,0,.40);}}
-button#approve,button#send {{background-image:linear-gradient(130deg,{ui._shade(accent,0.82)},{accent} 55%,{ui._shade(accent,1.18)});
+button#approve,button#send {{background-image:linear-gradient(130deg,{ui._rgba(ui._shade(accent,0.82),ui.accent_alpha())},{ui._rgba(accent,ui.accent_alpha())} 55%,{ui._rgba(ui._shade(accent,1.18),ui.accent_alpha())});
  border:1px solid #7ff4ff;font-weight:600;
  box-shadow:inset 0 2px 0 rgba(230,255,255,.80),inset 0 12px 18px rgba(160,245,255,.28),
   inset 0 -12px 18px rgba(0,70,150,.34),0 6px 16px rgba(0,180,240,.30),
@@ -216,7 +216,7 @@ def show_action(action):
     head_row.pack_start(text_col, True, True, 0)
     card.add(head_row)
     pw = Gtk.Entry(placeholder_text='Account password', visibility=False)
-    card.add(pw)
+    card.add(ui.password_row(pw, 'password'))
     # Buttons apni asal height par, row mein stretch nahi hote:
     # barabar width, gol glass pill, darmiyan mein saaf gap.
     btn_row = Gtk.Box(spacing=px(12), homogeneous=True)

@@ -12,8 +12,8 @@ def _alpha(name,fallback):
     fn=getattr(ui,name,None)
     try:return float(fn()) if callable(fn) else fallback
     except Exception:return fallback
-OUTER=_alpha('glass_alpha',.40);INNER=_alpha('inner_alpha',.16)
-ENTRY=_alpha('entry_alpha',.22);SIDE_A=_alpha('sidebar_alpha',.12);HEAD_A=_alpha('header_alpha',.14)
+OUTER=_alpha('glass_alpha',.55);INNER=0.0  # ek hi transparency: andar alag layer nahi
+ENTRY=0.0;SIDE_A=0.0;HEAD_A=0.0
 # Frosted, not slab (user 2026-12-26: peeche se kuch nazar nahi ata):
 # midnight.py already owns the approved light levels (outer .40,
 # inner .16, entry .22, sidebar .12, header .14); do not scale them
@@ -151,6 +151,7 @@ _glass(f'''
 #suite #ribbon #styleactive {{background-image:linear-gradient(140deg,#103a5e,#0a1c44);border-color:#16eeff;}}
 #suite #formula {{background-image:{ui.inner_surface()};border-radius:{12}px;padding:4px 8px;}}
 #suite #formula entry {{background-image:{ui.entry_surface()};border:1px solid rgba(92,140,205,{ui.TOKENS['glass_border_alpha']});color:white;box-shadow:none;}}
+#suite entry placeholder {{color:#ffffff;opacity:1;text-shadow:0 1px 4px rgba(0,4,28,.85);}}
 #suite #formula #cellpill,#suite #formula #seg {{background-image:{ui.entry_surface()};border:1px solid rgba(92,140,205,{ui.TOKENS['glass_border_alpha']});}}
 #suite #formula #cellpill entry {{background:transparent;background-image:none;border:0;}}
 #suite #formula button {{background-image:{ui.inner_surface()};border:1px solid rgba(140,205,255,.20);}}
@@ -299,6 +300,7 @@ if sheet:
     pop=Gtk.Popover();pop.add(tools);filemenu.set_popover(pop)
 home=groups['Home']
 scroll=Gtk.ScrolledWindow()
+scroll.set_overlay_scrolling(False)
 area.pack_start(scroll,True,True,0)
 foot=Gtk.Box(name='foot',spacing=ref_px(8))
 status=Gtk.Label(xalign=0,ellipsize=Pango.EllipsizeMode.END)
@@ -1725,7 +1727,7 @@ else:
     for prop,options in [('name',['Lato','Segoe UI','Liberation Sans','Liberation Serif','DejaVu Sans']),('sz',['11','12','14','16','18','20','24'])]:
         combo=Gtk.ComboBoxText()
         for item in options:combo.append_text(item)
-        combo.set_active(0);combo.set_size_request(ref_px(142 if prop=='name' else 64),ref_px(36));combo.set_valign(Gtk.Align.CENTER)
+        combo.set_active(0);combo.set_size_request(ref_px(118 if prop=='name' else 58),ref_px(36));combo.set_valign(Gtk.Align.CENTER)
         combo.connect('changed',set_font,prop)
         home.pack_start(combo,False,False,0)
     def change_format(_,attr):
@@ -1827,7 +1829,7 @@ else:
         status.set_text('Unmerged '+range_ref(*rng))
     divider(home)
     merge_button=button('Merge and Center',merge_center,home)
-    merge_button.set_size_request(ref_px(158),ref_px(38))
+    merge_button.set_size_request(ref_px(132),ref_px(38))
     merge_button.set_name('merge')
     merge_button.set_tooltip_text('Merge and Center — select a range first; click again on a merged cell to unmerge')
     divider(home)
@@ -2503,7 +2505,7 @@ else:
         renderer.connect('edited',lambda _,p,v,j=c:edit(int(p)+1,j,v))
         col=Gtk.TreeViewColumn(get_column_letter(c) if c else '',renderer,text=c)
         col.set_sizing(Gtk.TreeViewColumnSizing.FIXED)
-        col.set_fixed_width(ref_px(132 if c==1 else 128 if c<=4 else 94) if c else ref_px(34))
+        col.set_fixed_width(ref_px(118 if c==1 else 112 if c<=4 else 82) if c else ref_px(34))
         col.set_min_width(px(32))
         col.set_resizable(True)
         col.set_alignment(.5)

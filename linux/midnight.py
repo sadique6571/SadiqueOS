@@ -33,24 +33,16 @@ TOKENS = {
     'surface_tint': '#10275e',
     'text_primary': '#ffffff',
     'text_muted': '#e6f0ff',
-    # Frosted glass (user correction 2026-12-26: peeche se kuch nazar
-    # nahi ata tha, solid navy slab khatam): one OUTER level that the
-    # Appearance slider moves, with fixed-ratio inner/entry/sidebar/
-    # header/login layers derived from it.  Default slider 70 -> outer
-    # 0.40, inner 0.16, entry 0.22, sidebar 0.12, header 0.14, login
-    # card 0.44, so the wallpaper streak stays halki blurred visible
-    # through the glass while white text (with a soft shadow) stays
-    # saaf.  Selected/accent and third-party dialog/menu stay
-    # near-opaque for readability.
-    'glass_alpha': 0.40,
-    'glass_inner_alpha': 0.16,
-    'glass_entry_alpha': 0.22,
-    'glass_sidebar_alpha': 0.12,
-    'glass_header_alpha': 0.14,
-    'glass_login_alpha': 0.44,
-    'glass_accent_alpha': 0.92,
-    'glass_dialog_alpha': 0.92,
-    'glass_dialog_button_alpha': 0.85,
+    # EK HI transparency, EK HI color (user 2027-01-02: 'Pore os pr
+    # 1 hi transparency 1 hi color lgao, hr cheez ka alg se set hi
+    # na krna pre'). Poori OS ka sirf yahi aik alpha hai: shell,
+    # taskbar, Launcher, Control Center, panels, menus, tooltips,
+    # saari apps, installer, login, Annotate, AI pill, dialogs,
+    # maximized -- sab isi value par. Andar walay cards/entries/
+    # sidebar/header apni alag layer nahi lagatay (transparent),
+    # warna do layer stack ho kar transparency badal jati. Color
+    # bhi aik hi central theme_palette()/accent se aata hai.
+    'glass_alpha': 0.55,
     'glass_blur': 17,
     'glass_border_alpha': 0.30,
     'glass_glow_alpha': 0.08,
@@ -96,60 +88,36 @@ def glass_alpha():
     """OUTER glass alpha: windows, panels, dock, launcher, popups.
 
     Appearance slider 30-95 maps piecewise so the frosted points all
-    hold exactly: 30 -> 0.30, default 70 -> 0.40, 95 -> 0.58.  Even
+    hold exactly: 30 -> 0.35, default 70 -> 0.55, 95 -> 0.75.  Even
     the top of the slider stays translucent, never a solid slab.
     """
     value=_glass_slider()
     if value<=70:
-        return round(0.30+(value-30)*0.10/40,3)
-    return round(0.40+(value-70)*0.18/25,3)
+        return round(0.35+(value-30)*0.20/40,3)
+    return round(0.55+(value-70)*0.20/25,3)
 
-def _layer_alpha(token):
-    """Inner-layer alpha at the token's approved ratio to the outer
-    level, so the slider moves the whole material together while the
-    default (outer 0.40) reproduces the token value exactly."""
-    return round(min(0.97,glass_alpha()*TOKENS[token]/TOKENS['glass_alpha']),3)
+def _layer_alpha(token=None):
+    """Ek hi transparency: har surface ka alpha glass_alpha() hi hai."""
+    return glass_alpha()
 
-def inner_alpha():
-    """Cards/tiles resting inside an outer panel (default 0.16)."""
-    return _layer_alpha('glass_inner_alpha')
-
-def entry_alpha():
-    """Search/entry fields (default 0.22)."""
-    return _layer_alpha('glass_entry_alpha')
-
-def sidebar_alpha():
-    """Flush sidebar wash, lighter than a card (default 0.12)."""
-    return _layer_alpha('glass_sidebar_alpha')
-
-def header_alpha():
-    """Window/dialog header wash, lighter than a card (default 0.14)."""
-    return _layer_alpha('glass_header_alpha')
-
-def login_alpha():
-    """Login/greeter card (default 0.44, just over the outer level)."""
-    return _layer_alpha('glass_login_alpha')
-
-def frost_alpha():
-    """Depth wash over sidebars/headers, scaled with the glass slider.
-
-    At the default slider (outer 0.40) this stays 0.42 so the approved
-    look is unchanged; moving the slider low/high moves this layer too
-    instead of pinning sidebars nearly opaque at the low end.
-    """
-    return round(max(.18,min(.62,.42*glass_alpha()/TOKENS['glass_alpha'])),3)
+def inner_alpha(): return glass_alpha()
+def entry_alpha(): return glass_alpha()
+def sidebar_alpha(): return glass_alpha()
+def header_alpha(): return glass_alpha()
+def login_alpha(): return glass_alpha()
+def frost_alpha(): return 0.0
 
 def accent_alpha():
-    """Selected/accent surfaces: near-opaque at any slider (0.92)."""
-    return TOKENS['glass_accent_alpha']
+    """Selected/accent surfaces: wahi ek transparency."""
+    return glass_alpha()
 
 def dialog_alpha():
-    """Third-party dialog/menu/popover surfaces (0.92)."""
-    return TOKENS['glass_dialog_alpha']
+    """Dialog/menu/popover surfaces: wahi ek transparency."""
+    return glass_alpha()
 
 def dialog_button_alpha():
     """Buttons inside third-party dialogs/menus (0.85)."""
-    return TOKENS['glass_dialog_button_alpha']
+    return glass_alpha()
 
 def glass_gradient(light=False,alpha=None):
     if alpha is None:alpha=glass_alpha()
@@ -161,32 +129,23 @@ def glass_gradient(light=False,alpha=None):
             % (stops[0]+(alpha,)+stops[1]+(alpha,)+stops[2]+(alpha,)))
 
 def inner_gradient(light=False):
-    return glass_gradient(light,inner_alpha())
+    return 'none'  # ek hi glass layer; andar alag layer nahi
 
 def entry_gradient(light=False):
-    return glass_gradient(light,entry_alpha())
+    return 'none'  # ek hi glass layer; andar alag layer nahi
 
 def sidebar_gradient(light=False):
-    return glass_gradient(light,sidebar_alpha())
+    return 'none'  # ek hi glass layer; andar alag layer nahi
 
 def header_gradient(light=False):
-    return glass_gradient(light,header_alpha())
+    return 'none'  # ek hi glass layer; andar alag layer nahi
 
 def login_gradient(light=False):
-    return glass_gradient(light,login_alpha())
+    return glass_gradient(light,glass_alpha())
 
 def frost_overlay(light=False,angle=145):
-    """Stacked text-zone frost layer, scaled with the glass slider.
-
-    Returns an empty string in high contrast so callers can pass it
-    through stack_surface() without any translucent wash remaining.
-    """
-    if options.get('contrast'):return ''
-    frost=frost_alpha()
-    stops=theme_palette(light)['frost']
-    return ('linear-gradient(%ddeg,rgba(%d,%d,%d,%.3f),'
-            'rgba(%d,%d,%d,%.3f))'%(angle,stops[0][0],stops[0][1],stops[0][2],frost,
-                                     stops[1][0],stops[1][1],stops[1][2],frost))
+    """Extra frost layer khatam: ek hi transparency, doosri layer nahi."""
+    return ''
 
 def stack_surface(*layers):
     """Join CSS background-image layers, skipping empty contrast layers."""
@@ -202,25 +161,21 @@ def outer_surface(light=None):
     return glass_gradient(_light_mode(light),glass_alpha())
 
 def inner_surface(light=None):
-    return glass_gradient(_light_mode(light),inner_alpha())
+    return 'none'
 
 def entry_surface(light=None):
-    return glass_gradient(_light_mode(light),entry_alpha())
+    return 'none'
 
 def header_surface(light=None,angle=145):
-    light=_light_mode(light)
-    return stack_surface(frost_overlay(light,angle),
-                         glass_gradient(light,header_alpha()))
+    return 'none'
 
 def sidebar_surface(light=None,angle=145):
-    light=_light_mode(light)
-    return stack_surface(frost_overlay(light,angle),
-                         glass_gradient(light,sidebar_alpha()))
+    return 'none'
 
 def maximized_surface(light=None):
     if options.get('contrast'):return '#000000'
-    pal=theme_palette(_light_mode(light))['maximized']
-    return 'rgba(%d,%d,%d,.94)'%pal
+    pal=theme_palette(_light_mode(light))['stops'][1]
+    return 'rgba(%d,%d,%d,%.3f)'%(pal+(glass_alpha(),))
 
 def glass_css():
     """Final shared-glass layer, loaded above app-local CSS.
@@ -243,20 +198,20 @@ def glass_css():
     highlight=TOKENS['glass_highlight_alpha']
     light=daylight()
     outer=glass_gradient(light,alpha)
-    inner_s=glass_gradient(light,inner)
-    entry_s=glass_gradient(light,entry)
+    inner_s='none'
+    entry_s='none'
     # Text zones (sidebar/header) par extra frost: peeche branding/
     # time/weather ka text in zones se takrata tha.  Token alpha wahi,
     # frost layer bhi slider ke saath scale hoti hai (default .42).
     _frost=frost_overlay(light,145)
-    side_s=stack_surface(_frost,glass_gradient(light,side))
-    head_s=stack_surface(_frost,glass_gradient(light,head))
+    side_s='none'
+    head_s='none'
     login_s=glass_gradient(light,login)
     dialog_s=glass_gradient(light,dialog)
     dlg_btn_s=glass_gradient(light,dlg_btn)
     text='#142651' if light else 'white'
     muted='#334a73' if light else '#e6f0ff'
-    placeholder='#425b84' if light else '#dbeafe'
+    placeholder='#425b84' if light else '#ffffff'
     label_shadow='none' if light else '0 1px 5px rgba(0,4,28,.72)'
     css=f'''
     /* OUTER: windows and free-standing panels. */
@@ -272,7 +227,7 @@ def glass_css():
     /* The dock is ONE glass with ONE border; its cells add neither.
        Glass lives on #dockGlass; the dock window itself is transparent
        above it (magnification headroom for 2.0x icons). */
-    #launcher {{background-image:{glass_gradient(light,max(alpha,.68))};}}
+    #launcher {{background-image:{glass_gradient(light,alpha)};}}
     #dock {{background:transparent;background-image:none;border:0;box-shadow:none;}}
     #dockGlass {{border:0;border-top:1px solid rgba(69,200,242,{border});border-radius:0;}}
     #dock #dockCell, #dock #trayCell, #launcher box {{
@@ -329,14 +284,14 @@ def glass_css():
         0 14px 36px rgba(0,8,36,.40),0 0 12px rgba(0,174,255,{glow});
     }}
     tooltip, tooltip.background {{
-      background-image:{dialog_s};background-color:{theme_palette(light)['tooltip']};
+      background-image:{dialog_s};background-color:transparent;
       border-color:{_rgba(theme_palette(light)['border'],0.72)};
       box-shadow:inset 0 1px 0 rgba(190,240,255,{highlight});
     }}
     tooltip label {{background:transparent;background-image:none;box-shadow:none;}}
     dialog button, messagedialog button, filechooser button,
     popover button, menuitem, popover modelbutton {{
-      background-image:{dlg_btn_s};
+      background-image:none;
       border-color:rgba(92,140,205,{border});
     }}
     /* Resting dock/launcher/sidebar buttons: plain on the glass, no
@@ -358,7 +313,7 @@ def glass_css():
       border-color:rgba(92,140,205,{border});
     }}
     #dialogBtn {{
-      background-image:{dlg_btn_s};
+      background-image:none;
       border-color:rgba(92,140,205,{border});
     }}
     /* SELECTED/ACCENT: near-opaque so the active item always reads. */
@@ -395,6 +350,7 @@ def glass_css():
     }}
     window entry placeholder, window searchentry placeholder {{
       color:{placeholder};opacity:1;font-weight:600;
+      text-shadow:0 1px 4px rgba(0,4,28,.85);
     }}
     window button:disabled, window button:disabled label {{
       color:{muted};opacity:1;
@@ -435,6 +391,57 @@ def glass_css():
         }}
         '''
     return css
+
+def surface_css():
+    """748 layer: EK hi transparency asal mein laagu karne wali parat.
+
+    App-local 740 CSS launch par jam jati hai (alpha usi waqt ki
+    value embed hoti hai), is liye slider badalnay par khuli apps
+    purani transparency par reh jati theen. Yeh parat app-local se
+    oopar hai lekin sirf surface background chhooti hai: outer/
+    dialog/menu/tooltip/panel/launcher/Annotate/AI pill sab
+    glass_alpha() par, andar walay card/entry/header/sidebar
+    transparent (doosri layer stack nahi hoti). Daylight (750) aur
+    contrast (760) is se oopar rehtay hain.
+    """
+    light=daylight()
+    outer=glass_gradient(light,glass_alpha())
+    dialog=glass_gradient(light,dialog_alpha())
+    accent=accent_alpha()
+    return f"""
+    window#panel, #launcher, #dockGlass, #commandbar, #switcher,
+    #shotPreview, #shotAnnotate, #dockPreview, window#aibar,
+    #greeterCard, #loginCard, #loginbox {{
+      background-image:{outer};background-color:transparent;
+    }}
+    dialog, messagedialog, filechooser, popover, menu, tooltip,
+    tooltip.background, combobox window, #sadiqueDialog {{
+      background-image:{dialog};background-color:transparent;
+    }}
+    headerbar, #side, filechooser placessidebar, #card, #bar,
+    #drive, #driveSelected, #detailsCard, #partScroll, #weather,
+    #weatherHourBox, #bubble, #bubbleAI, #approval,
+    #suite #ribbon, #suite #formula, #suite #tabs, #suite #foot,
+    entry, searchentry, spinbutton {{
+      background-image:none;background-color:transparent;
+    }}
+    dialog button, messagedialog button, filechooser button,
+    popover button, menuitem, popover modelbutton, #dialogBtn {{
+      background-image:none;background-color:transparent;
+    }}
+    #selected, #side button#selected, #save, button:checked,
+    switch:checked, button.suggested-action, button.default,
+    #dialogBtnPrimary, menuitem:hover, menuitem:selected,
+    popover modelbutton:hover, popover modelbutton:selected,
+    list row:selected {{
+      background-image:linear-gradient(130deg,rgba(0,119,200,{accent}),rgba(0,169,221,{accent}),rgba(18,198,238,{accent}));
+    }}
+    window.maximized, window.fullscreen {{
+      background-image:none;background-color:{maximized_surface()};
+      border:0;border-radius:0;box-shadow:none;
+    }}
+    #installerWindow {{border:0;border-radius:0;box-shadow:none;}}
+    """
 
 def daylight_css():
     """Reloaded light-theme override at 750, above app-local 740 CSS.
@@ -600,7 +607,7 @@ def daylight_css():
     #market #save, #creative #save, #endtask, #tools button#save,
     #transport #play, #song #play, #fullscreenBar #play,
     #commandbar #cmdRow.selected, #commandbar #cmdRow:hover {
-      background-image: linear-gradient(130deg,#0077c8,#00a9dd,#12c6ee);
+      background-image: linear-gradient(130deg,rgba(0,119,200,__ACCENT_A__),rgba(0,169,221,__ACCENT_A__),rgba(18,198,238,__ACCENT_A__));
       color: #ffffff;
       border-color: rgba(60,160,230,.65);
       box-shadow: inset 0 1px 0 rgba(255,255,255,.55);
@@ -771,13 +778,14 @@ def daylight_css():
     """
     for token, value in (
         ('__OUTER__', outer_surface(True)),
-        ('__LAUNCHER__', glass_gradient(True, max(glass_alpha(), .68))),
+        ('__LAUNCHER__', glass_gradient(True, glass_alpha())),
         ('__INNER_RAW__', inner_surface(True)),
         ('__ENTRY__', entry_surface(True)),
         ('__HEAD__', header_surface(True, 145)),
         ('__SIDE__', sidebar_surface(True, 145)),
         ('__DIALOG__', glass_gradient(True, dialog_alpha())),
         ('__MAXB__', maximized_surface(True)),
+        ('__ACCENT_A__', '%.3f' % accent_alpha()),
         ('__CREATIVE_IMAGE__',
          'url("%s")' % (assets / 'creative.jpg').as_uri()),
     ):
@@ -1083,6 +1091,7 @@ def print_settings():
     return settings
 provider = Gtk.CssProvider()
 glass_provider = Gtk.CssProvider()
+surface_provider = Gtk.CssProvider()
 theme_provider = Gtk.CssProvider()
 daylight_provider = Gtk.CssProvider()
 contrast_provider = Gtk.CssProvider()
@@ -1141,6 +1150,40 @@ def icon(name,size):
     image.set_pixel_size(size)
     return image
 
+def show_password_button(entry,what='password'):
+    # Har password field ke saath aankh wala show/hide button
+    # (user 2027-01-02: "Show password nahi hai").  Ek hi central
+    # helper: installer, AI approval, jahan bhi password field ho
+    # wahi theme-matching button.  Default hidden, dabao to dikhe,
+    # dobara dabao to chhup jaye.  Password kahin save/log nahi
+    # hota, sirf entry ki visibility badalti hai.
+    entry.set_visibility(False)
+    entry.set_invisible_char('•')
+    btn=Gtk.Button(name='showPassword',valign=Gtk.Align.CENTER,
+                   tooltip_text='Show '+what)
+    btn.set_size_request(ref_px(42),ref_px(42))
+    img=icon('login-eye',ref_px(24))
+    img.set_halign(Gtk.Align.CENTER);img.set_valign(Gtk.Align.CENTER)
+    btn.add(img)
+    btn.get_accessible().set_name('Show '+what)
+    def toggle(_btn):
+        pos=entry.get_position()
+        entry.set_visibility(not entry.get_visibility())
+        label=('Hide ' if entry.get_visibility() else 'Show ')+what
+        _btn.set_tooltip_text(label)
+        _btn.get_accessible().set_name(label)
+        entry.grab_focus()
+        entry.set_position(pos)
+    btn.connect('clicked',toggle)
+    return btn
+
+def password_row(entry,what='password'):
+    # Entry + aankh button aik row mein, entry poori chauraai le.
+    row=Gtk.Box(spacing=ref_px(8))
+    row.pack_start(entry,True,True,0)
+    row.add(show_password_button(entry,what))
+    return row
+
 def _is_transparent_window(win):
     """Windows that must stay fully transparent: the transition ghost,
     the show-desktop hotspot and the desktop itself.  Painting outer
@@ -1168,7 +1211,7 @@ def _outer_paint_alpha(win):
     if name=='sadiquedialog' or isinstance(win,(Gtk.Dialog,Gtk.FileChooserDialog)):
         # Confirmation dialog ke peechay installer ka footer dikhta
         # tha (double footer, run 207): dialog taqreeban opaque.
-        return 0.96
+        return glass_alpha()
     return glass_alpha()
 
 def _rounded_rect_path(cr,x,y,width,height,radius):
@@ -1323,42 +1366,7 @@ def _paint_outer_glass(widget,cr,radius):
         except Exception:
             fullscreen=False
     rim=0 if (maximized or fullscreen) else radius
-    alpha=_outer_paint_alpha(widget)
-    if alpha<=glass_alpha():
-        # App window glass: approved outer token .40 panels/dock ke liye
-        # hai; app ke peeche branding/time/weather ya doosri app ka
-        # white page .40 par saaf parha jata aur app text se takrata
-        # tha (pictures check 2026-12-27, run 207 mein .55 par bhi
-        # takrata raha).  App paint floor .62 + overlap par branding hide,
-        # streak phir bhi halki dikhti hai, solid slab nahi.
-        # Sheets/Notepad exception: un ka content khud glass hai
-        # (grid/editor par inner layer stack nahi), .62 floor unhein
-        # solid slab bana deta tha. Un ke liye floor .50 -- streak
-        # nazar ati hai, safed text phir bhi saaf parha jata hai,
-        # aur bari window par branding sync_desktop chhupa deta hai.
-        floor=0.62
-        try:
-            if (widget.get_name()=='notepad'
-                    or widget.get_style_context().has_class('sheets')):
-                floor=0.50
-        except Exception:
-            pass
-        alpha=max(alpha,floor)
-    if widget.get_name()=='aibar':
-        # AI pill: .82 par blur nazar hi nahi ata tha (user: blur km hai).
-        # .58 par picom blur saaf dikhta hai, entry glass text sambhalta hai.
-        alpha=max(alpha,0.58)
-    elif widget.get_name() in ('switcher','commandbar','launcher'):
-        alpha=max(alpha,0.82)
-    if maximized or fullscreen:
-        # Maximized glass ghana frosted: alpha 0.40 par peeche ki
-        # branding/time/weather saaf parha jata tha aur app text
-        # se takrata tha (user glass check 2026-12-27).  0.92 par
-        # streak halki blurred dikhti hai, solid slab nahi, aur
-        # saari maximized apps par aik hi intensity hai.  Files
-        # ka .maximized CSS rule kabhi lagta hi nahi tha (class
-        # kahin set nahi hoti), is liye asal paint yahin hai.
-        alpha=max(alpha,0.92)
+    alpha=glass_alpha()  # ek hi transparency: koi floor/exception nahi
     if options.get('contrast'):
         stops=((0.0,(6,8,24,1.0)),(0.58,(0,0,0,1.0)),(1.0,(6,8,24,1.0)))
     else:
@@ -1470,7 +1478,18 @@ def round_edges(win,radius=None):
             fullscreen=False
         key=(width,height,maximized,fullscreen)
         if min(width,height)<8 or key==last:return
+        _state_changed=last is not None and last[2:]!=key[2:]
         last=key
+        if _state_changed:
+            # Maximize/restore par poora repaint: Writer page kaala
+            # rectangle / ghost columns damage kho janay se thay.
+            def _full_repaint():
+                def _walk(widget):
+                    widget.queue_draw()
+                    if isinstance(widget,Gtk.Container):
+                        for child in widget.get_children():_walk(child)
+                _walk(w);return False
+            GLib.idle_add(_full_repaint)
         # Maximized/fullscreen par glass alpha badalta hai
         # (_paint_outer_glass 0.82): repaint lazmi hai, warna
         # purana halka paint reh jata tha aur peeche ki
@@ -1810,10 +1829,10 @@ def theme_css():
     if theme_seed() is None or options.get('contrast'):
         return '/* default Midnight Indigo */'
     light=daylight(); pal=theme_palette(light); seed=pal['seed']; ink=pal['ink']
-    outer=glass_gradient(light,glass_alpha()); inner=glass_gradient(light,inner_alpha())
-    entry=glass_gradient(light,entry_alpha()); side=sidebar_surface(light)
+    outer=glass_gradient(light,glass_alpha()); inner='none'
+    entry='none'; side=sidebar_surface(light)
     head=header_surface(light); dialog=glass_gradient(light,dialog_alpha())
-    dlg_btn=glass_gradient(light,dialog_button_alpha()); accent=accent_alpha()
+    dlg_btn='none'; accent=accent_alpha()  # dialog button andar alag layer nahi
     border=_rgba(pal['border'],0.55); soft=_rgba(pal['border'],0.28)
     selected_ink=pal['selected_ink']
     css="""
@@ -1831,10 +1850,14 @@ def theme_css():
       background-image:__INNER__;color:__INK__;border-color:__SOFT__;}
     entry, searchentry, spinbutton, #launcher entry, #commandbar entry {
       background-image:__ENTRY__;color:__INK__;border-color:__BORDER__;}
+    #showPassword {background-image:__INNER__;color:__INK__;
+      border:1px solid __SOFT__;border-radius:12px;padding:0;
+      box-shadow:inset 0 1px 0 __B35__;}
+    #showPassword:hover {border-color:__BORDER__;}
     dialog, messagedialog, filechooser, popover, menu, combobox window {
       background-image:__DIALOG__;color:__INK__;border-color:__BORDER__;}
     tooltip, tooltip.background {
-      background-image:__DIALOG__;background-color:__TOOLTIP__;
+      background-image:__DIALOG__;background-color:transparent;
       color:__INK__;border:1px solid __B72__;
       box-shadow:inset 0 1px 0 __B35__;}
     tooltip label {color:__INK__;background:transparent;}
@@ -1941,12 +1964,12 @@ def apply():
     pad_md=token_px('space_md')
     # Same approved split as glass_css(); placeholders below are
     # substituted with these so base CSS and the glass layer agree.
-    a_outer='%.3f'%glass_alpha();a_inner='%.3f'%inner_alpha()
-    a_entry='%.3f'%entry_alpha();a_side='%.3f'%sidebar_alpha()
-    a_head='%.3f'%header_alpha();a_login='%.3f'%login_alpha()
+    a_outer='%.3f'%glass_alpha();a_inner='0.000'
+    a_entry='0.000';a_side='0.000'
+    a_head='0.000';a_login='%.3f'%glass_alpha()
     a_accent='%.3f'%accent_alpha();a_dialog='%.3f'%dialog_alpha()
     a_dlg_btn='%.3f'%dialog_button_alpha()
-    a_frost='%.3f'%frost_alpha()
+    a_frost='0.000'
     a_border='%.3f'%TOKENS['glass_border_alpha']
     a_glow='%.3f'%TOKENS['glass_glow_alpha']
     a_highlight='%.3f'%TOKENS['glass_highlight_alpha']
@@ -1961,12 +1984,12 @@ def apply():
     headerbar {margin:0;padding:__PAD_SM__px __PAD_MD__px;background:linear-gradient(132deg,rgba(16,34,84,__A_FROST__),rgba(10,22,60,__A_FROST__)),linear-gradient(132deg,rgba(28,64,124,__A_HEAD__),rgba(8,18,58,__A_HEAD__),rgba(28,42,102,__A_HEAD__));border:0;border-bottom:1px solid rgba(69,200,242,.14);border-radius:__RADIUS_WINDOW__px __RADIUS_WINDOW__px 0 0;box-shadow:inset 0 1px 0 rgba(190,240,255,__A_HIGHLIGHT__);} #windowShell {border-radius:__RADIUS_WINDOW__px;}
     headerbar button.titlebutton {min-width:__REF_48__px;min-height:__REF_40__px;padding:0;margin-left:__REF_8__px;border-radius:__REF_11__px;background:linear-gradient(145deg,rgba(32,58,112,__A_INNER__),rgba(13,27,70,__A_INNER__));border:1px solid rgba(90,140,200,__A_BORDER__);box-shadow:inset 0 1px 0 rgba(190,240,255,__A_HIGHLIGHT__);} headerbar button.titlebutton:hover {background:linear-gradient(145deg,#24569a,#17366f);border-color:#62d8ff;} headerbar button.titlebutton.close:hover {background:linear-gradient(145deg,#b33868,#7d1f4c);border-color:#ff8fab;}
 
-    #side {padding:__PAD_SM__px; border:0;border-radius:0;box-shadow:none;background:linear-gradient(145deg,rgba(16,34,84,.42),rgba(10,22,60,.42)),linear-gradient(145deg,rgba(44,90,158,__A_SIDE__),rgba(24,48,110,__A_SIDE__));}
+    #side {padding:__PAD_SM__px; border:0;border-radius:0;box-shadow:none;background:linear-gradient(145deg,rgba(16,34,84,0),rgba(10,22,60,0)),linear-gradient(145deg,rgba(44,90,158,__A_SIDE__),rgba(24,48,110,__A_SIDE__));}
     #side button {background:transparent;border:0;box-shadow:none;padding:8px;}
     #side button:hover {background:rgba(21,73,158,__A_INNER__);}
     #side button image {margin-right:10px;}
     scrolledwindow, viewport {background:transparent;}
-    list, #process.view {background:#091436;color:#ecf2ff;}
+    list, #process.view {background:transparent;color:#ecf2ff;}
     list row {border-radius:13px;margin:3px 6px;}
     list row:selected {background:linear-gradient(130deg,__ACCENT_DARK__,ACCENT);
       border-radius:13px;color:white;}
@@ -1997,7 +2020,7 @@ def apply():
     #mini {font-size:.85em;}
     #side button#selected {padding:8px;}
     #side button {font-size:1.03em;}
-    entry placeholder {color:#c9dcfa;opacity:1;}
+    entry placeholder {color:#ffffff;opacity:1;text-shadow:0 1px 4px rgba(0,4,28,.85);}
     #brandline {font-size:1.5em;}
     #hero {font-weight:500;font-size:1.94em;}
     #rail {padding:9px 12px;color:#bcd2f1;}
@@ -2027,7 +2050,7 @@ def apply():
     }
     #card {padding:__PAD_MD__px;border-radius:__RADIUS_CARD__px;} #side button image {margin-right:10px;}
     button:hover, #panel button:hover, #app:hover {
-      background:linear-gradient(135deg,rgba(70,140,230,.55),rgba(20,50,130,.65)); border-color:ACCENT; box-shadow:inset 0 1px 0 rgba(210,250,255,.5),inset 0 -8px 16px rgba(0,20,70,.3),0 0 16px rgba(0,205,255,.35);
+      background:linear-gradient(135deg,rgba(70,140,230,__A_ACCENT__),rgba(20,50,130,__A_ACCENT__)); border-color:ACCENT; box-shadow:inset 0 1px 0 rgba(210,250,255,.5),inset 0 -8px 16px rgba(0,20,70,.3),0 0 16px rgba(0,205,255,.35);
     }
     button:focus, entry:focus, check:focus, radio:focus, switch:focus,
     scale:focus, combobox:focus, spinbutton:focus, searchentry:focus {
@@ -2053,7 +2076,7 @@ def apply():
         box-shadow 160ms ease-out,opacity 160ms ease-out;}
     button:active {box-shadow:inset 0 2px 10px rgba(0,8,36,.45),0 0 18px rgba(0,205,255,.45);}
     menuitem:hover, popover modelbutton:hover {
-      background-image:linear-gradient(130deg,rgba(0,143,210,.92),rgba(0,200,236,.92));
+      background-image:linear-gradient(130deg,rgba(0,143,210,__A_ACCENT__),rgba(0,200,236,__A_ACCENT__));
       box-shadow:0 0 14px rgba(0,205,255,.40);}
     switch {transition:background-image 280ms ease-in-out,border-color 280ms ease-in-out;}
     switch slider {transition:all 280ms ease-in-out;}
@@ -2200,6 +2223,7 @@ def apply():
     provider.load_from_data(css.replace('TINT',tint).replace('SURFACE',surface)
                            .replace('SIZE',str(size)).replace('ACCENT',accent).encode())
     glass_provider.load_from_data(glass_css().encode())
+    surface_provider.load_from_data(surface_css().encode())
     theme_provider.load_from_data(theme_css().encode())
     daylight_provider.load_from_data(daylight_css().encode())
     contrast_provider.load_from_data(contrast_css().encode())
@@ -2235,6 +2259,9 @@ def change(key, value):
     tmp = prefs.with_suffix('.tmp')
     tmp.write_text(json.dumps(options))
     tmp.replace(prefs)
+    global stamp
+    try:stamp=prefs.stat().st_mtime_ns
+    except OSError:pass
     apply()
     if key == 'pointer':
         _schedule_pointer(value)
@@ -2294,8 +2321,8 @@ def rounded_tree_selection(view):
             cr.arc(x+radius,y+radius,radius,3.1416,4.7124)
             cr.close_path()
             grad=cairo.LinearGradient(x,y,x+width,y)
-            grad.add_color_stop_rgba(0,0,.55,.82,.34)
-            grad.add_color_stop_rgba(1,0,.75,.92,.26)
+            grad.add_color_stop_rgba(0,0,.55,.82,glass_alpha())
+            grad.add_color_stop_rgba(1,0,.75,.92,glass_alpha())
             cr.set_source(grad);cr.fill_preserve()
             cr.set_source_rgba(.10,.92,1,.95);cr.set_line_width(1.6)
             cr.stroke();cr.restore()
@@ -2385,7 +2412,7 @@ def _watch_tooltips():
             except Exception:
                 pass
         return True
-    _tooltip_watcher=GLib.timeout_add(200,scan)
+    _tooltip_watcher=GLib.timeout_add(1000,scan)
 
 def above_tooltip(widget,text):
     """Tooltip hamesha widget ke UPAR, mouse pointer ke neeche nahi.
@@ -2443,14 +2470,37 @@ def above_tooltip(widget,text):
     return widget
 
 
+_prefs_watcher=None
+def _watch_prefs():
+    # Slider/colour Settings mein badlay to sirf wahi process
+    # apply() karta tha; baqi khuli apps purani transparency par
+    # reh jati theen (ek hi transparency wala usool tootta tha).
+    # Har app 1s par sirf prefs mtime stat karta hai (CPU na honay
+    # ke barabar); badla ho to central providers reload + repaint.
+    global _prefs_watcher
+    if _prefs_watcher is not None:return
+    def scan():
+        try:
+            if read():
+                apply()
+                for win in Gtk.Window.list_toplevels():
+                    win.queue_draw()
+        except Exception:
+            pass
+        return True
+    _prefs_watcher=GLib.timeout_add(1000,scan)
+
 def install():
     read()
     apply()
     _watch_tooltips()
+    _watch_prefs()
     Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(),provider,650)
     # Above app-local layout CSS (<=720): only surface intensity is
     # normalized here, so every app keeps its layout/accent states.
     Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(),glass_provider,730)
+    # 748: central surface (ek hi transparency) app-local 740 se oopar.
+    Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(),surface_provider,748)
     Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(),theme_provider,745)
     # Above app-local glass (740), below high contrast (760): reloaded
     # light-theme glass so live day/night switches repaint open apps.

@@ -166,10 +166,11 @@ if mode=='shell':
     assert "w.connect('size-allocate',lambda win,a:win.move(rect.x+(rect.width-a.width)//2,rect.y+(rect.height-a.height)//2))" not in _shell
     assert "rect.x+rect.width-a.width-ref_px(12)" not in _shell
     # One glass level + black-snapshot guard.
-    assert abs(ui.glass_alpha()-.40)<.02,ui.glass_alpha()
-    assert ui.TOKENS['glass_alpha']==.40 and ui.TOKENS['glass_inner_alpha']==.16
-    assert ui.TOKENS['glass_entry_alpha']==.22 and ui.TOKENS['glass_sidebar_alpha']==.12
-    assert ui.TOKENS['glass_header_alpha']==.14 and ui.TOKENS['glass_login_alpha']==.44
+    assert abs(ui.glass_alpha()-.55)<.02,ui.glass_alpha()
+    # Ek hi transparency: saaray alpha function wahi value, andar layer none.
+    assert ui.TOKENS['glass_alpha']==.55
+    assert len({ui.glass_alpha(),ui.inner_alpha(),ui.entry_alpha(),ui.sidebar_alpha(),ui.header_alpha(),ui.login_alpha(),ui.accent_alpha(),ui.dialog_alpha()})==1
+    assert ui.inner_surface()=='none' and ui.entry_surface()=='none'
     assert ui.TOKENS['glass_blur']==17
     # New shell/app integrations are drift guarded in static CI.
     _integration_files=(
@@ -189,25 +190,28 @@ if mode=='shell':
         ('linux/session','RTMIN+8'),
         ('linux/session','RTMIN+9'))
     for _source,_needle in _source_checks:
+        # Chroot mein sources /tmp/test mein copy hotay hain (ci.sh);
+        # repo path na mile to wahan dekho, khamoshi se skip kabhi nahi.
         _file=Path(_source)
-        if _file.exists():assert _needle in _file.read_text(),(_source,_needle)
+        if not _file.exists():_file=Path('/tmp/test')/Path(_source).name
+        assert _file.exists(),('drift guard source missing',_source)
+        assert _needle in _file.read_text(),(_source,_needle)
     # Frost wash scales with the Appearance glass slider and shared
     # light/contrast layers cover app-local 740 surfaces.
     _saved=(ui.options['glass'],ui.options['theme'],ui.options['contrast'])
     try:
         ui.options['glass']=30
-        assert abs(ui.frost_alpha()-.315)<.002,ui.frost_alpha()
+        assert ui.frost_alpha()==0
         ui.options['glass']=95
-        assert abs(ui.frost_alpha()-.609)<.002,ui.frost_alpha()
+        assert ui.frost_alpha()==0
         ui.options['glass']=70
-        assert abs(ui.frost_alpha()-.42)<.002,ui.frost_alpha()
+        assert ui.frost_alpha()==0
         ui.options['theme']=1
         assert ui.daylight()
         _day=ui.daylight_css()
         assert '#142651' in _day and 'background-image' in _day
-        assert 'rgba(233,243,255,0.420)' in ui.header_surface()
-        assert 'rgba(233,243,255,0.420)' in ui.sidebar_surface()
-        assert 'rgba(233,243,255,0.400)' in ui.outer_surface()
+        assert ui.header_surface()=='none' and ui.sidebar_surface()=='none'
+        assert '0.550)' in ui.outer_surface()
         ui.options['contrast']=True
         assert not ui.daylight()
         _con=ui.contrast_css()
@@ -222,6 +226,7 @@ if mode=='shell':
     # Picom/effects mapping token se match kare (drift guard).
     import re as _re
     _pc=Path('/usr/local/share/sadique/picom.conf')
+    if not _pc.exists():_pc=Path('/tmp/test/picom.conf')
     if _pc.exists():
         _txt=_pc.read_text()
         assert _re.search(r'blur-method = "dual_kawase";',_txt),_txt
@@ -250,11 +255,12 @@ if mode=='shell':
         assert "window_type = 'dock'" in _txt
         assert "window_type = 'desktop'" in _txt
     _ef=Path('/usr/local/bin/sadique-effects')
+    if not _ef.exists():_ef=Path('/tmp/test/effects.sh')
     if _ef.exists():
         _txt=_ef.read_text()
         assert "get('glass_blur',17)" in _txt
-        # xrender: dual_kawase -> box, strength 17 -> blur-size 7.
-        assert 'size=$((strength * 7 / 17))' in _txt
+        # xrender: dual_kawase -> box, strength 17 -> blur-size 5 (CPU).
+        assert 'size=$((strength * 5 / 17))' in _txt
         assert 'blur-method = "box"' in _txt
         assert 'blur-size = $size;' in _txt
         assert 'blur-kern' not in _txt and '15x15box' not in _txt

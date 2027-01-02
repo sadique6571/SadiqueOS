@@ -27,12 +27,12 @@ def _alpha(name,default):
         return max(0.0,min(1.0,float(fn()))) if callable(fn) else default
     except Exception:
         return default
-glass_a=_alpha('glass_alpha',0.40)    # outer frosted: dock/panel/launcher
-inner_a=_alpha('inner_alpha',0.16)    # tiles/buttons/weather inside it
-entry_a=_alpha('entry_alpha',0.22)    # search/text entries
-sidebar_a=_alpha('sidebar_alpha',inner_a)
-header_a=_alpha('header_alpha',0.14)
-login_a=_alpha('login_alpha',0.44)
+glass_a=_alpha('glass_alpha',0.55)    # outer frosted: dock/panel/launcher
+inner_a=0.0    # ek hi transparency: tiles/buttons andar alag layer nahi
+entry_a=0.0    # entries andar alag layer nahi
+sidebar_a=0.0
+header_a=0.0
+login_a=_alpha('login_alpha',0.55)
 def _glass_bg(alpha):
     return ui.glass_gradient(ui.daylight(),alpha)
 def set_visible_if_changed(widget,visible):
@@ -43,7 +43,8 @@ def set_visible_if_changed(widget,visible):
         return True
     return False
 def _shell_popup_open(exclude=None):
-    for name in ('launcher','controls','popup','commandbar_win'):
+    for name in ('launcher','controls','popup','commandbar_win',
+                 '_clipboard_history_w','notification_center_win'):
         win=globals().get(name)
         if win is not None and win is not exclude and win.get_visible():
             return True
@@ -123,20 +124,21 @@ def _popup_toggle_state(win):
         return 'gone'
     return 'open'
 def _repair_desktop_damage():
-    # Panel band honay par expose huwa desktop hissa adhoora reh jata
-    # tha (picom use-damage): desktop+dock+branding/icons aik dafa
-    # poora repaint, sirf transition par, har frame nahi.
-    def repair():
-        for name in ('desk','dock','brand','clock','today'):
-            widget=globals().get(name)
-            if widget is not None:
-                try:widget.queue_draw()
-                except Exception:pass
-        for widget in globals().get('desktop_icon_buttons') or []:
-            try:widget.queue_draw()
-            except Exception:pass
-        return False
-    GLib.idle_add(repair)
+    # Widget repaint band (user 2027-01-02: "widget q repaint hote
+    # hain wo b fixed kr do widget ka jo kaam ho wo krte rahain
+    # load q barhana").  Pehle panel band honay par saaray desktop
+    # widgets zabardasti queue_draw hotay thay: flicker bhi, load
+    # bhi, aur clear-backing ke saath aadha repaint bhi.  Asal
+    # usool: widget sirf tab repaint ho jab us ki value badle
+    # (clock minute, date, weather update) ya X expose us ka
+    # hissa maangay -- GTK expose par sirf damaged hissa khud
+    # repaint karta hai, poora widget nahi.  Panel khulna/band
+    # hona widget ki value nahi badalta, is liye yahan kuch nahi
+    # karna.  Widgets ghayab honay ki asal wajah bhi repaint nahi
+    # thi: Clipboard/Notifications apni windows ki list mein nahi
+    # thay, bari foreign app samajh kar sync_desktop clock/icons
+    # chhupa deta tha -- woh list theek kar di hai.
+    return
 def make_transparent(win):
     # Desktop window transparent: time/weather/dock ke peechay black
     # backing na ho.  Sirf composited RGBA par, warna backing store
@@ -258,7 +260,10 @@ def tick():
     date=now.strftime('%A, %d %B')
     if today.get_text()!=date:
         today.set_text(date)
-    GLib.timeout_add_seconds(60-now.second,tick)
+    if 'update_taskbar_clock' in globals():
+        try:update_taskbar_clock()
+        except Exception:pass
+    GLib.timeout_add_seconds(61-now.second,tick)
     return False
 tick()
 style=Gtk.CssProvider()
@@ -277,7 +282,7 @@ style.load_from_data(f"""
 #time {{font-family:Lato;font-weight:300;font-size:{ref_px(86)}px;}}
 #date {{font-size:{ref_px(29)}px;}}
 #dock {{background:transparent;background-image:none;border:0;box-shadow:none;}} #taskbarTime {{font-size:{ref_px(21)}px;font-weight:700;color:white;}} #taskbarDate {{font-size:{ref_px(15)}px;color:#dceaff;}} #dockBtn {{min-width:{ref_px(52)}px;min-height:{ref_px(52)}px;padding:0;}} #dock #showDesktopBtn {{min-width:{ref_px(10)}px;padding:0;background:rgba(255,255,255,.14);background-image:none;border:0;border-left:1px solid rgba(170,248,255,.40);border-radius:0;box-shadow:none;}} #dock #showDesktopBtn:hover {{background:rgba(170,248,255,.28);}}
-#dockGlass {{background-image:linear-gradient(150deg,rgba(24,68,150,.72),rgba(8,24,74,.82));border:0;border-top:1px solid rgba(100,210,255,.48);border-radius:0;box-shadow:inset 0 1px 0 rgba(210,250,255,.22),0 -4px 18px rgba(0,0,0,.32),0 0 14px rgba(0,190,255,.16);}}
+#dockGlass {{background-image:linear-gradient(150deg,rgba(52,96,190,{glass_a:.3f}),rgba(30,58,140,{glass_a:.3f}),rgba(52,66,160,{glass_a:.3f}));border:0;border-top:1px solid rgba(100,210,255,.48);border-radius:0;box-shadow:inset 0 1px 0 rgba(210,250,255,.22),0 -4px 18px rgba(0,0,0,.32),0 0 14px rgba(0,190,255,.16);}}
 #dock #dockCell, #dock #trayCell {{background:transparent;background-image:none;border:0;box-shadow:none;}}
 #dock.dockGlow #dockGlass {{border-color:rgba(170,248,255,.85);}}
 tooltip {{padding:{ref_px(8)}px {ref_px(12)}px;font-size:{ref_px(14)}px;background-image:linear-gradient(128deg,rgba(52,96,190,{glass_a:.3f}),rgba(30,58,140,{glass_a:.3f}),rgba(52,66,160,{glass_a:.3f}));border:1px solid rgba(170,248,255,.42);border-radius:{ref_px(14)}px;color:white;background-color:transparent;box-shadow:inset 0 1px 0 rgba(190,240,255,.35);}} tooltip label {{color:white;background:transparent;}}
@@ -376,9 +381,9 @@ def _preview_css():
     border='rgba(120,170,225,.55)' if light else 'rgba(170,248,255,.42)'
     glow='rgba(60,120,210,.18)' if light else 'rgba(0,205,255,.28)'
     install_bg=ui.stack_surface(ui.frost_overlay(light,165),
-        ui.glass_gradient(light,max(ui.inner_alpha(),.48)))
+        'none')
     return f'''
-#dockPreview {{background-image:{ui.glass_gradient(light,max(ui.glass_alpha(),.68))};border:1px solid {border};border-radius:{ref_px(20)}px;padding:{ref_px(10)}px;box-shadow:0 0 18px {glow};}}
+#dockPreview {{background-image:{ui.glass_gradient(light,ui.glass_alpha())};border:1px solid {border};border-radius:{ref_px(20)}px;padding:{ref_px(10)}px;box-shadow:0 0 18px {glow};}}
 #dockPreview #previewTitle {{font-size:{ref_px(17)}px;font-weight:700;color:{text};}}
 #dockPreview #previewText {{font-size:{ref_px(15)}px;color:{muted};}}
 #dockPreview #previewThumb {{border-radius:{ref_px(14)}px;border:1px solid {border};padding:0;}}
@@ -1488,16 +1493,16 @@ thumbnail_cache={}
 # Har dock icon ka kaam, Roman Urdu mein.  Program band ho to sirf ye
 # popup aata hai; band program ka koi fake thumbnail nahi banta.
 DOCK_INFO={
-    'SadiqueOS':'Yeh SadiqueOS ka Launcher hai. Yahan se saari apps dhoondh kar kholi ja sakti hain, mausam bhi yahin dikhta hai.',
-    'Install SadiqueOS':'Yeh SadiqueOS ko is computer ki disk par install karne ke liye hai. Install se pehle apna zaroori data mehfooz kar lein.',
-    'Files':'Yeh Files hai. Is se apni files aur folders kholay, dhoondhay aur sambhalay ja sakte hain.',
-    'Browser':'Yeh Browser hai. Is se internet par websites kholi ja sakti hain.',
-    'Photos':'Yeh Photos hai. Is mein apni tasveerein aur PDF files dekhi ja sakti hain.',
-    'Store':'Yeh App Store hai. Yahan se nayi apps install aur mojooda apps update ki ja sakti hain.',
-    'Writer':'Yeh Writer hai. Is mein documents likhay aur edit kiye ja sakte hain.',
-    'Player':'Yeh Player hai. Is mein music aur video chalaye ja sakte hain.',
-    'Sadique AI':'Yeh Sadique AI hai. Local AI chat jo offline computer chala sakti hai; change se pehle approval aur password maangti hai.',
-    'Settings':'Yeh Settings hai. Yahan se system ki tamam settings badli ja sakti hain.',
+    'SadiqueOS':'Launcher — saari apps',
+    'Install SadiqueOS':'SadiqueOS install karein',
+    'Files':'Files aur folders',
+    'Browser':'Internet browser',
+    'Photos':'Tasveerein aur PDF',
+    'Store':'App Store',
+    'Writer':'Documents likhein',
+    'Player':'Music aur video',
+    'Sadique AI':'Local AI assistant',
+    'Settings':'System settings',
 }
 
 def _preview_sources_clear():
@@ -2168,8 +2173,10 @@ def dock_animate_sizes(targets,duration=140,offsets=None,lifts=None):
         # rounded size/offset/lift asal mein badlay tab update karo.
         shape_key=tuple((e['size'],e['offset'],e['wave_lift'])
                         for e in dock_anim)
-        dock_icon_layer.queue_draw()
         if shape_key!=tick.__dict__.get('shape_key'):
+            # Rounded size/offset/lift wahi hai to tasveer bhi
+            # wahi hai: repaint sirf asal tabdeeli par (load).
+            dock_icon_layer.queue_draw()
             tick.__dict__['shape_key']=shape_key
             dock_update_shape()
         if settled:
@@ -2295,7 +2302,7 @@ def refresh_dots():
         _wins=list_windows()
     except Exception:
         _wins=[]
-    checks={'Files':'sadique-files','Browser':'sadique-browser','Store':'sadique-center Store','Photos':'sadique-viewer','Writer':'sadique-office writer','Player':'sadique-player','Settings':'sadique-center Home','Install SadiqueOS':'sadique-installer'}
+    checks={'Files':'sadique-files','Browser':'sadique-browser','Store':'sadique-center Store','Photos':'sadique-viewer','Writer':'sadique-office writer','Player':'sadique-player','Settings':'sadique-center Home','Sadique AI':'sadique-ai','Install SadiqueOS':'sadique-installer'}
     for title,needle in checks.items():
         if title not in dock_dots:continue
         matches=_matching_dock_windows(title,_wins)
@@ -2307,7 +2314,7 @@ def refresh_dots():
         state=(running,focused,len(matches))
         if _dot_state.get(title)!=state:
             _dot_state[title]=state
-            dock_dots[title].set_opacity(1 if focused else .55 if running else 0)
+            dock_dots[title].set_opacity(1 if running else 0)
             dock_dots[title].set_text('●' if len(matches)<=1 else f'{len(matches)}')
             button=dock_buttons.get(title)
             if button is not None:
@@ -2455,7 +2462,7 @@ def foreign_window(xid):
         return None
 def own_xids():
     xids=set()
-    for name in ('desk','dock','show_desktop_hotspot','launcher','controls','preview','popup','switcher_win','shot_win','commandbar_win','show_desktop_peek_overlay','show_desktop_min_overlay'):
+    for name in ('desk','dock','show_desktop_hotspot','launcher','controls','preview','popup','switcher_win','shot_win','commandbar_win','show_desktop_peek_overlay','show_desktop_min_overlay','_clipboard_history_w','notification_center_win','annotate_win'):
         win=globals().get(name)
         gdk_win=win.get_window() if win else None
         if gdk_win is not None and hasattr(gdk_win,'get_xid'):
@@ -2467,7 +2474,19 @@ def active_xid():
     return values[0] if values else 0
 def window_states(xid):
     return set(prop_ints(xid,'_NET_WM_STATE','ATOM'))
+_list_windows_cache=[0.0,None]
 def list_windows():
+    # sync_desktop (750ms) + refresh_dots (3s) + previews sab aik hi
+    # EWMH scan maangte thay; 400ms cache X queries ka bojh kaat-ta
+    # hai, haalat phir bhi taaza rehti hai (CPU, build 238).
+    import time as _time
+    now=_time.monotonic()
+    if _list_windows_cache[1] is not None and now-_list_windows_cache[0]<0.4:
+        return _list_windows_cache[1]
+    result=_list_windows_uncached()
+    _list_windows_cache[0]=now;_list_windows_cache[1]=result
+    return result
+def _list_windows_uncached():
     """Open app windows, most-recently-used first (stacking order reversed)."""
     root=root_window()
     xids=prop_ints(root,'_NET_CLIENT_LIST_STACKING','WINDOW') or \
@@ -3958,7 +3977,7 @@ def control(button=None):
         content=Gtk.Box(spacing=ref_px(14),halign=Gtk.Align.START,valign=Gtk.Align.CENTER,margin_start=ref_px(26))
         img=ui.symbol(icon,ref_px(size+6));img.set_size_request(ref_px(42),ref_px(42));img.set_halign(Gtk.Align.CENTER);img.set_valign(Gtk.Align.CENTER)
         lab=Gtk.Label(label=title);lab.set_halign(Gtk.Align.START);lab.set_valign(Gtk.Align.CENTER);lab.set_xalign(0);lab.set_yalign(.5)
-        content.add(img);content.add(lab);btn.add(content)
+        content.add(img);content.add(lab);btn.add(content);btn._state_lab=lab;btn._state_title=title
         btn.set_halign(Gtk.Align.FILL);btn.set_valign(Gtk.Align.FILL)
         return btn
     if forecast is None:
@@ -3985,9 +4004,12 @@ def control(button=None):
                     state=output('rfkill','-n','-o','SOFT','list',kind)
                 return state
             def display(state):
+                _on=state.startswith('unblocked')
                 button.set_tooltip_text('Unavailable' if not state else ('Off' if state.startswith('blocked') else 'On'))
                 button.set_sensitive(bool(state))
-                button.set_name('selected' if state.startswith('unblocked') else 'radio')
+                button.set_name('selected' if _on else 'radio')
+                # On/Off tile par wazeh likha ho, sirf rang nahi.
+                button._state_lab.set_text(button._state_title+('  ·  On' if _on else '  ·  Off' if state else '  ·  —'))
             background_job(query,display)
         toggle(btn,change=False)
         btn.connect('clicked',toggle)
@@ -4043,11 +4065,13 @@ def control(button=None):
     night=tile(Gtk.ToggleButton(tooltip_text='Auto on 7 PM-7 AM (Asia/Karachi) until you toggle it yourself'),'display-brightness','Night Light')
     # Sync from the schedule/manual state without marking it manual; only a
     # real user toggle counts as a manual override for this session.
-    night.set_active(night_light['on'])
+    night.set_active(night_light['on']);night.set_name('selected' if night.get_active() else 'radio')
+    night.connect('toggled',lambda b:b.set_name('selected' if b.get_active() else 'radio'))
     night.connect('toggled',lambda btn:apply_night_light(btn.get_active(),manual=True))
     buttons.add(night)
     focus=tile(Gtk.ToggleButton(tooltip_text='Hide the clock and date while working'),'find-location','Focus',29)
-    focus.set_active(active_modes[1])
+    focus.set_active(active_modes[1]);focus.set_name('selected' if focus.get_active() else 'radio')
+    focus.connect('toggled',lambda b:b.set_name('selected' if b.get_active() else 'radio'))
     def focus_mode(btn):
         active_modes[1]=btn.get_active()
         for target in (clock,today):set_visible_if_changed(target,not btn.get_active())
@@ -4269,11 +4293,21 @@ kb_indicator=Gtk.Button(name='dockBtn',tooltip_text='Keyboard: English / Urdu Ph
 kb_label=Gtk.Label(label='UR' if ui.options.get('keyboard')=='urd-phonetic' else 'EN')
 kb_indicator.add(kb_label);kb_indicator.set_size_request(ref_px(52),ref_px(52))
 kb_indicator.set_halign(Gtk.Align.CENTER);kb_indicator.set_valign(Gtk.Align.CENTER)
-def toggle_keyboard(*_):
-    urdu=kb_label.get_text()=='EN'
+def set_keyboard(urdu):
     kb_label.set_text('UR' if urdu else 'EN')
     ui.change('keyboard','urd-phonetic' if urdu else 'us')
     launch('setxkbmap','-layout','pk,us' if urdu else 'us,pk','-variant','urd-phonetic,' if urdu else ',urd-phonetic','-option','grp:alt_shift_toggle')
+def toggle_keyboard(*_):
+    # EN click par popup khulay (pehle seedha toggle hota tha,
+    # user ko laga kuch huwa hi nahi): dono layout wazeh chunao.
+    menu=Gtk.Menu()
+    for label,urdu in (('English (EN)',False),('Urdu Phonetic (UR)',True)):
+        item=Gtk.CheckMenuItem(label=label)
+        item.set_active((kb_label.get_text()=='UR')==urdu)
+        item.connect('activate',lambda _i,u=urdu:set_keyboard(u))
+        menu.append(item)
+    menu.show_all()
+    menu.popup_at_widget(kb_indicator,Gdk.Gravity.NORTH,Gdk.Gravity.SOUTH,None)
 kb_indicator.connect('clicked',toggle_keyboard)
 tray_row.pack_start(kb_indicator,False,False,0)
 # Quick tray actions: clipboard and notification center.
@@ -4316,7 +4350,11 @@ def month_grid(today):
     back=Gtk.Button(label='‹',name='monthNav');forward=Gtk.Button(label='›',name='monthNav')
     back.get_accessible().set_name('Previous month')
     forward.get_accessible().set_name('Next month')
-    head.add(back);head.add(title);head.add(forward);outer.add(head)
+    today_btn=Gtk.Button(label='Today',name='monthNav')
+    def _go_today(_b):
+        shown[0],shown[1]=today.year,today.month;fill()
+    today_btn.connect('clicked',_go_today)
+    head.add(back);head.add(title);head.add(today_btn);head.add(forward);outer.add(head)
     grid=Gtk.Grid(column_homogeneous=True,row_homogeneous=True)
     outer.add(grid)
     shown=[today.year,today.month]
@@ -4329,6 +4367,7 @@ def month_grid(today):
         year,month=shown
         for child in grid.get_children():child.destroy()
         title.set_text(datetime.date(year,month,1).strftime('%B %Y'))
+        cell('Wk','monthHead',0,0)
         for column,day in enumerate(('Sun','Mon','Tue','Wed','Thu','Fri','Sat'),1):
             cell(day,'monthHead',column,0)
         for row,week in enumerate(weeks_of(year,month),1):
@@ -4368,8 +4407,7 @@ clock_event.connect('button-press-event',calendar_popup)
 # (desktop), dobara click par wapas. Hover peek nahi hai --
 # Win11 ki tarah sirf click, taake leave-restore race na ho
 # (build 182 peek leave par restore nahi huwa tha).
-show_desktop_button=Gtk.Button(name='showDesktopBtn',
-                               tooltip_text='Show desktop')
+show_desktop_button=Gtk.Button(name='showDesktopBtn')
 show_desktop_button.set_size_request(ref_px(12),-1)
 show_desktop_button.set_valign(Gtk.Align.FILL)
 show_desktop_button.set_margin_start(ref_px(6))
@@ -4653,7 +4691,10 @@ def refresh_theme(force=False):
     before=(ui.options['wallpaper'],ui.options.get('custom_wallpaper',''))
     was_light=desk.get_style_context().has_class('light')
     changed_read=ui.read()
-    if changed_read or force or was_light!=ui.daylight():
+    _alpha_now=ui.glass_alpha()
+    _alpha_changed=globals().get('_last_glass_alpha')!=_alpha_now
+    globals()['_last_glass_alpha']=_alpha_now
+    if changed_read or force or _alpha_changed or was_light!=ui.daylight():
         apply_dock_size()
         if not force:ui.apply()
         if force or before!=(ui.options['wallpaper'],ui.options.get('custom_wallpaper','')) or was_light!=ui.daylight():wallpaper()
@@ -4667,13 +4708,13 @@ def refresh_theme(force=False):
         # Dock single glass, aik border: dock/launcher/Control/popups
         # sab shared outer glass_alpha (default 0.40), peechay black
         # backing nahi.  Daylight uses the same shared light glass.
-        alpha=_alpha('glass_alpha',0.40)
-        inner=_alpha('inner_alpha',0.16);entry=_alpha('entry_alpha',0.22)
+        alpha=_alpha('glass_alpha',0.55)
+        inner=0.0;entry=0.0
         light=ui.daylight()
         outer_bg=ui.outer_surface(light)
         inner_bg=ui.inner_surface(light)
         entry_bg=ui.entry_surface(light)
-        preview_bg=ui.glass_gradient(light,max(alpha,.68))
+        preview_bg=ui.glass_gradient(light,alpha)
         weather_bg=ui.stack_surface(
             'linear-gradient(115deg,rgba(190,240,255,.10),rgba(190,240,255,0) 42%,rgba(120,200,255,.05) 68%,rgba(120,200,255,0))',
             ui.frost_overlay(light,160),inner_bg)
@@ -4740,7 +4781,7 @@ def refresh_theme(force=False):
           '#installIcon {background-image:'+inner_bg+';border:1px solid '+border+';} '
           '#installIcon label {color:'+text+';text-shadow:none;} '
           '#desktopIcon {background-image:'+inner_bg+';border:1px solid '+border+';} '
-          '#desktopIcon label {color:'+text+';text-shadow:none;} '#dockGlass {background-image:linear-gradient(150deg,rgba(24,68,150,.72),rgba(8,24,74,.82));border-color:rgba(100,210,255,.48);}'
+          '#desktopIcon label {color:'+text+';text-shadow:none;}'
           ).encode())
         preview_style.load_from_data(_preview_css().encode())
     return True
@@ -4869,6 +4910,8 @@ def sync_desktop():
     # clock/date/weather hide ho jate thay.
     own=(desk,dock,launcher,controls,preview,popup,switcher_win,shot_win,
          globals().get('annotate_win'),
+         globals().get('_clipboard_history_w'),
+         globals().get('notification_center_win'),
          globals().get('commandbar_win'),globals().get('show_desktop_hotspot'))
     shell_open=_shell_popup_open() or any(
         win is not None and win.get_visible()
@@ -4917,8 +4960,11 @@ def sync_desktop():
             overlap=False
     covered=overlap and not overlay
     set_visible_if_changed(brand,not covered)
+    launcher_open=bool(globals().get('launcher') is not None
+                       and globals()['launcher'].get_visible())
     for item in (clock,today):
-        set_visible_if_changed(item,not covered and not active_modes[1])
+        set_visible_if_changed(item,not covered and not launcher_open
+                               and not active_modes[1])
     set_visible_if_changed(desktop_weather,False)  # desktop weather removed
     if install_icon is not None:
         set_visible_if_changed(install_icon,not covered)
@@ -4936,24 +4982,17 @@ def sync_desktop():
     # redirect/expose desktop ka damage kharab kar deta tha --
     # Launcher band honay ke baad weather aadha kata aur icons
     # ghayab reh jate thay (run 207), aur CPU bhi yahi khata tha.
-    # Covered/shell-popup haalat badlay to desktop+dock aik dafa
-    # poora repaint karo taake expose huwa hissa adhoora na rahe.
-    # Yehi guard picom use-damage=true ko mehfooz banata hai: run
-    # 223 ke sliver/half-clock lost repaint inhi transitions par
-    # thay, aur ab har transition khud full invalidation deta hai
-    # -- har frame full repaint (50% idle CPU) ki zaroorat nahi.
-    if _desktop_covered[0]!=(covered,shell_open):
-        _desktop_covered[0]=(covered,shell_open)
-        # Sirf transition par full damage repair: desktop, dock aur
-        # branding/clock/icons sab (panel band honay ke baad kata
-        # huwa hissa adhoora na rahe).  Har poll par nahi (CPU).
-        desk.queue_draw();dock.queue_draw()
-        for widget in (brand,clock,today):
-            widget.queue_draw()
-        for widget in desktop_icon_buttons:
-            widget.queue_draw()
+    # Transition par zabardasti widget repaint nahi (user
+    # 2027-01-02): panel khulay ya band ho, widget ki value wahi
+    # rehti hai.  Visibility sirf asal covered state par badalti
+    # hai (set_visible_if_changed oopar), aur expose huwa hissa
+    # GTK khud sirf utna hi repaint karta hai jitna damaged hai.
+    # Poora widget queue_draw flicker + load tha, faida koi nahi.
+    _desktop_covered[0]=(covered,shell_open)
     return True
-GLib.timeout_add(750,sync_desktop)
+# 750ms ki jagah 1s: covered state itni jaldi nahi badalti, scan
+# ka load kam.  list_windows cache bhi isi ke saath hai.
+GLib.timeout_add(1000,sync_desktop)
 # Safety net sirf hai (taskbar hamesha show): 250ms ki jagah 1s.
 GLib.timeout_add(1000,dock_autohide)
 night_schedule_check()
@@ -5585,7 +5624,9 @@ def open_clipboard():
     dismiss_when_unfocused(w)
     body=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=px(8),border_width=px(14))
     pw=min(ref_px(503),rect.width-px(32))
-    ph=min(ref_px(560),rect.height-px(120))
+    # Khaali panel poora 560 ref uncha khulta tha (build 238):
+    # height items ke hisab se, khaali par compact.
+    ph=min(ref_px(300 if not _clipboard_history else min(560,240+len(_clipboard_history)*92)),rect.height-px(120))
     place_panel(w,pw,ph,rect.x+rect.width-pw-ref_px(PANEL_RIGHT_GAP),panel_bottom()-ph,
                 max_bottom=panel_bottom())
     body.set_size_request(pw-px(28),ph-px(28))
@@ -5612,6 +5653,7 @@ def open_clipboard():
     def fill(*_):
         for child in rows.get_children():rows.remove(child)
         state['cards']=[]
+        clear.set_sensitive(bool(_clipboard_history))
         query=search.get_text().casefold().strip()
         for item,source,stamp in list(_clipboard_history):
             if query and query not in item.casefold():continue
@@ -5699,7 +5741,7 @@ def open_notification_center():
     dismiss_when_unfocused(w)
     body=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=px(8),border_width=px(14))
     pw=min(ref_px(503),rect.width-px(32))
-    ph=min(ref_px(560),rect.height-px(120))
+    ph=min(ref_px(300 if not _notification_history else min(560,240+len(_notification_history)*92)),rect.height-px(120))
     place_panel(w,pw,ph,rect.x+rect.width-pw-ref_px(PANEL_RIGHT_GAP),panel_bottom()-ph,
                 max_bottom=panel_bottom())
     body.set_size_request(pw-px(28),ph-px(28))

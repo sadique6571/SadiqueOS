@@ -90,9 +90,13 @@ def parse_constants():
               r'.*?else (\d+)\)', shell, 'control pw/ph')
     c['control_w'] = int(m.group(1))
     c['control_h_on'], c['control_h_off'] = int(m.group(2)), int(m.group(3))
+    # Height content ke hisab se hai (khaali 300, zyada se zyada
+    # 560): geometry check zyada se zyada height par hota hai.
     clips = re.findall(
-        r'pw=min\(ref_px\((\d+)\),rect\.width-px\((\d+)\)\)\s*\n\s*'
-        r'ph=min\(ref_px\((\d+)\),rect\.height-px\((\d+)\)\)', shell)
+        r'pw=min\(ref_px\((\d+)\),rect\.width-px\((\d+)\)\)\s*\n'
+        r'(?:\s*#[^\n]*\n)*\s*ph=min\(ref_px\(300 if not \w+ '
+        r'else min\((\d+),240\+len\(\w+\)\*92\)\),'
+        r'rect\.height-px\((\d+)\)\)', shell)
     if len(clips) < 2 or len(set(clips)) != 1:
         raise AssertionError('clipboard/notification geometry parse: %r'
                              % (clips,))
@@ -125,20 +129,13 @@ def parse_constants():
     c['dock_cell_ref'] = int(_need(
         r'cell=round\(ref_px\((\d+)\)\*factor\)', shell,
         'dock cell').group(1))
-    m = _need(r'_lock_w=max\((\d+),min\(round\(Gdk\.Screen\.width\(\)'
-              r'\*([\d.]+)\),Gdk\.Screen\.width\(\)-(\d+)\)\)',
-              installer, 'installer lock width')
-    c['inst_min_w'], c['inst_w_frac'], c['inst_w_pad'] = (
-        int(m.group(1)), float(m.group(2)), int(m.group(3)))
-    m = _need(r'_lock_h=max\((\d+),min\(round\(Gdk\.Screen\.height\(\)'
-              r'\*([\d.]+)\)-(\d+),Gdk\.Screen\.height\(\)-(\d+)\)\)',
-              installer, 'installer lock height')
-    c['inst_min_h'], c['inst_h_frac'] = int(m.group(1)), float(m.group(2))
-    c['inst_h_sub'], c['inst_h_pad'] = int(m.group(3)), int(m.group(4))
-    m = _need(r'ui\.place\(win,([\d.]+),([\d.]+),([\d.]+)\)', installer,
-              'installer place')
-    c['inst_place_w'], c['inst_place_h'], c['inst_mid'] = (
-        float(m.group(1)), float(m.group(2)), float(m.group(3)))
+    # Installer FULL SCREEN hai (user 2027-01-02): lock/place
+    # numbers khatam, window poori screen, content capped centre.
+    assert 'win.fullscreen()' in installer
+    assert '_screen_w,_screen_h=Gdk.Screen.width(),Gdk.Screen.height()' in installer
+    c['inst_content_cap'] = int(_need(
+        r'_content_w=min\(_screen_w,max\(720,ref_px\((\d+)\)\)\)',
+        installer, 'installer content cap').group(1))
     # GRUB theme + baked art. Geometry hybrid ho sakti hai
     # (p%, px, ya p%+-px) — teeno shakal parse hoti hain aur
     # har resolution par asal px mein badli jati hain.
@@ -284,18 +281,19 @@ def layout_violations(w, h, c):
         if x < 0 or x + rw > w or ref(c['weather_y']) >= panel_bottom:
             bad.append('%s x=%s w=%s @%sx%s' % (name, x, rw, w, h))
 
-    # Installer locked size + place() centre (mid fraction).
-    iw = max(c['inst_min_w'],
-             min(round(w * c['inst_w_frac']), w - c['inst_w_pad']))
-    ih = max(c['inst_min_h'],
-             min(round(h * c['inst_h_frac']) - c['inst_h_sub'],
-                 h - c['inst_h_pad']))
-    ix = max(0, (w - iw) // 2)
-    iy = max(0, round(h * c['inst_mid'] - ih / 2))
-    rect('installer', ix, iy, iw, ih)
-    if iy + ih > dock_top:
-        bad.append('installer bottom %s taskbar top %s ke neeche @%sx%s'
-                   % (iy + ih, dock_top, w, h))
+    # Installer full-screen: poori screen, taskbar ke oopar hona
+    # shart nahi (full-screen taskbar ko dhakta hai). Content
+    # capped chauraai centre mein, dono taraf margin barabar.
+    rect('installer', 0, 0, w, h)
+    if ref(c['inst_content_cap']) > w:
+        bad.append('installer content cap %s screen %s se chaura @%sx%s'
+                   % (ref(c['inst_content_cap']), w, w, h))
+    content_w = min(w, max(720, ref(c['inst_content_cap'])))
+    if content_w > w:
+        bad.append('installer content %s screen %s se chaura @%sx%s'
+                   % (content_w, w, w, h))
+    if abs((w - content_w) // 2 - (w - content_w - (w - content_w) // 2)) > 1:
+        bad.append('installer content centre mein nahi @%sx%s' % (w, h))
 
     # GRUB: menu box, entries bina scroll, labels/countdown poora,
     # baked title menu se oopar aur crop-cover mein poora.
@@ -309,7 +307,7 @@ def layout_violations(w, h, c):
     # Menu horizontally centre mein ho (demo): dono margin barabar.
     if abs(mx - (w - mx - mw)) > 2:
         bad.append('grub menu centre mein nahi @%sx%s' % (w, h))
-    entries = 7  # ISO entries UEFI समेत; installed is se zyada nahi
+    entries = 8  # ISO entries UEFI + Shutdown समेत
     rows = (entries * c['grub_item_height']
             + (entries - 1) * c['grub_item_spacing']
             + 2 * c['grub_panel_pad'])
@@ -399,8 +397,7 @@ class Geometry(unittest.TestCase):
         # Har tooti value par violation lazmi — warna test andha hai.
         for key, value in (('launcher_h', 6050),
                            ('control_h_on', 7600),
-                           ('inst_min_w', 4000),
-                           ('inst_h_frac', 1.80),
+                           ('inst_content_cap', 4000),
                            ('panel_bottom_gap', -200),
                            ('weather_w_on', 4450),
                            ('grub_item_height', 200),
@@ -458,7 +455,7 @@ class Geometry(unittest.TestCase):
         head = iso.split('function sadique_loading')[0]
         # Comment mein likhi tartib nahi, asal command lines.
         pos = lambda pat: _need(pat, head, pat, re.M).start()
-        self.assertLess(pos(r'^if loadfont unicode'),
+        self.assertLess(pos(r'^loadfont unicode'),
                         pos(r'^\s*terminal_output gfxterm'))
         self.assertLess(pos(r'^\s*terminal_output gfxterm'),
                         pos(r'^\s*set theme='))
@@ -487,6 +484,13 @@ class Geometry(unittest.TestCase):
         # Aik hi title: theme title-text khaali, baked title menu se
         # oopar (matrix test), font mein · glyph maujood.
         self.assertEqual(self.c['grub_title_text'], '')
+        # GRUB theme parser sirf integer percent leta hai: 93.5%
+        # par poora theme reject ho gaya tha, live plain kala aur
+        # installed solid neela fallback aya (build 238). Decimal
+        # percent aur ajnabi property kabhi wapas na aye.
+        theme = _read('theme.txt')
+        self.assertNotRegex(theme, r'\d+\.\d+\s*%')
+        self.assertNotIn('item_icon_size', theme)
         self.assertIn('0x00b7-0x00b7', self.c['grub_font_range'])
         # grub-mkfont har comma hisse ko FROM-TO range maangta hai;
         # akela codepoint (0x00b7) "invalid range" par build girata

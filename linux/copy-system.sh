@@ -561,12 +561,20 @@ fi
 if [ -e "$target/etc/grub.d/30_uefi-firmware" ]; then
     chmod -x "$target/etc/grub.d/30_uefi-firmware"
 fi
+# 05_debian_theme theme ke baad cyan/blue rang likhta hai; theme
+# kabhi reject ho jaye to solid neela fallback aata tha (build 238).
+if [ -e "$target/etc/grub.d/05_debian_theme" ]; then
+    chmod -x "$target/etc/grub.d/05_debian_theme"
+fi
 cat >> "$target/etc/grub.d/40_custom" <<'EOF'
 if [ "$grub_platform" = efi ]; then
 menuentry 'UEFI Firmware Settings' {
     fwsetup
 }
 fi
+menuentry 'Shutdown' --hotkey=s {
+    halt
+}
 EOF
 boot_prefix=/boot
 rescue_root="root=UUID=$uuid"
@@ -612,7 +620,7 @@ fi
 cat > "$target/etc/default/grub.d/sadique.cfg" <<GRUB
 GRUB_DISTRIBUTOR=SadiqueOS
 GRUB_TIMEOUT_STYLE=menu
-GRUB_TIMEOUT=5
+GRUB_TIMEOUT=10
 GRUB_CMDLINE_LINUX="$extra_cmdline"
 GRUB_CMDLINE_LINUX_DEFAULT="quiet splash loglevel=3 systemd.show_status=false systemd.gpt_auto=no"
 GRUB_DISABLE_OS_PROBER=$([[ $os_prober == true ]] && echo false || echo true)
@@ -620,6 +628,8 @@ GRUB_GFXMODE=2560x1440,1920x1080,1680x1050,1280x1024,1440x900,1366x768,1280x720,
 GRUB_GFXPAYLOAD_LINUX=keep
 GRUB_TERMINAL_OUTPUT=gfxterm
 GRUB_THEME=/boot/grub/themes/midnight/theme.txt
+GRUB_COLOR_NORMAL="white/black"
+GRUB_COLOR_HIGHLIGHT="yellow/black"
 GRUB
 echo 'STAGE 6 Verifying boot entries and saving changes'
 # Only the user-facing title changes. Keep GRUB identifiers and rescue entry.

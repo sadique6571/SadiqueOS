@@ -13,8 +13,8 @@ def _alpha(name,fallback):
     fn=getattr(ui,name,None)
     try:return float(fn()) if callable(fn) else fallback
     except Exception:return fallback
-OUTER=_alpha('glass_alpha',.40);INNER=_alpha('inner_alpha',.16)
-ENTRY=_alpha('entry_alpha',.22);SIDE_A=_alpha('sidebar_alpha',.12);HEAD_A=_alpha('header_alpha',.14)
+OUTER=_alpha('glass_alpha',.55);INNER=0.0  # ek hi transparency: andar alag layer nahi
+ENTRY=0.0;SIDE_A=0.0;HEAD_A=0.0
 # Frosted, not slab (user 2026-12-26: peeche se kuch nazar nahi ata):
 # midnight.py already owns the approved light levels (outer .40,
 # inner .16, entry .22, sidebar .12, header .14); do not scale them
@@ -146,7 +146,7 @@ label {{text-shadow:0 1px 3px rgba(0,4,24,.55);}}
 #process header button {{background:transparent;background-image:none;color:white;}}
 #creative {{background-image:linear-gradient(100deg,rgba(8,16,56,.72),rgba(8,16,56,.34) 55%,rgba(8,16,56,.10)),url("{(ui.assets/'creative.jpg').as_uri()}");background-size:cover;background-position:center;}}
 #muted,.dim-label,label:disabled {{color:#e6f0ff;}}
-entry placeholder {{color:#dbe9ff;opacity:1;}}
+entry placeholder {{color:#ffffff;opacity:1;text-shadow:0 1px 4px rgba(0,4,28,.85);}}
 /* Maximized: solid backing, square corners, no glass strip. */
 window.maximized,window.fullscreen {{background-color:{ui.maximized_surface()};border:0;border-radius:0;box-shadow:none;}}
 window.maximized headerbar,window.fullscreen headerbar,window.maximized #side,window.fullscreen #side {{border-radius:0;}}
@@ -184,6 +184,9 @@ def confirm(message):
 
 def scroll(parent,child):
     view=Gtk.ScrolledWindow()
+    # Overlay scrollbar ghayab rehta tha, lamba page neeche se kata
+    # lagta tha (Appearance/Store, build 238): asal scrollbar dikhao.
+    view.set_overlay_scrolling(False)
     view.set_policy(Gtk.PolicyType.NEVER,Gtk.PolicyType.AUTOMATIC)
     view.add(child)
     parent.pack_start(view,True,True,0)
@@ -406,8 +409,8 @@ def appearance():
     paint_custom()
     row.add(custom);accents.append(custom)
     toggle('Adaptive AI theme coloring','adaptive_theme','Poori theme wallpaper ke rang se khud match ho jaye')
-    slider('Transparency','glass',30,95)
-    slider('Glass blur','glass_blur',0,20)
+    # Transparency/Glass blur sirf Display mein hain (user direction):
+    # Appearance wali duplicate copy hata di, keys wahi rehti hain.
     toggle('Desktop weather','desktop_weather','Weather card under the desktop clock; Control Center weather stays')
     toggle('Window tiling','tiling','Super+T tiles open windows; Command Bar can tile too')
     toggle('Visual effects','effects','Blur, shadows, fade and rounded corners (picom)')
@@ -786,7 +789,7 @@ def display_settings():
     # default 70 = demo outer 0.40; 'glass_blur' 0-20, default 17).
     # Live-apply + saved hota hai ui.change se; text readability ke
     # liye maximized/app paint floors midnight.py mein rehtay hain.
-    glass_frame=box(False);glass_frame.set_name('card');glass_frame.set_spacing(px(8))
+    glass_frame=box();glass_frame.set_name('card');glass_frame.set_spacing(px(8))
     glass_frame.add(label('Glass','appname'))
     def _glass_slider(title,key,low,high):
         row=Gtk.Box(spacing=px(8))
@@ -1168,9 +1171,9 @@ def store():
     catalog=[('Firefox','A fast, private web browser','firefox','firefox'),
              ('VLC','Play almost any media','vlc','vlc'),('GIMP','Powerful image editing','gimp','gimp'),
              ('LibreOffice','A complete office suite','libreoffice','libreoffice'),
-             ('Inkscape','Vector graphics','inkscape','photos'),('Onboard','Keyboard','onboard','switches'),
-             ('Audacity','Sound editor','audacity','volume'),('Thunderbird','Email','thunderbird','mail'),
-             ('Calculator','Calculations','galculator','calculator')]
+             ('Inkscape','Vector graphics','inkscape','inkscape'),('Onboard','Keyboard','onboard','onboard'),
+             ('Audacity','Sound editor','audacity','audacity'),('Thunderbird','Email','thunderbird','thunderbird'),
+             ('Calculator','Calculations','galculator','galculator')]
     groups={'Internet':{'firefox','thunderbird'},'Creative':{'gimp','inkscape','audacity'},
             'Office':{'libreoffice','galculator'},'Media':{'vlc','audacity'},'Accessibility':{'onboard'}}
     compact=screen.height<900
@@ -1205,7 +1208,7 @@ def store():
     else:page.add(search)
     hero=box()
     hero.set_name('creative')
-    hero.set_size_request(-1,px(186 if compact else 198))
+    hero.set_size_request(-1,ref_px(186 if compact else 198))
     hero.set_spacing(px(7 if compact else 11))
     hero_title=label('Creative tools','hero')
     hero_title.set_margin_top(px(7 if compact else 12))
@@ -1224,7 +1227,7 @@ def store():
     categories.set_active(0)
     categories.set_no_show_all(True)
     page.add(categories)
-    grid=Gtk.Grid(column_homogeneous=True,column_spacing=px(11),row_spacing=px(42))
+    grid=Gtk.Grid(column_homogeneous=True,column_spacing=ref_px(11),row_spacing=ref_px(24))
     page.add(grid)
     buttons={}
     panels=[]
@@ -1280,8 +1283,8 @@ def store():
         panel=box()
         panel.set_name('market')
         panel.set_spacing(px(3 if compact else 4))
-        panel.set_size_request(-1,px(170 if compact else 184))
-        app_icon=backend_icon(pkg,icon,px(70 if compact else 74));app_icon.set_halign(Gtk.Align.CENTER);panel.add(app_icon)
+        panel.set_size_request(-1,ref_px(170 if compact else 184))
+        app_icon=backend_icon(pkg,icon,ref_px(70 if compact else 74));app_icon.set_halign(Gtk.Align.CENTER);panel.add(app_icon)
         panel.add(Gtk.Label(label=title,name='caption'))
         desc_label=Gtk.Label(label=description,name='tag',wrap=True,justify=Gtk.Justification.CENTER,max_width_chars=32);panel.add(desc_label)
         def install(p=pkg):
@@ -1543,8 +1546,8 @@ SETTINGS_INDEX=[
     ('Bluetooth','Bluetooth devices','pair devices'),('Bluetooth','Wireless adapters','rfkill'),
     ('Accounts','Accounts','user password login'),('Appearance','Wallpaper','background theme indigo midnight violet'),
     ('Appearance','Theme','dark light auto'),('Appearance','Theme color','colors swatch'),
-    ('Appearance','Transparency','transparency glass opacity blur'),
-    ('Appearance','Glass blur','transparency blur effects'),('Appearance','Desktop weather','clock weather card'),
+    ('Home','Display','transparency glass opacity blur'),
+    ('Home','Display','glass blur transparency effects'),('Appearance','Desktop weather','clock weather card'),
     ('Appearance','Window tiling','tiles super+t'),('Appearance','Visual effects','compositor blur shadows'),
     ('Appearance','Reduce motion','animations transitions motion'),
     ('Appearance','Theme color','theme color adaptive ai coloring custom wallpaper match'),('Appearance','Taskbar size','dock size compact medium large'),('Appearance','Custom wallpaper','own picture image background'),('Appearance','Desktop icons','icons show hide size'),('Appearance','Text size','font larger smaller'),('Appearance','High contrast','contrast accessibility'),('Appearance','24-hour clock','time format'),
@@ -1920,11 +1923,19 @@ def tasks():
                 if ticks is not None and prev and now>prev[1]:
                     cpu=max(0.0,100*(ticks-prev[0])/clk/(now-prev[1])/ncpu)
                 if ticks is not None:cpu_prev[pid]=(ticks,now)
-                name,icon=friendly(pid,comm)
-                data.append((pid,name,cpu,rss,icon,marker(pid)))
+                data.append((pid,comm,cpu,rss))
             for pid in list(cpu_prev):
                 if pid not in seen:del cpu_prev[pid]
-            data.sort(key=lambda item:-item[2])
+            # Sirf top rows: har process ka cmdline/stat parhna aur
+            # poori list render karna Task Manager ko khud 15.9% CPU
+            # par le jata tha (build 238). Naam/icon/marker sirf
+            # dikhai dene wali top 60 rows ke liye.
+            data.sort(key=lambda item:(-item[2],-item[3]))
+            top=[]
+            for pid,comm,cpu,rss in data[:60]:
+                name,icon=friendly(pid,comm)
+                top.append((pid,name,cpu,rss,icon,marker(pid)))
+            data=top
             if not data:
                 uid=os.getuid()
                 for entry in Path('/proc').iterdir():
