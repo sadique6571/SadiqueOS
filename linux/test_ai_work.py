@@ -244,12 +244,19 @@ class DirectSmallChange(Base):
 
 class ApprovalDanger(Base):
     def test_note_direct_danger_needs_password(self):
+        # Danger par password mang kar kuch na karna khatam:
+        # bina password saaf raasta (guidance) milta hai.
         self.assertEqual(L.approval_requirement(
             L.parse_action('note banao: kal ka kaam')), 'none')
         for text in ('purani files delete karo', 'app install karo'):
             action = L.parse_action(text)
             self.assertEqual(L.approval_requirement(action),
-                             'approval_password', text)
+                             'guidance', text)
+            result = L.execute_action_result(action)
+            self.assertFalse(result['ok'])
+            self.assertEqual(result['code'], 'guidance')
+            self.assertIn('password bhi nahi mangunga',
+                          result['message'])
 
     def test_note_written_directly_with_backup(self):
         out = L.execute_action(L.parse_action('note banao: pehla note'))
@@ -898,6 +905,63 @@ class SafetyParsing(Base):
         self.assertIn('Gtk.Button)) and focus is not entry', app)
         self.assertIn('download_btn.set_label', app)
         self.assertIn('command.lower() != low', app)
+
+
+class BetaGate(Base):
+    def test_future_statement_never_powers(self):
+        for text in ('shaam ko restart karna', 'ek ghante baad band karo',
+                     'next week restart karo', 'restart karna parega',
+                     'us ne kaha computer band karo', 'restart karna',
+                     'kal computer band karo'):
+            self.assertIsNone(L.parse_action(text), text)
+        self.assertEqual(
+            L.parse_action('restart karo')['op'], 'power')
+
+    def test_negation_question_gate_all_state_changes(self):
+        for text in ('theme green mat karo', 'dark theme kya hai',
+                     'transparency 55 mat karo',
+                     'adaptive theme on mat karo',
+                     'agla gana mat chalao',
+                     'files search mat karo report',
+                     'awaz zyada mat karo', 'wifi band mat karo',
+                     'browser mat kholo'):
+            self.assertIsNone(L.parse_action(text), text)
+        self.assertIsNotNone(L.parse_action('waqt kya hai'))
+
+    def test_compound_danger_not_hidden(self):
+        action = L.parse_action('theme green karo aur files delete karo')
+        self.assertEqual(action['kind'], 'danger')
+        self.assertIsNone(L.parse_action('delete mat karo'))
+        note = L.parse_action('note banao: shaam ko restart karna')
+        self.assertEqual(note['op'], 'note')
+
+    def test_secret_labels_fill_and_save_blocked(self):
+        for label in ('Passcode', 'Verification code', '2FA code',
+                      'Security code', 'One-time code'):
+            self.assertTrue(L._is_secret_label(label), label)
+            self.assertFalse(L.fill_field(
+                {'label': label, 'x': 0.5, 'y': 0.5}, '123456',
+                1920, 1080))
+        self.assertFalse(L.save_workflow(
+            'test-secret', [{'kind': 'type', 'label': 'Passcode',
+                             'text': '123456'}]))
+
+    def test_workflow_never_saves_real_password(self):
+        self.assertFalse(L.save_workflow(
+            'test-pw', [{'kind': 'type', 'label': 'Name',
+                         'text': 'Xk9!mQ2#vL8p'}]))
+        self.assertTrue(L.save_workflow(
+            'test-name', [{'kind': 'type', 'label': 'Name',
+                           'text': 'Sadique'}]))
+
+    def test_structured_result_and_queue_source(self):
+        result = L.chat_reply_result('delete mat karo')
+        self.assertTrue(result['ok'])
+        self.assertEqual(result['code'], 'not-a-command')
+        aibar = (Path(__file__).resolve().parent / 'aibar.py').read_text()
+        self.assertIn('_queue_problem', aibar)
+        self.assertIn('pending-form', aibar)
+        self.assertNotIn('_FAILURE_WORDS', aibar)
 
 
 if __name__ == '__main__':

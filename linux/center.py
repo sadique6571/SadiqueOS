@@ -235,7 +235,9 @@ def slider(title,key,low,high):
     s.set_size_request(px(366),-1)
     value=Gtk.Label(label=str(ui.options[key])+('%' if key=='glass' else ''))
     def changed(w):
-        ui.change(key,int(w.get_value()));value.set_text(str(int(w.get_value()))+('%' if key=='glass' else ''))
+        value.set_text(str(int(w.get_value()))+('%' if key=='glass' else ''))
+        ui.debounce('slider-'+key,100,
+                    lambda v=int(w.get_value()):ui.change(key,v))
     s.connect('value-changed',changed)
     row=card(title,s);row.add(value)
 
@@ -258,22 +260,33 @@ def appearance():
     walls=card('Wallpaper')
     walls.set_size_request(-1,ref_px(152));walls.set_spacing(ref_px(14))
     choices=[];badges=[]
+    def _wall_badges(active):
+        for j,widget in enumerate(choices):
+            widget.set_name('selected' if j==active else 'wall')
+            widget.get_style_context().add_class('wallthumb')
+            badges[j].set_text('✓' if j==active else '')
+            badges[j].set_name('checkbadge' if j==active else 'nobadge')
     def pick(n):
         if ui.daylight():select_style(0)
+        # Preset chuna to custom saaf: warna thumbnail preset
+        # dikhata aur asal wallpaper custom rehta.
+        ui.options['custom_wallpaper']=''
         ui.change('wallpaper',n)
         for j,widget in enumerate(choices):
             widget.set_name('selected' if j==n else 'wall')
             widget.get_style_context().add_class('wallthumb')
             badges[j].set_text('✓' if j==n else '');badges[j].set_name('checkbadge' if j==n else 'nobadge')
     for i,name in enumerate(['Indigo','Midnight','Violet']):
-        b=Gtk.Button(name='selected' if ui.options['wallpaper']==i and not ui.daylight() else 'wall',tooltip_text=name+' · Dark theme')
+        _preset_active=(ui.options['wallpaper']==i and not ui.daylight()
+                        and not ui.options.get('custom_wallpaper'))
+        b=Gtk.Button(name='selected' if _preset_active else 'wall',tooltip_text=name+' · Dark theme')
         b.get_style_context().add_class('wallthumb')
         b.connect('clicked',lambda _,n=i:pick(n))
         src=GdkPixbuf.Pixbuf.new_from_file(str(ui.assets/('crystal.jpg' if i==2 else 'creative.jpg' if i==1 else 'wall.jpg')))
         tw,th=ref_px(202),ref_px(108)
         overlay=Gtk.Overlay()
         overlay.add(rounded_cover(src,tw,th,ref_px(16)))
-        badge=Gtk.Label(label='✓' if ui.options['wallpaper']==i and not ui.daylight() else '',name='checkbadge' if ui.options['wallpaper']==i and not ui.daylight() else 'nobadge',halign=Gtk.Align.END,valign=Gtk.Align.END)
+        badge=Gtk.Label(label='✓' if _preset_active else '',name='checkbadge' if _preset_active else 'nobadge',halign=Gtk.Align.END,valign=Gtk.Align.END)
         badge.set_margin_end(10);badge.set_margin_bottom(10)
         overlay.add_overlay(badge);overlay.set_overlay_pass_through(badge,True)
         b.add(overlay);b.set_size_request(tw,th);b.set_relief(Gtk.ReliefStyle.NONE);b.set_valign(Gtk.Align.CENTER)
@@ -287,19 +300,22 @@ def appearance():
         dialog.add_filter(filt)
         if dialog.run()==Gtk.ResponseType.OK and dialog.get_filename():
             ui.change('custom_wallpaper',dialog.get_filename())
+            _wall_badges(-1)  # custom active: koi preset check nahi
         dialog.destroy()
+    def clear_custom():
+        ui.change('custom_wallpaper','')
+        _wall_badges(ui.options['wallpaper'] if not ui.daylight() else -1)
     custom_row.add(button('Choose picture',choose_custom,'theme'))
-    custom_row.add(button('Clear',lambda:ui.change('custom_wallpaper',''),'theme'))
+    custom_row.add(button('Clear',clear_custom,'theme'))
     theme=card('Theme')
     seg=Gtk.Box(name='segmented',spacing=0,homogeneous=True)
     seg.set_size_request(ref_px(600),ref_px(54))
     style_buttons=[]
     def select_style(key):
         ui.change('theme',key)
-        for j,choice in enumerate(choices):
-            choice.set_name('selected' if not ui.daylight() and ui.options['wallpaper']==j else 'wall')
-            choice.get_style_context().add_class('wallthumb')
-            badges[j].set_text('✓' if not ui.daylight() and ui.options['wallpaper']==j else '');badges[j].set_name('checkbadge' if not ui.daylight() and ui.options['wallpaper']==j else 'nobadge')
+        _wall_badges(ui.options['wallpaper']
+                     if not ui.daylight()
+                     and not ui.options.get('custom_wallpaper') else -1)
         for j,button in enumerate(style_buttons):button.set_name('selected' if j==key else 'theme')
     for i,name in enumerate(['Dark','Light','Auto']):
         b=button(name,lambda n=i:select_style(n),'selected' if ui.options['theme']==i else 'theme')
@@ -310,12 +326,16 @@ def appearance():
     theme.add(seg)
     row=card('Theme color')
     row.set_spacing(ref_px(8))
-    accents=[]
+    accents=[];adaptive_holder=[];adaptive_handler=[]
     def swatch(n):
         # Theme color sirf accent nahi: poori UI palette isi seed se
         # banti hai (midnight theme_css 745 layer).
         ui.options['theme_color']=n
         ui.options['adaptive_theme']=False
+        ui.options['adaptive_accent']=False
+        if adaptive_holder and adaptive_handler:
+            with adaptive_holder[0].handler_block(adaptive_handler[0]):
+                adaptive_holder[0].set_active(False)
         ui.change('accent',n)
         for i,widget in enumerate(accents):
             widget.set_label('✓' if i==n else ('+' if i==len(ui.colors) else ''))
@@ -326,14 +346,14 @@ def appearance():
             widget.get_style_context().add_provider(paint,755)
         paint.load_from_data(('button {background:'+background+';border-radius:10px;padding:0;color:#041132;box-shadow:inset 0 2px 0 rgba(255,255,255,.45),inset 0 -8px 12px rgba(0,0,0,.25),0 4px 10px rgba(0,8,36,.35);}').encode())
     for i,color in enumerate(ui.colors):
-        b=button('✓' if i==ui.options['accent'] else '',lambda n=i:swatch(n),'accentbtn')
+        b=button('✓' if i==ui.options['accent'] and not (ui.options.get('adaptive_theme') or ui.options.get('adaptive_accent')) else '',lambda n=i:swatch(n),'accentbtn')
         b.set_size_request(ref_px(40),ref_px(42));ui.above_tooltip(b,color)
         paint_swatch(b,color)
         row.add(b);accents.append(b)
     # Custom color: rainbow swatch, click par color chooser; chuna rang
     # custom_accent mein save hota hai aur accent index len(colors) hai.
     custom_index=len(ui.colors)
-    custom=button('✓' if ui.options.get('accent')==custom_index else '+',
+    custom=button('✓' if ui.options.get('accent')==custom_index and not (ui.options.get('adaptive_theme') or ui.options.get('adaptive_accent')) else '+',
                   lambda:None,'accentbtn')
     custom.set_size_request(ref_px(40),ref_px(42))
     ui.above_tooltip(custom,'Custom theme color')
@@ -400,6 +420,10 @@ def appearance():
             ui.options['custom_theme_color']=hex_color
             ui.options['theme_color']=custom_index
             ui.options['adaptive_theme']=False
+            ui.options['adaptive_accent']=False
+            if adaptive_holder and adaptive_handler:
+                with adaptive_holder[0].handler_block(adaptive_handler[0]):
+                    adaptive_holder[0].set_active(False)
             ui.change('accent',custom_index)
             for i,widget in enumerate(accents):
                 widget.set_label('✓' if i==custom_index else '')
@@ -408,10 +432,30 @@ def appearance():
     custom.connect('clicked',choose_custom_color)
     paint_custom()
     row.add(custom);accents.append(custom)
-    toggle('Adaptive AI theme coloring','adaptive_theme','Poori theme wallpaper ke rang se khud match ho jaye')
+    # Adaptive toggle aam toggle() se nahi: ON ho to kisi preset
+    # swatch par check nahi rehna chahiye (purana green check dekh
+    # kar lagta tha green hi chal raha hai), aur OFF par purani
+    # adaptive_accent key bhi band ho warna adaptive chalta rehta.
+    adaptive_switch=Gtk.Switch(
+        active=bool(ui.options.get('adaptive_theme') or ui.options.get('adaptive_accent')),
+        valign=Gtk.Align.CENTER)
+    def adaptive_changed(w,_):
+        value=w.get_active()
+        ui.options['adaptive_accent']=False
+        ui.change('adaptive_theme',value)
+        for i,widget in enumerate(accents):
+            widget.set_label('' if value else (
+                '✓' if i==ui.options['accent'] else ('+' if i==len(ui.colors) else '')))
+    adaptive_handler.append(
+        adaptive_switch.connect('notify::active',adaptive_changed))
+    adaptive_holder.append(adaptive_switch)
+    card2('Adaptive AI theme coloring',
+          'Poori theme wallpaper ke rang se khud match ho jaye',
+          adaptive_switch)
     # Transparency/Glass blur sirf Display mein hain (user direction):
     # Appearance wali duplicate copy hata di, keys wahi rehti hain.
-    toggle('Desktop weather','desktop_weather','Weather card under the desktop clock; Control Center weather stays')
+    # Desktop weather card hata diya gaya hai (Control Center
+    # weather rehta hai); dead toggle nahi dikhana.
     toggle('Window tiling','tiling','Super+T tiles open windows; Command Bar can tile too')
     toggle('Visual effects','effects','Blur, shadows, fade and rounded corners (picom)')
     toggle('Reduce motion','motion','Limit animations and transitions across SadiqueOS')
@@ -472,7 +516,8 @@ def accessibility():
     size.set_name('accessScale');size.set_value(ui.options['size']);size.set_draw_value(False)
     size.set_size_request(ref_px(393),-1);size.set_valign(Gtk.Align.CENTER)
     def resize_size(widget):
-        value=int(widget.get_value());sample_markup(value);ui.change('size',value)
+        value=int(widget.get_value());sample_markup(value)
+        ui.debounce('slider-size',100,lambda v=value:ui.change('size',v))
     size.connect('value-changed',resize_size)
     slider_row=box(False);slider_row.set_spacing(ref_px(6))
     small_a=Gtk.Label(label='A');small_a.set_valign(Gtk.Align.CENTER)
@@ -508,7 +553,9 @@ def accessibility():
     preview_icon=ui.icon('access-pointer',preview_size(ui.options['pointer']))
     preview_icon.set_halign(Gtk.Align.CENTER);preview_icon.set_valign(Gtk.Align.CENTER)
     def resize_pointer(widget):
-        value=int(widget.get_value());ui.change('pointer',value)
+        value=int(widget.get_value())
+        ui.debounce('slider-pointer',100,
+                    lambda v=value:ui.change('pointer',v))
         size=preview_size(value)
         # Re-render the SVG at the new size instead of merely changing
         # GtkImage pixel-size on the old pixbuf.
@@ -574,7 +621,7 @@ def banner_pc():
     brand.add(ui.icon('logo',px(33)))
     brand.add(label('SadiqueOS PC','heading'))
     desc.add(brand)
-    spec=label('SadiqueOS 1.0 (Midnight Indigo)\n64-bit   |   '+cpu+f'   |   {mem:.0f} GB RAM','tag');spec.set_line_wrap(True);spec.set_ellipsize(0);desc.add(spec)
+    spec=label('SadiqueOS '+ui.os_version()+' (Midnight Indigo)\n64-bit   |   '+cpu+f'   |   {mem:.0f} GB RAM','tag');spec.set_line_wrap(True);spec.set_ellipsize(0);desc.add(spec)
     about=button('ⓘ   About',lambda:show('System'))
     about.set_halign(Gtk.Align.START)
     desc.add(about)
@@ -800,8 +847,9 @@ def display_settings():
         scale.set_hexpand(True)
         value=Gtk.Label(label=str(int(scale.get_value()))+('%' if key=='glass' else ''))
         def changed(w):
-            ui.change(key,int(w.get_value()))
             value.set_text(str(int(w.get_value()))+('%' if key=='glass' else ''))
+            ui.debounce('glass-'+key,100,
+                        lambda v=int(w.get_value()):ui.change(key,v))
         scale.connect('value-changed',changed)
         row.pack_start(scale,True,True,0)
         row.add(value)
@@ -911,7 +959,7 @@ def display_settings():
     dlg.run()
 
 def system():
-    card('SadiqueOS PC    •    '+os.uname().machine+'    •    Linux '+os.uname().release,ui.icon('logo',42))
+    card('SadiqueOS '+ui.os_version()+'    •    '+os.uname().machine+'    •    Linux '+os.uname().release,ui.icon('logo',42))
     idle_label=label('Idle performance: not measured yet')
     def measure_idle():
         import threading
@@ -1038,6 +1086,90 @@ def updates():
     check.set_halign(Gtk.Align.CENTER);check.set_size_request(ref_px(270),ref_px(50))
     page.add(check)
     card2('Automatic updates','Not enabled in this build — use Check for updates to install updates manually.',Gtk.Label(label='Off',name='muted'),'preferences-system')
+    # Alag app update (signed feed): har software apna version rakhta
+    # hai, update bina poori OS/ISO ke hota hai.  Chup chaap nahi:
+    # naam, naya version aur size dikhta hai, user haan kare to hi
+    # download/install hota hai.  Signature/hash ghalat ho to helper
+    # reject kar deta hai aur purana version chalta rehta hai.
+    app_label=label('App updates: not checked yet')
+    app_list=box();app_list.set_spacing(px(9))
+    def show_app_updates(rows,status_rows):
+        for child in app_list.get_children():app_list.remove(child)
+        if not rows:
+            app_label.set_text('App updates: saaray software up to date hain')
+        else:
+            app_label.set_text(f'App updates: {len(rows)} available')
+            for row in rows:
+                def install_app(row=row):
+                    if confirm(f"{row['name']} {row['installed']} -> "
+                               f"{row['version']} ({row['size_text']}) "
+                               'update karun? Purana version rollback '
+                               'ke liye rakha jayega.'):
+                        launch('xterm','-hold','-e','sudo',
+                               'sadique-appupdate','install',row['id'],
+                               '--yes')
+                card_row=box(False);card_row.set_name('card')
+                card_row.set_spacing(px(16))
+                col=box();col.set_spacing(2)
+                col.set_valign(Gtk.Align.CENTER)
+                col.add(label(row['name'],'appname'))
+                col.add(label(f"{row['installed']} -> {row['version']} "
+                              f"· {row['size_text']}"
+                              +(f" · {row['notes']}" if row.get('notes')
+                                else ''),'tag'))
+                card_row.pack_start(col,True,True,0)
+                card_row.add(button('Update',install_app,'save'))
+                app_list.add(card_row)
+        for row in status_rows:
+            if row.get('can_rollback'):
+                def rollback_app(row=row):
+                    if confirm(f"{row['name']} wapas "
+                               f"{row['previous']} par le jaun?"):
+                        launch('xterm','-hold','-e','sudo',
+                               'sadique-appupdate','rollback',row['id'])
+                card_row=box(False);card_row.set_name('card')
+                card_row.set_spacing(px(16))
+                card_row.pack_start(
+                    label(f"{row['name']} {row['version']} "
+                          f"(purana {row['previous']} rakha hai)"),
+                    True,True,0)
+                card_row.add(button('Rollback',rollback_app))
+                app_list.add(card_row)
+        app_list.show_all()
+        return False
+    def check_app_updates():
+        import threading
+        if not shutil.which('sadique-appupdate'):
+            app_label.set_text('App updates: helper abhi installed nahi')
+            return
+        app_label.set_text('App updates: signed feed check ho rahi hai…')
+        def work():
+            def run(*argv):
+                try:
+                    done=subprocess.run(argv,capture_output=True,
+                                        text=True,timeout=60)
+                    return done.stdout.strip(),done.stderr.strip()
+                except (OSError,subprocess.TimeoutExpired):
+                    return '',''
+            out,err=run('sadique-appupdate','--json','check')
+            status_out,_=run('sadique-appupdate','--json','status')
+            try:
+                rows=json.loads(out or '[]')
+                status_rows=json.loads(status_out or '[]')
+            except ValueError:
+                rows,status_rows=[],[]
+                GLib.idle_add(app_label.set_text,
+                              'App updates: '+(err or 'feed check fail'))
+                return
+            if err and not rows:
+                GLib.idle_add(app_label.set_text,'App updates: '+err)
+                return
+            GLib.idle_add(show_app_updates,rows,status_rows)
+        threading.Thread(target=work,daemon=True).start()
+    app_row=box(False);app_row.set_name('card');app_row.set_spacing(px(16))
+    app_row.pack_start(app_label,True,True,0)
+    app_row.add(button('Check app updates',check_app_updates,'save'))
+    page.add(app_row);page.add(app_list)
     # Snapshot before updating + rollback plan.  The helper is honest
     # about ext4 (restore point) vs btrfs (bootable snapshot); full OS
     # rollback is a live-USB reinstall.
@@ -1233,16 +1365,20 @@ def store():
     panels=[]
     installed=set()
     active=['Discover']
+    def store_columns():
+        width=screen.width
+        return 2 if width<1100 else 3 if width<1500 else 4
     def filter_apps(which):
         active[0]=which
+        columns=store_columns()
         query=search.get_text().casefold().strip()
         n=0
         for title,pkg,panel in panels:
             show_it=query in (title+' '+pkg).casefold() and (which=='Discover' or which=='Installed' and pkg in installed or which=='Categories' and pkg in groups[categories.get_active_text()])
             panel.set_visible(show_it)
             if show_it:
-                grid.child_set_property(panel,'left-attach',n%4)
-                grid.child_set_property(panel,'top-attach',n//4)
+                grid.child_set_property(panel,'left-attach',n%columns)
+                grid.child_set_property(panel,'top-attach',n//columns)
                 n+=1
         categories.set_visible(which=='Categories')
         hero.set_visible(which=='Discover' and not query)
@@ -1297,8 +1433,9 @@ def store():
         buttons[pkg].set_halign(Gtk.Align.CENTER)
         panel.pack_end(buttons[pkg],False,False,px(4))
         panels.append((title+' '+description,pkg,panel))
-        grid.attach(panel,i%4,i//4,1,1)
-    search.connect('changed',lambda _:filter_apps(active[0]))
+        grid.attach(panel,i%store_columns(),i//store_columns(),1,1)
+    search.connect('changed',lambda _:ui.debounce(
+        'store-search',120,lambda:filter_apps(active[0])))
     if mode=='Store':
         global store_controls
         store_controls=(search,panels,buttons,tabs,categories,explore)
@@ -1334,10 +1471,110 @@ def bluetooth():
     card('Bluetooth devices',button('Manage',lambda:launch('xterm','-hold','-e','bluetoothctl')) if shutil.which('bluetoothctl') else label('Service unavailable'))
     card('Wireless adapters',button('Show status',lambda:launch('xterm','-hold','-e','rfkill','list')))
 
+def _run_passwd(current,new):
+    """passwd ko pty se chalao; password kahin likha/log nahi
+    hota.  (ok, message) wapas.  Prompt ki tartib: current,
+    new, retype — output mein 'password' aane par agli value."""
+    import pty, select, time
+    values=[current,new,new]
+    master,slave=pty.openpty()
+    try:
+        proc=subprocess.Popen(['passwd'],stdin=slave,stdout=slave,
+                              stderr=slave,close_fds=True)
+    except OSError as error:
+        os.close(master);os.close(slave)
+        return False,'passwd chal nahi saka: '+str(error)
+    os.close(slave)
+    sent=0;output=b'';deadline=time.time()+25
+    try:
+        while time.time()<deadline:
+            if proc.poll() is not None:
+                break
+            ready,_,_=select.select([master],[],[],0.25)
+            if not ready:
+                continue
+            try:
+                chunk=os.read(master,4096)
+            except OSError:
+                break
+            if not chunk:
+                break
+            output+=chunk
+            low=output.lower()
+            # Har prompt par aik value: prompts gin kar bhejo.
+            prompts=low.count(b'password')
+            while sent<min(prompts,len(values)):
+                os.write(master,(values[sent]+'\n').encode())
+                sent+=1
+        if proc.poll() is None:
+            proc.kill();proc.wait()
+            return False,'Waqt khatam ho gaya, password nahi badla.'
+        if proc.returncode==0:
+            return True,'Password badal gaya.'
+        return False,('Password nahi badla. Current password aur '
+                      'naya password dobara check karo.')
+    finally:
+        try:os.close(master)
+        except OSError:pass
+
+def change_password_dialog():
+    """Native themed dialog, har field par show-password.
+    Terminal wala raasta fallback button mein rehta hai."""
+    dialog=Gtk.Window(title='Change password',name='sadiqueDialog',
+                      modal=True,decorated=False,resizable=False,
+                      transient_for=win)
+    dialog.set_position(Gtk.WindowPosition.CENTER_ON_PARENT)
+    ui.shape_popup(dialog)
+    shell=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=ref_px(12),
+                  border_width=ref_px(22))
+    dialog.add(shell)
+    shell.add(label('Change password','heading'))
+    fields={}
+    for key,title in (('current','Current password'),
+                      ('new','New password (at least 10 characters)'),
+                      ('repeat','Confirm new password')):
+        shell.add(label(title,'tag'))
+        entry=Gtk.Entry(visibility=False)
+        fields[key]=entry
+        shell.add(ui.password_row(entry,'password'))
+    status=label('','tag');status.set_line_wrap(True);shell.add(status)
+    row=Gtk.Box(spacing=ref_px(12));row.set_halign(Gtk.Align.END)
+    shell.add(row)
+    def finish(ok,message):
+        status.set_text(message)
+        for entry in fields.values():entry.set_text('')
+        if ok:
+            GLib.timeout_add(900,dialog.destroy)
+    def submit(_w=None):
+        current=fields['current'].get_text()
+        new=fields['new'].get_text()
+        if len(new)<10:
+            status.set_text('Naya password kam az kam 10 characters ka ho.')
+            return
+        if new!=fields['repeat'].get_text():
+            status.set_text('Naya password dono jagah aik jaisa nahi hai.')
+            return
+        status.set_text('Password badla ja raha hai…')
+        import threading
+        def work():
+            ok,message=_run_passwd(current,new)
+            GLib.idle_add(lambda:(finish(ok,message),False)[1])
+        threading.Thread(target=work,daemon=True).start()
+    cancel=button('Cancel',lambda:dialog.destroy(),'theme')
+    fallback=button('Terminal se karo',
+                    lambda:(dialog.destroy(),
+                            launch('xterm','-hold','-e','passwd')),'theme')
+    save=button('Change password',submit,'save')
+    for btn in (fallback,cancel,save):row.add(btn)
+    dialog.connect('key-press-event',
+        lambda _w,e:dialog.destroy() if e.keyval==Gdk.KEY_Escape else False)
+    dialog.show_all()
+    fields['current'].grab_focus()
+
 def accounts():
     card('Signed in as   '+getpass.getuser(),ui.symbol('avatar-default',38))
     if 'boot=casper' not in Path('/proc/cmdline').read_text():
-        card('Password',button('Change password',lambda:launch('xterm','-hold','-e','passwd')))
+        card('Password',button('Change password',change_password_dialog))
         card('Leave this session running',button('Lock',lambda:launch('dm-tool','lock')))
 
 def privacy():
@@ -1547,7 +1784,7 @@ SETTINGS_INDEX=[
     ('Accounts','Accounts','user password login'),('Appearance','Wallpaper','background theme indigo midnight violet'),
     ('Appearance','Theme','dark light auto'),('Appearance','Theme color','colors swatch'),
     ('Home','Display','transparency glass opacity blur'),
-    ('Home','Display','glass blur transparency effects'),('Appearance','Desktop weather','clock weather card'),
+    ('Home','Display','glass blur transparency effects'),('Appearance','Adaptive theme','wallpaper colour matching'),
     ('Appearance','Window tiling','tiles super+t'),('Appearance','Visual effects','compositor blur shadows'),
     ('Appearance','Reduce motion','animations transitions motion'),
     ('Appearance','Theme color','theme color adaptive ai coloring custom wallpaper match'),('Appearance','Taskbar size','dock size compact medium large'),('Appearance','Custom wallpaper','own picture image background'),('Appearance','Desktop icons','icons show hide size'),('Appearance','Text size','font larger smaller'),('Appearance','High contrast','contrast accessibility'),('Appearance','24-hour clock','time format'),

@@ -45,6 +45,9 @@ make_config() {
     # blur 11x11 aur shadow 12: frost waisa hi dikhta hai, kaam
     # aadha. GLX (asal GPU) par poori quality 17/24 rehti hai.
     size=$((strength * 5 / 17))
+    # Strength 1-3 par size 0 ban jata tha (blur band jaisa):
+    # slider ON ho to kam az kam 1.
+    if [ "$strength" -gt 0 ] && [ "$size" -lt 1 ]; then size=1; fi
     out="${XDG_RUNTIME_DIR:-/tmp}/sadique-picom-$1.conf"
     if [ "$1" = xrender ]; then
         sed -e 's/blur-method = "dual_kawase"/blur-method = "box"/' \

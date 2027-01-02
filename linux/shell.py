@@ -1218,19 +1218,9 @@ def weather_card(compact=True):
     GLib.timeout_add_seconds(30,refresh)
     return card
 
-desktop_weather=weather_card(compact=True)
-def fit_desktop_weather_width():
-    # Offline sirf top row + aik line hai: card width bhi compact,
-    # warna right side aadha khaali lagta hai.  Online detail grid
-    # aur hour chips ke liye demo wali poori 445 width wapas.
-    online=bool(forecast and forecast.get('current'))
-    desktop_weather.set_size_request(ref_px(445 if online else 380),-1)
-# Height bhi content ke hisab se (Offline chhota, online poora) —
-# branding/time ki jagah waisi ki waisi rehti hai.
-fit_desktop_weather_width()
 # User 2027-01-02: weather desktop se hata diya. Card sirf Control
-# Center mein khulta hai; desktop par branding/clock/icons rehte hain.
-desktop_weather.set_no_show_all(True);desktop_weather.hide()
+# Center mein khulta hai; desktop par branding/clock/icons rehte
+# hain.  Dead card/refresh/timer bilkul nahi banta.
 launcher=None
 def _fuzzy_score(query,text):
     """Subsequence fuzzy match: 'wrt' -> Writer. Lower is better."""
@@ -1266,9 +1256,13 @@ def _calc_result(query):
         return ('%g'%value)
     except Exception:
         return None
+_file_cache={}
 def _file_results(query,limit=4):
-    """Home folders ki halki file search, poora disk scan nahi."""
+    """Home folders ki halki file search, poora disk scan nahi.
+    Query cache: har keystroke par folder dobara nahi parhta."""
     if len(query.strip())<2:return []
+    key=(query.casefold().strip(),limit)
+    if key in _file_cache:return list(_file_cache[key])
     out=[]
     for folder in ('Documents','Downloads','Pictures','Music','Videos','Desktop'):
         base=Path.home()/folder
@@ -1278,7 +1272,10 @@ def _file_results(query,limit=4):
                 if score is not None:out.append((score,path))
         except OSError:pass
     out.sort(key=lambda item:(item[0],item[1].name.casefold()))
-    return [path for _score,path in out[:limit]]
+    result=[path for _score,path in out[:limit]]
+    if len(_file_cache)>64:_file_cache.clear()
+    _file_cache[key]=result
+    return list(result)
 
 
 def menu(origin=None):
@@ -1306,7 +1303,7 @@ def menu(origin=None):
     w.add(body)
     head=Gtk.Box(spacing=px(15))
     body.pack_start(head,False,False,0)
-    search=Gtk.Entry(placeholder_text='Search apps and files')
+    search=Gtk.Entry()  # hint overlay hi hai, placeholder double tha
     # no entry icon: GTK shrinks it; overlay glyph below is demo-sized
     search.set_size_request(-1,ref_px(54))
     # Overlay hint: the theme's placeholder node renders near-invisible on
@@ -1417,9 +1414,14 @@ def menu(origin=None):
             btn.connect('clicked',lambda _,p=path:run(lambda:launch('sadique-files',str(p))))
             folders.add(btn)
         recent.add(folders)
-    # Enter must launch the current result even during SearchEntry's debounce.
-    search.connect('changed',fill)
-    search.connect('activate',lambda _:next((b.clicked() for b in reversed(grid.get_children()) if isinstance(b,Gtk.Button)),None))
+    # Search debounce 120ms; Enter pehle fill flush kar ke phir
+    # current result launch kare, purana result kabhi nahi.
+    search.connect('changed',lambda *_:ui.debounce('launcher-search',120,fill))
+    def _launcher_enter(_):
+        fill()
+        return next((b.clicked() for b in reversed(grid.get_children())
+                     if isinstance(b,Gtk.Button)),None)
+    search.connect('activate',_launcher_enter)
     bottom=Gtk.Box(spacing=ref_px(12))
     body.add(Gtk.Separator())
     body.add(bottom)
@@ -1445,17 +1447,7 @@ def menu(origin=None):
     # desktop under the clock now): 689x605 ref, horizontally centred,
     # bottom edge PANEL_BOTTOM_GAP ref above the dock top.
     pw,ph=ref_px(689),ref_px(605)
-    # Weather card se overlap nahi (offline compact 380, online 445):
-    # centred jagah agar card ke andar jaye to launcher utna right
-    # shift, lekin screen ke andar hi rahay.
     lx=rect.x+(rect.width-pw)//2
-    weather_width=desktop_weather.get_allocated_width()
-    if weather_width<10:
-        weather_width=ref_px(445 if forecast and forecast.get('current')
-                             else 380)
-    weather_right=rect.x+ref_px(37)+weather_width+ref_px(10)
-    if desktop_weather.get_visible() and lx<weather_right:
-        lx=min(weather_right,rect.x+rect.width-pw-ref_px(8))
     place_panel(w,pw,ph,lx,panel_bottom()-ph,max_bottom=panel_bottom())
     w.show_all()
     w.present()
@@ -2216,7 +2208,7 @@ def dock_press(index,button):
         360,lambda:(button.get_style_context().remove_class('dockRing'),
                     False)[1]))
 def _dock_context_menu(button,title,action,event):
-    menu=Gtk.Menu(name='desktopMenu');ui.round_edges(menu,ref_px(18))
+    menu=Gtk.Menu(name='desktopMenu');ui.shape_popup(menu,ref_px(18))
     def add(label,fn):
         item=Gtk.MenuItem(label=label)
         item.connect('activate',lambda _i,f=fn:f());menu.append(item)
@@ -2331,7 +2323,7 @@ def refresh_dots():
                 GLib.timeout_add(150,lambda:(dock_magnify(None),False)[1])
         (_was_running.add if running else _was_running.discard)(title)
     return True
-refresh_dots();GLib.timeout_add(3000,refresh_dots)
+refresh_dots();GLib.timeout_add(5000,refresh_dots)
 # --- X11 window helpers (EWMH via libX11; Gdk.property_get/change are
 # broken/absent in this PyGObject build, so properties go through Xlib) ----
 import ctypes, struct, time
@@ -4044,7 +4036,7 @@ def control(button=None):
                 pending[0]=None
                 callback(value)
                 return False
-            pending[0]=GLib.timeout_add(75,commit)
+            pending[0]=GLib.timeout_add(90,commit)
         def ready(raw):
             if name=='audio':
                 value=re.search(r'\[(\d+)%\]',raw)
@@ -4220,7 +4212,9 @@ def volume_popup(button):
     slider.set_value(int(match[1]) if match else 50);label.set_text(str(int(slider.get_value()))+'%')
     def adjust(s):
         value=int(s.get_value());label.set_text(str(value)+'%')
-        launch('amixer','-q','sset','Master',str(value)+'%')
+        ui.debounce('volume-popup',90,
+                    lambda v=value:launch('amixer','-q','sset',
+                                          'Master',str(v)+'%'))
     slider.connect('value-changed',adjust)
     line.pack_start(slider,True,True,0);line.add(label)
     mute=Gtk.Button(label='Mute / Unmute')
@@ -4478,8 +4472,6 @@ def weather():
             forecast=data
             _weather_failures[0]=0
             _weather_log('ok '+str(data.get('current',{}).get('temperature_2m')))
-            GLib.idle_add(lambda:(desktop_weather.refresh_weather(),
-                                  fit_desktop_weather_width(),False)[2])
 
         except (OSError,ValueError,KeyError,TypeError) as exc:
             # Dusra source: open-meteo kabhi VM network par nahi khulta
@@ -4508,7 +4500,6 @@ def weather():
                     'hourly':{'time':[],'temperature_2m':[],'precipitation_probability':[]}}
                 _weather_failures[0]=0
                 _weather_log('ok wttr fallback')
-                GLib.idle_add(lambda:(desktop_weather.refresh_weather(),False)[1])
                 return
             except Exception as exc2:
                 _weather_log('wttr fallback fail %r'%exc2)
@@ -4663,10 +4654,9 @@ def _relayout_for_current_monitor(*_):
         pass
     wallpaper()
     # Fixed children ki nayi ghar-jagah (scaled positions).
-    for widget,x,y in _brand_clock_homes()+[(desktop_weather,ref_px(37),ref_px(205))]:
+    for widget,x,y in _brand_clock_homes():
         try:fixed.move(widget,x,y)
         except Exception:pass
-    fit_desktop_weather_width()
     if install_icon is not None:
         try:fixed.move(install_icon,ref_px(24),ref_px(24))
         except Exception:pass
@@ -4965,7 +4955,6 @@ def sync_desktop():
     for item in (clock,today):
         set_visible_if_changed(item,not covered and not launcher_open
                                and not active_modes[1])
-    set_visible_if_changed(desktop_weather,False)  # desktop weather removed
     if install_icon is not None:
         set_visible_if_changed(install_icon,not covered)
     icon_px=ref_px(max(44,min(84,int(ui.options.get('desktop_icon_size',62)))))
@@ -4992,12 +4981,13 @@ def sync_desktop():
     return True
 # 750ms ki jagah 1s: covered state itni jaldi nahi badalti, scan
 # ka load kam.  list_windows cache bhi isi ke saath hai.
-GLib.timeout_add(1000,sync_desktop)
-# Safety net sirf hai (taskbar hamesha show): 250ms ki jagah 1s.
-GLib.timeout_add(1000,dock_autohide)
+GLib.timeout_add(1500,sync_desktop)
+# Safety net sirf hai (taskbar hamesha show): 10s kaafi hai,
+# entry animation ke baad ki haalat bhi is mein saaf ho jati hai.
+GLib.timeout_add(10000,dock_autohide)
 night_schedule_check()
 GLib.timeout_add_seconds(60,night_schedule_check)
-GLib.timeout_add_seconds(2,refresh_theme)
+GLib.timeout_add_seconds(5,refresh_theme)
 GLib.timeout_add_seconds(1,lambda:(weather(),False)[1])
 GLib.timeout_add_seconds(1800,weather)
 import signal
@@ -5408,9 +5398,13 @@ def _snap_poll():
     except Exception:
         pass
     return True
-# 60ms idle XQueryPointer wakeup mehnga tha; 100ms par snap
-# outline/release faisla waisa hi responsive rehta hai.
-GLib.timeout_add(100,_snap_poll)
+# Snap poll sirf button-held par tez: idle 400ms, drag ke dauran
+# 50ms.  _snap_poll khud agli baari schedule karta hai.
+def _snap_tick():
+    held=_snap_poll()
+    GLib.timeout_add(50 if _snap.get('held') else 400,_snap_tick)
+    return False
+GLib.timeout_add(400,_snap_tick)
 
 # --- Clipboard history + notification center -------------------------------
 _clipboard_history=[]
@@ -5925,19 +5919,14 @@ GLib.timeout_add(4000,notifications_watch)  # sirf mtime stat
 # --- Desktop context menu --------------------------------------------------
 def _refresh_desktop(*_):
     """Desktop right-click > Refresh (run 223 defect 13): wallpaper,
-    branding/clock, weather card aur icons saaf dobara paint karo.
-    Yeh repaint-damage (defect 2) ki reliable recovery bhi hai —
-    covered-state dobara lock kar ke sync_desktop poora repaint
-    karta hai, aur weather card mojooda forecast se naya banta hai."""
+    branding/clock aur icons saaf dobara paint karo.
+    Yeh repaint-damage ki reliable recovery bhi hai — covered
+    state dobara lock kar ke sync_desktop saaf repaint karta hai."""
     try:wallpaper()
     except Exception:pass
-    for widget,x,y in _brand_clock_homes()+[(desktop_weather,ref_px(37),ref_px(205))]:
+    for widget,x,y in _brand_clock_homes():
         try:fixed.move(widget,x,y)
         except Exception:pass
-    try:
-        if forecast:desktop_weather.refresh_weather()
-        fit_desktop_weather_width()
-    except Exception:pass
     _sort_desktop_icons()
     _desktop_covered[0]=None
     sync_desktop()
@@ -5972,7 +5961,7 @@ def _toggle_desktop_icons(item):
     sync_desktop()
     return False
 def _desktop_context_menu(event):
-    menu=Gtk.Menu(name='desktopMenu');ui.round_edges(menu,ref_px(18))
+    menu=Gtk.Menu(name='desktopMenu');ui.shape_popup(menu,ref_px(18))
     refresh_item=Gtk.MenuItem(label='Refresh')
     refresh_item.connect('activate',_refresh_desktop)
     menu.append(refresh_item)

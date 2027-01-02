@@ -512,7 +512,11 @@ chroot "$target" grub-install --target=x86_64-efi --uefi-secure-boot --efi-direc
         if ! chroot "$target" grub-install --target=x86_64-efi --uefi-secure-boot --efi-directory=/boot/efi --bootloader-id=SadiqueOS; then
             echo 'WARNING: could not create the UEFI NVRAM boot entry; the removable EFI/BOOT fallback will be used.' >&2
         fi
-        test -s "$target/boot/efi/EFI/SadiqueOS/grubx64.efi"
+        # Fallback (EFI/BOOT/BOOTX64.EFI) oopar verify ho chuka
+        # hai: SadiqueOS entry file na ho to warning, install
+        # fail nahi (disk likhi ja chuki hai).
+        test -s "$target/boot/efi/EFI/SadiqueOS/grubx64.efi" || \
+            echo 'WARNING: SadiqueOS EFI entry file missing; removable EFI/BOOT fallback will be used.' >&2
         efibootmgr | grep -q 'SadiqueOS' || \
             echo 'WARNING: no SadiqueOS entry in UEFI boot order yet.' >&2
     fi
@@ -524,7 +528,16 @@ elif [[ -d /sys/firmware/efi ]]; then
     if ! chroot "$target" grub-install --target=x86_64-efi --uefi-secure-boot --efi-directory=/boot/efi --bootloader-id=SadiqueOS; then
         echo 'WARNING: could not create the UEFI NVRAM boot entry; pick EFI/SadiqueOS from the firmware boot menu.' >&2
     fi
-    test -s "$target/boot/efi/EFI/SadiqueOS/grubx64.efi"
+    # Koi bootable EFI file hi na ho to fail; SadiqueOS entry na
+    # ho magar fallback maujood ho to sirf warning.
+    if [[ ! -s "$target/boot/efi/EFI/SadiqueOS/grubx64.efi" ]]; then
+        if [[ -s "$target/boot/efi/EFI/BOOT/BOOTX64.EFI" ]]; then
+            echo 'WARNING: SadiqueOS EFI entry file missing; removable EFI/BOOT fallback will be used.' >&2
+        else
+            echo 'ERROR: no bootable EFI bootloader file on the ESP.' >&2
+            exit 1
+        fi
+    fi
 fi
 if [[ $blank == yes || -d /sys/firmware/efi ]]; then
     stub_uuid=$(blkid -s UUID -o value "${boot_dev:-$root}")

@@ -282,6 +282,37 @@ def _negated_or_question(low):
         'na karo' in low or 'na kar' in low
 
 
+# Mustaqbil / bayan wala jumla command nahi hai: "shaam ko restart
+# karna", "ek ghante baad band karo", "next week", "karna parega",
+# "us ne kaha computer band karo" — yeh sab foran nahi chalna
+# chahiye.  Sirf saaf, abhi wala imperative command hai.
+_FUTURE_RE = re.compile(
+    r'\b(kal|parso|parson|tomorrow|later|shaam|sham|subah|raat ko|'
+    r'next week|next month|agle hafte|aglay hafte|agle mahine|'
+    r'parega|paregi|paray ga|hoga|hogi|karna hai|karni hai|'
+    r'karna hoga|chahiye tha|soch raha|soch rahi|plan hai|'
+    r'us ne kaha|usne kaha|unho ne kaha|unhon ne kaha|'
+    r'he said|she said|they said|kaha tha|kehta hai|kehti hai)\b'
+    r'|\b(ek|do|teen|char|paanch|\d+)\s+'
+    r'(ghante|ghanta|minute|minutes|min|second|seconds|din|hafta|'
+    r'hafte|mahina|mahine|hour|hours)\s+(baad|bad|later)\b'
+    r'|\bbaad mein\b|\bbad mein\b|\bbaad me\b'
+    r'|\bshaam ko\b|\bsubah ko\b|\braat ko\b')
+
+
+def _future_or_statement(low):
+    return bool(_FUTURE_RE.search(low))
+
+
+def _command_blocked(low):
+    """Ek hi gate: negation, sawal, ya mustaqbil/bayan — teeno par
+    koi state-change command nahi banta.  parse_action ke bilkul
+    shuru mein lagta hai taake theme/dark/transparency/adaptive/
+    media/file-search sab isi se guzrein, koi raasta gate se
+    bahir na rahe."""
+    return _negated_or_question(low) or _future_or_statement(low)
+
+
 def plan_command(text):
     """Return steps: dicts {title, detail, danger}. Offline rule plan;
     chota model (optional download) isi plan ko behtar samjhega."""
@@ -389,14 +420,21 @@ def habits():
 # Sirf kaam ka naam + labels yaad rehte hain — form ki details/values,
 # password, OTP, PIN, CNIC kabhi save nahi hote.  Sab offline isi
 # computer par (ai-memory.json), "Yaad delete karo" se saaf ho jata hai.
-_TASK_SECRET = ('password', 'otp', 'pin', 'cnic', 'card', 'cvv', 'secret')
+_TASK_SECRET = ('password', 'passcode', 'otp', 'pin', 'cnic', 'card',
+                'cvv', 'secret', '2fa', 'verification code',
+                'security code', 'one-time code', 'authentication code',
+                'login code', 'recovery code', 'access code')
 
 
 def _is_secret_label(text):
     """Secret lafz lafz ki shuruaat par ho: 'OTP code'/'Pincode'
     secret hai, 'Shopping' mein 'pin' secret nahi."""
     return bool(re.search(
-        r'\b(?:password|otp|pin|cnic|card|cvv|secret)',
+        r'\b(?:password|passcode|otp|pin|cnic|card|cvv|secret|2fa|'
+        r'verification\s+code|security\s+code|'
+        r'one[-\s]?time\s+(?:code|password)|'
+        r'auth(?:entication)?\s+code|login\s+code|'
+        r'recovery\s+code|access\s+code)',
         str(text or ''), re.I))
 
 def _clean_task_text(text):
@@ -656,6 +694,19 @@ def load_workflows():
         return {}
 
 
+def _looks_like_password(text):
+    """Seekha workflow asal password save na kare: label saaf ho
+    tab bhi password jaisi value (bina space, lambi, mili-juli
+    classes) type step mein save nahi hoti.  Naam/sheher/email
+    is mein nahi aate."""
+    text = str(text or '').strip()
+    if len(text) < 8 or ' ' in text or '@' in text:
+        return False
+    classes = sum(bool(re.search(pat, text)) for pat in
+                  (r'[a-z]', r'[A-Z]', r'\d', r'[^A-Za-z0-9]'))
+    return classes >= 3
+
+
 def save_workflow(name, steps):
     """Workflow save karo.  Steps: click{x,y,label} type{text,label}
     key{key,label} wait{seconds}.  Ghalat/khaali step reject.
@@ -673,6 +724,8 @@ def save_workflow(name, steps):
         blob = (str(step.get('label') or '') + ' ' +
                 str(step.get('text') or ''))
         if _is_secret_label(blob):
+            return False
+        if kind == 'type' and _looks_like_password(step.get('text')):
             return False
         if kind == 'click':
             try:
@@ -762,7 +815,7 @@ def find_workflow(text):
 # dikha do, baqi labels yaad rehte hain.  Submit site ke apne button
 # par hota hai, command milte hi foran — alag confirm nahi.
 # Password/OTP/PIN wali field kabhi save nahi hoti.
-_SECRET_FIELD = ('password', 'otp', 'pin', 'cnic', 'card', 'cvv')
+_SECRET_FIELD = _TASK_SECRET
 
 
 def save_form(name, fields, submit=None):
@@ -1167,8 +1220,13 @@ def click_at(x_frac, y_frac, width, height):
 
 def fill_field(field, value, width, height):
     """Field par click, purani value saaf (Ctrl+A), phir user ki di
-    hui info likho.  Value kahin save nahi hoti."""
+    hui info likho.  Value kahin save nahi hoti.
+    Secret field (password/passcode/OTP/2FA/verification code...)
+    yahan andar bhi band hai: caller bhool jaye tab bhi AI secret
+    kabhi nahi bharta."""
     import shutil, subprocess, time
+    if _is_secret_label(field.get('label', '')):
+        return False
     if not click_at(field['x'], field['y'], width, height):
         return False
     try:
@@ -1239,10 +1297,54 @@ def model_path():
 MODEL_MIN_BYTES = 900_000_000
 
 
+def _model_marker():
+    return model_path().with_suffix('.verified')
+
+
+def _write_model_marker(size, sha256):
+    try:
+        _model_marker().write_text(
+            '%d %s\n' % (size, str(sha256).lower()), encoding='utf-8')
+    except OSError:
+        pass
+
+
 def model_ready(min_bytes=MODEL_MIN_BYTES):
+    """Model tayyar tab hi jab exact size + GGUF magic + hash
+    marker teeno milen.  Sirf bari file hona kaafi nahi: adhoori/
+    badli hui file engine ko de kar crash nahi karwana.
+    Marker na ho (purana download) to aik dafa hash verify kar ke
+    marker likh do; phir har check tez hai.  min_bytes badla ho
+    to yeh test stub hai, wahan magic + size hi check hai."""
     path = model_path()
     try:
-        return path.is_file() and path.stat().st_size > min_bytes
+        if not path.is_file():
+            return False
+        size = path.stat().st_size
+        with open(path, 'rb') as fh:
+            magic = fh.read(4)
+        if magic != b'GGUF':
+            return False
+        if min_bytes != MODEL_MIN_BYTES:
+            return size > min_bytes
+        if size != MODEL_BYTES:
+            return False
+        try:
+            marker = _model_marker().read_text(
+                encoding='utf-8').split()
+        except OSError:
+            marker = []
+        if marker == [str(MODEL_BYTES), MODEL_SHA256]:
+            return True
+        import hashlib
+        digest = hashlib.sha256()
+        with open(path, 'rb') as fh:
+            for chunk in iter(lambda: fh.read(1024 * 1024), b''):
+                digest.update(chunk)
+        if digest.hexdigest() != MODEL_SHA256:
+            return False
+        _write_model_marker(size, MODEL_SHA256)
+        return True
     except OSError:
         return False
 
@@ -1257,7 +1359,7 @@ def engine_path():
 
 
 def download_model(progress=None, url=None, min_bytes=MODEL_MIN_BYTES,
-                   sha256=None):
+                   sha256=None, max_bytes=None):
     """User ke dabane par hi download — khud kabhi nahi chalta.
     .part file mein aata hai; GGUF magic, size, Content-Length se
     poora hona aur (diya gaya ho to) SHA-256 check pass ho tab hi
@@ -1279,13 +1381,24 @@ def download_model(progress=None, url=None, min_bytes=MODEL_MIN_BYTES,
                                  headers={'User-Agent': 'SadiqueOS'})
     done = 0
     digest = hashlib.sha256()
+    # Size cap: asal model exact MODEL_BYTES hai; is se bara
+    # download beech mein hi rok do, disk bharne ka intezaar nahi.
+    cap = max_bytes if max_bytes is not None else MODEL_BYTES
     try:
         with urllib.request.urlopen(req, timeout=60) as resp, open(part, 'wb') as out:
             total = int(resp.headers.get('Content-Length') or 0)
+            if total > cap:
+                raise ValueError(
+                    'Model download hadd se bara hai (%d bytes) — '
+                    'rok diya, kuch save nahi huwa' % total)
             while True:
                 chunk = resp.read(1024 * 256)
                 if not chunk:
                     break
+                if done + len(chunk) > cap:
+                    raise ValueError(
+                        'Model download hadd se bara ho gaya — '
+                        'beech mein rok diya, kuch save nahi huwa')
                 out.write(chunk)
                 digest.update(chunk)
                 done += len(chunk)
@@ -1308,6 +1421,7 @@ def download_model(progress=None, url=None, min_bytes=MODEL_MIN_BYTES,
         part.unlink(missing_ok=True)
         raise
     part.replace(path)
+    _write_model_marker(done, digest.hexdigest())
     return path
 
 
@@ -1315,6 +1429,7 @@ def delete_model():
     path = model_path()
     path.unlink(missing_ok=True)
     path.with_suffix('.part').unlink(missing_ok=True)
+    _model_marker().unlink(missing_ok=True)
     return True
 
 
@@ -1436,10 +1551,11 @@ def _power_action(low):
     # hai', 'kal band karna hai' — yeh command nahi hain.  Asal
     # command ('computer band karo', akela 'shutdown') foran
     # chalta hai, alag confirm phir bhi nahi.
-    if _negated_or_question(low) or _has(
-            low, 'kal', 'tomorrow', 'later') or 'baad mein' in low:
+    if _command_blocked(low):
         return None
-    imperative = _has(low, 'karo', 'kar', 'karna', 'dalo', 'please',
+    # 'karna' akela imperative nahi hai: "restart karna" bayan/
+    # mustaqbil hai, "restart karo/kar do" hi command hai.
+    imperative = _has(low, 'karo', 'kar', 'dalo', 'please',
                       'now', 'abhi') or 'kar do' in low
     bare = low.strip(' .!')
     if _has(low, 'lock', 'taala', 'tala') and \
@@ -1473,6 +1589,37 @@ def _power_action(low):
     return None
 
 
+def _danger_guidance(word):
+    """Khatarnak kaam AI khud nahi chalata aur password maang kar
+    kuch na karna bhi band hai: bina password saaf raasta batao
+    taake password dene ki aadat na pare."""
+    routes = {
+        'delete': 'Files app se file chuno aur Delete dabao — woh '
+                  'Trash mein jayegi, wahan se wapas bhi aa sakti hai.',
+        'hatao': 'Files app se file chuno aur Delete dabao — woh '
+                 'Trash mein jayegi, wahan se wapas bhi aa sakti hai.',
+        'mitao': 'Files app se file chuno aur Delete dabao — woh '
+                 'Trash mein jayegi, wahan se wapas bhi aa sakti hai.',
+        'remove': 'Files app se file chuno aur Delete dabao — woh '
+                  'Trash mein jayegi, wahan se wapas bhi aa sakti hai.',
+        'uninstall': 'Store app kholo, software chuno aur wahan se '
+                     'uninstall karo.',
+        'install': 'Store app kholo aur wahan se install karo.',
+        'format': 'Installer ke Partition Manager se format karo — '
+                  'wahan pehle preview aur confirm aata hai.',
+        'partition': 'Installer ke Partition Manager se karo — wahan '
+                     'pehle preview aur confirm aata hai.',
+        'password': 'Settings > Accounts > Change password se badlo.',
+        'factory reset': 'Settings > System > Recovery se karo — '
+                         'pehle backup lazmi hai.',
+        'update karo': 'Settings > Updates se update karo.',
+        'upgrade': 'Settings > Updates se upgrade karo.',
+    }
+    return ('Yeh khatarnak kaam main khud nahi chalata aur is ke '
+            'liye password bhi nahi mangunga. Saaf raasta: ' +
+            routes.get(word, 'mutaliqa Settings/Store app se karo.'))
+
+
 def parse_action(text):
     """Chat command ko action mein badlo.  kind: read (bina password),
     small (theme/appearance jaisi choti, wapas honay wali change —
@@ -1485,9 +1632,40 @@ def parse_action(text):
     low = raw.lower()
     if not low:
         return None
-    power = _power_action(low)
-    if power:
-        return power
+    # Note ka content command nahi hai: "note banao: shaam ko
+    # restart karna" sirf note hai.  Lekin compound mein danger
+    # note ke peeche na chhupe: content mein alag danger command
+    # ho to note wala raasta nahi, neeche danger gate lagega.
+    m = re.match(r'(?:note|file)\s+(?:banao|likho|create)\s*[:\-]?\s*(.+)',
+                 raw, re.I)
+    if m and not _negated_or_question(
+            low.split(':', 1)[0] if ':' in low else ''):
+        content = m.group(1).strip()
+        if not (_danger_word(content.lower()) and
+                re.search(r'\b(aur|and)\b', content.lower())):
+            return {'kind': 'small', 'op': 'note', 'content': content,
+                    'title': 'Note file banao',
+                    'detail': 'Documents/Sadique-AI-note.txt mein '
+                              'likha jayega'}
+    # EK gate, sab se pehle: negation/sawal/mustaqbil-bayan par koi
+    # state-change nahi banta (theme/dark/transparency/adaptive/
+    # media/file-search/power sab isi se guzarte hain).  Sirf saf
+    # parhne walay sawal (waqt/tareekh/battery/hisaab) is ke baad
+    # bhi jawab pate hain, woh kuch badalte nahi.
+    blocked = _command_blocked(low)
+    if not blocked:
+        # Danger state-change se PEHLE: compound jumlay mein
+        # "theme green karo aur files delete karo" ka delete
+        # theme ke peeche nahi chhup sakta.  Aur "delete mat
+        # karo" blocked hai, is liye approval bhi nahi khulta.
+        danger = _danger_word(low)
+        if danger:
+            return {'kind': 'danger', 'op': 'danger', 'word': danger,
+                    'title': 'Khatarnak kaam: ' + danger,
+                    'detail': _danger_guidance(danger)}
+        power = _power_action(low)
+        if power:
+            return power
     # Waqt / tareekh / battery — sirf parhna hai.
     if _has(low, 'waqt', 'time', 'bajay', 'baje') and \
             _has(low, 'kya', 'kitna', 'batao', 'what', 'now', 'abhi'):
@@ -1500,6 +1678,13 @@ def parse_action(text):
     if 'battery' in low:
         return {'kind': 'read', 'op': 'battery', 'title': 'Battery batao',
                 'detail': 'Sirf parhna hai'}
+    if blocked:
+        # Sawal/negation/mustaqbil: oopar walay saf parhne walay
+        # jawab ke ilawa kuch nahi chalega.
+        if _has(low, 'madad', 'help', 'commands'):
+            return {'kind': 'read', 'op': 'help', 'title': 'Madad',
+                    'detail': 'Bina model ke kaam ki list'}
+        return None
     # Volume / awaz aur brightness / roshni.
     if (_has(low, 'volume', 'awaz', 'awaaz', 'sound') or
             _has(low, 'mute', 'unmute', 'chup')) and \
@@ -1636,12 +1821,6 @@ def parse_action(text):
         return {'kind': 'read', 'op': 'readfile', 'query': m.group(1).strip(),
                 'title': 'File parho: ' + m.group(1).strip(),
                 'detail': 'Sirf parhna hai — password nahi chahiye'}
-    m = re.search(r'(?:note|file)\s+(?:banao|likho|create)\s*[:\-]?\s*(.+)', raw, re.I)
-    if m and any(w in low for w in ('note', 'file')):
-        content = m.group(1).strip()
-        return {'kind': 'small', 'op': 'note', 'content': content,
-                'title': 'Note file banao',
-                'detail': 'Documents/Sadique-AI-note.txt mein likha jayega'}
     if 'adaptive' in low and 'theme' in low:
         return {'kind': 'small', 'op': 'adaptive', 'value': True,
                 'title': 'Adaptive AI theme coloring ON karo',
@@ -1666,11 +1845,6 @@ def parse_action(text):
     if any(w in low for w in ('light theme', 'light mode')):
         return {'kind': 'small', 'op': 'dark', 'value': 1,
                 'title': 'Light theme lagao', 'detail': 'Theme Light hogi'}
-    danger = _danger_word(low)
-    if danger:
-        return {'kind': 'danger', 'op': 'danger', 'word': danger,
-                'title': 'Khatarnak kaam: ' + danger,
-                'detail': 'Sirf account password lagega'}
     for word in sorted(APP_WORDS, key=len, reverse=True):
         if _has(low, word) and _has(low, *OPEN_VERBS) and \
                 not _negated_or_question(low):
@@ -1756,16 +1930,18 @@ HELP_TEXT = (
 
 
 def _execute_small(op, action):
-    """Bina model ke chote kaam asal mein chalao."""
+    """Bina model ke chote kaam asal mein chalao.
+    (ok, message) wapas: nakami status ke lafzon se guess nahi
+    hoti, asal nateeja structured hai."""
     import time
     from pathlib import Path
     value = action.get('value')
     if op == 'help':
-        return HELP_TEXT
+        return True, HELP_TEXT
     if op == 'clock':
-        return 'Abhi waqt hai: ' + time.strftime('%I:%M %p')
+        return True, 'Abhi waqt hai: ' + time.strftime('%I:%M %p')
     if op == 'date':
-        return 'Aaj tareekh hai: ' + time.strftime('%A, %d %B %Y')
+        return True, 'Aaj tareekh hai: ' + time.strftime('%A, %d %B %Y')
     if op == 'battery':
         for supply in sorted(Path('/sys/class/power_supply').glob('*')):
             try:
@@ -1773,10 +1949,10 @@ def _execute_small(op, action):
                     continue
                 cap = (supply / 'capacity').read_text().strip()
                 status = (supply / 'status').read_text().strip()
-                return 'Battery %s%% hai (%s).' % (cap, status)
+                return True, 'Battery %s%% hai (%s).' % (cap, status)
             except OSError:
                 continue
-        return 'Battery nahi mili — yeh desktop ho sakta hai.'
+        return False, 'Battery nahi mili — yeh desktop ho sakta hai.'
     if op == 'calc':
         import ast, operator
         ops = {ast.Add: operator.add, ast.Sub: operator.sub,
@@ -1796,10 +1972,10 @@ def _execute_small(op, action):
         try:
             result = ev(ast.parse(action.get('query', ''), mode='eval'))
         except Exception:
-            return 'Hisaab samajh nahi aaya.'
+            return False, 'Hisaab samajh nahi aaya.'
         if isinstance(result, float) and result.is_integer():
             result = int(result)
-        return '%s = %s' % (action.get('query', ''), result)
+        return True, '%s = %s' % (action.get('query', ''), result)
     if op == 'power':
         cmds = {'lock': ['dm-tool', 'lock'],
                 'poweroff': ['systemctl', 'poweroff'],
@@ -1812,7 +1988,7 @@ def _execute_small(op, action):
                 'reboot': 'Computer restart ho raha hai.',
                 'suspend': 'Computer sleep par ja raha hai.',
                 'logout': 'Log out ho raha hai.'}
-        return done[value] if ok else 'Kaam nahi huwa: ' + err
+        return ok, done[value] if ok else 'Kaam nahi huwa: ' + err
     if op == 'volume':
         if value == 'mute':
             cmd = ['amixer', '-q', 'sset', 'Master', 'mute']
@@ -1827,15 +2003,15 @@ def _execute_small(op, action):
                    'unmute']
         ok, err = _run(cmd)
         if not ok:
-            return 'Awaz nahi badli: ' + err
+            return False, 'Awaz nahi badli: ' + err
         ok, out = _run(['amixer', 'sget', 'Master'])
         m = re.search(r'\[(\d+)%\]', out)
-        return 'Awaz %s kar di.' % (m.group(1) + '%' if m else value)
+        return True, 'Awaz %s kar di.' % (m.group(1) + '%' if m else value)
     if op == 'brightness':
         ok, out = _run(['xrandr', '--query'])
         m = re.search(r'^(\S+) connected', out, re.M)
         if not ok or not m:
-            return 'Screen nahi mili — roshni nahi badli.'
+            return False, 'Screen nahi mili — roshni nahi badli.'
         output = m.group(1)
         ok, verbose = _run(['xrandr', '--verbose'])
         cur = re.search(r'Brightness:\s*([\d.]+)', verbose)
@@ -1847,24 +2023,24 @@ def _execute_small(op, action):
         level = max(0.2, min(1.0, level))
         ok, err = _run(['xrandr', '--output', output,
                         '--brightness', '%.2f' % level])
-        return ('Roshni %d%% kar di.' % round(level * 100)) if ok \
+        return ok, ('Roshni %d%% kar di.' % round(level * 100)) if ok \
             else 'Roshni nahi badli: ' + err
     if op == 'wifi':
         ok, err = _run(['nmcli', 'radio', 'wifi',
                         'on' if value else 'off'])
-        return ('Wi-Fi %s kar diya.' % ('ON' if value else 'OFF')) \
+        return ok, ('Wi-Fi %s kar diya.' % ('ON' if value else 'OFF')) \
             if ok else 'Wi-Fi nahi badla: ' + err
     if op == 'bluetooth':
         ok, err = _run(['rfkill', 'unblock' if value else 'block',
                         'bluetooth'])
-        return ('Bluetooth %s kar diya.' % ('ON' if value else 'OFF')) \
+        return ok, ('Bluetooth %s kar diya.' % ('ON' if value else 'OFF')) \
             if ok else 'Bluetooth nahi badla: ' + err
     if op == 'screenshot':
         folder = Path.home() / 'Pictures'
         folder.mkdir(parents=True, exist_ok=True)
         path = folder / time.strftime('Screenshot-%Y%m%d-%H%M%S.png')
         ok, err = _run(['gnome-screenshot', '-f', str(path)])
-        return ('Screenshot save ho gaya: ' + str(path)) if ok \
+        return ok, ('Screenshot save ho gaya: ' + str(path)) if ok \
             else 'Screenshot nahi huwa: ' + err
     if op == 'media':
         ok, _err = _run(['playerctl', value])
@@ -1872,71 +2048,86 @@ def _execute_small(op, action):
             key = {'pause': 'XF86AudioPlay', 'next': 'XF86AudioNext',
                    'previous': 'XF86AudioPrev'}[value]
             ok, _err = _run(['xdotool', 'key', key])
-        return 'Ho gaya.' if ok else 'Media control nahi chala.'
+        return ok, 'Ho gaya.' if ok else 'Media control nahi chala.'
     if op == 'website':
-        return 'Browser mein khol diya.' if _spawn(
-            ['sadique-browser', action.get('query', '')]) \
-            else 'Browser nahi khula.'
+        ok = _spawn(['sadique-browser', action.get('query', '')])
+        return ok, 'Browser mein khol diya.' if ok else 'Browser nahi khula.'
     if op == 'websearch':
         from urllib.parse import quote_plus
         url = 'https://www.google.com/search?q=' + \
             quote_plus(action.get('query', ''))
-        return 'Google search khol di.' if _spawn(
-            ['sadique-browser', url]) else 'Browser nahi khula.'
+        ok = _spawn(['sadique-browser', url])
+        return ok, 'Google search khol di.' if ok else 'Browser nahi khula.'
     if op == 'settings_page':
-        return 'APP:SettingsPage:' + str(value)
+        return True, 'APP:SettingsPage:' + str(value)
     if op == 'folder':
         path = Path.home() / value if value else Path.home()
-        return 'Folder khol diya.' if _spawn(
-            ['sadique-files', str(path)]) else 'Files nahi khula.'
+        ok = _spawn(['sadique-files', str(path)])
+        return ok, 'Folder khol diya.' if ok else 'Files nahi khula.'
     if op == 'close_app':
         cmd = APP_COMMANDS.get(action.get('app', ''), ('',))[0]
         # Anchored pattern: sirf wohi app band ho, koi aur process
         # jis ke command mein yeh naam aa jaye woh nahi.
         ok, err = _run(['pkill', '-f', '^' + re.escape(cmd) + r'( |$)']) \
             if cmd else (False, '')
-        return (action.get('app', '') + ' band kar diya.') if ok \
+        return ok, (action.get('app', '') + ' band kar diya.') if ok \
             else action.get('app', '') + ' chal hi nahi raha tha.'
-    return 'Action samajh nahi aaya.'
+    return False, 'Action samajh nahi aaya.'
 
 
-def execute_action(action, password=None):
-    """Read aur small foran bina password/confirm;
-    write/danger (base/bari change) sirf approval ke baad bulaya
-    jata hai aur yahan password dobara verify hota hai."""
+def execute_action_result(action, password=None):
+    """Structured nateeja: {'ok', 'message', 'code'}.
+
+    Read aur small foran bina password/confirm.  Danger par
+    password maang kar kuch na karna band hai: bina password
+    saaf raasta (guidance) milta hai, ok=False taake queue usay
+    masla samjhe aur baqi kaam chalte rahein.  Nakami kabhi
+    status ke lafzon se guess nahi hoti."""
+    def result(ok, message, code=''):
+        return {'ok': bool(ok), 'message': message,
+                'code': code or ('done' if ok else 'failed')}
     if not action:
-        return 'Koi action nahi.'
-    kind = action.get('kind')
-    # power bhi read hai: command milte hi chalta hai, confirm nahi.
-    if kind not in ('read', 'small'):
-        if not verify_password(password or ''):
-            return 'Password ghalat hai — kuch nahi badla.'
+        return result(False, 'Koi action nahi.', 'no-action')
     op = action.get('op')
+    if op == 'danger' or action.get('kind') == 'danger':
+        return result(False, _danger_guidance(action.get('word', '')),
+                      'guidance')
     if op in ('app', 'settings_page', 'folder', 'website', 'websearch',
               'close_app') and not ai_permission('ai_apps', True):
-        return 'Apps chalana AI permissions mein OFF hai — AI app se ON karo.'
+        return result(False, 'Apps chalana AI permissions mein OFF '
+                      'hai — AI app se ON karo.', 'permission')
     if op in ('search', 'readfile', 'note', 'screenshot') and \
             not ai_permission('ai_files', True):
-        return 'Files parhna AI permissions mein OFF hai — AI app se ON karo.'
+        return result(False, 'Files parhna AI permissions mein OFF '
+                      'hai — AI app se ON karo.', 'permission')
     if op in ('theme', 'adaptive', 'glass', 'dark') and \
             not ai_permission('ai_settings', False):
-        return ('Settings badalna AI permissions mein OFF hai — '
-                'AI app se ON karo, phir dobara bolo — foran apply hoga.')
+        return result(False, 'Settings badalna AI permissions mein '
+                      'OFF hai — AI app se ON karo, phir dobara '
+                      'bolo — foran apply hoga.', 'permission')
     if op == 'system':
-        return system_snapshot()
+        return result(True, system_snapshot())
     if op == 'search':
         found = search_files(action.get('query', ''))
-        return ('Files mili:\n' + '\n'.join(found)) if found else 'Koi file nahi mili.'
+        return result(bool(found),
+                      ('Files mili:\n' + '\n'.join(found)) if found
+                      else 'Koi file nahi mili.',
+                      'done' if found else 'not-found')
     if op == 'readfile':
         found = search_files(action.get('query', ''), limit=1)
-        return read_text_file(found[0]) if found else 'File nahi mili.'
+        if not found:
+            return result(False, 'File nahi mili.', 'not-found')
+        text = read_text_file(found[0])
+        ok = not text.startswith('Yeh file parhna allowed nahi')
+        return result(ok, text, 'done' if ok else 'not-allowed')
     if op == 'app':
-        return 'APP:' + action.get('app', '')
+        return result(True, 'APP:' + action.get('app', ''))
     if op in ('power', 'volume', 'brightness', 'wifi', 'bluetooth',
               'screenshot', 'media', 'clock', 'date', 'battery', 'calc',
               'website', 'websearch', 'settings_page', 'folder',
               'close_app', 'help'):
-        return _execute_small(op, action)
+        ok, message = _execute_small(op, action)
+        return result(ok, message)
     if op == 'note':
         from pathlib import Path
         folder = Path.home() / 'Documents'
@@ -1945,41 +2136,56 @@ def execute_action(action, password=None):
         if path.exists():
             path.with_suffix('.txt.bak').write_bytes(path.read_bytes())
         path.write_text(action.get('content', '') + '\n')
-        return 'Note likh diya: ' + str(path)
+        return result(True, 'Note likh diya: ' + str(path))
     if op in ('theme', 'adaptive', 'glass', 'dark'):
         import midnight as ui
         if op == 'theme':
             ui.options['theme_color'] = action['value']
+            ui.options['adaptive_theme'] = False
+            ui.options['adaptive_accent'] = False
             ui.change('accent', action['value'])
-            return 'Theme color badal diya.'
+            return result(True, 'Theme color badal diya.')
         if op == 'adaptive':
+            ui.options['adaptive_accent'] = False
             ui.change('adaptive_theme', True)
-            return 'Adaptive AI theme coloring ON kar di.'
+            return result(True, 'Adaptive AI theme coloring ON kar di.')
         if op == 'glass':
             ui.change('glass', action['value'])
-            return 'Transparency %d%% kar di.' % action['value']
+            return result(True, 'Transparency %d%% kar di.'
+                          % action['value'])
         ui.change('theme', action['value'])
-        return 'Theme badal di.'
-    if op == 'danger':
-        return ('Approval aur password mil gaya, lekin yeh khatarnak kaam '
-                'AI khud nahi chalata — mutaliqa Settings/Store se karo.')
-    return 'Action samajh nahi aaya.'
+        return result(True, 'Theme badal di.')
+    return result(False, 'Action samajh nahi aaya.', 'unknown')
 
 
-def chat_reply(text, history=None):
-    """Model download ho to llama.cpp se asal chat; warna halka offline
-    jawab + system/read madad.  Kabhi network nahi."""
+def execute_action(action, password=None):
+    """Sirf message chahiye to yeh; asal nateeja structured hai."""
+    return execute_action_result(action, password)['message']
+
+
+def chat_reply_result(text, history=None):
+    """Structured chat nateeja {'ok','message','code'}: queue
+    nakami isi se pehchanti hai, status lafzon se guess nahi."""
     action = parse_action(text)
-    if action and action['kind'] in ('read', 'small'):
-        return execute_action(action)
-    if action:
-        return 'ACTION'
+    if action and action['kind'] in ('read', 'small', 'danger'):
+        return execute_action_result(action)
+    low0 = (text or '').lower()
+    if _has(low0, 'salam', 'assalam', 'hello', 'hi', 'hey') or \
+            any(w in low0 for w in ('model', 'download', 'chat')):
+        pass  # sirf maloomat hai, neeche offline jawab milega
+    elif _command_blocked(low0):
+        # Negation/mustaqbil/bayan: kuch nahi kiya, aur yeh
+        # nakami bhi nahi — user ne kaha hi tha mat karo / baad mein.
+        return {'ok': True, 'code': 'not-a-command',
+                'message': 'Theek hai, kuch nahi kiya — yeh abhi '
+                           'wala command nahi laga. Jab karna ho '
+                           'to saaf bolo, masalan "restart karo".'}
     engine = engine_path()
     if model_ready() and engine:
         import subprocess
         prompt = ('<|im_start|>system\nTum SadiqueOS ke local AI ho. '
                   'Roman Urdu mein mukhtasar jawab do. System change ka '
-                  'waada mat karo; khatarnak kaam password se hota hai.'
+                  'waada mat karo; khatarnak kaam AI khud nahi chalata, saaf raasta batata hai.'
                   '<|im_end|>\n<|im_start|>user\n' + (text or '') +
                   '<|im_end|>\n<|im_start|>assistant\n')
         cmd = [engine]
@@ -1993,24 +2199,37 @@ def chat_reply(text, history=None):
             out = (proc.stdout or '').strip()
             if '<|im_end|>' in out:
                 out = out.split('<|im_end|>')[0]
-            return out[-3000:] or 'Model ne jawab nahi diya.'
+            out = out[-3000:]
+            return {'ok': bool(out),
+                    'code': 'done' if out else 'model-empty',
+                    'message': out or 'Model ne jawab nahi diya.'}
         except Exception as exc:
-            return 'Model chala nahi: %s' % exc
+            return {'ok': False, 'code': 'model-error',
+                    'message': 'Model chala nahi: %s' % exc}
     low = (text or '').lower()
     if _has(low, 'salam', 'assalam', 'hello', 'hi', 'hey'):
-        return ('Walaikum assalam! Main SadiqueOS ka local AI hoon. '
+        return {'ok': True, 'code': 'done', 'message': (
+                'Walaikum assalam! Main SadiqueOS ka local AI hoon. '
                 'System check, files search, theme change aur note '
-                'likhne mein madad kar sakta hoon.')
+                'likhne mein madad kar sakta hoon.')}
     if any(w in low for w in ('model', 'download', 'chat')):
-        return ('Poori chat ke liye chota model download karo: '
+        return {'ok': True, 'code': 'done', 'message': (
+                'Poori chat ke liye chota model download karo: '
                 'Qwen2.5-1.5B, %s. Model ISO mein shamil nahi hai, '
                 '6 GB RAM par chalega. Neeche Download button hai.'
-                % MODEL_SIZE)
-    return ('Yeh baat bina model ke samajh nahi aayi. Bina model ke '
+                % MODEL_SIZE)}
+    return {'ok': False, 'code': 'unknown', 'message': (
+            'Yeh baat bina model ke samajh nahi aayi. Bina model ke '
             'main kaam kar sakta hoon: "browser kholo", "awaz zyada '
             'karo", "computer band karo", "waqt kya hai" — poori list '
             'ke liye "madad" likho. Asal chat ke liye model download '
-            'karo (%s, ISO mein shamil nahi).' % MODEL_SIZE)
+            'karo (%s, ISO mein shamil nahi).' % MODEL_SIZE)}
+
+
+def chat_reply(text, history=None):
+    """Model download ho to llama.cpp se asal chat; warna halka
+    offline jawab + system/read madad.  Kabhi network nahi."""
+    return chat_reply_result(text, history)['message']
 
 
 # --- Approval ki qism: choti change preview, bari approval+password ---
@@ -2028,6 +2247,9 @@ def approval_requirement(action):
         return 'none'
     if kind == 'read':
         return 'none'
+    if kind == 'danger':
+        # Password maang kar kuch na karna band: sirf saaf raasta.
+        return 'guidance'
     return 'approval_password'
 
 

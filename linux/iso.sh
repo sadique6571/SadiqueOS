@@ -3,7 +3,8 @@ set -euo pipefail
 root=$1
 iso=work/disc
 mkdir -p "$iso"/{boot/grub,casper,.disk}
-echo "SadiqueOS Desktop amd64" > "$iso/.disk/info"
+version=$(tr -d '[:space:]' < linux/version.txt)
+echo "SadiqueOS $version amd64" > "$iso/.disk/info"
 touch "$iso/.disk/casper-uuid-generic"
 rm "$iso/.disk/casper-uuid-generic"
 mv "$root"/tmp/installed-{kernel,initrd} "$iso/casper/"
@@ -90,7 +91,7 @@ function sadique_loading {
 }
 set menu_color_normal=white/black
 set menu_color_highlight=yellow/black
-menuentry "SadiqueOS  ·  Try Live Desktop" --hotkey=l {
+menuentry "SadiqueOS __VERSION__  ·  Try Live Desktop" --hotkey=l {
  sadique_loading
  linux /casper/vmlinuz boot=casper noswap systemd.gpt_auto=no systemd.swap=no username=sadique hostname=sadiqueos noprompt ignore_uuid quiet splash loglevel=3 systemd.show_status=false ---
  initrd /casper/initrd
@@ -123,6 +124,9 @@ fi
 menuentry "Restart Computer" --hotkey=x { reboot }
 menuentry "Shutdown" --hotkey=s { halt }
 EOF
+# Version ek hi source (linux/version.txt) se, mehfooz sed se:
+# heredoc quoted hai taake GRUB ke $ variables shell na khaye.
+sed -i "s/__VERSION__/$version/g" "$iso/boot/grub/grub.cfg"
 grub-script-check "$iso/boot/grub/grub.cfg"
 # Entries aik hi dafa: koi title do dafa aye to ISO yahin ruk jaye,
 # boot par duplicate menu na bane.

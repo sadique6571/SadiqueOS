@@ -28,11 +28,26 @@ win=Gtk.Window(title='SadiqueOS Installer',name='installerWindow')
 # andar koi alag layer nahi. Radius 0: gol konay full-screen par
 # kaale dabbe banatay thay.
 ui.round_edges(win,0)
-_screen_w,_screen_h=Gdk.Screen.width(),Gdk.Screen.height()
+# Multi-monitor: Gdk.Screen.width() tamam monitors ka kul size
+# hai, window do monitors par phail jati.  Primary monitor (na
+# ho to pehla) ki asal geometry lo, origin samait.
+_display=Gdk.Display.get_default()
+_monitor=None
+if _display is not None:
+    _monitor=_display.get_primary_monitor()
+    if _monitor is None and _display.get_n_monitors():
+        _monitor=_display.get_monitor(0)
+if _monitor is not None:
+    _geo=_monitor.get_geometry()
+    _screen_x,_screen_y=_geo.x,_geo.y
+    _screen_w,_screen_h=_geo.width,_geo.height
+else:
+    _screen_x,_screen_y=0,0
+    _screen_w,_screen_h=Gdk.Screen.width(),Gdk.Screen.height()
 win.set_default_size(_screen_w,_screen_h)
 win.set_size_request(_screen_w,_screen_h)
 win._sadique_expected_size=(_screen_w,_screen_h)
-win.move(0,0)
+win.move(_screen_x,_screen_y)
 win.set_resizable(False)
 def _installer_size_guard(_w=None,alloc=None):
     # WM/stack transition allocation hata de to foran full-screen
@@ -41,13 +56,13 @@ def _installer_size_guard(_w=None,alloc=None):
     cw,ch=win.get_size()
     if abs(cw-_screen_w)>2 or abs(ch-_screen_h)>2:
         try:
-            win.move(0,0);win.resize(_screen_w,_screen_h);win.fullscreen()
+            win.move(_screen_x,_screen_y);win.resize(_screen_w,_screen_h);win.fullscreen()
         except Exception:pass
     return False
 win.connect('size-allocate',_installer_size_guard)
-scale=ui.ui_scale(Gdk.Screen.width(),Gdk.Screen.height())
-def px(n):return ui.px(n,Gdk.Screen.width(),Gdk.Screen.height())
-def ref_px(n):return ui.ref_px(n,Gdk.Screen.width(),Gdk.Screen.height())
+scale=ui.ui_scale(_screen_w,_screen_h)
+def px(n):return ui.px(n,_screen_w,_screen_h)
+def ref_px(n):return ui.ref_px(n,_screen_w,_screen_h)
 win.set_decorated(False)
 style=Gtk.CssProvider()
 style.load_from_data((b'''
@@ -183,7 +198,7 @@ rail=Gtk.Box(name='side',width_request=ref_px(334),orientation=Gtk.Orientation.V
 brand=Gtk.Box(spacing=ref_px(10),margin_top=ref_px(20),margin_left=ref_px(16),margin_bottom=ref_px(30))
 logo=ui.icon('logo',ref_px(54));logo.set_valign(Gtk.Align.CENTER);brand.add(logo)
 brand_text=Gtk.Label(xalign=0,valign=Gtk.Align.CENTER)
-brand_text.set_markup('<span size="x-large" weight="medium">SadiqueOS</span>\n<span foreground="#c7d6f2">Installer</span>')
+brand_text.set_markup('<span size="x-large" weight="medium">SadiqueOS</span>\n<span foreground="#c7d6f2">Installer '+ui.os_version()+'</span>')
 brand.add(brand_text)
 rail.add(brand)
 stages=[]
@@ -339,7 +354,7 @@ for n in range(4):
     stack.add_named(sc,str(n))
 disk,account,review,copy=pages
 # The live image starts at Disk with its region and keyboard already set.
-for index,rows in [(-2,['SadiqueOS   ·   64-bit','Connect the computer to power and back up your files.','Click a drive or partition to select it — no typing needed.']),
+for index,rows in [(-2,['SadiqueOS '+ui.os_version()+'   ·   64-bit','Connect the computer to power and back up your files.','Click a drive or partition to select it — no typing needed.']),
                    (-1,['English (United States)','US keyboard','Pakistan    ·    Asia/Karachi','Change the keyboard in Settings after sign-in.'])]:
     intro=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=px(12))
     for value in rows:intro.add(Gtk.Label(label=value,name='card',xalign=0,wrap=True))
@@ -413,7 +428,7 @@ ui.rounded_tree_selection(part_view)
 part_scroll=Gtk.ScrolledWindow(name='partScroll')
 part_scroll.set_policy(Gtk.PolicyType.NEVER,Gtk.PolicyType.AUTOMATIC)
 part_scroll.set_overlay_scrolling(False)
-part_scroll.set_min_content_height(min(ref_px(262),int(Gdk.Screen.height()*0.32)))
+part_scroll.set_min_content_height(min(ref_px(262),int(_screen_h*0.32)))
 part_scroll.set_max_content_height(ref_px(262))
 part_scroll.set_propagate_natural_height(False)
 part_scroll.add(part_view)
@@ -898,7 +913,7 @@ def stage(n):
     # status label for tests/screen readers but only errors are shown.
     status.set_visible(n>0)
     if n<0:
-        heading.set_text('Welcome to SadiqueOS' if n==-2 else 'Language and region')
+        heading.set_text('Welcome to SadiqueOS '+ui.os_version() if n==-2 else 'Language and region')
         stack.set_visible_child_name(str(n))
         tools.hide()
         back.set_visible(n==-1)
@@ -1053,7 +1068,7 @@ def validate(*_):
     # letting the fields slide under the footer.
     table_h=130 if encrypt_on else 205 if recovery_boot else 245
     part_scroll.set_min_content_height(
-        min(ref_px(table_h),int(Gdk.Screen.height()*0.32)))
+        min(ref_px(table_h),int(_screen_h*0.32)))
     part_scroll.set_max_content_height(ref_px(table_h))
     ready=bool(p and size_ok and swap.get_active_id()
                and not encrypt_err)
@@ -1718,8 +1733,8 @@ def open_partition_manager(source=None):
                       modal=True,decorated=False)
     win_pm.set_transient_for(win);win_pm.set_position(Gtk.WindowPosition.CENTER_ON_PARENT)
     ui.round_edges(win_pm)
-    win_pm.set_default_size(min(ref_px(1420),Gdk.Screen.width()-ref_px(50)),
-                            min(ref_px(815),Gdk.Screen.height()-ref_px(70)))
+    win_pm.set_default_size(min(ref_px(1420),_screen_w-ref_px(50)),
+                            min(ref_px(815),_screen_h-ref_px(70)))
     pm.update(win=win_pm,disks=disks_list,disk=disks_list[0],ops=[],selected=None,
               sim=[],errors=[],buttons={})
     shell=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=ref_px(12),
@@ -1822,7 +1837,7 @@ def open_partition_manager(source=None):
     scroll=Gtk.ScrolledWindow(name='partScroll')
     scroll.set_policy(Gtk.PolicyType.NEVER,Gtk.PolicyType.AUTOMATIC)
     scroll.set_overlay_scrolling(False)
-    scroll.set_min_content_height(min(ref_px(235),int(Gdk.Screen.height()*0.30)))
+    scroll.set_min_content_height(min(ref_px(235),int(_screen_h*0.30)))
     scroll.set_max_content_height(ref_px(270))
     scroll.set_propagate_natural_height(False)
     scroll.add(view);middle.add(scroll)
@@ -1832,7 +1847,7 @@ def open_partition_manager(source=None):
     queue_scroll=Gtk.ScrolledWindow(name='partScroll')
     queue_scroll.set_policy(Gtk.PolicyType.NEVER,Gtk.PolicyType.AUTOMATIC)
     queue_scroll.set_overlay_scrolling(False)
-    queue_scroll.set_min_content_height(min(ref_px(118),int(Gdk.Screen.height()*0.16)))
+    queue_scroll.set_min_content_height(min(ref_px(118),int(_screen_h*0.16)))
     queue_scroll.set_max_content_height(ref_px(150))
     queue_scroll.set_propagate_natural_height(False)
     queue_scroll.add(queue);middle.add(queue_scroll)

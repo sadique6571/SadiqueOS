@@ -37,13 +37,13 @@ tooltip {padding: 8px 14px; background-color: transparent; border-radius: 14px; 
 tooltip label {background: transparent;}
 menuitem, popover modelbutton {border-radius: 12px; padding: 8px 12px; color: white;}
 menuitem:hover, menuitem:selected, popover modelbutton:hover {
- background: linear-gradient(130deg,#008fd2,#00c8ec,#20d8f2); color: white;}
+ background: linear-gradient(130deg,rgba(0,143,210,.55),rgba(0,200,236,.55),rgba(32,216,242,.55)); color: white;}
 dialog .dialog-action-area, messagedialog .dialog-action-area {
  background: rgba(6,13,43,.72); border-top: 1px solid #2d487b; padding: 12px;}
 button.suggested-action, button.default {
  background: linear-gradient(130deg,#008fd2,#00c8ec,#20d8f2);
  border: 1px solid #7ff4ff; color: white;}
-entry, combobox button {background: #0a1539; color: white; border: 1px solid #40588a;
+entry, combobox button {background: rgba(10,21,57,.55); color: white; border: 1px solid #40588a;
  border-radius: 12px; padding: 9px 13px;}
 scrollbar {background: transparent; border: 0;}
 scrollbar slider {background: rgba(91,139,205,.72); border-radius: 999px; min-width: 9px; min-height: 9px;}

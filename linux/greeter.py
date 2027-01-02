@@ -29,6 +29,19 @@ from zoneinfo import ZoneInfo
 
 # Re-use a standard greeter only if the custom client cannot connect on this seat.
 client=LightDM.Greeter()
+# Central palette hi hai (ui.install).  Accent token parh sakay
+# (live session / wahi home) to login bhi user ka chuna rang
+# lagaye; LightDM user ke paas token na ho to asal Midnight
+# Indigo rehta hai, koi andaza nahi lagta.
+try:
+    _token=(Path.home()/'.config/sadique/accent-token.txt').read_text().strip()
+    if __import__('re').fullmatch(r'#[0-9a-fA-F]{6}',_token):
+        ui.options['theme_color']=len(ui.colors)
+        ui.options['custom_theme_color']=_token.lower()
+        ui.options['adaptive_theme']=False
+        ui.options['adaptive_accent']=False
+except OSError:
+    pass
 ui.install()
 
 # Account shown on the card: the first real user LightDM knows about

@@ -86,6 +86,8 @@ def load_tests(loader,tests,pattern):
     # Test fast hai (<1s, koi Gtk/display nahi).
     import test_geometry
     tests.addTests(loader.loadTestsFromModule(test_geometry))
+    import test_version
+    tests.addTests(loader.loadTestsFromModule(test_version))
     class TourWiring(unittest.TestCase):
         def test_tour_wiring(self):
             import test_tour_wiring;test_tour_wiring.main()

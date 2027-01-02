@@ -892,10 +892,9 @@ if not sheet:
         stats_pending=False
         return False
     def text_stats(*_):
-        global stats_pending
-        if not stats_pending:
-            stats_pending=True
-            GLib.idle_add(update_stats)
+        # Word count debounce: har keystroke par poora text split
+        # nahi, rukne par aik baar final count.
+        ui.debounce('writer-words',400,update_stats)
     buf.connect('changed',text_stats)
     text_stats()
     # ---- Word-like tools: undo, find/replace, insert, print, spellcheck ----
@@ -1374,7 +1373,7 @@ if not sheet:
         value=buf.get_text(*buf.get_bounds(),True)
         count.set_text(str(len(value.split()))+' words')
         count.set_tooltip_text(str(len(value))+' characters')
-    buf.connect_after('changed',lambda *_:GLib.idle_add(rich_stats))
+    buf.connect_after('changed',lambda *_:ui.debounce('writer-rich',400,rich_stats))
     rich_stats()
     # Word keyboard shortcuts.
     def writer_keys(_,event):
@@ -2198,8 +2197,16 @@ else:
     scale_label=Gtk.Label(label='100% ⌄')
     def rescale(widget):
         scale_label.set_text(str(round(widget.get_value()))+'% ⌄')
-        for col in grid.get_columns():col.queue_resize()
-        grid.queue_draw()
+        def apply_zoom(value=widget.get_value()):
+            # Column widths bhi zoom ke saath scale hon, sirf
+            # font nahi: base width * zoom/100, min hadd ke saath.
+            for idx,col in enumerate(grid.get_columns()):
+                base=34 if idx==0 else 118 if idx==1 else 112 if idx<=4 else 82
+                col.set_fixed_width(max(px(32),
+                    round(ref_px(base)*value/100)))
+                col.queue_resize()
+            grid.queue_draw()
+        ui.debounce('sheets-zoom',90,apply_zoom)
     sheet_zoom.connect('value-changed',rescale)
     # Demo zoom group is tight and centred: small gaps, no wide right padding.
     foot.set_spacing(ref_px(3))
@@ -2536,7 +2543,7 @@ else:
                 bg=(.12,.23,.55,.07)
             cell.set_property('cell-background-rgba',Gdk.RGBA(*bg))
             cell.set_property('foreground-rgba',None)
-            cell.set_property('foreground','#ffffff' if header or focus else '#eef5ff' if idx else '#cfe6ff')
+            cell.set_property('foreground','#ffffff' if header or focus else ui.theme_palette(ui.daylight())['ink'] if idx else '#cfe6ff' if not ui.daylight() else ui.theme_palette(True)['muted'])
             font=cells.cell(src_row,src_col).font if idx else None
             if idx:
                 fill=cells.cell(src_row,src_col).fill
@@ -2620,7 +2627,7 @@ else:
                     cr.save()
                     cr.rectangle(x,y,area.width+view.get_columns()[2].get_width(),area.height)
                     cr.clip()
-                    cr.set_source_rgb(.93,.96,1)
+                    cr.set_source_rgb(*ui.ink_rgb())
                     cr.move_to(x+px(11),y+(area.height-layout.get_pixel_size()[1])/2)
                     PangoCairo.show_layout(cr,layout)
                     cr.restore()
@@ -2677,7 +2684,7 @@ else:
                         rgb=[int(bg[i:i+2],16)/255 for i in (1,3,5)]
                         lum=.2126*rgb[0]+.7152*rgb[1]+.0722*rgb[2]
                         cr.set_source_rgb(.09,.13,.29) if lum>.55 else cr.set_source_rgb(1,1,1)
-                    else:cr.set_source_rgb(.93,.96,1)
+                    else:cr.set_source_rgb(*ui.ink_rgb())
                     cr.move_to(tx,ty);PangoCairo.show_layout(cr,layout)
                     if cell.font.underline or cell.font.strike:
                         ly=ty+th-1 if cell.font.underline else ty+th/2

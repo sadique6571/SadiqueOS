@@ -1,0 +1,7 @@
+# SadiqueOS app update public key (Ed25519, base64).
+# Asal public key neeche lagi hui hai; signed app update isi se
+# verify hota hai. Private key repo/file/log/chat mein kabhi
+# nahi hoti; woh GitHub Actions secret
+# SADIQEOS_FEED_PRIVATE_KEY mein hai, CI wahi se sign karti hai
+# aur is public key se jodi verify karti hai.
+HrXN9hMQ7BveMB5KuHN84f3O+y+inEWb6zjiaufXy6U=

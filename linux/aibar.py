@@ -457,6 +457,12 @@ class EdgeGlow(Gtk.Window):
 
 glow = EdgeGlow()
 work = {'active': False, 'stop': False, 'step': ''}
+# Structured nateeja: queue nakami isi se pehchanti hai, status
+# ke lafzon se guess kabhi nahi.
+_last_result = {'ok': True, 'message': '', 'code': 'done'}
+def _set_result(ok, message='', code=''):
+    _last_result.update(ok=bool(ok), message=message,
+                        code=code or ('done' if ok else 'failed'))
 _chat = {'busy': False, 'gen': 0}
 
 # --- Pill app ko na dhakay: maximized/fullscreen/installer/power ---
@@ -649,6 +655,10 @@ def show_fields(found, info_text='', next_form=False, pattern=None):
         stop_btn.set_visible(False)
         set_listening(False)
         set_step('')
+        _set_result(bool(next_form),
+                    'Submit ho gaya' if next_form else
+                    'Form ke fields nahi mile',
+                    'done' if next_form else 'not-found')
         set_status('Submit ho gaya — naya form khol kar sirf '
                    'values bolo.' if next_form else
                    'Is screen par form ke fields nahi mile. '
@@ -705,6 +715,8 @@ def show_fields(found, info_text='', next_form=False, pattern=None):
         # Adhoori info par bhar kar submit nahi karna: baqi info
         # ka intezaar karo.  User khud 'submit kar do' bole to
         # jitna hai utna bhar kar submit hoga.
+        _set_result(False, 'Form ki info baqi hai: ' +
+                    ', '.join(missing), 'pending-form')
         set_step('Fields: ' + ', '.join(labels) + ' — ' +
                  ', '.join(missing) + ' ki info bhi bata do')
         entry.grab_focus()
@@ -751,6 +763,7 @@ def fill_detected(fields, values, submit, auto_submit=False):
             localai.remember_task(
                 'Form bharna', 'form',
                 'Labels: ' + ', '.join(f['label'] for f in fields))
+            _set_result(True, 'Form bhar gaya')
             set_status('Form bhar gaya aur kaam yaad kar liya. '
                        'Submit button nahi mila — khud dekh kar '
                        'submit kar do.')
@@ -782,6 +795,8 @@ def fill_detected(fields, values, submit, auto_submit=False):
                 glow.stop()
                 pointer.hide()
                 stop_btn.set_visible(False)
+                _set_result(False, 'Field nahi bhara: ' +
+                            field['label'])
                 set_status('Field nahi bhara: ' + field['label'])
                 return False
             state['i'] += 1
@@ -814,6 +829,7 @@ def after_submit(okk):
     if not okk:
         glow.stop()
         stop_btn.set_visible(False)
+        _set_result(False, 'Submit click nahi huwa')
         set_status('Submit click nahi huwa.')
         return False
     localai.remember_form_pattern(
@@ -822,6 +838,7 @@ def after_submit(okk):
     localai.remember_task('Form bhar kar submit karna', 'form',
                           'Labels: ' + ', '.join(
                               f['label'] for f in work.get('fields', [])))
+    _set_result(True, 'Submit kar diya')
     set_status('Submit kar diya, kaam yaad kar liya — agla form '
                'check kar raha hoon…')
     work['queue_hold'] = True
@@ -1112,39 +1129,44 @@ def send_direct(text):
     'bhej diya' nahi bolna.  Form ka submit asal click se hota
     hai; yahan user ko sahi raasta batao."""
     glow.stop(); stop_btn.set_visible(False); show_panel(None)
+    _set_result(False, 'Message yahan se khud nahi bhej sakta',
+                'guidance')
     set_status('Message yahan se khud nahi bhej sakta — woh app/form '
                'kholo jahan bhejna hai, phir "form bharo" bolo.')
 
 def delete_direct(text):
-    """Delete bari/khatarnak change hai: yeh sirf password wali
-    hifazat hai, confirm nahi — Enter par AI app foran khul jata
-    hai jahan account password se hoga. Pill se delete khud nahi
-    hota aur password/OTP kabhi nahi bhara jata."""
+    """Delete par password maang kar kuch na karna band hai: AI
+    app/password card nahi khulta, bina password saaf raasta
+    (Files > Delete > Trash) batao."""
     glow.stop(); stop_btn.set_visible(False); show_panel(None)
-    try:
-        subprocess.Popen(('sadique-ai', '--app'))
-        set_status('Delete ke liye AI app khol diya — wahan '
-                   'account password lagega.')
-    except OSError:
-        set_status('AI app khula nahi — delete nahi kiya.')
+    action = localai.parse_action(text)
+    message = (action or {}).get('detail') or \
+        localai._danger_guidance('delete')
+    _set_result(False, message, 'guidance')
+    set_status(message)
 
 def small_direct(action, text):
     """Choti change (theme/transparency) foran apply — preview/
     confirm nahi, pehla Enter ya bolna hi command hai."""
-    result = localai.execute_action(action)
-    if 'ON karo' not in result and 'band hai' not in result:
+    outcome = localai.execute_action_result(action)
+    _set_result(outcome['ok'], outcome['message'], outcome['code'])
+    result = outcome['message']
+    if outcome['ok']:
         localai.remember_task(action['title'], 'setting',
                               action.get('detail', ''), text)
         result += ' Kaam yaad kar liya.'
     set_status(result)
 
-def _execute_command(text):
+def _execute_command(text, from_queue=False):
     low = text.lower()
     if re.search(r'\b(sikhao|seekho|sikhana|teach)\b', low):
         set_status('Bolo: name mein ali likho, cell mein number likho, '
                    'submit kar do')
         return
-    if work.get('pending'):
+    if work.get('pending') and not from_queue:
+        # Pending-form ki info sirf user ki direct correction se
+        # aati hai; queue ka agla kaam is mein info samajh kar
+        # ghayab nahi hota, woh apna kaam karta hai.
         pend = work['pending']
         labels = [f['label'] for f in pend['fields']]
         if re.search(r'\b(submit|bhejo|bhej do)\b', low) and pend['info']:
@@ -1176,6 +1198,19 @@ def _execute_command(text):
         if any(w in low for w in ('ruk', 'stop', 'thehro')):
             stop_work()
             return
+    # Ek gate: negation/sawal/mustaqbil par teach/form/delete/
+    # send kuch nahi chalta ("delete mat karo" par approval/app
+    # nahi khulta).  Saf parhne wala sawal parse_action se jawab
+    # pata hai.
+    _early = localai.parse_action(text)
+    if localai._command_blocked(low) and not (
+            _early and _early.get('op') in
+            ('clock', 'date', 'battery', 'calc', 'help')):
+        outcome = localai.chat_reply_result(text)
+        _set_result(outcome['ok'], outcome['message'],
+                    outcome['code'])
+        set_status(outcome['message'])
+        return
     teach = localai.parse_teach_instruction(text)
     if teach['labels'] and any(w in low for w in
                                ('likho', 'bharo', 'submit')):
@@ -1202,15 +1237,18 @@ def _execute_command(text):
     if action and action['kind'] == 'small':
         small_direct(action, text)
         return
+    if action and action['kind'] == 'danger':
+        # Password maang kar kuch na karna band: saaf raasta batao.
+        outcome = localai.execute_action_result(action)
+        _set_result(outcome['ok'], outcome['message'],
+                    outcome['code'])
+        set_status(outcome['message'])
+        return
     if action and action['kind'] != 'read':
-        # Delete/install/format: pill se khud kabhi nahi, AI app
-        # mein account password se hoga.
-        try:
-            subprocess.Popen(('sadique-ai', '--app'))
-            set_status('Yeh bari change hai — AI app khol diya, '
-                       'wahan account password lagega.')
-        except OSError:
-            set_status('AI app khula nahi — kuch change nahi kiya.')
+        outcome = localai.execute_action_result(action)
+        _set_result(outcome['ok'], outcome['message'],
+                    outcome['code'])
+        set_status(outcome['message'])
         return
     if not action and localai.model_ready() and localai.engine_path():
         # Model jawab mein waqt lagta hai: thread mein chalao taake
@@ -1222,20 +1260,24 @@ def _execute_command(text):
         set_status('Soch raha hoon…', seconds=0)
         def chat_thread():
             try:
-                result = localai.chat_reply(text)
+                outcome = localai.chat_reply_result(text)
             except Exception as exc:
-                result = 'Model chala nahi: %s' % exc
-            GLib.idle_add(chat_done, result)
-        def chat_done(result):
+                outcome = {'ok': False, 'code': 'model-error',
+                           'message': 'Model chala nahi: %s' % exc}
+            GLib.idle_add(chat_done, outcome)
+        def chat_done(outcome):
             _chat['busy'] = False
             if gen == _chat['gen']:
-                _chat_result(text, result)
+                _chat_result(text, outcome['message'], outcome)
             return False
         threading.Thread(target=chat_thread, daemon=True).start()
         return
-    _chat_result(text, localai.chat_reply(text))
+    outcome = localai.chat_reply_result(text)
+    _chat_result(text, outcome['message'], outcome)
 
-def _chat_result(text, result):
+def _chat_result(text, result, outcome=None):
+    ok = True if outcome is None else bool(outcome.get('ok'))
+    code = 'done' if outcome is None else outcome.get('code', '')
     if result.startswith('APP:'):
         name = result[4:]
         try:
@@ -1250,9 +1292,11 @@ def _chat_result(text, result):
                 result = name + ' khol diya.'
         except OSError:
             result = name + ' nahi khula.'
+            ok, code = False, 'spawn-failed'
+    _set_result(ok, result, code)
     set_status(result.replace('\n', ' · ')[:220])
     localai.learn('chat')
-    if not result.startswith(('Samajh nahi', 'Model')):
+    if ok:
         localai.remember_task(text, 'chat/app', '', text)
 
 
@@ -1264,9 +1308,6 @@ def _chat_result(text, result):
 # gaya' likhe to woh kaam bhi dobara chal jata hai.
 task_queue = localai.CommandQueue()
 _queue_timer = [None]
-_FAILURE_WORDS = ('samajh nahi', 'nahi huwa', 'nahi mila', 'nahi mile',
-                  'nahi bhara', 'khula nahi', 'band hai', 'on karo',
-                  'model download', 'save nahi')
 
 def _queue_busy():
     return bool(work.get('active') or run_state.get('running') or
@@ -1277,11 +1318,10 @@ def _ensure_queue_poll():
         _queue_timer[0] = GLib.timeout_add(500, _queue_poll)
 
 def _queue_problem():
-    text = _last_status[0]
-    low = text.lower()
-    if any(w in low for w in _FAILURE_WORDS):
-        return text
-    return ''
+    # Nakami structured result se: status ke lafz guess nahi.
+    if _last_result.get('ok'):
+        return ''
+    return _last_result.get('message') or 'Kaam nahi huwa.'
 
 def _queue_prompt():
     # Queue khaali honay par masla prompt khud gayab nahi hota;
@@ -1311,8 +1351,16 @@ def _queue_poll():
         _queue_next()
         return False
     if work.get('pending'):
-        # Form info ka intezaar hai — prompt pehle se pill par hai,
-        # queue yahin ruki rahegi, info milte hi aage chalegi.
+        if task_queue.pending:
+            # Pending-form baqi kaam na roke: yeh kaam masla ban
+            # kar ruka rehta hai (info milne par direct correction
+            # se wahi form aage barhega), queue ka agla kaam abhi
+            # chal padta hai.
+            problem = _queue_problem() or 'Form ki info baqi hai.'
+            task_queue.finish(ok=False, problem=problem)
+            _queue_after_problem()
+            return False
+        # Koi agla kaam nahi: info ka intezaar yahin theek hai.
         _queue_timer[0] = GLib.timeout_add(700, _queue_poll)
         return False
     if _queue_busy():
@@ -1341,12 +1389,16 @@ def _queue_next(prefix=''):
             task_queue.total, text[:70]),
             seconds=0 if prefix else 6)
     _last_status[0] = ''
+    _set_result(True, '', 'done')
     try:
-        _execute_command(text)
+        _execute_command(text, from_queue=True)
     except Exception as exc:
+        _set_result(False, 'Error: %s' % exc)
         task_queue.finish(ok=False, problem='Error: %s' % exc)
         _queue_after_problem(); return
-    if _queue_busy() or work.get('pending'):
+    if work.get('pending') and task_queue.pending:
+        _queue_timer[0] = GLib.timeout_add(50, _queue_poll)
+    elif _queue_busy() or work.get('pending'):
         _queue_timer[0] = GLib.timeout_add(500, _queue_poll)
     else:
         problem = _queue_problem()

@@ -175,7 +175,7 @@ window#playerWin {border:1px solid rgba(69,200,242,.55);border-top:1px solid rgb
 #seek slider, #volume slider {min-width:24px;min-height:24px;margin:-7px;}
 #transport button, #song button {box-shadow:inset 0 1px 0 rgba(190,240,255,.35),inset 0 -8px 16px rgba(0,10,40,.4),0 6px 18px rgba(0,8,36,.45);}
 #transport button image, #song button image, #fullscreenBar button image {margin:0;padding:0;}
-#fullscreenBar {min-height:116px;padding:0 22px;border-radius:38px;border:1px solid rgba(160,235,255,.95);border-bottom-color:rgba(20,70,140,.9);background:linear-gradient(180deg,rgba(52,96,164,.86) 0%,rgba(24,58,116,.92) 22%,rgba(12,34,78,.94) 58%,rgba(6,16,44,.96) 100%);box-shadow:inset 0 2px 0 rgba(225,250,255,.85),inset 0 8px 16px rgba(170,225,255,.18),inset 0 -12px 22px rgba(0,4,24,.68),inset 0 -2px 0 rgba(0,0,20,.75),inset 2px 0 0 rgba(190,240,255,.28),inset -2px 0 0 rgba(0,10,40,.4),0 0 20px rgba(0,190,255,.30),0 12px 34px rgba(0,0,0,.6);}
+#fullscreenBar {min-height:116px;padding:0 22px;border-radius:38px;border:1px solid rgba(160,235,255,.95);border-bottom-color:rgba(20,70,140,.9);background:linear-gradient(180deg,rgba(52,96,164,.55) 0%,rgba(24,58,116,.60) 22%,rgba(12,34,78,.65) 58%,rgba(6,16,44,.70) 100%);box-shadow:inset 0 2px 0 rgba(225,250,255,.85),inset 0 8px 16px rgba(170,225,255,.18),inset 0 -12px 22px rgba(0,4,24,.68),inset 0 -2px 0 rgba(0,0,20,.75),inset 2px 0 0 rgba(190,240,255,.28),inset -2px 0 0 rgba(0,10,40,.4),0 0 20px rgba(0,190,255,.30),0 12px 34px rgba(0,0,0,.6);}
 #fullscreenBar label {font-size:1.08em;font-weight:400;}
 #fullscreenBar button {background:transparent;border:0;box-shadow:none;padding:0;min-width:54px;min-height:64px;border-radius:16px;}
 #fullscreenBar separator {min-width:1px;min-height:58px;margin:0 14px;background:rgba(165,205,240,.55);}
@@ -195,7 +195,7 @@ window#playerWin {{background-image:{ui.outer_surface()};border:1px solid rgba(6
 #nowPlaying {{background-image:radial-gradient(ellipse at 38% 42%,rgba(16,38,96,{min(1,INNER+.22)}) 0%,rgba(10,24,68,{INNER}) 52%,rgba(10,24,68,0) 78%);border:0;box-shadow:none;padding:{px(18)}px {px(26)}px {px(18)}px {px(18)}px;border-radius:{ref_px(24)}px;}}
 #queue {{background-image:{ui.sidebar_surface()};border:0;border-left:1px solid rgba(120,200,255,.20);border-radius:0;box-shadow:none;}}
 #queue list row {{background-image:{ui.inner_surface()};border:1px solid rgba(140,205,255,.20);box-shadow:inset 0 1px 0 rgba(190,240,255,{ui.TOKENS['glass_highlight_alpha']});}}
-#queue list row:selected {{background-image:linear-gradient(145deg,rgba(14,83,144,.92),rgba(10,40,90,.92));border:1px solid #45c8f2;border-radius:{ref_px(16)}px;box-shadow:0 0 0 1px rgba(69,200,242,.35),inset 0 1px 0 rgba(220,252,255,.35);}}
+#queue list row:selected {{background-image:linear-gradient(145deg,rgba(14,83,144,.55),rgba(10,40,90,.55));border:1px solid #45c8f2;border-radius:{ref_px(16)}px;box-shadow:0 0 0 1px rgba(69,200,242,.35),inset 0 1px 0 rgba(220,252,255,.35);}}
 #transport {{background-image:{ui.inner_surface()};border:1px solid rgba(140,205,255,.20);border-radius:{ref_px(18)}px;padding:{px(8)}px {px(12)}px;}}
 #movieCaption {{background-image:radial-gradient(ellipse at 30% 50%,rgba(8,18,56,.66) 0%,rgba(8,18,56,0) 75%);border:0;box-shadow:none;padding:{px(14)}px {px(24)}px;border-radius:{ref_px(24)}px;}}
 #playerWin #muted,#playerWin .dim-label,#playerWin label:disabled {{color:#e6f0ff;}}

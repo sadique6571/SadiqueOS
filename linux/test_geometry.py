@@ -9,7 +9,7 @@ fail hota hai, khamoshi se skip nahi.
 
 Har resolution par: taskbar poori screen ke andar aur bottom flush,
 Launcher/Control Center/Clipboard/Notifications/popups panel_bottom
-(taskbar se oopar) ke andar, desktop weather card screen ke andar,
+(taskbar se oopar) ke andar, launcher centre mein,
 installer window screen ke andar aur taskbar se oopar, GRUB menu
 box/labels/countdown poori screen mein, saari entries bina scroll,
 baked title menu box se oopar aur poora nazar aata huwa.
@@ -113,11 +113,7 @@ def parse_constants():
         'popup border').group(1))
     # Desktop weather hata diya gaya (user 2027-01-02): card desktop par
     # nahi lagta, sirf Control Center mein hai.
-    assert 'fixed.put(desktop_weather' not in shell
-    c['weather_x'], c['weather_y'] = 37, 205
-    m = _need(r"desktop_weather\.set_size_request\(ref_px\((\d+) if online"
-              r" else (\d+)\),-1\)", shell, 'desktop weather width')
-    c['weather_w_on'], c['weather_w_off'] = int(m.group(1)), int(m.group(2))
+    assert 'desktop_weather' not in shell
     c['taskbar_ref'] = int(_need(
         r'def taskbar_height_ref\(\):.*?return round\((\d+)\*dock_factor\(\)\)',
         shell, 'taskbar height', re.S).group(1))
@@ -132,7 +128,11 @@ def parse_constants():
     # Installer FULL SCREEN hai (user 2027-01-02): lock/place
     # numbers khatam, window poori screen, content capped centre.
     assert 'win.fullscreen()' in installer
-    assert '_screen_w,_screen_h=Gdk.Screen.width(),Gdk.Screen.height()' in installer
+    # Multi-monitor: primary monitor ki geometry (origin samait),
+    # kul screen size sirf fallback hai.
+    assert 'get_primary_monitor()' in installer
+    assert '_screen_x,_screen_y=_geo.x,_geo.y' in installer
+    assert 'win.move(_screen_x,_screen_y)' in installer
     c['inst_content_cap'] = int(_need(
         r'_content_w=min\(_screen_w,max\(720,ref_px\((\d+)\)\)\)',
         installer, 'installer content cap').group(1))
@@ -240,12 +240,9 @@ def layout_violations(w, h, c):
     if panel_bottom <= 0:
         bad.append('panel_bottom %s @%sx%s' % (panel_bottom, w, h))
 
-    # Launcher (weather card se shift wala asal hisaab).
+    # Launcher centre mein hai (desktop weather card nahi hai).
     pw, ph = ref(c['launcher_w']), ref(c['launcher_h'])
     lx = (w - pw) // 2
-    weather_right = ref(c['weather_x']) + ref(c['weather_w_on']) + ref(10)
-    if lx < weather_right:
-        lx = min(weather_right, w - pw - ref(8))
     rect('launcher', lx, panel_bottom - ph, pw, ph, panel_bottom)
 
     # Control Center online/offline dono height.
@@ -273,13 +270,6 @@ def layout_violations(w, h, c):
     if popup_h > panel_bottom - 8:
         bad.append('popup height %s panel_bottom %s @%sx%s'
                    % (popup_h, panel_bottom, w, h))
-
-    # Desktop weather card online/offline width.
-    for name, wref in (('weather-online', c['weather_w_on']),
-                       ('weather-offline', c['weather_w_off'])):
-        x, rw = ref(c['weather_x']), ref(wref)
-        if x < 0 or x + rw > w or ref(c['weather_y']) >= panel_bottom:
-            bad.append('%s x=%s w=%s @%sx%s' % (name, x, rw, w, h))
 
     # Installer full-screen: poori screen, taskbar ke oopar hona
     # shart nahi (full-screen taskbar ko dhakta hai). Content
@@ -329,16 +319,30 @@ def layout_violations(w, h, c):
             bad.append('grub entry %r width %s > %s @%sx%s'
                        % (title, round(text_width(title, c['grub_font_px'])),
                           round(inner_w), w, h))
+    label_boxes = []
     for label in c['grub_labels']:
         ly = dim(label['top'], h)
         lh = dim(label['height'], h)
+        label_boxes.append((ly, ly + lh))
         rect('grub-label', 0, ly, w, lh)
         if ly < my + mh:
             bad.append('grub label menu box se takrata @%sx%s' % (w, h))
+    # Countdown aur footer aapas mein bhi na takrayen (600px par
+    # purani 87% / 100%-76 wali jagah dono ko aik hi band mein
+    # le aati thi).
+    label_boxes.sort()
+    for (top1, bottom1), (top2, _bottom2) in zip(
+            label_boxes, label_boxes[1:]):
+        if top2 < bottom1:
+            bad.append('grub labels overlap %s..%s / %s @%sx%s'
+                       % (round(top1), round(bottom1), round(top2),
+                          w, h))
         if lh < c['grub_font_px'] + 6:
             bad.append('grub label height %s font se chhoti @%sx%s'
                        % (round(lh), w, h))
-        text = label['text'].replace('%d', '10')
+        version = (HERE / 'version.txt').read_text().strip()
+        text = label['text'].replace('%d', '10').replace(
+            '__VERSION__', version)
         if text_width(text, c['grub_font_px']) > w:
             bad.append('grub label %r cut @%sx%s' % (text, w, h))
     # menu.jpg 1920x1080 crop-cover transform.
@@ -399,8 +403,12 @@ class Geometry(unittest.TestCase):
                            ('control_h_on', 7600),
                            ('inst_content_cap', 4000),
                            ('panel_bottom_gap', -200),
-                           ('weather_w_on', 4450),
                            ('grub_item_height', 200),
+                           ('grub_labels', [
+                               {'top': (87, 0), 'height': (0, 38),
+                                'text': 'countdown'},
+                               {'top': (100, -76), 'height': (0, 38),
+                                'text': 'footer'}]),
                            ('grub_title_y', 900),
                            ('taskbar_ref', 600)):
             broken = copy.deepcopy(self.c)

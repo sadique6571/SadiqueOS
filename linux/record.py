@@ -390,10 +390,12 @@ def use_all_bright(frame):
     # se oopar, Format row is se neeche). Sab se oopar wala
     # chhota cyan cluster hi Use-all tick hai; count wapas karo.
     w,h=frame.size
-    points={(x,y) for y in range(int(h*.35),int(h*.78))
-            for x in range(int(w*.20),int(w*.52))
+    # Code comment wali hi tang jagah par rahe: wasee scan Format
+    # tick (left/neeche) ko Use-all samajh kar pass kar deta tha.
+    points={(x,y) for y in range(int(h*.42),int(h*.68))
+            for x in range(int(w*.33),int(w*.48))
             if (lambda p:p[1]>170 and p[2]>190)(frame.getpixel((x,y)))}
-    best=0
+    best=0;best_top=None
     while points:
         # Connected component: wallpaper streak / label / slider
         # tick se alag component hain, row-union unhein mila deta tha.
@@ -407,10 +409,12 @@ def use_all_bright(frame):
                         points.discard(q);stack.append(q);component.append(q)
         xs=[p[0] for p in component];ys=[p[1] for p in component]
         width=max(xs)-min(xs)+1;height=max(ys)-min(ys)+1
-        # Tick box chhota aur takreeban square hai.
+        # Tick box chhota aur takreeban square hai.  Sab se
+        # oopar wala valid cluster hi Use-all tick hai; neeche
+        # wala koi aur tick (Format) is ki jagah nahi le sakta.
         if (10<=width<=max(30,int(w*.03)) and 10<=height<=40
-                and len(component)>best):
-            best=len(component)
+                and (best_top is None or min(ys)<best_top)):
+            best_top=min(ys);best=len(component)
     return best
 def use_all_ticked(frame):
     # Local measured: ticked cluster 278, unticked sab se bara
@@ -784,7 +788,9 @@ def tray_popup_tour():
         except Exception as error:
             print('tray EN derive failed, fixed points:',error,flush=True)
     checks={
-        'wifi':(['wi-fi','connected','available wi-fi','bluetooth','no networks found','not connected'],2),
+        # Wi-Fi proof par OCR term lazmi hai (pixel proof akela
+        # kaafi nahi: ghalat popup bhi khul sakta hai).
+        'wifi':(['wi-fi','connected','available wi-fi','bluetooth','no networks found','not connected'],1),
         'volume':(['volume','mute','unmute'],2),
     }
     # Run 130: installed tray centres cluster se sahi thay
@@ -841,10 +847,10 @@ def tray_popup_tour():
                       'centre',tuple(round(v,3) for v in points[name]),
                       'proof',stats,'open',opened,'hits',hits,flush=True)
                 if opened and len(hits)>=minimum:break
-                if opened and poll>=3:
-                    # Panel + slider/text pixel proof maujood hai,
-                    # OCR phir bhi miss kare to click toggle nahi
-                    # hoga; yehi content proof kaafi hai.
+                if opened and poll>=3 and name!='wifi':
+                    # Volume: panel + slider pixel proof maujood
+                    # hai, OCR miss par click toggle nahi hoga.
+                    # Wi-Fi par OCR term lazmi hai, poll jaari.
                     break
             if opened:
                 break
@@ -853,6 +859,10 @@ def tray_popup_tour():
                                +str(stats)+' OCR='+result[:500])
         if len(hits)>=minimum:
             _assert_terms(name,result,terms,minimum)
+        elif name=='wifi':
+            raise RuntimeError(
+                'wifi popup OCR term nahi mila, pixel proof akela '
+                'kaafi nahi: proof='+str(stats)+' OCR='+result[:500])
         else:
             print(name,'OCR miss, pixel content proof',stats,flush=True)
         # Close bhi pixel proof se: Esc ke baad panel band prove

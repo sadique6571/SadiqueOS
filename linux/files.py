@@ -54,7 +54,7 @@ style.load_from_data(f"""
 #navbtn:disabled {{background:linear-gradient(160deg,rgba(70,96,150,.48),rgba(24,38,84,.62));color:#aebfe2;box-shadow:inset 0 1px 0 rgba(210,240,255,.34),inset 0 -8px 14px rgba(0,5,35,.48);}}
 #navbtn label, #navbtn image {{margin:0;padding:0;}}
 #filesview {{background:transparent;color:white;font-size:{px(14)}px;}}
-#filesview:selected {{background:#066db0;border-radius:8px;}}
+#filesview:selected {{background:rgba(6,109,176,.55);border-radius:8px;}}
 #path {{border-radius:{ref_px(14)}px;border:1px solid rgba(155,222,255,.48);padding:0 {px(14)}px;background:linear-gradient(160deg,rgba(52,88,160,.48),rgba(8,18,58,.66) 52%,rgba(10,24,72,.78));box-shadow:inset 0 2px 0 rgba(230,250,255,.42),inset 0 10px 18px rgba(120,200,255,.12),inset 0 -10px 18px rgba(0,5,35,.52),0 6px 16px rgba(0,0,0,.40);font-size:{px(16)}px;}}
 #filesWindow entry placeholder {{color:#d7e6ff;opacity:1;}}
 #filesWindow entry {{border-radius:{ref_px(14)}px;background:linear-gradient(160deg,rgba(52,88,160,.52),rgba(8,18,58,.68) 52%,rgba(10,24,72,.80));border:1px solid rgba(155,222,255,.50);box-shadow:inset 0 2px 0 rgba(230,250,255,.44),inset 0 10px 18px rgba(120,200,255,.13),inset 0 -10px 18px rgba(0,5,35,.54),0 6px 16px rgba(0,0,0,.42);padding:0 {px(12)}px;}}
@@ -71,7 +71,7 @@ style.load_from_data(f"""
 #diskbar.violet progress {{background:linear-gradient(180deg,#d98cff,#8b3dff 52%,#5b21d6);}}
 
 #filesview, #listview {{background:transparent;color:white;}}
-#listview:selected {{background:#066db0;}}
+#listview:selected {{background:rgba(6,109,176,.55);}}
 {MOTION_CSS}
 """.encode())
 Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(),style,675)

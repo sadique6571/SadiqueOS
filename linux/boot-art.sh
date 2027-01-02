@@ -5,6 +5,7 @@ share=$1
 dir="$share/grub"
 mkdir -p "$dir"
 cp linux/theme.txt "$dir"
+sed -i "s/__VERSION__/$(tr -d '[:space:]' < linux/version.txt)/g" "$dir/theme.txt"
 # Font strike 30: theme.txt ki item/label font "Sadique Regular 30"
 # ke saath match. Pehle 24 tha aur 1080p/1440p par text bohat chhota
 # lagta tha; 30 par sab se lambi entry (~552px) 760px menu mein aur

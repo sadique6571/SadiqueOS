@@ -285,7 +285,7 @@ if mode=='shell':
     # Band Files: thumbnail bilkul nahi, Roman Urdu popup.
     data['dock_preview'](data['dock_buttons']['Files'],'Files')
     assert not preview_thumb_visible()
-    assert any('files aur folders' in text for text in preview_labels()),preview_labels()
+    assert any('Files aur folders' in text for text in preview_labels()),preview_labels()
     snapshot(data['dock_preview'].__globals__['preview'],'hover-closed')
     data['hide_preview']()
     # Open Files: asal window ka live thumbnail.  Test window isi process

@@ -108,5 +108,37 @@ class OfflineEngine(unittest.TestCase):
         self.assertIn('Total 60', out[0][1])
 
 
+class ModelCap(unittest.TestCase):
+    def test_download_size_cap_aborts(self):
+        import hashlib
+        stub = Path(tempfile.mkdtemp()) / 'stub.gguf'
+        stub.write_bytes(b'GGUF' + b'x' * 4096)
+        with self.assertRaises(ValueError):
+            L.download_model(url=stub.as_uri(), min_bytes=10,
+                             sha256=hashlib.sha256(
+                                 stub.read_bytes()).hexdigest(),
+                             max_bytes=1024)
+        self.assertFalse(L.model_path().with_suffix('.part').exists())
+
+    def test_model_ready_exact_size_magic_hash_marker(self):
+        import hashlib
+        from unittest import mock
+        blob = b'GGUF' + b'y' * 2048
+        path = L.model_path()
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(blob)
+        digest = hashlib.sha256(blob).hexdigest()
+        with mock.patch.object(L, 'MODEL_BYTES', len(blob)), \
+                mock.patch.object(L, 'MODEL_SHA256', digest):
+            self.assertTrue(L.model_ready())
+            marker = L._model_marker()
+            self.assertTrue(marker.exists())
+            # Size badle to ready nahi, marker ke bawajood.
+            path.write_bytes(blob + b'z')
+            self.assertFalse(L.model_ready())
+            path.write_bytes(b'XXXX' + blob[4:])
+            self.assertFalse(L.model_ready())
+
+
 if __name__ == '__main__':
     unittest.main()

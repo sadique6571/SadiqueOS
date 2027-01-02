@@ -93,6 +93,11 @@ convert -background none design/linux/assets/logo.svg -resize 32x32 "$root/usr/l
 share="$root/usr/local/share/sadique"
 install -m644 linux/{midnight,theme_window,disks,partitions,system_tools,localai,aibar}.py "$root/usr/local/bin/"
 install -m755 linux/snapshot.py "$root/usr/local/bin/sadique-snapshot"
+# Alag app update system: helper + sirf public key.  Private key
+# repo/ISO mein kabhi nahi hoti; asal key lagne tak update band hai.
+install -m755 linux/appfeed.py "$root/usr/local/bin/sadique-appupdate"
+install -Dm644 linux/appfeed-pubkey.txt "$root/usr/local/share/sadique/appfeed-pubkey.txt"
+install -Dm644 linux/version.txt "$root/usr/local/share/sadique/version.txt"
 install -m755 linux/center.py "$root/usr/local/bin/sadique-center"
 install -m755 linux/greeter.py "$root/usr/local/bin/sadique-greeter"
 install -m755 linux/installer.py "$root/usr/local/bin/sadique-installer"
@@ -122,9 +127,13 @@ mount --bind /dev "$root/dev"
 mount -t proc proc "$root/proc"
 mount --bind /sys "$root/sys"
 mkdir -p "$root/tmp/test/design/linux"
-cp linux/{test_editor,notepad,app_test,test_system_tools,test_localai,test_ai_work,test_theme_window,snapshot,system_tools,partitions,aibar,ai,shell,midnight,office,theme_window,localai,browser,files,center,video,installer,disks,greeter}.py "$root/tmp/test/"
-cp linux/{session,picom.conf,effects.sh} "$root/tmp/test/"
+cp linux/{test_editor,notepad,app_test,test_appfeed,test_version,record,appfeed,test_system_tools,test_localai,test_ai_work,test_theme_window,snapshot,system_tools,partitions,aibar,ai,shell,midnight,office,theme_window,localai,browser,files,center,video,installer,disks,greeter}.py "$root/tmp/test/"
+cp linux/{session,picom.conf,effects.sh,version.txt,theme.txt} "$root/tmp/test/"
+cp linux/appfeed-sign.py "$root/tmp/test/"
 cp linux/copy-system.sh "$root/tmp/test/"
+mkdir -p "$root/tmp/test/.github/workflows"
+cp .github/workflows/*.yml "$root/tmp/test/.github/workflows/"
+cp RELEASE-NOTES.md linux/stage.sh linux/iso.sh "$root/tmp/test/"
 trap 'cp "$root"/tmp/test/*-test.png work/ 2>/dev/null || :; mkdir -p .cache/chroot-apt; cp "$root"/var/cache/apt/archives/*.deb .cache/chroot-apt/ 2>/dev/null || :; umount "$root/sys" 2>/dev/null || :; umount "$root/proc" 2>/dev/null || :; umount "$root/dev" 2>/dev/null || :' EXIT
 if [[ ! -s $cache_tar ]]; then
 printf '#!/bin/sh\nexit 101\n' > "$root/usr/sbin/policy-rc.d"
@@ -254,8 +263,10 @@ done
 echo "ci: live initramfs done, app tests starting"
 export PYTHONPATH=/usr/local/bin
 cd /tmp/test
-python3 -m py_compile /usr/local/bin/localai.py /usr/local/bin/aibar.py /usr/local/bin/system_tools.py /usr/local/bin/midnight.py /usr/local/bin/theme_window.py /usr/local/bin/disks.py /usr/local/bin/partitions.py /usr/local/bin/sadique-snapshot /usr/local/bin/sadique-installer /usr/local/bin/sadique-center /usr/local/bin/sadique-greeter /usr/local/bin/sadique-office /usr/local/bin/sadique-player /usr/local/bin/sadique-shell /usr/local/bin/sadique-files /usr/local/bin/sadique-browser /usr/local/bin/sadique-terminal /usr/local/bin/sadique-ai /usr/local/bin/account.py /usr/local/sbin/sadique-deploy /usr/local/sbin/sadique-pam-pin
+python3 -m py_compile /usr/local/bin/localai.py /usr/local/bin/aibar.py /usr/local/bin/system_tools.py /usr/local/bin/midnight.py /usr/local/bin/theme_window.py /usr/local/bin/disks.py /usr/local/bin/partitions.py /usr/local/bin/sadique-snapshot /usr/local/bin/sadique-appupdate /usr/local/bin/sadique-installer /usr/local/bin/sadique-center /usr/local/bin/sadique-greeter /usr/local/bin/sadique-office /usr/local/bin/sadique-player /usr/local/bin/sadique-shell /usr/local/bin/sadique-files /usr/local/bin/sadique-browser /usr/local/bin/sadique-terminal /usr/local/bin/sadique-ai /usr/local/bin/account.py /usr/local/sbin/sadique-deploy /usr/local/sbin/sadique-pam-pin
 python3 test_system_tools.py
+python3 test_version.py
+python3 test_appfeed.py
 PYTHONPATH=/usr/local/bin python3 test_localai.py
 PYTHONPATH=/usr/local/bin python3 test_ai_work.py
 PYTHONPATH=/usr/local/bin python3 test_theme_window.py

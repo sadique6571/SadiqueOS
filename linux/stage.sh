@@ -14,9 +14,10 @@ install -Dm644 design/linux/assets/wall.jpg "$overlay/usr/local/share/sadique/wa
 install -Dm644 design/linux/assets/logo.svg "$overlay/usr/local/share/sadique/logo.svg"
 install -Dm644 linux/notepad.desktop "$overlay/usr/local/share/applications/sadique-notepad.desktop"
 mkdir -p "$overlay/etc"
-printf 'NAME=SadiqueOS\nPRETTY_NAME="SadiqueOS Desktop"\nID=sadiqueos\nID_LIKE="ubuntu debian"\nVERSION_CODENAME=resolute\nUBUNTU_CODENAME=resolute\n' > "$overlay/etc/os-release"
-printf 'SadiqueOS Desktop \\n \\l\n' > "$overlay/etc/issue"
-printf 'SadiqueOS Desktop\n' > "$overlay/etc/issue.net"
+version=$(tr -d '[:space:]' < linux/version.txt)
+printf 'NAME=SadiqueOS\nPRETTY_NAME="SadiqueOS %s"\nVERSION="%s"\nVERSION_ID="%s"\nID=sadiqueos\nID_LIKE="ubuntu debian"\nVERSION_CODENAME=resolute\nUBUNTU_CODENAME=resolute\n' "$version" "$version" "$version" > "$overlay/etc/os-release"
+printf 'SadiqueOS %s \\n \\l\n' "$version" > "$overlay/etc/issue"
+printf 'SadiqueOS %s\n' "$version" > "$overlay/etc/issue.net"
 printf 'sadiqueos\n' > "$overlay/etc/hostname"
 gzip -dc "work/$base" > work/stage.tar
 tar --delete -f work/stage.tar etc/os-release etc/issue etc/issue.net

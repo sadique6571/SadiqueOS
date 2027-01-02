@@ -15,14 +15,21 @@
 # hai, is liye 800x600, 1920x1080 aur 2560x1440 — teeno par
 # entries centre mein rehti hain, oopar wale chothai hisse mein
 # chipki nahi, aur box mein khaali jagah bhi nahi banti:
-#   7 entries: 7*46 + 6*8 spacing + 2*12 panel slice = 394
+#   8 entries: 8*40 + 7*6 spacing + 2*12 panel slice = 386,
+#   menu height 394 (8px slack, scroll nahi)
 #   top = 54%-197  (menu ka centre screen ke 54% par, title
 #                   oopar aur countdown/footer neeche ke liye)
 #   left = 50%-380 (760 chauraai centre mein; 800 par bhi
 #                   dono taraf 20px margin bachta hai)
 # Font 30 (pf2 strike bhi 30, boot-art.sh): sab se lambi entry
-# (SadiqueOS · Recovery Environment, ~552px) aur footer line
-# (~700px) 800 chauraai mein bhi poori aati hai, katti nahi.
+# (SadiqueOS · Recovery Environment, ~552px), version wali
+# pehli entry (~624px) aur footer line (~700px) 800 chauraai
+# mein bhi poori aati hai, katti nahi.
+# Countdown/footer chhoti screen par takrate thay (87% aur
+# 100%-76, 600px par dono ~522-562): ab countdown 100%-79
+# (menu bottom 521 ke foran neeche @600) aur footer 100%-40,
+# dono 38px oonche, overlap kabhi nahi.  Sirf integer percent:
+# decimal percent GRUB theme parser reject kar deta hai.
 desktop-image: "menu.jpg"
 desktop-color: "#04061B"
 desktop-image-scale-method: "crop"
@@ -56,17 +63,17 @@ terminal-height: "100%"
 + label {
   id = "__timeout__"
   left = 0%
-  top = 87%
+  top = 100%-79
   width = 100%
   height = 38
   font = "Sadique Regular 30"
   align = "center"
   color = "#DFEEFF"
-  text = "Starting in %d seconds  ·  Esc pauses"
+  text = "Starting in %d seconds  ·  Esc pauses  ·  __VERSION__"
 }
 + label {
   left = 0%
-  top = 100%-76
+  top = 100%-40
   width = 100%
   height = 38
   font = "Sadique Regular 30"

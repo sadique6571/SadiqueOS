@@ -935,7 +935,7 @@ class TerminalApp(Gtk.Window):
         except Exception:
             self._ui = None
         self.new_tab(cwd or str(Path.home()), command)
-        GLib.timeout_add(700, self._poll)
+        GLib.timeout_add(1500, self._poll)
         GLib.timeout_add(560, self._blink)
 
     def _round_edges(self):
@@ -1082,27 +1082,27 @@ class TerminalApp(Gtk.Window):
                      0 4px 12px rgba(0,8,36,.35); }}
         #tab {{ background:linear-gradient(145deg,rgba(48,78,140,.8),rgba(18,30,72,.88));
           border:1px solid #5476b4; }}
-        #tabActive {{ background:linear-gradient(145deg,rgba(18,110,175,.95),rgba(10,52,118,.95));
+        #tabActive {{ background:linear-gradient(145deg,rgba(18,110,175,{ui.glass_alpha():.2f}),rgba(10,52,118,{ui.glass_alpha():.2f}));
           border:1px solid #6eeBff;
           box-shadow:inset 0 1px 0 rgba(210,250,255,.55),inset 0 -8px 14px rgba(0,20,70,.4),
                      0 0 14px rgba(0,210,255,.35); }}
         #tablabel {{ color:#e8f2ff; font-size:{px(20)}px; }}
         #tabdot {{ color:#829bc8; font-size:{px(13)}px; }}
         #tabdotActive {{ color:#50f0aa; font-size:{px(13)}px; }}
-        button.sqbtn {{ background:linear-gradient(145deg,rgba(52,82,146,.88),rgba(20,32,76,.92));
+        button.sqbtn {{ background:linear-gradient(145deg,rgba(52,82,146,{ui.glass_alpha():.2f}),rgba(20,32,76,{ui.glass_alpha():.2f}));
           border:1px solid #5c80be; border-radius:{px(12)}px; padding:0;
           box-shadow:inset 0 1px 0 rgba(190,240,255,.35),inset 0 -6px 12px rgba(0,10,40,.35),
                      0 4px 12px rgba(0,8,36,.35); }}
         button.sqbtn:hover {{ background:linear-gradient(145deg,rgba(70,140,230,.75),rgba(20,50,130,.85));
           border-color:#45c8f2; box-shadow:inset 0 1px 0 rgba(210,250,255,.5),
                      0 0 14px rgba(0,205,255,.4); }}
-        button.sqbtn:active {{ background:linear-gradient(145deg,rgba(10,80,150,.95),rgba(8,44,104,.95)); }}
+        button.sqbtn:active {{ background:linear-gradient(145deg,rgba(10,80,150,{ui.glass_alpha():.2f}),rgba(8,44,104,{ui.glass_alpha():.2f})); }}
         button.sqbtn.closebtn:hover {{ background:linear-gradient(145deg,#b33868,#7d1f4c);
           border-color:#ff8fab; }}
         button.tabclose {{ background:transparent; border:1px solid transparent;
           border-radius:{px(9)}px; padding:0; box-shadow:none; }}
         button.tabclose:hover {{ background:rgba(120,190,255,.25); border-color:#6eeBff; }}
-        #bodyWrap {{ margin:0 {px(24)}px; background:linear-gradient(160deg,#0a143a,#040822 70%);
+        #bodyWrap {{ margin:0 {px(24)}px; background:linear-gradient(160deg,rgba(10,20,58,{ui.glass_alpha():.2f}),rgba(4,8,34,{ui.glass_alpha():.2f}) 70%);
           border:1px solid #3e6eb4; border-radius:{px(18)}px;
           box-shadow:inset 0 2px 14px rgba(0,4,24,.75),inset 0 1px 0 rgba(140,220,255,.18); }}
         #pane {{ border:1px solid transparent; border-radius:{px(16)}px; }}
@@ -1119,10 +1119,10 @@ class TerminalApp(Gtk.Window):
         scrollbar slider:hover {{ background:#20d8f2; }}
         paned separator {{ background:rgba(90,150,220,.35); min-width:2px; }}
         #searchbar {{ margin:0 {px(24)}px {px(10)}px {px(24)}px; padding:{px(8)}px {px(12)}px;
-          background:linear-gradient(145deg,rgba(36,62,122,.9),rgba(14,26,66,.92));
+          background:linear-gradient(145deg,rgba(36,62,122,{ui.glass_alpha():.2f}),rgba(14,26,66,{ui.glass_alpha():.2f}));
           border:1px solid #5c80be; border-radius:{px(14)}px;
           box-shadow:inset 0 1px 0 rgba(190,240,255,.3); }}
-        #searchbar entry {{ background:#0a1539; color:white; border:1px solid #40588a;
+        #searchbar entry {{ background:rgba(10,21,57,{ui.glass_alpha():.2f}); color:white; border:1px solid #40588a;
           border-radius:{px(11)}px; padding:{px(7)}px {px(12)}px; }}
         #searchbar entry:focus {{ border-color:#00def8; }}
         #status {{ padding:0 {px(24)}px; }}
@@ -1130,7 +1130,7 @@ class TerminalApp(Gtk.Window):
         #statusKeys {{ color:#c9dcff; }}
         #statusDot {{ color:#50f0aa; font-size:{px(13)}px; }}
         #zoomLabel {{ color:#eBf8ff; font-weight:bold; font-size:{px(19)}px; }}
-        menu {{ background:linear-gradient(135deg,#10275e,#060d2b); color:white;
+        menu {{ background-image:{ui.glass_gradient()}; color:white;
           border:1px solid #45d9f5; border-radius:{px(16)}px; padding:{px(8)}px; }}
         menuitem {{ border-radius:{px(11)}px; padding:{px(8)}px {px(14)}px; color:white; }}
         menuitem:hover {{ background:linear-gradient(130deg,#008fd2,#00c8ec); }}
@@ -1619,8 +1619,18 @@ class TerminalApp(Gtk.Window):
         return True
 
     def _blink(self):
+        # Blink sirf focused+mapped window par: peeche wali
+        # terminal idle mein repaint na kare.  Unfocused par
+        # cursor aik baar ON kar ke ruk jao.
         session = self.active_session
-        if session and not session.buffer.get_selection_bounds():
+        if not session:
+            return True
+        if not (self.get_mapped() and self.is_active()):
+            if not session.cursor_on:
+                session.cursor_on = True
+                session.schedule_render()
+            return True
+        if not session.buffer.get_selection_bounds():
             session.cursor_on = not session.cursor_on
             session.schedule_render()
         return True

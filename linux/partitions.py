@@ -629,7 +629,10 @@ def _simulate(disk, ops):
                     errors.append('%s: moved partition must fit within the '
                                   'usable disk area' % prefix)
                     continue
-                clash = overlaps(start, part['size'])
+                # ignore=part: chhota move apni purani jagah se
+                # overlap karta hai, woh takrao nahi hai.  GUI
+                # jo move offer karta hai validate wahi qabool kare.
+                clash = overlaps(start, part['size'], ignore=part)
                 if clash is not None:
                     errors.append('%s: move destination overlaps %s; the '
                                   'destination must be non-overlapping free '

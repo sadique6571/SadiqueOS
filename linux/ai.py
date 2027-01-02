@@ -19,6 +19,7 @@ if '--app' not in sys.argv:
 ui.install()
 
 win = Gtk.Window(title='Sadique AI')
+win.set_name('aiWindow')
 screen = Gdk.Display.get_default().get_monitor(0).get_geometry()
 win.set_default_size(min(980, screen.width - 80), min(760, screen.height - 160))
 def px(n): return ui.px(n, screen.width, screen.height)
@@ -195,9 +196,10 @@ win.connect('key-press-event', _enter_keys)
 def show_preview(action):
     """Choti change foran apply — preview/confirm nahi, pehla
     Enter ya bolna hi command hai."""
-    result = localai.execute_action(action)
+    outcome = localai.execute_action_result(action)
+    result = outcome['message']
     add_msg('✦ Sadique AI', result)
-    if 'ON karo' not in result and 'band hai' not in result:
+    if outcome['ok']:
         localai.remember_task(action['title'], 'setting',
                               action.get('detail', ''), action['title'])
         refresh_history_row()
@@ -222,12 +224,13 @@ def show_action(action):
     btn_row = Gtk.Box(spacing=px(12), homogeneous=True)
     def approve():
         _clear_pending()
-        result = localai.execute_action(action, pw.get_text())
+        outcome = localai.execute_action_result(action, pw.get_text())
+        result = outcome['message']
         pw.set_text('')
         for child in action_box.get_children():
             child.destroy()
         add_msg('✦ Sadique AI', result)
-        if 'ghalat' not in result:
+        if outcome['ok']:
             localai.remember_task(action['title'], 'bari change',
                                   action.get('detail', ''), action['title'])
             refresh_history_row()
@@ -489,6 +492,12 @@ def teach_card():
     row1.add(glass_button('👆 Click wali jagah dikhao', pick_click, 'chip'))
     def add_type():
         text = type_entry.get_text().strip()
+        if text and localai._is_secret_label(
+                step_label.get_text() + ' ' + text):
+            add_msg('✦ Sadique AI', 'Password/passcode/OTP/2FA '
+                    'wala step seekha nahi ja sakta — woh kabhi '
+                    'save nahi hota.')
+            return
         if text:
             teach_steps.append({'kind': 'type', 'text': text,
                                 'label': step_label.get_text().strip()
@@ -516,7 +525,11 @@ def teach_card():
         if not name or not teach_steps:
             add_msg('✦ Sadique AI', 'Naam aur kam az kam ek step lazmi hai.')
             return
-        if localai.save_workflow(name, teach_steps):
+        if not localai.save_workflow(name, teach_steps):
+            add_msg('✦ Sadique AI', 'Save nahi huwa — naam/step '
+                    'mein password/passcode/OTP/2FA jaisi secret '
+                    'cheez ho to workflow save nahi hota.')
+        elif True:
             _clear_pending()
             add_msg('✦ Sadique AI',
                     'Seekh liya: "%s" (%d steps). Ab form khol kar bolo '
@@ -622,6 +635,15 @@ def send(*_):
     _clear_pending()
     add_msg('Tum', text)
     low = text.lower()
+    _early = localai.parse_action(text)
+    if localai._command_blocked(low) and not (
+            _early and _early.get('op') in
+            ('clock', 'date', 'battery', 'calc', 'help')):
+        # Negation/mustaqbil/bayan: teach/workflow/power kuch
+        # nahi chalta, approval bhi nahi khulta.
+        add_msg('✦ Sadique AI',
+                localai.chat_reply_result(text)['message'])
+        return
     if re.search(r'\b(sikhao|seekho|sikhana|teach)\b', low):
         add_msg('✦ Sadique AI', 'Theek hai, ek dafa direction do — '
                 'yaad kar lunga.')
@@ -655,6 +677,11 @@ def send(*_):
         add_msg('✦ Sadique AI', 'Kar raha hoon — alag confirm nahi.')
         show_preview(action)
         return
+    if action and action['kind'] == 'danger':
+        # Password maang kar kuch na karna band: saaf raasta batao.
+        add_msg('✦ Sadique AI',
+                localai.execute_action_result(action)['message'])
+        return
     if action and action['kind'] != 'read':
         add_msg('✦ Sadique AI', 'Yeh base/bari change hai — sirf '
                 'account password lagega.')
@@ -667,19 +694,22 @@ def send(*_):
         add_msg('✦ Sadique AI', 'Soch raha hoon…')
         def chat_thread():
             try:
-                result = localai.chat_reply(text)
+                outcome = localai.chat_reply_result(text)
             except Exception as exc:
-                result = 'Model chala nahi: %s' % exc
-            GLib.idle_add(chat_done, result)
-        def chat_done(result):
+                outcome = {'ok': False, 'code': 'model-error',
+                           'message': 'Model chala nahi: %s' % exc}
+            GLib.idle_add(chat_done, outcome)
+        def chat_done(outcome):
             _chat['busy'] = False
-            _chat_result(text, result)
+            _chat_result(text, outcome['message'], outcome)
             return False
         threading.Thread(target=chat_thread, daemon=True).start()
         return
-    _chat_result(text, localai.chat_reply(text))
+    _outcome = localai.chat_reply_result(text)
+    _chat_result(text, _outcome['message'], _outcome)
 
-def _chat_result(text, result):
+def _chat_result(text, result, outcome=None):
+    ok = True if outcome is None else bool(outcome.get('ok'))
     if result.startswith('APP:'):
         name = result[4:]
         try:
@@ -694,11 +724,11 @@ def _chat_result(text, result):
                 result = name + ' khol diya.'
         except OSError:
             result = name + ' nahi khula.'
+            ok = False
     add_msg('✦ Sadique AI', result)
     localai.learn('chat')
-    if not result.startswith(('Samajh nahi', 'Model')):
+    if ok:
         localai.remember_task(text, 'chat/app', '', text)
-        refresh_history_row()
         refresh_history_row()
 entry.connect('activate', send)
 send_row = Gtk.Box(spacing=px(10))

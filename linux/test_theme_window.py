@@ -160,7 +160,7 @@ class Wiring(unittest.TestCase):
         block = block[:block.index('\ndef make_transparent')]
         self.assertNotIn('queue_draw()', block)
         sync = SHELL[SHELL.index('def sync_desktop():'):]
-        sync = sync[:sync.index('GLib.timeout_add(1000,sync_desktop)')]
+        sync = sync[:sync.index('GLib.timeout_add(1500,sync_desktop)')]
         self.assertNotIn('widget.queue_draw()', sync)
         self.assertIn("'_clipboard_history_w','notification_center_win'",
                       SHELL)
@@ -175,6 +175,55 @@ class Wiring(unittest.TestCase):
                        'background-color:transparent;\n'
                        '      border-radius:'):
             self.assertIn(needle, MIDNIGHT, needle)
+
+    def test_adaptive_never_falls_back_to_saved_preset(self):
+        # User 2027-01-02: wallpaper cyan/indigo/purple hai, adaptive
+        # mein green q?  Adaptive ON ho aur wallpaper se rang na mile
+        # to purana saved green preset wapas nahi aana chahiye.
+        saved=dict(ui.options); real=ui.adaptive_accent_color
+        try:
+            ui.options.update(adaptive_theme=True,adaptive_accent=False,
+                              theme_color=9,accent=9,contrast=False)
+            ui.adaptive_accent_color=lambda:None
+            self.assertIsNone(ui.theme_seed())
+            self.assertEqual(ui.accent_color(),ui.colors[0])
+            self.assertNotIn('#2ee66b',ui.accent_css())
+            ui.adaptive_accent_color=lambda:'#4a31d9'
+            self.assertEqual(ui.theme_seed(),'#4a31d9')
+            self.assertEqual(ui.accent_color(),'#4a31d9')
+            self.assertIn('#4a31d9',ui.accent_css())
+            self.assertNotIn('#2ee66b',ui.accent_css())
+            # Range se bahir saved index modulo se green nahi banta.
+            ui.options.update(adaptive_theme=False,theme_color=-1,accent=20)
+            self.assertEqual(ui.accent_color(),ui.colors[0])
+        finally:
+            ui.options.clear();ui.options.update(saved)
+            ui.adaptive_accent_color=real
+
+    def test_saved_prefs_types_and_ranges(self):
+        # adaptive 1 (int) save ho to ON samjho, khamoshi se band nahi.
+        self.assertIs(ui._valid_pref('adaptive_theme',1),True)
+        self.assertIs(ui._valid_pref('adaptive_theme',0),False)
+        self.assertIsNone(ui._valid_pref('accent',20))
+        self.assertEqual(ui._valid_pref('accent',9),9)
+        self.assertEqual(ui._valid_pref('theme_color',-1),-1)
+        self.assertIsNone(ui._valid_pref('theme_color',99))
+
+    def test_adaptive_cleared_everywhere(self):
+        center=(HERE/'center.py').read_text()
+        localai=(HERE/'localai.py').read_text()
+        # Preset/custom/AI theme chunne par dono adaptive keys band,
+        # warna purani adaptive_accent key adaptive chalati rehti.
+        self.assertGreaterEqual(center.count("ui.options['adaptive_accent']=False"),3)
+        self.assertIn("ui.options['adaptive_theme'] = False",localai)
+        self.assertIn("ui.options['adaptive_accent'] = False",localai)
+        # Kharab custom wallpaper par theme wallpaper fallback.
+        self.assertIn('_wallpaper_candidates',MIDNIGHT)
+        self.assertIn('accent_provider,757',MIDNIGHT)
+        # Selected ka rang central accent se, hard-coded cyan nahi:
+        # surface layer theme se oopar thi, selected hamesha cyan tha.
+        self.assertNotIn('rgba(0,119,200',MIDNIGHT)
+        self.assertIn('def selected_gradient',MIDNIGHT)
 
 
 if __name__ == '__main__':

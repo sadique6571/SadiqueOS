@@ -1,10 +1,24 @@
 """Shared Midnight Indigo styling and live session preferences."""
-import atexit, json, math, os, re, shutil, subprocess, time, cairo
+import atexit, json, math, os, re, shutil, subprocess, tempfile, time, cairo
 from functools import lru_cache
 from pathlib import Path
 from gi.repository import Gtk, Gdk, GdkPixbuf, GLib
 
 assets = Path('/usr/local/share/sadique')
+
+def os_version():
+    """Ek hi version source: linux/version.txt (ISO mein
+    /usr/local/share/sadique/version.txt).  Settings/Installer/
+    GRUB/os-release sab yahi parhte hain, alag alag number nahi."""
+    for candidate in (assets/'version.txt',
+                      Path(__file__).resolve().parent/'version.txt'):
+        try:
+            value = candidate.read_text(encoding='utf-8').strip()
+        except OSError:
+            continue
+        if value:
+            return value
+    return '0.0.1-beta'
 prefs = Path.home()/'.config/sadique/appearance.json'
 
 # The design references are authored on a 1672x941 canvas.  Existing layout
@@ -48,6 +62,44 @@ TOKENS = {
     'glass_glow_alpha': 0.08,
     'glass_highlight_alpha': 0.22,
 }
+
+_debounce_sources = {}
+
+def debounce(key, delay_ms, fn):
+    """Slider/search apply debounce (80-120ms): label foran,
+    mehnga apply sirf aakhri value par.  Key par purana pending
+    cancel ho jata hai, final value kabhi nahi khota."""
+    old = _debounce_sources.pop(key, None)
+    if old:
+        try: GLib.source_remove(old)
+        except Exception: pass
+    def fire():
+        _debounce_sources.pop(key, None)
+        fn()
+        return False
+    _debounce_sources[key] = GLib.timeout_add(delay_ms, fire)
+
+def shape_popup(win, radius=None):
+    """Menu/popover shaping ek hi central helper se: panel
+    radius, gol konay, kaala dabba nahi."""
+    round_edges(win, TOKENS['radius_panel'] if radius is None else radius)
+    return win
+
+def cairo_tokens(light=None):
+    """Cairo sheen/glow/border central token se (palette +
+    TOKENS alpha), har app apna rang na banaye."""
+    pal = theme_palette(daylight() if light is None else light)
+    border = _hex_rgb(pal['border'])
+    return {
+        'sheen': (1.0, 1.0, 1.0, TOKENS['glass_highlight_alpha']),
+        'glow': tuple(border) + (TOKENS['glass_glow_alpha'],),
+        'border': tuple(border) + (TOKENS['glass_border_alpha'],),
+        'ink': pal['ink'],
+    }
+
+def ink_rgb(light=None):
+    ink = theme_palette(daylight() if light is None else light)['ink']
+    return _hex_rgb(ink)
 
 def _screen_size(width=None, height=None):
     if width is None or height is None:
@@ -127,6 +179,18 @@ def glass_gradient(light=False,alpha=None):
     return ('linear-gradient(128deg,rgba(%d,%d,%d,%.3f),'
             'rgba(%d,%d,%d,%.3f),rgba(%d,%d,%d,%.3f))'
             % (stops[0]+(alpha,)+stops[1]+(alpha,)+stops[2]+(alpha,)))
+
+def selected_gradient():
+    # Selected/accent satah ka rang bhi ek hi central accent se.
+    # Pehle glass/surface/daylight layers mein cyan gradient
+    # hard-coded tha aur surface layer (748) theme layer (745) se
+    # oopar thi, is liye seed/adaptive rang kuch bhi ho selected
+    # hamesha cyan rehta tha -- ek hi settings ke bawajood rang
+    # alag honay ki aik wajah yahi thi.
+    accent=accent_color();alpha=accent_alpha()
+    return ('linear-gradient(130deg,%s,%s,%s)'%(
+        _rgba(_shade(accent,0.72),alpha),_rgba(accent,alpha),
+        _rgba(_shade(accent,1.18),alpha)))
 
 def inner_gradient(light=False):
     return 'none'  # ek hi glass layer; andar alag layer nahi
@@ -304,7 +368,7 @@ def glass_css():
     }}
     #dock button, #launcher #app {{padding:0;}}
     #dock button:hover, #launcher #app:hover, #side button:hover {{
-      background-image:radial-gradient(circle at 50% 50%,rgba(0,220,255,.20),rgba(0,120,220,.08) 62%,transparent 78%);
+      background-image:radial-gradient(circle at 50% 50%,{_rgba(accent_color(),0.20)},{_rgba(accent_color(),0.08)} 62%,transparent 78%);
       border-color:rgba(127,244,255,{border});
       box-shadow:0 0 14px rgba(0,205,255,.22);
     }}
@@ -322,7 +386,7 @@ def glass_css():
     #dialogBtnPrimary, menuitem:hover, menuitem:selected,
     popover modelbutton:hover, popover modelbutton:selected,
     list row:selected {{
-      background-image:linear-gradient(130deg,rgba(0,119,200,{accent}),rgba(0,169,221,{accent}),rgba(18,198,238,{accent}));
+      background-image:{selected_gradient()};
       border-color:rgba(127,244,255,.72);color:white;
     }}
     #dialogBtnDanger, button.destructive-action {{
@@ -434,7 +498,7 @@ def surface_css():
     #dialogBtnPrimary, menuitem:hover, menuitem:selected,
     popover modelbutton:hover, popover modelbutton:selected,
     list row:selected {{
-      background-image:linear-gradient(130deg,rgba(0,119,200,{accent}),rgba(0,169,221,{accent}),rgba(18,198,238,{accent}));
+      background-image:{selected_gradient()};
     }}
     window.maximized, window.fullscreen {{
       background-image:none;background-color:{maximized_surface()};
@@ -462,7 +526,7 @@ def daylight_css():
     {
       background-image: __OUTER__;
       background-color: transparent;
-      color: #142651;
+      color: __INK__;
       border-color: rgba(120,170,225,.55);
       box-shadow: inset 0 1px 0 rgba(255,255,255,.85),
                   0 12px 34px rgba(30,60,120,.26);
@@ -477,7 +541,7 @@ def daylight_css():
     #suite headerbar, #playerWin headerbar, #dialogHeader {
       background-image: __HEAD__;
       background-color: transparent;
-      color: #142651;
+      color: __INK__;
       border-color: rgba(110,155,215,.26);
       box-shadow: inset 0 1px 0 rgba(255,255,255,.88);
     }
@@ -488,7 +552,7 @@ def daylight_css():
     #filesWindow #side, #installerWindow #side {
       background-image: __SIDE__;
       background-color: transparent;
-      color: #142651;
+      color: __INK__;
       border-color: rgba(110,155,215,.28);
       box-shadow: none;
     }
@@ -503,7 +567,7 @@ def daylight_css():
     #suite #ribbon #aligned, #suite #ribbon #styleactive {
       background-image: __INNER_RAW__;
       background-color: transparent;
-      color: #142651;
+      color: __INK__;
       border-color: rgba(130,168,225,.38);
       box-shadow: inset 0 1px 0 rgba(255,255,255,.82),
                   0 4px 14px rgba(40,75,140,.14);
@@ -524,7 +588,7 @@ def daylight_css():
       background: transparent;
       border: 0;
       box-shadow: none;
-      color: #142651;
+      color: __INK__;
     }
     #tools button#save {
       background-image: linear-gradient(110deg,#385ce2,#7933d4);
@@ -536,26 +600,26 @@ def daylight_css():
     #process, #process.view {
       background: transparent;
       background-image: none;
-      color: #142651;
+      color: __INK__;
     }
     #process header button {
       background: transparent;
       background-image: none;
-      color: #142651;
+      color: __INK__;
       border-color: rgba(110,155,215,.28);
     }
     #nowPlaying {
       background-image: radial-gradient(ellipse at 38% 42%,
         rgba(255,255,255,.42) 0%, rgba(226,238,255,.20) 52%,
         rgba(226,238,255,0) 78%);
-      color: #142651;
+      color: __INK__;
       border: 0;
       box-shadow: none;
     }
     #movieCaption {
       background-image: radial-gradient(ellipse at 30% 50%,
         rgba(255,255,255,.40) 0%, rgba(255,255,255,0) 75%);
-      color: #142651;
+      color: __INK__;
       border: 0;
       box-shadow: none;
     }
@@ -565,7 +629,7 @@ def daylight_css():
     #formula #cellpill, #formula #seg, #commandbar entry, #launcher entry {
       background-image: __ENTRY__;
       background-color: transparent;
-      color: #142651;
+      color: __INK__;
       border-color: rgba(120,158,215,.44);
       box-shadow: inset 0 1px 0 rgba(255,255,255,.88);
     }
@@ -590,12 +654,12 @@ def daylight_css():
     #suite #foot button, #suite headerbar button, #suite headerbar label,
     #suite #ribbon label, #tools, headerbar label.title,
     headerbar label.subtitle, #status, #brand, #dialogTitle, #dialogBody {
-      color: #142651;
+      color: __INK__;
       text-shadow: none;
     }
     #side button, #side label, #side button label, #queue label,
     #queue list row label, #tools button, #toolbox button, #navBack,
-    #navbtn, #tab, #navbtn label, #fullscreenBar button { color: #142651; }
+    #navbtn, #tab, #navbtn label, #fullscreenBar button { color: __INK__; }
     #diskWarnLabel { color: #8a5200; }
     #diskFullLabel, #fieldError { color: #a12a3d; }
     #tabActive, #side button#selected, #side.tasks button#selected,
@@ -607,13 +671,13 @@ def daylight_css():
     #market #save, #creative #save, #endtask, #tools button#save,
     #transport #play, #song #play, #fullscreenBar #play,
     #commandbar #cmdRow.selected, #commandbar #cmdRow:hover {
-      background-image: linear-gradient(130deg,rgba(0,119,200,__ACCENT_A__),rgba(0,169,221,__ACCENT_A__),rgba(18,198,238,__ACCENT_A__));
+      background-image: __SELECTED__;
       color: #ffffff;
       border-color: rgba(60,160,230,.65);
       box-shadow: inset 0 1px 0 rgba(255,255,255,.55);
     }
     #transport #play, #song #play, #fullscreenBar #play {
-      background-image: linear-gradient(135deg,#7fe9ff,#00b7e8 50%,#0077d8);
+      background-image: __SELECTED__;
       border: 1px solid rgba(255,255,255,.85);
       color: #ffffff;
       box-shadow: 0 0 16px rgba(0,150,230,.38),
@@ -648,11 +712,11 @@ def daylight_css():
       background-image: __ENTRY__;
       background-color: transparent;
       border-color: rgba(80,150,230,.58);
-      color: #142651;
+      color: __INK__;
       box-shadow: inset 0 1px 0 rgba(255,255,255,.88);
     }
     #market #save:hover, #creative #save:hover, #endtask:hover {
-      background-image: linear-gradient(130deg,#0090dc,#00bde8,#2ad6f4);
+      background-image: __SELECTED__;
       color: #ffffff;
       border-color: rgba(60,160,230,.75);
       box-shadow: inset 0 1px 0 rgba(255,255,255,.62);
@@ -668,7 +732,7 @@ def daylight_css():
       background-image: none;
       border: 0;
       box-shadow: none;
-      color: #142651;
+      color: __INK__;
     }
     #fullscreenBar button:hover {
       background-color: rgba(80,150,230,.14);
@@ -676,7 +740,7 @@ def daylight_css():
     }
     #fullscreenBar #play, #fullscreenBar #play:hover {
       background-color: transparent;
-      background-image: linear-gradient(135deg,#7fe9ff,#00b7e8 50%,#0077d8);
+      background-image: __SELECTED__;
       border: 1px solid rgba(255,255,255,.85);
       box-shadow: 0 0 16px rgba(0,150,230,.38),
                   inset 0 1px 0 rgba(255,255,255,.65);
@@ -695,16 +759,16 @@ def daylight_css():
     textview, textview text {
       background-image: none;
       background-color: rgba(250,253,255,.78);
-      color: #13254a;
+      color: __INK__;
       caret-color: #0b63b8;
       text-shadow: none;
     }
     textview#term, textview#term text {
       background-color: transparent;
-      color: #10264f;
+      color: __INK__;
     }
     textview text selection { background-color: #6f7fe8; color: #ffffff; }
-    #queue list row, #queue list row label { color: #142651; }
+    #queue list row, #queue list row label { color: __INK__; }
     #queue list row:selected, #queue list row:selected label { color: #ffffff; }
     #warning, #warningCompact {
       background-image: linear-gradient(100deg,rgba(255,236,179,.82),
@@ -724,14 +788,14 @@ def daylight_css():
     combobox window {
       background-image: __DIALOG__;
       background-color: transparent;
-      color: #142651;
+      color: __INK__;
       border-color: rgba(120,158,215,.55);
       box-shadow: inset 0 1px 0 rgba(255,255,255,.85),
                   0 16px 38px rgba(30,60,120,.28);
     }
     tooltip { box-shadow: inset 0 1px 0 rgba(255,255,255,.85); }
     dialog label, messagedialog label, popover label, menu label,
-    menuitem, popover modelbutton, tooltip label { color: #142651; }
+    menuitem, popover modelbutton, tooltip label { color: __INK__; }
     menuitem:hover, menuitem:selected, popover modelbutton:hover,
     popover modelbutton:selected { color: #ffffff; }
     .dim-label, label:disabled { color: #4c5f80; }
@@ -744,7 +808,7 @@ def daylight_css():
       background: rgba(105,145,205,.78);
       border-color: rgba(255,255,255,.66);
     }
-    check, radio { background: #f4f8ff; border-color: #7f9dcc; color: #142651; }
+    check, radio { background: #f4f8ff; border-color: #7f9dcc; color: __INK__; }
     check:checked, radio:checked {
       background-image: linear-gradient(135deg,#00a8e0,#00c8ec);
       border-color: #3e8fc4; color: #04203a;
@@ -785,7 +849,8 @@ def daylight_css():
         ('__SIDE__', sidebar_surface(True, 145)),
         ('__DIALOG__', glass_gradient(True, dialog_alpha())),
         ('__MAXB__', maximized_surface(True)),
-        ('__ACCENT_A__', '%.3f' % accent_alpha()),
+        ('__SELECTED__', selected_gradient()),
+        ('__INK__', theme_palette(True)['ink']),
         ('__CREATIVE_IMAGE__',
          'url("%s")' % (assets / 'creative.jpg').as_uri()),
     ):
@@ -1093,6 +1158,7 @@ provider = Gtk.CssProvider()
 glass_provider = Gtk.CssProvider()
 surface_provider = Gtk.CssProvider()
 theme_provider = Gtk.CssProvider()
+accent_provider = Gtk.CssProvider()
 daylight_provider = Gtk.CssProvider()
 contrast_provider = Gtk.CssProvider()
 stamp = None
@@ -1234,21 +1300,26 @@ def _is_composited(widget=None):
     except Exception:
         return False
 
-def _wallpaper_file():
+def _wallpaper_candidates():
     custom=str(options.get('custom_wallpaper','') or '')
-    if custom and Path(custom).is_file():return Path(custom)
     mode=options.get('wallpaper',0)
     names=[]
     if daylight():names.append('crystal.jpg')
     elif mode==2:names.append('violet.jpg')
     names += ['wall.jpg','midnight.jpg','hunza.jpg','crystal.jpg']
+    paths=[]
+    if custom and Path(custom).is_file():paths.append(Path(custom))
     for name in names:
         path=assets/name
         try:
-            if path.is_file():return path
+            if path.is_file() and path not in paths:paths.append(path)
         except OSError:
             pass
-    return None
+    return paths
+
+def _wallpaper_file():
+    candidates=_wallpaper_candidates()
+    return candidates[0] if candidates else None
 
 def _blurred_wallpaper(width,height):
     """Wallpaper at screen size, blurred by down/up scaling.
@@ -1409,8 +1480,7 @@ def _paint_outer_glass(widget,cr,radius):
         _rounded_rect_path(cr,0.5,0.5,width-1,height-1,rim)
     # One rim border at the approved border alpha; the CSS layer adds
     # the inset highlight/glow, so do not stack a second glow here.
-    cr.set_source_rgba(140/255,220/255,255/255,
-                       TOKENS['glass_border_alpha'])
+    cr.set_source_rgba(*cairo_tokens()['border'])
     cr.set_line_width(1.0)
     cr.stroke()
     cr.restore()
@@ -1522,25 +1592,118 @@ def round_edges(win,radius=None):
     # Duplicate configure-event allocated hata diya: maximize par
     # shape baar baar badalta tha aur picom damage kho deta tha.
 
+_prefs_snapshot = None
+
+def _valid_pref(key, value):
+    """Saved value ko saaf type/range mein badlo, warna None.
+
+    Pehle type bilkul match na ho to value khamoshi se ignore ho
+    jati thi: adaptive_theme agar 1 (int) save ho jaye to adaptive
+    band rehta aur purana saved preset rang (masalan green) chal
+    jata tha.  Aur accent=20 jaisi range se bahir value modulo se
+    green ban jati thi.  Ab 0/1 bool ban jata hai, index range se
+    bahir ho to default par girta hai, purana rang nahi banta."""
+    default = defaults[key]
+    if isinstance(default, bool):
+        if isinstance(value, bool):
+            return value
+        if isinstance(value, int) and value in (0, 1):
+            return bool(value)
+        return None
+    if isinstance(default, int):
+        if isinstance(value, bool):
+            return None
+        if isinstance(value, float) and value.is_integer():
+            value = int(value)
+        if not isinstance(value, int):
+            return None
+        ranges = {'accent': (0, len(colors)), 'theme_color': (-1, len(colors)),
+                  'wallpaper': (0, 2), 'theme': (0, 2)}
+        low, high = ranges.get(key, (0, 100))
+        return value if low <= value <= high else None
+    if isinstance(default, str):
+        return value if isinstance(value, str) else None
+    return value if type(value) is type(default) else None
+
+def _merge_saved_prefs():
+    """Doosri app ki nayi saved values le lo, apni pending tabdeeli
+    rakho.  change()/write() poori options file likhte hain; purani
+    process (masalan pehle se khuli AI app) agar apni stale copy
+    likh de to Settings mein on kiya gaya adaptive band ho jata aur
+    purana preset rang wapas aa jata tha.  Snapshot se pata chalta
+    hai kaun si value is process ne khud badli hai: woh rakho, baqi
+    file wali nayi value lo."""
+    global _prefs_snapshot
+    try:
+        data = json.loads(prefs.read_text())
+    except (OSError, ValueError, AttributeError):
+        return
+    if not isinstance(data, dict):
+        return
+    snap = _prefs_snapshot or {}
+    for k in defaults:
+        if k not in data:
+            continue
+        v = _valid_pref(k, data[k])
+        if v is None:
+            continue
+        if options.get(k) == snap.get(k, defaults[k]):
+            options[k] = v
+
 def read():
-    global stamp
+    global stamp, _prefs_snapshot
     try:
         current = prefs.stat().st_mtime_ns
+    except OSError:
+        # File ghayb: defaults par wapas, purani value chipki na rahe.
+        if stamp is None and all(options.get(k) == defaults[k]
+                                 for k in defaults):
+            return False
+        for k in defaults:
+            options[k] = defaults[k]
+        stamp = None
+        _prefs_snapshot = dict(options)
+        return True
+    try:
         if stamp == current:
             return False
         data = json.loads(prefs.read_text())
+        if not isinstance(data, dict):
+            raise ValueError('prefs dict nahi hai')
         # Purana default (14/18/20) save ho to naya 17 do; user ki
         # apni slider value (marker maujood) kabhi nahi badalti.
         if 'glass_blur_v' not in data and data.get('glass_blur') in (9,12,14,18,20):
             data['glass_blur']=17
-        for k, default in defaults.items():
-            v = data.get(k)
-            if type(v) is type(default) and (isinstance(v,bool) or not isinstance(v,(int,float)) or (k=='theme_color' and v==-1) or 0 <= v <= 100):
-                options[k] = v
+        for k in defaults:
+            # Missing/invalid key = default, purani value nahi.
+            v = _valid_pref(k, data[k]) if k in data else None
+            options[k] = defaults[k] if v is None else v
         stamp = current
+        _prefs_snapshot = dict(options)
     except (OSError, ValueError, AttributeError):
-        return False
+        # Corrupt prefs: defaults + stamp yaad, taake har poll par
+        # dobara parh kar CPU na khaye; file badle to phir parhega.
+        for k in defaults:
+            options[k] = defaults[k]
+        stamp = current
+        _prefs_snapshot = dict(options)
+        return True
     return True
+
+def _atomic_write(path, text):
+    """Unique tmp + replace: do process aik saath likhein to
+    aik hi .tmp par takra kar file kharab na karein."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp = tempfile.mkstemp(dir=str(path.parent),
+                               prefix=path.name + '.', suffix='.tmp')
+    try:
+        with os.fdopen(fd, 'w', encoding='utf-8') as fh:
+            fh.write(text)
+        os.replace(tmp, path)
+    except BaseException:
+        try: os.unlink(tmp)
+        except OSError: pass
+        raise
 
 def write():
     """Appearance options save karo (DND / Reduce Motion waghera).
@@ -1549,12 +1712,11 @@ def write():
     mein mar jaye to prefs aadhi file ban kar hamesha ke liye
     kharab nahi hoti.  Stamp bhi update, taake apni hi file dobara
     na parhi jaye."""
-    global stamp
+    global stamp, _prefs_snapshot
     try:
-        prefs.parent.mkdir(parents=True,exist_ok=True)
-        tmp=prefs.with_name(prefs.name+'.tmp')
-        tmp.write_text(json.dumps(options,indent=2))
-        tmp.replace(prefs)
+        _merge_saved_prefs()
+        _atomic_write(prefs, json.dumps(options,indent=2))
+        _prefs_snapshot = dict(options)
         try:stamp=prefs.stat().st_mtime_ns
         except OSError:pass
         return True
@@ -1577,10 +1739,7 @@ def _replace_config_line(path, pattern, line, header=None):
         if header and header not in text:
             text = (text.rstrip() + '\n' if text.strip() else '') + header + '\n'
         text = text.rstrip() + ('\n' if text.strip() else '') + line + '\n'
-    path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_name(path.name + '.tmp')
-    tmp.write_text(text)
-    tmp.replace(path)
+    _atomic_write(path, text)
 
 def apply_pointer_external(value=None):
     """Publish the pointer size outside this GTK process.
@@ -1668,40 +1827,53 @@ def _shade(value,factor):
                                   for c in _hex_rgb(value))
 
 _adaptive_cache={}
-def adaptive_accent_color():
-    """Wallpaper matching adaptive coloring: wallpaper ke sab se
-    numaya saturated rang se accent banao (hue bucket weighted),
-    phir saturation/brightness boost taake accent saaf dikhe."""
-    path=_wallpaper_file()
-    if path is None:return None
-    try:
-        key=(str(path),path.stat().st_mtime_ns)
-    except OSError:
-        return None
-    if key in _adaptive_cache:return _adaptive_cache[key]
-    try:
-        import colorsys
-        pix=GdkPixbuf.Pixbuf.new_from_file_at_scale(str(path),72,72,True)
-        data=pix.get_pixels();stride=pix.get_rowstride();channels=pix.get_n_channels()
+def _adaptive_from_file(path):
+    import colorsys
+    pix=GdkPixbuf.Pixbuf.new_from_file_at_scale(str(path),72,72,True)
+    data=pix.get_pixels();stride=pix.get_rowstride();channels=pix.get_n_channels()
+    # Pehle numaya saturated rang; wallpaper pheeka ho to dusri
+    # koshish halki hadd par, taake adaptive khaali na reh jaye.
+    for min_sat,min_val in ((0.35,0.25),(0.15,0.12)):
         buckets={}
         for y in range(pix.get_height()):
             for x in range(pix.get_width()):
                 i=y*stride+x*channels
                 r,g,b=data[i]/255,data[i+1]/255,data[i+2]/255
                 h,sv,v=colorsys.rgb_to_hsv(r,g,b)
-                if sv<0.35 or v<0.25:continue
+                if sv<min_sat or v<min_val:continue
                 bucket=int(h*24)%24
                 weight=sv*v
                 acc=buckets.setdefault(bucket,[0,0,0,0])
                 acc[0]+=r*weight;acc[1]+=g*weight;acc[2]+=b*weight;acc[3]+=weight
-        if not buckets:
-            _adaptive_cache.clear();_adaptive_cache[key]=None;return None
-        r,g,b,w=max(buckets.values(),key=lambda a:a[3])
-        h,sv,v=colorsys.rgb_to_hsv(r/w,g/w,b/w)
-        r,g,b=colorsys.hsv_to_rgb(h,min(1.0,max(0.75,sv)),min(1.0,max(0.85,v)))
-        result='#%02x%02x%02x'%(round(r*255),round(g*255),round(b*255))
-    except Exception:
-        _adaptive_cache.clear();_adaptive_cache[key]=None;return None
+        if buckets:
+            r,g,b,w=max(buckets.values(),key=lambda a:a[3])
+            h,sv,v=colorsys.rgb_to_hsv(r/w,g/w,b/w)
+            r,g,b=colorsys.hsv_to_rgb(h,min(1.0,max(0.75,sv)),min(1.0,max(0.85,v)))
+            return '#%02x%02x%02x'%(round(r*255),round(g*255),round(b*255))
+    return None
+
+def adaptive_accent_color():
+    """Wallpaper matching adaptive coloring: wallpaper ke sab se
+    numaya saturated rang se accent banao (hue bucket weighted),
+    phir saturation/brightness boost taake accent saaf dikhe.
+    Custom wallpaper kharab/unreadable ho to shell ki tarah theme
+    wallpaper par gir jao: pehle wahan None milta tha aur purana
+    saved preset rang (green) adaptive ke bawajood wapas aa jata
+    tha, jabke screen par theme wallpaper hi dikh raha hota tha."""
+    candidates=_wallpaper_candidates()
+    if not candidates:return None
+    try:
+        key=tuple((str(path),path.stat().st_mtime_ns) for path in candidates)
+    except OSError:
+        return None
+    if key in _adaptive_cache:return _adaptive_cache[key]
+    result=None
+    for path in candidates:
+        try:
+            result=_adaptive_from_file(path)
+        except Exception:
+            result=None
+        if result:break
     _adaptive_cache.clear();_adaptive_cache[key]=result
     return result
 
@@ -1709,8 +1881,11 @@ def theme_seed():
     """Poori theme ka seed rang: adaptive AI wallpaper se, warna
     chuna hua preset/custom theme color.  None = asal Midnight Indigo."""
     if options.get('adaptive_theme') or options.get('adaptive_accent'):
-        derived=adaptive_accent_color()
-        if derived:return derived
+        # Adaptive ON ho to rang sirf wallpaper se.  Derived na mile
+        # to None (asal Midnight Indigo), purana saved preset/custom
+        # rang kabhi nahi: wahi raasta tha jis se green adaptive ke
+        # bawajood wapas aa jata tha.
+        return adaptive_accent_color()
     custom=str(options.get('custom_theme_color','') or '')
     if options.get('theme_color')==len(colors) and re.fullmatch(r'#[0-9a-fA-F]{6}',custom):
         return custom.lower()
@@ -1817,10 +1992,53 @@ def theme_palette(light=False):
 def accent_color():
     seed=theme_seed()
     if seed:return seed
+    if options.get('adaptive_theme') or options.get('adaptive_accent'):
+        return colors[0]
     custom=str(options.get('custom_accent','') or '')
     if options.get('accent')==len(colors) and re.fullmatch(r'#[0-9a-fA-F]{6}',custom):
         return custom.lower()
-    return colors[options.get('accent',0) % len(colors)]
+    index=options.get('accent',0)
+    return colors[index] if isinstance(index,int) and 0<=index<len(colors) else colors[0]
+
+def accent_css():
+    """Chalti apps ke startup par bake huwa accent central rang se
+    badlo.  AI app/pill (755) aur Browser tab apna accent CSS mein
+    process start par likh lete hain; prefs watcher central
+    providers to reload kar deta tha lekin woh bake huwa rang
+    (masalan purana green) app band honay tak rehta tha, adaptive
+    ON karne ke baad bhi.  Yeh choti layer (757) sirf unhi
+    selectors ko har apply() par asal central accent se rangti hai;
+    high contrast (760) phir bhi oopar hai."""
+    if options.get('contrast'):
+        return '/* contrast */'
+    accent=accent_color()
+    grad=('linear-gradient(130deg,%s,%s 55%%,%s)'%(
+        _rgba(_shade(accent,0.82),accent_alpha()),
+        _rgba(accent,accent_alpha()),
+        _rgba(_shade(accent,1.18),accent_alpha())))
+    return ('#bubbleUser, button#approve, button#send, #endtask, '
+            '#dockChoice#selected, #market #save, #creative #save, '
+            '#transport #play, #song #play, #fullscreenBar #play, '
+            '#suite #ribbon #styleactive, #suite #ribbon #aligned, '
+            '#suite #tabs #selected, #suite #foot #selected, '
+            '#diskbar progress, scale highlight, progressbar progress '
+            '{background-image:%s;}'
+            '#checkbadge {background:%s;}'
+            '#approval {border-color:%s;}'
+            '#tabActive {border-bottom-color:%s;}'
+            'window#aiWindow, window#aibar {background-image:%s;}'
+            # Shell selected/hover/focused bhi central accent se:
+            # launcher selected, panel checked, dock focused
+            # border aur run-dot puranay cyan par atke na rahein.
+            '#launcher button#selected, #panel button:checked,'
+            ' #panel button#selected {background-image:%s;}'
+            '#dock button.focused {border-color:%s;}'
+            '#runDot {background-color:%s;}'
+            '#launcher button:hover, #panel button:hover'
+            ' {border-color:%s;}'
+            % (grad,accent,accent,accent,
+               glass_gradient(daylight(),glass_alpha()),
+               grad,accent,accent,accent))
 
 def theme_css():
     """745 layer: chuna/adaptive theme rang poori UI par live lagta hai,
@@ -2066,7 +2284,7 @@ def apply():
       box-shadow:0 0 0 1px rgba(25,246,255,.55),0 0 14px rgba(25,246,255,.40),inset 0 1px 0 rgba(190,240,255,.35);
     }
     #side button#selected, #selected, #save, button:checked, switch:checked {
-      background:linear-gradient(130deg,rgba(0,119,200,__A_ACCENT__),rgba(0,169,221,__A_ACCENT__),rgba(18,198,238,__A_ACCENT__));box-shadow:inset 0 1px 0 rgba(190,240,255,__A_HIGHLIGHT__),0 0 12px rgba(0,205,255,__A_GLOW__); border:1px solid rgba(98,220,255,__A_BORDER__); color:white;
+      background:__SELECTED_GRAD__;box-shadow:inset 0 1px 0 rgba(190,240,255,__A_HIGHLIGHT__),0 0 12px rgba(0,205,255,__A_GLOW__); border:1px solid rgba(98,220,255,__A_BORDER__); color:white;
     }
     /* Micro-effects: hover glow, press, toggle slide, menu hover.
        GTK transitions animate background/border/shadow; switch and
@@ -2144,7 +2362,7 @@ def apply():
     #dialogBtn {background:linear-gradient(145deg,rgba(38,66,124,__A_DLG_BTN__),rgba(14,28,72,__A_DLG_BTN__));
       border:1px solid rgba(92,140,205,__A_BORDER__);color:white;}
     #dialogBtn:hover {border-color:rgba(38,234,255,.9);}
-    #dialogBtnPrimary {background:linear-gradient(130deg,rgba(0,119,200,__A_ACCENT__),rgba(0,169,221,__A_ACCENT__),rgba(18,198,238,__A_ACCENT__));
+    #dialogBtnPrimary {background:__SELECTED_GRAD__;
       border:1px solid rgba(127,244,255,__A_BORDER__);color:white;}
     #dialogBtnDanger {background:linear-gradient(130deg,rgba(165,31,77,__A_ACCENT__),rgba(232,62,107,__A_ACCENT__));
       border:1px solid rgba(255,154,171,__A_BORDER__);color:white;}
@@ -2189,12 +2407,19 @@ def apply():
         #card {border-color:rgba(54,82,124,__A_BORDER__);}
         """
     if daylight():
+        _pal=theme_palette(True); _st=_pal['stops']; _ink=_pal['ink']
+        def _rgba_stop(stop,alpha_token):
+            return 'rgba(%d,%d,%d,%s)'%(stop[0],stop[1],stop[2],alpha_token)
         css +=  '''
-        window {background:linear-gradient(128deg,rgba(233,243,255,__A_OUTER__),rgba(215,227,255,__A_OUTER__),rgba(202,218,250,__A_OUTER__));color:#142651;}
-        headerbar {background:linear-gradient(118deg,rgba(233,243,255,__A_HEAD__),rgba(215,227,255,__A_HEAD__));color:#142651;}
-        #side {background:linear-gradient(145deg,rgba(233,243,255,__A_SIDE__),rgba(215,227,255,__A_SIDE__));color:#142651;}
-        button, #card, #bar, #drive {background:linear-gradient(115deg,rgba(245,250,255,__A_INNER__),rgba(231,240,255,__A_INNER__));color:#142651;border-color:rgba(175,194,234,__A_BORDER__);}
-        entry, searchentry {background:linear-gradient(115deg,rgba(245,250,255,__A_ENTRY__),rgba(231,240,255,__A_ENTRY__));color:#142651;}
+        window {background:linear-gradient(128deg,__S0__,__S1__,__S2__);color:__INK__;}
+        headerbar {background:linear-gradient(118deg,__S0__,__S1__);color:__INK__;}
+        #side {background:linear-gradient(145deg,__S0__,__S1__);color:__INK__;}
+        button, #card, #bar, #drive {background:linear-gradient(115deg,rgba(245,250,255,__A_INNER__),rgba(231,240,255,__A_INNER__));color:__INK__;border-color:rgba(175,194,234,__A_BORDER__);}
+        entry, searchentry {background:linear-gradient(115deg,rgba(245,250,255,__A_ENTRY__),rgba(231,240,255,__A_ENTRY__));color:__INK__;}'''.replace(
+            '__S0__',_rgba_stop(_st[0],'__A_OUTER__')).replace(
+            '__S1__',_rgba_stop(_st[1],'__A_OUTER__')).replace(
+            '__S2__',_rgba_stop(_st[2],'__A_OUTER__')).replace(
+            '__INK__',_ink) + '''
         entry placeholder {color:#445574;}
         #heading, #muted, #rail, #tag, #hero, headerbar .title {color:#213a6c;}
         button:hover, #side button:hover {background:#c3e3ff;}
@@ -2220,13 +2445,17 @@ def apply():
         import re as _re_motion
         css=_re_motion.sub(r'transition\s*:[^;}]+;', '', css)
     css=css.replace('__ACCENT_DARK__',_shade(accent,0.72)).replace('__ACCENT_LIGHT__',_shade(accent,1.18))
+    css=css.replace('__SELECTED_GRAD__',selected_gradient())
     provider.load_from_data(css.replace('TINT',tint).replace('SURFACE',surface)
                            .replace('SIZE',str(size)).replace('ACCENT',accent).encode())
     glass_provider.load_from_data(glass_css().encode())
     surface_provider.load_from_data(surface_css().encode())
     theme_provider.load_from_data(theme_css().encode())
+    accent_provider.load_from_data(accent_css().encode())
     daylight_provider.load_from_data(daylight_css().encode())
     contrast_provider.load_from_data(contrast_css().encode())
+    write_external_gtk_theme()
+    save_accent_token()
     # The outer glass of app-paintable windows is painted in cairo
     # (round_edges), not CSS, so a slider/theme change must repaint
     # every toplevel or the old alpha stays on screen.
@@ -2253,13 +2482,75 @@ def apply():
     except (AttributeError, GLib.Error):
         pass
 
+_EXTERNAL_BEGIN = '/* SadiqueOS central theme: shuru (khud badalta hai) */'
+_EXTERNAL_END = '/* SadiqueOS central theme: khatam */'
+
+def external_gtk_css():
+    """External GTK apps ke liye central palette/alpha se bana
+    hua CSS: slider/accent/adaptive badle to bahir wali apps bhi
+    wahi rang/transparency follow karein, static file par atki
+    na rahein."""
+    pal = theme_palette(daylight())
+    stops = pal['stops']
+    alpha = glass_alpha()
+    def rgba(stop, a):
+        return 'rgba(%d,%d,%d,%.3f)' % (stop[0], stop[1], stop[2], a)
+    return (
+        'window, dialog, messagedialog, filechooser, popover, menu,'
+        ' tooltip { background-image: linear-gradient(128deg,%s,%s 58%%,%s);'
+        ' color: %s; border: 1px solid %s; border-radius: %dpx; }\n'
+        'headerbar { background-image: linear-gradient(118deg,%s,%s);'
+        ' color: %s; }\n'
+        'button, entry, searchentry { border-color: %s; }\n'
+        'selection, *:selected { background-color: %s; color: %s; }\n'
+        % (rgba(stops[0], alpha), rgba(stops[1], alpha),
+           rgba(stops[2], alpha), pal['ink'],
+           _rgba(pal['border'], TOKENS['glass_border_alpha']),
+           TOKENS['radius_window'],
+           rgba(stops[0], alpha), rgba(stops[1], alpha), pal['ink'],
+           _rgba(pal['border'], TOKENS['glass_border_alpha']),
+           _rgba(accent_color(), alpha), pal['selected_ink']))
+
+def write_external_gtk_theme():
+    """~/.config/gtk-3.0/gtk.css mein sirf apna marked block
+    badlo; user ka apna CSS block ke bahir mehfooz rahe."""
+    path = Path.home() / '.config/gtk-3.0/gtk.css'
+    block = (_EXTERNAL_BEGIN + '\n' + external_gtk_css()
+             + _EXTERNAL_END + '\n')
+    try:
+        old = path.read_text(encoding='utf-8')
+    except OSError:
+        old = ''
+    if _EXTERNAL_BEGIN in old and _EXTERNAL_END in old:
+        head = old.split(_EXTERNAL_BEGIN)[0]
+        tail = old.split(_EXTERNAL_END, 1)[1].lstrip('\n')
+        new = head + block + tail
+    else:
+        new = (old.rstrip() + '\n' if old.strip() else '') + block
+    if new == old:
+        return False
+    try:
+        _atomic_write(path, new)
+        return True
+    except OSError:
+        return False
+
+def save_accent_token():
+    """Accent token alag chhoti file mein: greeter (jo user prefs
+    hamesha nahi parh sakta) jahan parh sakay wahan wahi rang
+    lagaye.  Sirf rang hai, koi secret nahi."""
+    try:
+        _atomic_write(prefs.parent / 'accent-token.txt',
+                      accent_color() + '\n')
+    except OSError:
+        pass
+
 def change(key, value):
+    global stamp, _prefs_snapshot
+    _merge_saved_prefs()
     options[key] = value
-    prefs.parent.mkdir(parents=True, exist_ok=True)
-    tmp = prefs.with_suffix('.tmp')
-    tmp.write_text(json.dumps(options))
-    tmp.replace(prefs)
-    global stamp
+    _atomic_write(prefs, json.dumps(options))
+    _prefs_snapshot = dict(options)
     try:stamp=prefs.stat().st_mtime_ns
     except OSError:pass
     apply()
@@ -2324,7 +2615,8 @@ def rounded_tree_selection(view):
             grad.add_color_stop_rgba(0,0,.55,.82,glass_alpha())
             grad.add_color_stop_rgba(1,0,.75,.92,glass_alpha())
             cr.set_source(grad);cr.fill_preserve()
-            cr.set_source_rgba(.10,.92,1,.95);cr.set_line_width(1.6)
+            cr.set_source_rgba(*cairo_tokens()['border'][:3],0.95)
+            cr.set_line_width(1.6)
             cr.stroke();cr.restore()
         except Exception as exc:
             if os.environ.get('SADIQUE_DEBUG'):print('rounded selection',exc)
@@ -2502,6 +2794,9 @@ def install():
     # 748: central surface (ek hi transparency) app-local 740 se oopar.
     Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(),surface_provider,748)
     Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(),theme_provider,745)
+    # 757: bake huwa app accent (AI 755) central rang se badle;
+    # high contrast (760) phir bhi jeet-ta hai.
+    Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(),accent_provider,757)
     # Above app-local glass (740), below high contrast (760): reloaded
     # light-theme glass so live day/night switches repaint open apps.
     Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(),daylight_provider,750)
@@ -2734,8 +3029,7 @@ def _install_themed_css():
     button.sadique-tool {{border-radius:{ref_px(12)}px;
       padding:{ref_px(6)}px {ref_px(12)}px;}}
     button.sadique-tool:checked {{
-      background-image:linear-gradient(130deg,rgba(0,119,200,.92),
-        rgba(0,169,221,.92),rgba(18,198,238,.92));
+      background-image:{selected_gradient()};
       border:1px solid rgba(127,244,255,.85);color:white;}}
     button.sadique-swatch {{border-radius:{ref_px(12)}px;
       padding:{ref_px(4)}px {ref_px(8)}px;
@@ -4375,7 +4669,11 @@ def themed_dialog(parent,title_text,body,actions,default=None,warning=False):
             kind,'dialogBtn')
         button=Gtk.Button(name=name,label=label,use_underline=True)
         # Equal square glass buttons, label centred (never long/wide).
-        button.set_size_request(ref_px(200),ref_px(62))
+        # Width label se derive: lamba label katai nahi, chhota
+        # label faltu chaura nahi (150..300 ref px clamp).
+        _longest=max(len(a[0].replace('_','')) for a in actions)
+        button.set_size_request(
+            ref_px(max(150,min(300,90+_longest*9))),ref_px(62))
         button.connect('clicked',lambda _b,r=response:answer(r))
         row.add(button)
         buttons[response]=button
