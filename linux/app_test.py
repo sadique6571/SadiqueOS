@@ -97,6 +97,13 @@ if mode=='center':
                 assert x>=0 and y>=0 and x+btn.get_allocated_width()<=viewport.get_allocated_width()
                 assert y+btn.get_allocated_height()<=viewport.get_allocated_height(),(pkg,y,btn.get_allocated_height(),viewport.get_allocated_height())
             search.set_text('vlc')
+            # Search debounce 120ms hai (CPU bachana); filter lagne
+            # tak bounded wait karo, foran assert race hai.
+            import time as _t
+            _dl=_t.monotonic()+3
+            while visible()!=['vlc'] and _t.monotonic()<_dl:
+                while Gtk.events_pending():Gtk.main_iteration_do(False)
+                _t.sleep(.01)
             assert visible()==['vlc']
             search.set_text('')
             explore.clicked()
@@ -209,7 +216,9 @@ if mode=='shell':
         ui.options['theme']=1
         assert ui.daylight()
         _day=ui.daylight_css()
-        assert '#142651' in _day and 'background-image' in _day
+        _ink=ui.theme_palette(True)['ink']
+        assert _ink in _day and 'background-image' in _day,(_ink,_day[:200])
+        assert '__INK__' not in _day and '__OUTER__' not in _day
         assert ui.header_surface()=='none' and ui.sidebar_surface()=='none'
         assert '0.550)' in ui.outer_surface()
         ui.options['contrast']=True
@@ -419,13 +428,13 @@ if mode=='shell':
     snapshot(data['dock'],'dock')
     scope=data['menu'].__globals__
     scope['forecast']={'current':{'time':'2026-12-24T12:45','temperature_2m':19.3,'apparent_temperature':19.4,'weather_code':0,'is_day':1,'cloud_cover':2,'visibility':7100,'relative_humidity_2m':61,'wind_speed_10m':2.9,'wind_direction_10m':191},'hourly':{'time':[f'2026-12-24T{h:02d}:00' for h in range(24)],'temperature_2m':[20]*24,'precipitation_probability':[0]*24},'daily':{'time':['2026-12-24'],'temperature_2m_max':[19.7],'temperature_2m_min':[8.9],'sunrise':['2026-12-24T07:01'],'sunset':['2026-12-24T17:10']},'air':{'us_aqi':80,'pm2_5':20}}
-    # Weather lives on the desktop under the clock, not in the Launcher.
-    # Card 1s timer par refresh hota hai; forecast inject karke foran
-    # labels parhnay se purana Offline card milta tha. Immediate refresh
-    # call karo taake test timer race par na chalay.
-    scope['desktop_weather'].refresh_weather()
+    # Weather desktop se hat chuka hai (user direction), ab sirf
+    # Control Center card mein hai.  Forecast inject kar ke card
+    # seedha banao aur labels parho, timer race par na chalo.
+    _wcard=scope['weather_card'](compact=True)
+    _wcard.refresh_weather()
     settle_selection()
-    desk_labels={w.get_text() for w in walk(scope['desktop_weather']) if isinstance(w,Gtk.Label)}
+    desk_labels={w.get_text() for w in walk(_wcard) if isinstance(w,Gtk.Label)}
     assert any('Feels like' in t for t in desk_labels),desk_labels
     assert not any('Offline' in t for t in desk_labels),desk_labels
     assert any('Sunrise' in t for t in desk_labels),desk_labels
@@ -463,7 +472,7 @@ if mode=='shell':
     dark=data['control'](None)
     snapshot(dark,'control')
     dark.destroy()
-    ui.options['theme']=1
+    ui.change('theme',1)
     data['refresh_theme'](True)
     assert data['desk'].get_style_context().has_class('light')
     assert data['dock'].get_style_context().has_class('light')
@@ -477,7 +486,7 @@ if mode=='shell':
     dialog.show_all()
     snapshot(dialog,'popup')
     dialog.destroy()
-    ui.options['theme']=0
+    ui.change('theme',0)
     data['refresh_theme'](True)
     assert not data['desk'].get_style_context().has_class('light')
     print('shell PASS')
