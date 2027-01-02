@@ -120,7 +120,8 @@ mount --bind /dev "$root/dev"
 mount -t proc proc "$root/proc"
 mount --bind /sys "$root/sys"
 mkdir -p "$root/tmp/test/design/linux"
-cp linux/{test_editor,notepad,app_test,test_system_tools,test_localai,test_ai_work,test_theme_window,snapshot,system_tools}.py "$root/tmp/test/"
+cp linux/{test_editor,notepad,app_test,test_system_tools,test_localai,test_ai_work,test_theme_window,snapshot,system_tools,aibar,ai,shell,midnight,office,theme_window,localai}.py "$root/tmp/test/"
+cp linux/copy-system.sh "$root/tmp/test/"
 trap 'cp "$root"/tmp/test/*-test.png work/ 2>/dev/null || :; mkdir -p .cache/chroot-apt; cp "$root"/var/cache/apt/archives/*.deb .cache/chroot-apt/ 2>/dev/null || :; umount "$root/sys" 2>/dev/null || :; umount "$root/proc" 2>/dev/null || :; umount "$root/dev" 2>/dev/null || :' EXIT
 if [[ ! -s $cache_tar ]]; then
 printf '#!/bin/sh\nexit 101\n' > "$root/usr/sbin/policy-rc.d"
