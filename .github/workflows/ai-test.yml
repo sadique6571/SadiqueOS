@@ -47,7 +47,10 @@ jobs:
         timeout-minutes: 5
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends python3-gi gir1.2-gtk-3.0 python3-cairo xvfb
+          # librsvg2-common: GdkPixbuf ka SVG loader — is ke baghair
+          # pill ke .svg icons load nahi hote (ISO packages.txt mein
+          # yahi package hai).  AI test #1 isi par fail huwa tha.
+          sudo apt-get install -y --no-install-recommends python3-gi gir1.2-gtk-3.0 python3-cairo xvfb librsvg2-common
       - name: AI pill imports and builds under Xvfb
         timeout-minutes: 3
         run: |
