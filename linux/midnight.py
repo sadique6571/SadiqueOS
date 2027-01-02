@@ -500,9 +500,9 @@ def surface_css():
     list row:selected {{
       background-image:{selected_gradient()};
     }}
-    # Disabled primary button selected gradient nahi lega:
-    # warna band Next bhi cyan enabled lagta hai aur tour ka
-    # nav pixel proof jhoota ho jata hai (build 243).
+    /* Disabled primary button selected gradient nahi lega:
+       warna band Next bhi cyan enabled lagta hai aur tour ka
+       nav pixel proof jhoota ho jata hai (build 243). */
     #save:disabled, #navBack:disabled, button.suggested-action:disabled,
     button.default:disabled, #dialogBtnPrimary:disabled {{
       background-image:linear-gradient(145deg,rgba(52,66,104,.55),rgba(30,40,72,.60));
