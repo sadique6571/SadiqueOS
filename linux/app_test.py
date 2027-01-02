@@ -89,13 +89,61 @@ if mode=='center':
             def visible():
                 return [pkg for _,pkg,panel in panels if panel.get_visible()]
             assert visible()[:4]==['firefox','vlc','gimp','libreoffice']
-            for pkg in visible()[:4]:
+            # Open transition window ko ghost ke peeche hide karti
+            # hai; snapshot ke baad bhi ek frame unmapped mil sakta
+            # hai (1680x1050 local).  Bounded wait, instant assert
+            # race hai.
+            wait_shown(data['win'],'Store')
+            # Store page scroll hoti hai: choti screen par 3 column
+            # layout mein chothi app dusri row mein fold se neeche
+            # hoti hai (1366x768: libreoffice y=538, viewport 474,
+            # build 242).  Asal proof yeh hai ke har app scroll kar
+            # ke poori viewport mein aa jaye, bina scroll ke nahi.
+            # Saari 9 apps check karo, sirf pehli 4 nahi.
+            for pkg in visible():
                 btn=buttons[pkg]
                 viewport=btn.get_ancestor(Gtk.Viewport)
-                assert btn.get_mapped() and viewport is not None
+                scrolled=btn.get_ancestor(Gtk.ScrolledWindow)
+                assert btn.get_mapped() and viewport is not None \
+                    and scrolled is not None, \
+                    (pkg,btn.get_mapped(),viewport,scrolled)
+                adj=scrolled.get_vadjustment()
+                # Content viewport se lamba ho to scroll range aur
+                # asal scrollbar dono honay chahiyein.
+                if adj.get_upper()>adj.get_page_size()+1:
+                    assert scrolled.get_vscrollbar().get_mapped(), \
+                        (pkg,'scrollbar mapped nahi')
                 x,y=btn.translate_coordinates(viewport,0,0)
-                assert x>=0 and y>=0 and x+btn.get_allocated_width()<=viewport.get_allocated_width()
-                assert y+btn.get_allocated_height()<=viewport.get_allocated_height(),(pkg,y,btn.get_allocated_height(),viewport.get_allocated_height())
+                # Horizontal scroll nahi hai: x hamesha andar ho.
+                assert x>=0 and x+btn.get_allocated_width() \
+                    <=viewport.get_allocated_width(), \
+                    (pkg,x,btn.get_allocated_width(),
+                     viewport.get_allocated_width())
+                # Button ko scroll kar ke viewport mein lao, jaisay
+                # user karta hai, phir poora nazar aana assert karo.
+                if y<0:
+                    adj.set_value(max(adj.get_lower(),
+                                      adj.get_value()+y))
+                elif y+btn.get_allocated_height() \
+                        >viewport.get_allocated_height():
+                    adj.set_value(min(
+                        adj.get_upper()-adj.get_page_size(),
+                        adj.get_value()+y+btn.get_allocated_height()
+                        -viewport.get_allocated_height()))
+                settle_selection()
+                x,y=btn.translate_coordinates(viewport,0,0)
+                assert y>=0 and y+btn.get_allocated_height() \
+                    <=viewport.get_allocated_height(), \
+                    (pkg,y,btn.get_allocated_height(),
+                     viewport.get_allocated_height(),
+                     adj.get_value(),adj.get_upper(),
+                     adj.get_page_size())
+            # Scroll wapas oopar, taake search/filter asal halat se
+            # shuru ho.
+            _adj=buttons['firefox'].get_ancestor(
+                Gtk.ScrolledWindow).get_vadjustment()
+            _adj.set_value(_adj.get_lower())
+            settle_selection()
             search.set_text('vlc')
             # Search debounce 120ms hai (CPU bachana); filter lagne
             # tak bounded wait karo, foran assert race hai.
