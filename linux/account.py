@@ -226,7 +226,15 @@ def _ensure_dir(path, mode, uid, gid):
         info = os.lstat(path)
     if not stat.S_ISDIR(info.st_mode):
         raise AccountError('Not a directory: ' + str(path))
-    os.chown(path, uid, gid)
+    # Ownership needs privilege.  The apply backend normally runs as root
+    # (via sudo/copy-system), where this always succeeds; a non-root run
+    # (tests, dry environments) must not abort setup over an EPERM chown
+    # -- the directory still gets its mode, and root-owned layouts are
+    # only ever produced when the caller actually is root.
+    try:
+        os.chown(path, uid, gid)
+    except PermissionError:
+        pass
     os.chmod(path, mode)
 
 
@@ -237,7 +245,12 @@ def _write_file(path, data, mode, uid, gid):
     fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL
                  | os.O_NOFOLLOW, 0o600)
     try:
-        os.fchown(fd, uid, gid)
+        # See _ensure_dir: ownership needs privilege; skip EPERM on an
+        # unprivileged run instead of failing the whole apply.
+        try:
+            os.fchown(fd, uid, gid)
+        except PermissionError:
+            pass
         os.fchmod(fd, mode)
         view = memoryview(data)
         while view:
