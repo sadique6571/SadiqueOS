@@ -13,6 +13,10 @@ set -euo pipefail
 # hain, is liye aam app fix par cache hit hota hai.
 t0=$SECONDS
 mark(){ echo "timing: $1 $((SECONDS-t0))s"; }
+# Saari shell scripts ki syntax pehle hi check kar lo: copy-system.sh
+# jaisi script ki ghalti warna ISO banne ke baad VM install mein
+# nazar aati hai aur poora build zaya hota hai.
+for script in linux/*.sh; do bash -n "$script"; done
 # Chroot ke baad koi process pal bhar ke liye /dev pakray ho sakta hai
 # (build 152: app tests pass, phir umount dev busy exit 32 aur ISO
 # packing ruk gayi). Pehle retry karo, phir lazy umount; warning
@@ -85,7 +89,7 @@ cp design/linux/assets/*.svg "$root/usr/local/share/sadique/"
 cp design/linux/assets/COLLOID-*.txt design/linux/assets/PAPIRUS-*.txt "$root/usr/local/share/sadique/"
 convert -background none design/linux/assets/logo.svg -resize 32x32 "$root/usr/local/share/sadique/note-icon.png"
 share="$root/usr/local/share/sadique"
-install -m644 linux/{midnight,disks,partitions,system_tools,localai,aibar}.py "$root/usr/local/bin/"
+install -m644 linux/{midnight,theme_window,disks,partitions,system_tools,localai,aibar}.py "$root/usr/local/bin/"
 install -m755 linux/snapshot.py "$root/usr/local/bin/sadique-snapshot"
 install -m755 linux/center.py "$root/usr/local/bin/sadique-center"
 install -m755 linux/greeter.py "$root/usr/local/bin/sadique-greeter"
@@ -116,7 +120,7 @@ mount --bind /dev "$root/dev"
 mount -t proc proc "$root/proc"
 mount --bind /sys "$root/sys"
 mkdir -p "$root/tmp/test/design/linux"
-cp linux/{test_editor,notepad,app_test,test_system_tools,test_localai,snapshot,system_tools}.py "$root/tmp/test/"
+cp linux/{test_editor,notepad,app_test,test_system_tools,test_localai,test_ai_work,test_theme_window,snapshot,system_tools}.py "$root/tmp/test/"
 trap 'cp "$root"/tmp/test/*-test.png work/ 2>/dev/null || :; mkdir -p .cache/chroot-apt; cp "$root"/var/cache/apt/archives/*.deb .cache/chroot-apt/ 2>/dev/null || :; umount "$root/sys" 2>/dev/null || :; umount "$root/proc" 2>/dev/null || :; umount "$root/dev" 2>/dev/null || :' EXIT
 if [[ ! -s $cache_tar ]]; then
 printf '#!/bin/sh\nexit 101\n' > "$root/usr/sbin/policy-rc.d"
@@ -193,6 +197,9 @@ echo 'COMPRESSLEVEL=2' >> /etc/initramfs-tools/conf.d/sadique
 SYS
 mark system-config-done
 # Cache tar: app files, apt lists/debs, tmp aur test cheezain bahar.
+# Overlay ki har file exclude honi chahiye: jo file cache mein chali
+# gayi woh cache HIT par purani hi rahe gi, kyunke cache key mein
+# app files nahi hain (greeter.conf isi tarah phans sakti thi).
 # zstd -T0 saaray cores use karta hai.
 mkdir -p .cache/rootfs
 tar --zstd -cpf "$cache_tar.tmp" -C "$root" \
@@ -201,6 +208,7 @@ tar --zstd -cpf "$cache_tar.tmp" -C "$root" \
   --exclude=./var/lib/apt/lists --exclude=./etc/resolv.conf \
   --exclude='./usr/local/bin/sadique-*' --exclude='./usr/local/bin/*.py' \
   --exclude='./usr/local/sbin/sadique-*' --exclude='./usr/local/share/applications/sadique-*' \
+  --exclude=./etc/lightdm/lightdm-gtk-greeter.conf.d/90-midnight.conf \
   --exclude=./usr/local/share/sadique \
   --exclude=./usr/share/themes/Midnight --exclude=./usr/share/plymouth/themes/midnight \
   .
@@ -242,9 +250,11 @@ done
 echo "ci: live initramfs done, app tests starting"
 export PYTHONPATH=/usr/local/bin
 cd /tmp/test
-python3 -m py_compile /usr/local/bin/localai.py /usr/local/bin/aibar.py /usr/local/bin/system_tools.py /usr/local/bin/sadique-snapshot /usr/local/bin/sadique-installer /usr/local/bin/sadique-center /usr/local/bin/sadique-greeter /usr/local/bin/sadique-office /usr/local/bin/sadique-player /usr/local/bin/sadique-shell /usr/local/bin/sadique-files /usr/local/bin/sadique-browser /usr/local/bin/sadique-terminal /usr/local/bin/sadique-ai /usr/local/bin/account.py /usr/local/sbin/sadique-deploy /usr/local/sbin/sadique-pam-pin
+python3 -m py_compile /usr/local/bin/localai.py /usr/local/bin/aibar.py /usr/local/bin/system_tools.py /usr/local/bin/midnight.py /usr/local/bin/theme_window.py /usr/local/bin/disks.py /usr/local/bin/partitions.py /usr/local/bin/sadique-snapshot /usr/local/bin/sadique-installer /usr/local/bin/sadique-center /usr/local/bin/sadique-greeter /usr/local/bin/sadique-office /usr/local/bin/sadique-player /usr/local/bin/sadique-shell /usr/local/bin/sadique-files /usr/local/bin/sadique-browser /usr/local/bin/sadique-terminal /usr/local/bin/sadique-ai /usr/local/bin/account.py /usr/local/sbin/sadique-deploy /usr/local/sbin/sadique-pam-pin
 python3 test_system_tools.py
 PYTHONPATH=/usr/local/bin python3 test_localai.py
+PYTHONPATH=/usr/local/bin python3 test_ai_work.py
+PYTHONPATH=/usr/local/bin python3 test_theme_window.py
 GDK_BACKEND=x11 GDK_GL=disable xvfb-run -a python3 test_editor.py
 for app in writer sheets shell files installer center viewer player browser; do
     GDK_BACKEND=x11 GDK_GL=disable timeout 75 xvfb-run -a -s '-screen 0 1920x1080x24' python3 app_test.py "$app"

@@ -5,10 +5,10 @@ Parhna (system, files) bina password. Likhna/badlnna sirf approval +
 account password ke baad (localai.execute_action). Model ISO mein nahi,
 sirf Download dabane par aata hai.
 """
-import gi, os, sys, subprocess, threading
+import gi, os, re, sys, subprocess, threading
 from pathlib import Path
 gi.require_version('Gtk', '3.0')
-from gi.repository import Gtk, Gdk, GLib
+from gi.repository import Gtk, Gdk, GLib, Pango
 import midnight as ui
 import localai
 if '--app' not in sys.argv:
@@ -65,7 +65,7 @@ entry {{background-image:{ui.entry_surface()};
  border:1px solid rgba(92,140,205,{ui.TOKENS['glass_border_alpha']});
  border-radius:999px;padding:0 {px(18)}px;min-height:{ref_px(52)}px;
  box-shadow:inset 0 1px 0 rgba(190,240,255,.28),inset 0 -8px 14px rgba(0,8,36,.30);}}
-entry placeholder {{color:#dbe9ff;opacity:1;}}
+entry placeholder {{color:#ffffff;opacity:1;font-weight:bold;}}
 button {{border-radius:999px;padding:0 {px(22)}px;min-height:{ref_px(52)}px;
  background-image:{ui.inner_surface()};
  border:1px solid rgba(140,205,255,.34);color:white;
@@ -84,9 +84,9 @@ button#approve,button#send {{background-image:linear-gradient(130deg,{ui._shade(
 button#approve:hover,button#send:hover {{border-color:#c8fbff;
  box-shadow:inset 0 2px 0 rgba(240,255,255,.90),inset 0 -12px 18px rgba(0,70,150,.30),
   0 8px 20px rgba(0,180,240,.34),0 0 22px rgba(0,220,255,.40);}}
-button#reject {{border-color:rgba(255,150,170,.45);}}
-button#reject:hover {{border-color:#ff93a6;box-shadow:inset 0 2px 0 rgba(255,230,238,.45),
- inset 0 -12px 18px rgba(60,0,20,.45),0 8px 20px rgba(0,0,0,.36),0 0 16px rgba(255,80,120,.28);}}
+button#reject {{border-color:rgba(190,225,255,.55);color:#ffffff;}}
+button#reject:hover {{border-color:#ffffff;box-shadow:inset 0 2px 0 rgba(240,253,255,.60),
+ 0 8px 20px rgba(0,0,0,.36),0 0 14px rgba(140,205,255,.35);}}
 button#chip {{min-height:{ref_px(44)}px;padding:0 {px(18)}px;}}
 #approval {{border:1.5px solid {accent};border-radius:{ref_px(18)}px;
  background-image:{ui.inner_surface()};
@@ -100,7 +100,9 @@ window.maximized,window.fullscreen {{background-color:{ui.maximized_surface()};
  border:0;border-radius:0;box-shadow:none;}}
 window.maximized headerbar,window.fullscreen headerbar {{border-radius:0;}}
 '''.encode())
-Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(), css, 740)
+# 755: midnight theme (745) / daylight (750) se oopar taake pill ka
+# placeholder/glass un ke rang se dab na jaye; contrast (760) phir bhi jeet-ta hai.
+Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(), css, 755)
 
 def label(s, name=''):
     return Gtk.Label(label=s, xalign=0, name=name, wrap=True)
@@ -145,59 +147,60 @@ def add_msg(who, text):
     else:
         row.pack_start(bubble, False, False, 0)
     chat_box.add(row)
+    # Lambi chat mein bubbles jama ho kar memory na khayein.
+    children = chat_box.get_children()
+    for old_row in children[:-60]:
+        old_row.destroy()
     chat_box.show_all()
     adj = chat_scroll.get_vadjustment()
     GLib.idle_add(lambda: adj.set_value(adj.get_upper()) or False)
 
 add_msg('✦ Sadique AI', 'Assalam o alaikum! System parh sakta hoon, '
-        'files dhoondh sakta hoon. Theme jaisi choti change preview '
-        'OK/Cancel se hogi, base/bari change approval + password se.')
+        'files dhoondh sakta hoon. Har aam kaam Enter/bolne par foran '
+        'hoga, alag confirm nahi; sirf base/bari change par password.')
 
 action_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
 root.pack_start(action_box, False, False, 0)
 
+# Har aam kaam pehle Enter/bolne par foran. Yeh pending sirf
+# password wali bari change aur teach-save ke liye hai; password/
+# name entry mein Enter usi entry se chalta hai.
+_pending_enter = {'ok': None, 'cancel': None}
+def _set_pending(ok, cancel=None):
+    _pending_enter.update(ok=ok, cancel=cancel)
+def _clear_pending():
+    _pending_enter.update(ok=None, cancel=None)
+def _enter_keys(_w, event):
+    if event.keyval in (Gdk.KEY_Return, Gdk.KEY_KP_Enter):
+        focus = win.get_focus()
+        if isinstance(focus, (Gtk.Entry, Gtk.Button)) and focus is not entry:
+            # Password/name entry aur Reject/Approve button apna
+            # Enter khud chalaye: Reject par focus ho to Enter se
+            # Approve kabhi na ho jaye.
+            return False
+        if _pending_enter['ok'] is not None and not entry.get_text().strip():
+            fn, _pending_enter['ok'], _pending_enter['cancel'] = \
+                _pending_enter['ok'], None, None
+            fn()
+            return True
+        return False
+    if event.keyval == Gdk.KEY_Escape and _pending_enter['cancel']:
+        fn, _pending_enter['ok'], _pending_enter['cancel'] = \
+            _pending_enter['cancel'], None, None
+        fn()
+        return True
+    return False
+win.connect('key-press-event', _enter_keys)
+
 def show_preview(action):
-    """Choti change: pehle live preview, phir OK rakho / Cancel wapas.
-    Password nahi — theme/appearance wapas ho sakti hai."""
-    keys = ('theme_color', 'accent', 'adaptive_theme', 'glass', 'theme')
-    before = {k: ui.options.get(k) for k in keys}
-    result = localai.execute_action(action)  # preview lag gaya
-    for child in action_box.get_children():
-        child.destroy()
-    card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=px(12),
-                   name='approval')
-    head_row = Gtk.Box(spacing=px(12))
-    head_row.pack_start(ui.icon('ai', ref_px(34)), False, False, 0)
-    text_col = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2,
-                       valign=Gtk.Align.CENTER)
-    text_col.add(label('Preview — ' + action['title'], 'who'))
-    text_col.add(label(action['detail'] +
-                       ' · Upar preview lag gaya hai. OK = rakho, '
-                       'Cancel = purana wapas. Password nahi chahiye.', 'tag'))
-    head_row.pack_start(text_col, True, True, 0)
-    card.add(head_row)
-    btn_row = Gtk.Box(spacing=px(12), homogeneous=True)
-    def cancel():
-        for k, v in before.items():
-            if v is not None:
-                ui.options[k] = v
-        ui.change('accent', before.get('accent'))
-        for child in action_box.get_children():
-            child.destroy()
-        add_msg('✦ Sadique AI', 'Cancel kar diya — purani setting wapas aa gayi.')
-    def ok():
-        for child in action_box.get_children():
-            child.destroy()
-        add_msg('✦ Sadique AI', result)
+    """Choti change foran apply — preview/confirm nahi, pehla
+    Enter ya bolna hi command hai."""
+    result = localai.execute_action(action)
+    add_msg('✦ Sadique AI', result)
+    if 'ON karo' not in result and 'band hai' not in result:
         localai.remember_task(action['title'], 'setting',
                               action.get('detail', ''), action['title'])
         refresh_history_row()
-    btn_row.add(glass_button('Cancel', cancel, 'reject'))
-    btn_row.add(glass_button('✓ OK', ok, 'approve'))
-    card.add(btn_row)
-    action_box.add(card)
-    action_box.show_all()
-
 
 def show_action(action):
     for child in action_box.get_children():
@@ -218,6 +221,7 @@ def show_action(action):
     # barabar width, gol glass pill, darmiyan mein saaf gap.
     btn_row = Gtk.Box(spacing=px(12), homogeneous=True)
     def approve():
+        _clear_pending()
         result = localai.execute_action(action, pw.get_text())
         pw.set_text('')
         for child in action_box.get_children():
@@ -228,6 +232,7 @@ def show_action(action):
                                   action.get('detail', ''), action['title'])
             refresh_history_row()
     def reject():
+        _clear_pending()
         for child in action_box.get_children():
             child.destroy()
         add_msg('✦ Sadique AI', 'Theek hai, kuch change nahi kiya.')
@@ -236,6 +241,8 @@ def show_action(action):
     card.add(btn_row)
     action_box.add(card)
     action_box.show_all()
+    _set_pending(approve, reject)
+    pw.connect('activate', lambda *_: _pending_enter['ok'] and approve())
     pw.grab_focus()
 
 # --- AI pointer: jahan AI kaam kare, wahan chamakta pointer nazar aaye ---
@@ -307,6 +314,10 @@ class AIPointer(Gtk.Window):
                                 _cairo.FONT_WEIGHT_BOLD)
             cr.set_font_size(17)
             tw = cr.text_extents(text).width
+            if tw > screen.width - 90:
+                text = text[:max(10, int(len(text) *
+                                         (screen.width - 90) / tw))] + '…'
+                tw = cr.text_extents(text).width
             cw, ch = tw + 34, 42
             cx = min(max(10, x + 30), screen.width - cw - 10)
             cy = min(max(10, y + 34), screen.height - ch - 10)
@@ -332,6 +343,11 @@ class AIPointer(Gtk.Window):
         self.show_all()
         self.queue_draw()
 
+    def _damage(self, x, y):
+        # Sirf pointer + caption wali jagah redraw, poori screen nahi.
+        self.queue_draw_area(max(0, int(x) - 60), max(0, int(y) - 60),
+                             560, 180)
+
     def move_to(self, tx, ty, caption, done=None):
         self.caption = caption
         self.show_all()
@@ -344,9 +360,10 @@ class AIPointer(Gtk.Window):
             state['i'] += 1
             t = state['i'] / steps
             ease = 1 - (1 - t) ** 3
+            self._damage(self.x, self.y)
             self.x = sx + (tx - sx) * ease
             self.y = sy + (ty - sy) * ease
-            self.queue_draw()
+            self._damage(self.x, self.y)
             if state['i'] >= steps:
                 self._anim = None
                 if done:
@@ -360,10 +377,10 @@ class AIPointer(Gtk.Window):
         def tick():
             state['r'] += 4
             self.pulse_r = state['r']
-            self.queue_draw()
+            self._damage(self.x, self.y)
             if state['r'] >= 52:
                 self.pulse_r = 0
-                self.queue_draw()
+                self._damage(self.x, self.y)
                 if done:
                     done()
                 return False
@@ -386,8 +403,11 @@ def refresh_workflow_row():
             'form bharna sikha do — phir AI pointer ke saath khud karega.',
             'tag'))
     for name in flows:
-        workflow_row.add(glass_button(
-            '▶ ' + name, lambda n=name: run_workflow_preview(n), 'chip'))
+        btn = glass_button('▶ ' + name,
+                           lambda n=name: run_workflow_preview(n), 'chip')
+        btn.get_child().set_ellipsize(Pango.EllipsizeMode.END)
+        btn.get_child().set_max_width_chars(30)
+        workflow_row.add(btn)
         workflow_row.add(glass_button(
             '✕', lambda n=name: (localai.delete_workflow(n),
                                  refresh_workflow_row()), 'chip'))
@@ -452,8 +472,14 @@ def teach_card():
             show_steps()
             return True
         cap.connect('button-press-event', picked)
-        cap.connect('key-press-event',
-                    lambda _w, e: e.keyval == Gdk.KEY_Escape and cap.destroy())
+        def esc(_w, e):
+            if e.keyval == Gdk.KEY_Escape:
+                cap.destroy()
+                win.deiconify()
+                win.present()
+                return True
+            return False
+        cap.connect('key-press-event', esc)
         win.iconify()
         cap.show_all()
         cap.grab_focus()
@@ -470,6 +496,7 @@ def teach_card():
             type_entry.set_text('')
             step_label.set_text('')
             show_steps()
+    type_entry.connect('activate', lambda *_: add_type())
     row1.add(glass_button('⌨ Likhna add karo', add_type, 'chip'))
     card.add(row1)
     row2 = Gtk.Box(spacing=px(10), homogeneous=True)
@@ -480,6 +507,7 @@ def teach_card():
     card.add(row2)
     row3 = Gtk.Box(spacing=px(10), homogeneous=True)
     def cancel_teach():
+        _clear_pending()
         teach_steps.clear()
         for child in action_box.get_children():
             child.destroy()
@@ -489,6 +517,7 @@ def teach_card():
             add_msg('✦ Sadique AI', 'Naam aur kam az kam ek step lazmi hai.')
             return
         if localai.save_workflow(name, teach_steps):
+            _clear_pending()
             add_msg('✦ Sadique AI',
                     'Seekh liya: "%s" (%d steps). Ab form khol kar bolo '
                     '"%s karo" — pointer ke saath khud kar dunga.'
@@ -503,32 +532,17 @@ def teach_card():
     card.add(row3)
     action_box.add(card)
     action_box.show_all()
+    _set_pending(save_teach, cancel_teach)
+    name_entry.connect('activate', lambda *_: _pending_enter['ok'] and save_teach())
     name_entry.grab_focus()
 
 def run_workflow_preview(name):
-    """Chalane se pehle preview OK/Cancel — password nahi, lekin har
-    step pehle dikhta hai taake ghalat form par kaam na ho."""
-    for child in action_box.get_children():
-        child.destroy()
-    card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=px(10),
-                   name='approval')
-    card.add(label('Seekha kaam chalao — ' + name, 'who'))
-    card.add(label('Form khula rakho. AI pointer har step par nazar '
-                   'aayega:\n' + '\n'.join(localai.workflow_steps_text(name)),
-                   'tag'))
-    btn_row = Gtk.Box(spacing=px(12), homogeneous=True)
-    def cancel():
-        for child in action_box.get_children():
-            child.destroy()
-        add_msg('✦ Sadique AI', 'Cancel kar diya — kuch nahi chalaya.')
-    btn_row.add(glass_button('Cancel', cancel, 'reject'))
-    btn_row.add(glass_button('✓ OK — chalao',
-                             lambda: run_workflow(name), 'approve'))
-    card.add(btn_row)
-    action_box.add(card)
-    action_box.show_all()
+    """Seekha kaam foran chalao — preview/confirm nahi. Pointer
+    har step par nazar aayega aur Stop haath mein rahega."""
+    run_workflow(name)
 
 def run_workflow(name):
+    _clear_pending()
     flow = localai.load_workflows().get(name) or {}
     steps = flow.get('steps', [])
     if not steps or run_state['running']:
@@ -595,14 +609,20 @@ def run_workflow(name):
 
 
 entry = Gtk.Entry(placeholder_text='AI se baat karo: system check / theme green karo / note banao: ...')
+_chat = {'busy': False}
 def send(*_):
     text = entry.get_text().strip()
     if not text:
         return
+    if _chat['busy']:
+        add_msg('✦ Sadique AI', 'Ek jawab chal raha hai — thora ruko, '
+                'phir Enter dabao.')
+        return
     entry.set_text('')
+    _clear_pending()
     add_msg('Tum', text)
     low = text.lower()
-    if any(w in low for w in ('sikhao', 'seekho', 'sikhana', 'teach')):
+    if re.search(r'\b(sikhao|seekho|sikhana|teach)\b', low):
         add_msg('✦ Sadique AI', 'Theek hai, ek dafa direction do — '
                 'yaad kar lunga.')
         teach_card()
@@ -610,47 +630,75 @@ def send(*_):
     remembered = localai.find_remembered_task(text)
     if remembered and any(w in low for w in ('dobara', 'wahi', 'phir',
                                              'repeat')):
-        add_msg('✦ Sadique AI', 'Yaad hai: ' + remembered['title'] +
-                ' — dobara kar raha hoon.')
-        if remembered.get('command'):
-            entry.set_text(remembered['command'])
+        command = (remembered.get('command') or '').strip()
+        if command and command.lower() != low:
+            add_msg('✦ Sadique AI', 'Yaad hai: ' + remembered['title'] +
+                    ' — dobara kar raha hoon.')
+            entry.set_text(command)
             send()
-        return
+            return
+        if not command:
+            add_msg('✦ Sadique AI', 'Yaad hai: ' + remembered['title'] +
+                    ' — dobara kar raha hoon.')
+            return
+        # Command wahi text hai jo abhi likha: khud ko dobara
+        # bhej kar loop nahi banana, neeche asal command chalega.
     wf = localai.find_workflow(text)
     if wf and any(w in low for w in ('karo', 'chalao', 'fill', 'bhar',
                                       'repeat', 'dobara')):
         add_msg('✦ Sadique AI', 'Seekha kaam mil gaya: ' + wf +
-                '. Pehle steps dekho, phir OK karo.')
+                ' — foran chala raha hoon.')
         run_workflow_preview(wf)
         return
     action = localai.parse_action(text)
     if action and action['kind'] == 'small':
-        add_msg('✦ Sadique AI', 'Choti change hai — preview dikha raha hoon, '
-                'OK/Cancel kar do. Password nahi chahiye.')
+        add_msg('✦ Sadique AI', 'Kar raha hoon — alag confirm nahi.')
         show_preview(action)
         return
     if action and action['kind'] != 'read':
-        add_msg('✦ Sadique AI', 'Yeh base/bari change hai — pehle approval '
-                'aur password do.')
+        add_msg('✦ Sadique AI', 'Yeh base/bari change hai — sirf '
+                'account password lagega.')
         show_action(action)
         return
-    result = localai.chat_reply(text)
+    if not action and localai.model_ready() and localai.engine_path():
+        # Model jawab thread mein: app/Esc freeze na ho, aur ek
+        # waqt mein ek hi model process chale (RAM hifazat).
+        _chat['busy'] = True
+        add_msg('✦ Sadique AI', 'Soch raha hoon…')
+        def chat_thread():
+            try:
+                result = localai.chat_reply(text)
+            except Exception as exc:
+                result = 'Model chala nahi: %s' % exc
+            GLib.idle_add(chat_done, result)
+        def chat_done(result):
+            _chat['busy'] = False
+            _chat_result(text, result)
+            return False
+        threading.Thread(target=chat_thread, daemon=True).start()
+        return
+    _chat_result(text, localai.chat_reply(text))
+
+def _chat_result(text, result):
     if result.startswith('APP:'):
-        apps = {'Browser': ('sadique-browser',), 'Files': ('sadique-files',),
-                'Writer': ('sadique-office', 'writer'),
-                'Sheets': ('sadique-office', 'sheets'),
-                'Notes': ('sadique-notepad',), 'Settings': ('sadique-center',),
-                'Terminal': ('sadique-terminal',),
-                'Store': ('sadique-center', 'Apps'),
-                'Player': ('sadique-player',), 'AI': ('sadique-ai',)}
-        cmd = apps.get(result[4:])
-        if cmd:
-            subprocess.Popen(cmd)
-        result = result[4:] + ' khol diya.'
+        name = result[4:]
+        try:
+            if name.startswith('SettingsPage:'):
+                page = name.split(':', 1)[1]
+                subprocess.Popen(('sadique-center', page))
+                result = page + ' settings khol di.'
+            else:
+                cmd = localai.APP_COMMANDS.get(name)
+                if cmd:
+                    subprocess.Popen(cmd)
+                result = name + ' khol diya.'
+        except OSError:
+            result = name + ' nahi khula.'
     add_msg('✦ Sadique AI', result)
     localai.learn('chat')
     if not result.startswith(('Samajh nahi', 'Model')):
         localai.remember_task(text, 'chat/app', '', text)
+        refresh_history_row()
         refresh_history_row()
 entry.connect('activate', send)
 send_row = Gtk.Box(spacing=px(10))
@@ -663,12 +711,16 @@ for text in ('System check', 'Theme green karo', 'Kaam sikhao'):
     chip_row.add(glass_button(text, lambda t=text: (entry.set_text(t), send()), 'chip'))
 root.pack_start(chip_row, False, False, 0)
 
-workflow_row = Gtk.Box(spacing=px(10), name='card')
+workflow_row = Gtk.FlowBox(name='card', selection_mode=Gtk.SelectionMode.NONE,
+                           max_children_per_line=4, min_children_per_line=1,
+                           column_spacing=px(8), row_spacing=px(8))
 root.pack_start(workflow_row, False, False, 0)
 refresh_workflow_row()
 
 # Yaad kiye kaam: jo karwaya woh khud yaad — ek click par dobara.
-history_row = Gtk.Box(spacing=px(10), name='card')
+history_row = Gtk.FlowBox(name='card', selection_mode=Gtk.SelectionMode.NONE,
+                          max_children_per_line=3, min_children_per_line=1,
+                          column_spacing=px(8), row_spacing=px(8))
 root.pack_start(history_row, False, False, 0)
 def refresh_history_row():
     for child in history_row.get_children():
@@ -694,7 +746,10 @@ def refresh_history_row():
                     add_msg('✦ Sadique AI', 'Yaad hai: ' + t['title'] +
                             (' — ' + t['detail'] if t.get('detail') else '') +
                             '. Form khol kar bolo: form bharo.')
-            history_row.add(glass_button('↻ ' + title, repeat, 'chip'))
+            btn = glass_button('↻ ' + title, repeat, 'chip')
+            btn.get_child().set_ellipsize(Pango.EllipsizeMode.END)
+            btn.get_child().set_max_width_chars(30)
+            history_row.add(btn)
             history_row.add(glass_button(
                 '✕', lambda t=task: (localai.delete_task(t['title']),
                                      refresh_history_row()), 'chip'))
@@ -709,41 +764,55 @@ model_label = label(
          ') ISO mein nahi hai — sirf tumhare dabane par download hoga.', 'tag')
 bottom.pack_start(model_label, True, True, 0)
 
-def confirm(message):
-    d = Gtk.MessageDialog(transient_for=win, modal=True, text=message,
-                          buttons=Gtk.ButtonsType.OK_CANCEL)
-    d.set_default_response(Gtk.ResponseType.CANCEL)
-    ok = d.run() == Gtk.ResponseType.OK
-    d.destroy()
-    return ok
-
+_downloading = [False]
 def do_download():
+    if _downloading[0]:
+        return  # doosra click wahi .part file kharab na kare
     if localai.model_ready():
-        if confirm('Model delete kar dein?'):
-            localai.delete_model()
-            model_label.set_text('Model delete ho gaya.')
+        localai.delete_model()
+        model_label.set_text('Model delete ho gaya.')
+        download_btn.set_label('Download (' + localai.MODEL_SIZE + ')')
         return
-    if not confirm('Qwen2.5-1.5B model download karein? ' + localai.MODEL_SIZE +
-                   ' · Apache-2.0 · 6 GB RAM par chalega (context 4096).'):
-        return
+    _downloading[0] = True
+    download_btn.set_sensitive(False)
+    download_btn.set_label('Download ho raha hai…')
     model_label.set_text('Download ho raha hai…')
+    shown_mb = [-1]
+    def progress(done, total):
+        # Har 256KB chunk par label/idle kaam nahi — sirf jab MB
+        # badle tab UI update (change-guard, CPU halka).
+        mb = int(done / 1e6)
+        if mb == shown_mb[0]:
+            return
+        shown_mb[0] = mb
+        GLib.idle_add(lambda: model_label.set_text(
+            'Download: %.0f / %.0f MB' % (done / 1e6, (total or done) / 1e6)) or False)
     def work():
         try:
-            localai.download_model(lambda done, total: GLib.idle_add(
-                lambda: model_label.set_text(
-                    'Download: %.0f / %.0f MB' % (done / 1e6, (total or done) / 1e6)) or False))
-            GLib.idle_add(lambda: model_label.set_text(
-                'Model tayyar hai — ab asal AI chat chalegi.') or False)
+            localai.download_model(progress)
+            message = 'Model tayyar hai — ab asal AI chat chalegi.'
         except Exception as exc:
-            GLib.idle_add(lambda: model_label.set_text(
-                'Download nahi huwa: %s' % exc) or False)
+            message = 'Download nahi huwa: %s' % exc
+        def done():
+            _downloading[0] = False
+            download_btn.set_sensitive(True)
+            # Label halat ke mutabiq: download ke baad button par
+            # 'Download' likha reh jaye to agla click model delete
+            # kar deta tha bina bataye.
+            download_btn.set_label(
+                'Model delete karo' if localai.model_ready()
+                else 'Download (' + localai.MODEL_SIZE + ')')
+            model_label.set_text(message)
+            return False
+        GLib.idle_add(done)
     threading.Thread(target=work, daemon=True).start()
 
-bottom.add(glass_button(
+download_btn = glass_button(
     'Model delete karo' if localai.model_ready()
-    else 'Download (' + localai.MODEL_SIZE + ')', do_download, 'chip'))
+    else 'Download (' + localai.MODEL_SIZE + ')', do_download, 'chip')
+bottom.add(download_btn)
 bottom.add(glass_button('Yaad delete karo', lambda: (
-    confirm('AI ki saari yaad delete kar dein?') and localai.delete_memory(),
+    localai.delete_memory(),
     add_msg('✦ Sadique AI', 'Meri yaad delete kar di hai.'), refresh_history_row()), 'chip'))
 root.pack_start(bottom, False, False, 0)
 

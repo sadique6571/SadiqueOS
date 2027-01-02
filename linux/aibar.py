@@ -6,12 +6,12 @@ sikhana: har field ki jagah dikhao + sirf label batao, AI labels
 yaad kar leta hai (details save nahi hotin).  Bharna: info do
 ("Naam: ..., Sheher: ... bharo") ya panel mein likho, AI pointer ke
 saath khud bhar deta hai.  Submit site ke apne button par hota hai,
-hamesha pehle approval preview (OK/Cancel) ke baad.  Field badal
+command milte hi foran, alag confirm nahi.  Field badal
 jaye to panel mein us label par click karke nayi jagah dikha do.
 """
-import gi, os, subprocess, sys, threading
+import gi, os, re, subprocess, sys, tempfile, threading
 gi.require_version('Gtk', '3.0')
-from gi.repository import Gtk, Gdk, GLib
+from gi.repository import Gtk, Gdk, GLib, Pango
 import cairo as _cairo
 import midnight as ui
 import localai
@@ -41,44 +41,76 @@ except Exception:
     pass
 
 css = Gtk.CssProvider()
+# Pill glass ghana rakho: outer alpha .40 par peeche ki app (Store
+# search, Writer tab) pill ke andar se parhi jati thi aur blur kam
+# lagta tha.  .74 outer + .42 entry par picom blur saaf dikhta hai
+# aur placeholder/status peeche ke text se nahi takrata.  Koi pink
+# border nahi — close/reject/stop sab theme ke cyan/white kinare par.
 css.load_from_data(f'''
-window {{background-image:{ui.outer_surface()};
- border:1px solid rgba(140,205,255,.30);border-radius:{ref_px(30)}px;
- box-shadow:inset 0 1px 0 rgba(190,240,255,.35),0 14px 34px rgba(0,4,28,.45);}}
-label {{color:#eef5ff;text-shadow:0 1px 3px rgba(0,4,24,.55);}}
-#tag {{color:#d7e6ff;}}
-#bubble {{background-image:{ui.inner_surface()};
- border:1px solid rgba(140,205,255,.35);
- border-radius:{ref_px(16)}px;padding:{px(7)}px {px(12)}px;}}
+window {{background-image:{ui.glass_gradient(False, 0.74)};
+ border:1px solid rgba(140,205,255,.42);border-radius:{ref_px(30)}px;
+ box-shadow:inset 0 1px 0 rgba(190,240,255,.40),0 14px 34px rgba(0,4,28,.50);}}
+label {{color:#ffffff;font-weight:600;
+ text-shadow:0 1px 4px rgba(0,2,18,.85),0 0 2px rgba(0,2,18,.65);}}
+#tag {{color:#eaf4ff;}}
+#bubble {{background-image:linear-gradient(160deg,rgba(6,14,48,.88),
+ rgba(10,24,74,.82));
+ border:1px solid rgba(150,215,255,.55);
+ border-radius:{ref_px(16)}px;padding:{px(7)}px {px(12)}px;
+ color:#ffffff;font-weight:600;font-size:{ref_px(15)}px;}}
 #listening {{color:#7ff4ff;font-weight:bold;}}
-#task {{color:#c9b8ff;font-size:90%;}}
+#task {{color:#e3d9ff;font-size:95%;}}
 #who {{font-weight:bold;}}
-entry {{background-image:{ui.entry_surface()};
- border:1px solid rgba(92,140,205,.55);border-radius:999px;
- padding:0 {px(14)}px;min-height:{ref_px(38)}px;color:#ffffff;
- box-shadow:inset 0 1px 0 rgba(190,240,255,.28),inset 0 -8px 14px rgba(0,8,36,.30);}}
-entry placeholder {{color:#dbe9ff;opacity:1;}}
-button {{border-radius:999px;padding:0 {px(4)}px;min-height:{ref_px(34)}px;min-width:{ref_px(34)}px;
- background-image:{ui.inner_surface()};border:1px solid rgba(140,205,255,.34);
+entry {{background-image:linear-gradient(160deg,rgba(5,12,44,.90),
+ rgba(9,22,70,.85));
+ border:1px solid rgba(150,215,255,.70);border-radius:999px;
+ padding:0 {px(14)}px;min-height:{ref_px(40)}px;color:#ffffff;
+ font-size:{ref_px(16)}px;font-weight:600;
+ caret-color:#7ff4ff;
+ box-shadow:inset 0 1px 0 rgba(190,240,255,.35),inset 0 -8px 14px rgba(0,8,36,.45);}}
+entry placeholder {{color:#ffffff;opacity:1;font-weight:bold;}}
+entry selection {{background-color:#1fb6e8;color:#ffffff;}}
+button {{border-radius:999px;padding:0;min-height:{ref_px(40)}px;min-width:{ref_px(40)}px;
+ font-size:{ref_px(16)}px;
+ background-image:{ui.glass_gradient(False, 0.42)};border:1px solid rgba(140,205,255,.42);
  color:white;box-shadow:inset 0 2px 0 rgba(225,250,255,.42),
   inset 0 -10px 16px rgba(0,5,35,.48),0 5px 14px rgba(0,0,0,.32);}}
 button:hover {{border-color:#7fe9ff;box-shadow:inset 0 2px 0 rgba(240,253,255,.60),
  0 0 16px rgba(0,210,255,.30);}}
 button#approve {{background-image:linear-gradient(130deg,{ui._shade(accent,0.82)},{accent} 55%,{ui._shade(accent,1.18)});
  border:1px solid #7ff4ff;font-weight:600;}}
-button#reject {{border-color:rgba(255,150,170,.45);}}
-button#reject:hover {{border-color:#ff93a6;}}
-#panel {{background-image:{ui.outer_surface()};
- border:1px solid rgba(140,205,255,.22);border-radius:{ref_px(16)}px;
+button#reject,button#close {{border-color:rgba(190,225,255,.55);color:#ffffff;}}
+button#close {{font-size:{ref_px(21)}px;font-weight:700;padding:0;}}
+button#mic {{padding:0;}}
+button#reject:hover,button#close:hover {{border-color:#ffffff;
+ box-shadow:inset 0 2px 0 rgba(240,253,255,.60),0 0 14px rgba(140,205,255,.35);}}
+button label {{margin:0;padding:0;}}
+#panel {{background-image:{ui.glass_gradient(False, 0.74)};
+ border:1px solid rgba(140,205,255,.30);border-radius:{ref_px(16)}px;
  padding:{px(10)}px {px(12)}px;}}
 '''.encode())
-Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(), css, 740)
+# 755: midnight theme (745) / daylight (750) se oopar taake pill ka
+# placeholder/glass un ke rang se dab na jaye; contrast (760) phir bhi jeet-ta hai.
+Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(), css, 755)
 
 def label(s, name=''):
     return Gtk.Label(label=s, xalign=0, name=name, wrap=True)
 
 def glass_button(title, fn, name=''):
-    b = Gtk.Button(label=title, name=name, valign=Gtk.Align.CENTER)
+    b = Gtk.Button(label=title, name=name, valign=Gtk.Align.CENTER,
+                   halign=Gtk.Align.CENTER)
+    # ✕ glyph button ke bilkul centre mein: label ko dono taraf
+    # centre align karo, warna font baseline ki wajah se X oopar
+    # chipka lagta tha. Icon-only button square bhi rakho.
+    child = b.get_child()
+    if child is not None:
+        child.set_xalign(0.5); child.set_yalign(0.5)
+        child.set_halign(Gtk.Align.CENTER)
+        child.set_valign(Gtk.Align.CENTER)
+        child.set_margin_start(0); child.set_margin_end(0)
+        child.set_margin_top(0); child.set_margin_bottom(0)
+    if len(title) <= 1:
+        b.set_size_request(ref_px(40), ref_px(40))
     b.connect('clicked', lambda _: fn())
     return b
 
@@ -86,14 +118,56 @@ root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=px(6),
                border_width=px(7))
 win.add(root)
 
+def close_pill():
+    """✕ / Esc / Alt+F4: pill asal mein band ho.  Pehle sirf
+    Gtk.main_quit tha aur tour-ai-closed mein pill khuli reh gayi
+    thi — ab kaam/glow/pointer/timer sab rok kar window chhupa kar
+    main loop band karo, taake band hona picture mein bhi dikhe."""
+    state = globals().get('work') or {}
+    q = globals().get('task_queue')
+    if q is not None:
+        q.clear()
+    state['stop'] = True
+    state['active'] = False
+    if globals().get('_chat') is not None:
+        _chat['gen'] += 1
+    run = globals().get('run_state') or {}
+    run['stop'] = True
+    for name in ('glow', 'pointer'):
+        widget = globals().get(name)
+        if widget is not None:
+            try:
+                widget.stop() if name == 'glow' else widget.hide()
+            except Exception:
+                pass
+    win.hide()
+    Gtk.main_quit()
+    return True
+
 bar_row = Gtk.Box(spacing=px(6))
 _ai_icon=ui.icon('ai', ref_px(30));_ai_icon.set_valign(Gtk.Align.CENTER);_ai_icon.set_margin_start(px(4))
 bar_row.pack_start(_ai_icon, False, False, 0)
 entry = Gtk.Entry(placeholder_text='AI ko bolo…')
+# Placeholder ka rang screen-level providers se dab jata tha (dim
+# gray, parha nahi jata tha) — entry par apna provider lazmi jeete.
+_entry_css = Gtk.CssProvider()
+_entry_css.load_from_data(
+    b'entry placeholder {color:#ffffff;opacity:1;font-weight:bold;}'
+    b'entry {color:#ffffff;font-weight:600;caret-color:#7ff4ff;}'
+    b'entry selection {background-color:#1fb6e8;color:#ffffff;}')
+entry.get_style_context().add_provider(_entry_css, 800)
 bar_row.pack_start(entry, True, True, 0)
 mic_btn = glass_button('', lambda: set_status(
-    'Voice: chota model download hone ke baad chalegi — abhi likh kar bolo.'))
-mic_btn.set_image(ui.symbol('audio-input-microphone', ref_px(18)))
+    'Voice: chota model download hone ke baad chalegi — abhi likh kar bolo.'),
+    'mic')
+# Mic aur ✕ baray aur button ke bilkul centre mein.
+mic_btn.set_size_request(ref_px(44), ref_px(44))
+mic_btn.set_halign(Gtk.Align.CENTER); mic_btn.set_valign(Gtk.Align.CENTER)
+_mic_img = ui.symbol('audio-input-microphone', ref_px(24))
+_mic_img.set_halign(Gtk.Align.CENTER); _mic_img.set_valign(Gtk.Align.CENTER)
+_mic_img.set_margin_start(0); _mic_img.set_margin_end(0)
+_mic_img.set_margin_top(0); _mic_img.set_margin_bottom(0)
+mic_btn.set_image(_mic_img)
 mic_btn.set_always_show_image(True)
 mic_btn.set_tooltip_text('Voice')
 mic_btn.get_accessible().set_name('Voice')
@@ -101,22 +175,14 @@ bar_row.pack_start(mic_btn, False, False, 0)
 stop_btn = glass_button('■ Stop', lambda: stop_work(), 'reject')
 stop_btn.set_no_show_all(True)
 bar_row.pack_start(stop_btn, False, False, 0)
-_approval = {'ok': None, 'cancel': None}
-def _approve_click():
-    fn, _approval['ok'], _approval['cancel'] = _approval['ok'], None, None
-    approve_btn.set_visible(False); reject_btn.set_visible(False)
-    if fn: fn()
-def _reject_click():
-    fn, _approval['ok'], _approval['cancel'] = _approval['cancel'], None, None
-    approve_btn.set_visible(False); reject_btn.set_visible(False)
-    if fn: fn()
-approve_btn = glass_button('✓', _approve_click, 'approve')
-reject_btn = glass_button('✕', _reject_click, 'reject')
-for _b, _tip in ((approve_btn, 'OK'), (reject_btn, 'Cancel')):
-    _b.set_tooltip_text(_tip); _b.set_no_show_all(True)
-    bar_row.pack_start(_b, False, False, 0)
-bar_row.pack_start(glass_button('✕', Gtk.main_quit, 'reject'),
-                   False, False, 0)
+# Koi confirm step nahi: pehla Enter ya bolna hi command hai aur
+# kaam foran hota hai. Pill par sirf ek hi ✕ hai — band karne wala.
+close_btn = glass_button('✕', close_pill, 'close')
+close_btn.set_size_request(ref_px(44), ref_px(44))
+close_btn.set_halign(Gtk.Align.CENTER); close_btn.set_valign(Gtk.Align.CENTER)
+close_btn.set_tooltip_text('Band karo (Esc)')
+close_btn.get_accessible().set_name('Close')
+bar_row.pack_start(close_btn, False, False, 0)
 root.pack_start(bar_row, False, False, 0)
 
 listen_label = label('● Listening', 'listening')
@@ -125,13 +191,32 @@ task_label = label('', 'task')
 task_label.set_no_show_all(True)
 status = label('', 'bubble')
 status.set_no_show_all(True)
+status.set_line_wrap(True)
+status.set_ellipsize(Pango.EllipsizeMode.NONE)
+_status_chars = max(24, min(52, int(BAR_W / (ref_px(15) * 0.62))))
+status.set_width_chars(_status_chars)
+status.set_max_width_chars(_status_chars)
+# Status sirf placeholder mein tha, lekin focused entry par GTK
+# placeholder dikhata hi nahi — step/approval text gayab rehta tha.
+# Ab status ho to pill ke neeche ek chhoti si line khul jati hai,
+# status khatam ho to pill wapas compact.
+root.pack_start(status, False, False, 0)
 
 panel_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
 
 _status_timer = [None]
-def set_status(text):
+_status_shown = [None]
+_last_status = ['']
+def set_status(text, seconds=6):
     # Sirf compact pill: status entry ke placeholder mein, panel nahi.
+    # Change-guard: wahi status dobara aaye to redraw/layout nahi.
+    if text == _status_shown[0] and not text:
+        return
+    _status_shown[0] = text
+    if text:
+        _last_status[0] = text
     status.set_text(text)
+    status.set_visible(bool(text))
     entry.set_placeholder_text(text[:90] if text else 'AI ko bolo…')
     if _status_timer[0]:
         GLib.source_remove(_status_timer[0])
@@ -139,16 +224,12 @@ def set_status(text):
     if text:
         def _hide():
             _status_timer[0] = None
+            _status_shown[0] = ''
+            status.set_visible(False)
             if not work.get('active'):
                 entry.set_placeholder_text('AI ko bolo…')
             return False
-        _status_timer[0] = GLib.timeout_add(6000, _hide)
-
-def inline_approval(text, ok, cancel):
-    _approval.update(ok=ok, cancel=cancel)
-    approve_btn.set_visible(True); reject_btn.set_visible(True)
-    set_status(text)
-    win.present()
+        _status_timer[0] = GLib.timeout_add(int(seconds * 1000), _hide) if seconds else None
 
 def show_panel(card):
     # Panel band hai — sirf upar compact pill rahegi.
@@ -244,6 +325,9 @@ class AIPointer(Gtk.Window):
                                 _cairo.FONT_WEIGHT_BOLD)
             cr.set_font_size(17)
             tw = cr.text_extents(text).width
+            if tw > W - 90:
+                text = text[:max(10, int(len(text) * (W - 90) / tw))] + '…'
+                tw = cr.text_extents(text).width
             cw, ch = tw + 34, 42
             cx = min(max(10, x + 30), W - cw - 10)
             cy = min(max(10, y + 34), H - ch - 10)
@@ -264,6 +348,12 @@ class AIPointer(Gtk.Window):
             cr.show_text(text)
         return False
 
+    def _damage(self, x, y):
+        # Poori screen redraw nahi — sirf pointer + caption wali
+        # jagah.  Fullscreen queue_draw har frame CPU khata tha.
+        self.queue_draw_area(max(0, int(x) - 60), max(0, int(y) - 60),
+                             560, 180)
+
     def move_to(self, tx, ty, caption, done=None):
         self.caption = caption
         self.show_all()
@@ -276,9 +366,10 @@ class AIPointer(Gtk.Window):
             state['i'] += 1
             t = state['i'] / steps
             ease = 1 - (1 - t) ** 3
+            self._damage(self.x, self.y)
             self.x = sx + (tx - sx) * ease
             self.y = sy + (ty - sy) * ease
-            self.queue_draw()
+            self._damage(self.x, self.y)
             if state['i'] >= steps:
                 self._anim = None
                 if done:
@@ -292,10 +383,10 @@ class AIPointer(Gtk.Window):
         def tick():
             state['r'] += 4
             self.pulse_r = state['r']
-            self.queue_draw()
+            self._damage(self.x, self.y)
             if state['r'] >= 52:
                 self.pulse_r = 0
-                self.queue_draw()
+                self._damage(self.x, self.y)
                 if done:
                     done()
                 return False
@@ -350,10 +441,15 @@ class EdgeGlow(Gtk.Window):
         if self._timer:
             return
         def tick():
-            self.phase += 0.16
-            self.queue_draw()
+            # 50ms par fullscreen glow redraw CPU khata tha; 120ms
+            # par chamak waisi hi lagti hai, kaam aadha se kam.
+            self.phase += 0.38
+            if self.get_visible():
+                for area in ((0, 0, W, 44), (0, H - 44, W, 44),
+                             (0, 0, 44, H), (W - 44, 0, 44, H)):
+                    self.queue_draw_area(*area)
             return True
-        self._timer = GLib.timeout_add(50, tick)
+        self._timer = GLib.timeout_add(120, tick)
 
     def stop(self):
         if self._timer:
@@ -363,6 +459,88 @@ class EdgeGlow(Gtk.Window):
 
 glow = EdgeGlow()
 work = {'active': False, 'stop': False, 'step': ''}
+_chat = {'busy': False, 'gen': 0}
+
+# --- Pill app ko na dhakay: maximized/fullscreen/installer/power ---
+# Store search / Writer View tab pill ke neeche kat jata tha aur
+# installer/power screen par bhi pill khuli rehti thi.  Ab aisi
+# window active ho to pill khud chhup jati hai, window band/chhoti
+# ho to khud wapas aa jati hai.  Kaam chal raha ho ya approval
+# chal raha ho to kabhi nahi chhupti (Stop haath mein rahe).
+# Check halka hai: focus badalne par foran, warna 2s (khuli) /
+# 900ms (chhupi, wapas aane ke liye) — redraw sirf tab jab halat
+# asal mein badle.
+_pill_auto_hidden = [False]
+_pill_check_timer = [None]
+
+def _window_title(gdk_win):
+    for atom_name in ('_NET_WM_NAME', 'WM_NAME'):
+        try:
+            ok, _type, _fmt, data = Gdk.property_get(
+                gdk_win, Gdk.atom_intern(atom_name, False), None,
+                0, 512, False)
+            if ok and data:
+                return bytes(data).split(b'\x00')[0].decode(
+                    'utf-8', 'replace')
+        except Exception:
+            pass
+    return ''
+
+def _active_window_info():
+    try:
+        active = Gdk.Screen.get_default().get_active_window()
+    except Exception:
+        return None
+    if active is None:
+        return None
+    own = win.get_window()
+    if own is not None and active == own:
+        return {'is_pill': True}
+    try:
+        state = active.get_state()
+        geo = active.get_geometry()
+        geometry = (geo.x, geo.y, geo.width, geo.height)
+    except Exception:
+        state, geometry = 0, None
+    return {'is_pill': False, 'title': _window_title(active),
+            'class': '',
+            'maximized': bool(state & Gdk.WindowState.MAXIMIZED),
+            'fullscreen': bool(state & Gdk.WindowState.FULLSCREEN),
+            'geometry': geometry}
+
+def _sync_pill_visibility():
+    _pill_check_timer[0] = None
+    busy = bool(work.get('active') or
+                (globals().get('run_state') or {}).get('running') or
+                False)
+    if not busy:
+        pos = win.get_position()
+        size = win.get_size()
+        hide = localai.pill_should_hide(
+            _active_window_info(),
+            (pos[0], pos[1], size[0], size[1]),
+            work_active=busy)
+        if hide and not _pill_auto_hidden[0]:
+            _pill_auto_hidden[0] = True
+            win.hide()
+        elif not hide and _pill_auto_hidden[0]:
+            _pill_auto_hidden[0] = False
+            win.show()
+            win.present()
+    # Chhupi ho to jaldi check (wapas aana hai), khuli ho to sust —
+    # dono halaton mein sirf ek halki X query, koi redraw nahi.
+    _pill_check_timer[0] = GLib.timeout_add(
+        900 if _pill_auto_hidden[0] else 2000, _sync_pill_visibility)
+    return False
+
+def _pill_focus_out(*_):
+    # Doosri app active hui — 250ms mein check karo (window ko
+    # maximized/installer halat mein settle hone do).
+    if _pill_check_timer[0]:
+        GLib.source_remove(_pill_check_timer[0])
+    _pill_check_timer[0] = GLib.timeout_add(250, _sync_pill_visibility)
+    return False
+win.connect('focus-out-event', _pill_focus_out)
 
 _wave = {'i': 0, 'timer': None}
 def set_listening(on, task=''):
@@ -378,7 +556,7 @@ def set_listening(on, task=''):
                 entry.set_placeholder_text(
                     dots + ' Listening…')
             return True
-        _wave['timer'] = GLib.timeout_add(280, tick)
+        _wave['timer'] = GLib.timeout_add(450, tick)
     if not on and _wave['timer']:
         GLib.source_remove(_wave['timer'])
         _wave['timer'] = None
@@ -388,7 +566,14 @@ def set_step(text):
     set_status(text)
 
 def stop_work():
+    q = globals().get('task_queue')
+    if q is not None:
+        q.clear()
+    _chat['gen'] += 1
     work['stop'] = True
+    work['queue_hold'] = False
+    work['pending'] = None
+    work['filling'] = False
     set_listening(False)
     run_state['stop'] = True
     glow.stop()
@@ -404,7 +589,7 @@ def scan_form(info_text='', next_form=False, pattern=None):
     User OK kare to hi aage barhega."""
     if work['active']:
         return
-    work.update(active=True, stop=False, paused=False)
+    work.update(active=True, stop=False, paused=False, queue_hold=False)
     win.set_focus(None)
     stop_btn.set_visible(True)
     set_listening(True, 'Form bharna')
@@ -416,13 +601,35 @@ def scan_form(info_text='', next_form=False, pattern=None):
         glow.hide()
         pointer.hide()
         def shot():
-            path = '/tmp/sadique-ai-scan.png'
-            root = Gdk.get_default_root_window()
-            pix = Gdk.pixbuf_get_from_window(root, 0, 0, W, H)
-            if pix:
+            # Screenshot private temp file mein, kaam ke baad delete:
+            # screen par password/form ho sakta hai, /tmp mein para
+            # purana screenshot dobara use bhi nahi hona chahiye.
+            fd, path = tempfile.mkstemp(prefix='sadique-ai-scan-',
+                                        suffix='.png')
+            os.close(fd)
+            try:
+                root = Gdk.get_default_root_window()
+                pix = Gdk.pixbuf_get_from_window(root, 0, 0, W, H)
+                if not pix:
+                    raise OSError('screenshot nahi mila')
                 pix.savev(path, 'png', [], [])
+            except Exception:
+                try:
+                    os.unlink(path)
+                except OSError:
+                    pass
+                GLib.idle_add(show_fields,
+                              {'fields': [], 'submit': None},
+                              info_text, next_form, pattern)
+                return False
             def detect():
-                found = localai.detect_form(path, W, H)
+                try:
+                    found = localai.detect_form(path, W, H)
+                finally:
+                    try:
+                        os.unlink(path)
+                    except OSError:
+                        pass
                 GLib.idle_add(show_fields, found, info_text, next_form, pattern)
             threading.Thread(target=detect, daemon=True).start()
             return False
@@ -496,16 +703,16 @@ def show_fields(found, info_text='', next_form=False, pattern=None):
                        'submit': found.get('submit'),
                        'auto_submit': auto_submit}
     show_panel(None)
-    if missing and not info:
-        set_step('Yeh fields mile: ' + ', '.join(labels) +
-                 ' — info batao, main bharta hoon')
+    if missing:
+        # Adhoori info par bhar kar submit nahi karna: baqi info
+        # ka intezaar karo.  User khud 'submit kar do' bole to
+        # jitna hai utna bhar kar submit hoga.
+        set_step('Fields: ' + ', '.join(labels) + ' — ' +
+                 ', '.join(missing) + ' ki info bhi bata do')
         entry.grab_focus()
         return False
-    if missing:
-        set_step('Fields: ' + ', '.join(labels) + ' — ' +
-                 ', '.join(missing) + ' ki info bhi bata do, '
-                 'baqi bhar raha hoon')
     else:
+        work['pending'] = None
         set_step('Fields mil gaye: ' + ', '.join(labels) +
                  ' — bhar raha hoon')
     GLib.timeout_add(1400, lambda: fill_detected(
@@ -514,7 +721,13 @@ def show_fields(found, info_text='', next_form=False, pattern=None):
 
 def fill_detected(fields, values, submit, auto_submit=False):
     """Step 2: OK ke baad pointer ke saath khud bharo."""
+    if work['stop']:
+        work['active'] = False
+        glow.stop(); pointer.hide(); stop_btn.set_visible(False)
+        set_listening(False)
+        return
     todo = [f for f in fields if f['label'] in values]
+    work['pending'] = None
     work['filling'] = True
     work['paused'] = False
     work['values'] = values
@@ -545,7 +758,7 @@ def fill_detected(fields, values, submit, auto_submit=False):
                        'submit kar do.')
     def next_field():
         if work.get('paused') and not work['stop']:
-            GLib.timeout_add(500, lambda: next_field() or False)
+            GLib.timeout_add(700, lambda: next_field() or False)
             return
         if work['stop']:
             work['active'] = False
@@ -581,44 +794,25 @@ def fill_detected(fields, values, submit, auto_submit=False):
     GLib.timeout_add(450, lambda: next_field() or False)
 
 def submit_detected(submit, auto_submit):
-    """Step 3: Submit site par, approval ke baad.  Phir agla form
-    khud check — naya form mile to phir Step 1 se dikhao."""
+    """Step 3: Submit foran — command mil chuka hai, alag confirm
+    nahi (auto_submit ho ya na ho). Phir agla form khud check."""
     pointer.hide()
-    if auto_submit:
-        # User ne pehli hidayat mein hi submit kaha tha aur wahi kaam
-        # yaad hai — dobara OK nahi mangna, khud submit karo.
-        set_step('Submit kar raha hoon…')
-        def do_click_auto():
-            def thread():
-                okk = localai.click_at(submit['x'], submit['y'], W, H)
-                GLib.idle_add(after_submit, okk)
-            threading.Thread(target=thread, daemon=True).start()
-        pointer.move_to(submit['x'] * W, submit['y'] * H, 'Submit',
-                        lambda: pointer.pulse(do_click_auto))
-        return
-    set_step('Submit ka approval chahiye')
-    def cancel():
-        work['active'] = False
-        glow.stop()
-        stop_btn.set_visible(False)
-        show_panel(None)
-        set_step('')
-        set_status('Submit nahi kiya — form bhara huwa hai.')
-    def ok():
-        show_panel(None)
-        set_step('Site par Submit kar raha hoon…')
-        def do_click():
-            def thread():
-                okk = localai.click_at(submit['x'], submit['y'], W, H)
-                GLib.idle_add(after_submit, okk)
-            threading.Thread(target=thread, daemon=True).start()
-        pointer.move_to(submit['x'] * W, submit['y'] * H, 'Submit',
-                        lambda: pointer.pulse(do_click))
-    inline_approval('Submit karoon? ✓ / ✕', ok, cancel)
+    set_step('Submit kar raha hoon…')
+    def do_click():
+        def thread():
+            okk = localai.click_at(submit['x'], submit['y'], W, H)
+            GLib.idle_add(after_submit, okk)
+        threading.Thread(target=thread, daemon=True).start()
+    pointer.move_to(submit['x'] * W, submit['y'] * H, 'Submit',
+                    lambda: pointer.pulse(do_click))
 
 def after_submit(okk):
     pointer.hide()
     work['active'] = False
+    work['queue_hold'] = False
+    if work['stop']:
+        glow.stop(); stop_btn.set_visible(False); set_listening(False)
+        return False
     if not okk:
         glow.stop()
         stop_btn.set_visible(False)
@@ -632,7 +826,9 @@ def after_submit(okk):
                               f['label'] for f in work.get('fields', [])))
     set_status('Submit kar diya, kaam yaad kar liya — agla form '
                'check kar raha hoon…')
-    GLib.timeout_add(1600, lambda: scan_form('', next_form=True) or False)
+    work['queue_hold'] = True
+    GLib.timeout_add(1600, lambda: (not work['stop'] and
+                     scan_form('', next_form=True)) or False)
     return False
 
 def pick_place(prompt, done):
@@ -728,7 +924,7 @@ def teach_panel():
             teach['submit'] = {'x': x, 'y': y, 'label': 'Submit'}
             refresh()
             set_status('Submit ki jagah yaad kar li — submit hamesha '
-                       'approval ke baad hoga.')
+                       'command par foran hoga, confirm nahi.')
         pick_place('Site ke Submit button par click karo  ·  Esc = cancel',
                    done)
     row1 = Gtk.Box(spacing=px(10), homogeneous=True)
@@ -804,8 +1000,8 @@ def fill_panel(text=''):
         row.pack_start(ent, True, True, 0)
         card.add(row)
     if flow.get('submit'):
-        card.add(label('Bharne ke baad site par Submit ka approval '
-                       'aayega — bina OK ke submit nahi hoga.', 'tag'))
+        card.add(label('Bharne ke baad site par Submit foran ho '
+                       'jayega — alag confirm nahi.', 'tag'))
     row = Gtk.Box(spacing=px(10), homogeneous=True)
     def ok():
         values = {k: e.get_text().strip() for k, e in entries.items()
@@ -870,10 +1066,15 @@ def run_fill(name, values):
         caption = '%d/%d %s' % (state['i'] + 1, len(todo), field['label'])
         set_status('Bhar raha hoon: ' + caption)
         def do_fill():
-            def work():
-                ok = localai.fill_field(field, work['values'][field['label']], W, H)
+            # Naam 'work' mat rakho: woh global kaam-wali dict ko
+            # chhupa deta tha aur work['values'] par thread mar jata
+            # tha — seekha form kabhi bharta hi nahi tha.
+            def fill_thread():
+                ok = localai.fill_field(
+                    field,
+                    work.get('values', values)[field['label']], W, H)
                 GLib.idle_add(after, ok)
-            threading.Thread(target=work, daemon=True).start()
+            threading.Thread(target=fill_thread, daemon=True).start()
         def after(ok):
             if not ok:
                 finish('Field nahi bhara: ' + field['label'] +
@@ -887,88 +1088,72 @@ def run_fill(name, values):
     GLib.timeout_add(500, lambda: next_field() or False)
 
 def submit_preview(name, flow):
-    """Submit site par hoga — lekin pehle approval preview."""
-    card = panel_card(
-        'Form bhar gaya — site par Submit karoon?',
-        'OK dabane par AI pointer site ke "%s" button par click '
-        'karega. Cancel par form bhara rahega, submit nahi hoga.'
-        % flow['submit']['label'])
-    row = Gtk.Box(spacing=px(10), homogeneous=True)
-    def cancel():
-        show_panel(None)
-        set_status('Submit nahi kiya — form bhara huwa hai, khud '
-                   'dekh kar submit kar sakte ho.')
-    def ok():
-        show_panel(None)
-        set_status('Site par Submit kar raha hoon…')
-        win.set_accept_focus(False)
-        sub = flow['submit']
-        def do_click():
-            def work():
-                okk = localai.click_at(sub['x'], sub['y'], W, H)
-                def done():
-                    pointer.hide()
-                    win.set_accept_focus(True)
-                    win.present()
-                    set_status('Submit kar diya site par.' if okk
-                               else 'Submit click nahi huwa.')
-                    return False
-                GLib.idle_add(done)
-            threading.Thread(target=work, daemon=True).start()
-        pointer.move_to(sub['x'] * W, sub['y'] * H,
-                        'Submit — ' + name,
-                        lambda: pointer.pulse(do_click))
-    row.add(glass_button('Cancel', cancel, 'reject'))
-    row.add(glass_button('✓ OK — Submit karo', ok, 'approve'))
-    card.add(row)
-    show_panel(card)
-    win.present()
+    """Form bhar gaya to Submit foran — alag confirm nahi."""
+    show_panel(None)
+    set_status('Site par Submit kar raha hoon…')
+    win.set_accept_focus(False)
+    sub = flow['submit']
+    def do_click():
+        def work():
+            okk = localai.click_at(sub['x'], sub['y'], W, H)
+            def done():
+                pointer.hide()
+                win.set_accept_focus(True)
+                win.present()
+                set_status('Submit kar diya site par.' if okk
+                           else 'Submit click nahi huwa.')
+                return False
+            GLib.idle_add(done)
+        threading.Thread(target=work, daemon=True).start()
+    pointer.move_to(sub['x'] * W, sub['y'] * H,
+                    'Submit — ' + name,
+                    lambda: pointer.pulse(do_click))
 
-def send_approval(text):
-    glow.start()
-    stop_btn.set_visible(True)
-    def cancel():
-        glow.stop(); stop_btn.set_visible(False); show_panel(None)
-        set_status('Nahi bheja.')
-    def ok():
-        glow.stop(); stop_btn.set_visible(False); show_panel(None)
-        set_status('Bhej diya.')
-    inline_approval('Bhejoon? ✓ / ✕', ok, cancel)
+def send_direct(text):
+    """Aam 'message bhejo' ka koi target nahi hota — jhoota
+    'bhej diya' nahi bolna.  Form ka submit asal click se hota
+    hai; yahan user ko sahi raasta batao."""
+    glow.stop(); stop_btn.set_visible(False); show_panel(None)
+    set_status('Message yahan se khud nahi bhej sakta — woh app/form '
+               'kholo jahan bhejna hai, phir "form bharo" bolo.')
 
-def delete_approval(text):
-    """Approval sirf Submit aur Delete par — baqi kaam continuous."""
-    glow.start()
-    stop_btn.set_visible(True)
-    def cancel():
-        glow.stop()
-        stop_btn.set_visible(False)
-        show_panel(None)
-        set_status('Delete nahi kiya.')
-    def ok():
-        glow.stop()
-        stop_btn.set_visible(False)
-        show_panel(None)
-        action = localai.parse_action(text)
-        result = (localai.execute_action(action) if action
-                  else 'Delete ka kaam samajh nahi aaya.')
-        if action:
-            localai.remember_task('Delete wala kaam', 'delete')
-        set_status(result)
-    inline_approval('Delete karoon? ✓ / ✕', ok, cancel)
+def delete_direct(text):
+    """Delete bari/khatarnak change hai: yeh sirf password wali
+    hifazat hai, confirm nahi — Enter par AI app foran khul jata
+    hai jahan account password se hoga. Pill se delete khud nahi
+    hota aur password/OTP kabhi nahi bhara jata."""
+    glow.stop(); stop_btn.set_visible(False); show_panel(None)
+    try:
+        subprocess.Popen(('sadique-ai', '--app'))
+        set_status('Delete ke liye AI app khol diya — wahan '
+                   'account password lagega.')
+    except OSError:
+        set_status('AI app khula nahi — delete nahi kiya.')
 
-def send(*_):
-    text = entry.get_text().strip()
-    if not text:
-        return
-    entry.set_text('')
+def small_direct(action, text):
+    """Choti change (theme/transparency) foran apply — preview/
+    confirm nahi, pehla Enter ya bolna hi command hai."""
+    result = localai.execute_action(action)
+    if 'ON karo' not in result and 'band hai' not in result:
+        localai.remember_task(action['title'], 'setting',
+                              action.get('detail', ''), text)
+        result += ' Kaam yaad kar liya.'
+    set_status(result)
+
+def _execute_command(text):
     low = text.lower()
-    if any(w in low for w in ('sikhao', 'seekho', 'teach')):
+    if re.search(r'\b(sikhao|seekho|sikhana|teach)\b', low):
         set_status('Bolo: name mein ali likho, cell mein number likho, '
                    'submit kar do')
         return
     if work.get('pending'):
         pend = work['pending']
         labels = [f['label'] for f in pend['fields']]
+        if re.search(r'\b(submit|bhejo|bhej do)\b', low) and pend['info']:
+            work['pending'] = None
+            fill_detected(pend['fields'], pend['info'], pend['submit'],
+                          pend.get('auto_submit', False))
+            return
         got = localai.parse_fill_info(text, labels)
         if got:
             pend['info'].update(got)
@@ -1004,43 +1189,234 @@ def send(*_):
                                            'browser', 'writer', 'theme')):
         scan_form(text, pattern=pattern)
         return
-    if any(w in low for w in ('bhejo', 'send karo', 'message bhej')):
-        send_approval(text)
+    if re.search(r'\b(bhejo|bhej do|send karo)\b', low):
+        send_direct(text)
         return
-    if any(w in low for w in ('delete', 'mitao', 'hatao')):
-        delete_approval(text)
+    if re.search(r'\b(delete|mitao|hatao)\b', low):
+        delete_direct(text)
         return
-    if any(w in low for w in ('bharo', 'fill', 'form')):
+    # 'information'/'format'/'platform' mein 'form' hai — woh
+    # form bharna nahi hai, poora lafz lazmi hai.
+    if re.search(r'\b(bharo|bharna|bhar do|fill|form)\b', low):
         scan_form(text)
         return
     action = localai.parse_action(text)
     if action and action['kind'] == 'small':
-        result = localai.execute_action(action)
-        localai.remember_task(action['title'], 'setting',
-                              action.get('detail', ''), text)
-        set_status(result + ' Kaam yaad kar liya.')
+        small_direct(action, text)
         return
     if action and action['kind'] != 'read':
-        set_status('Yeh bari change hai — ⤢ app mein approval + '
-                   'password se hogi.')
+        # Delete/install/format: pill se khud kabhi nahi, AI app
+        # mein account password se hoga.
+        try:
+            subprocess.Popen(('sadique-ai', '--app'))
+            set_status('Yeh bari change hai — AI app khol diya, '
+                       'wahan account password lagega.')
+        except OSError:
+            set_status('AI app khula nahi — kuch change nahi kiya.')
         return
-    result = localai.chat_reply(text)
+    if not action and localai.model_ready() and localai.engine_path():
+        # Model jawab mein waqt lagta hai: thread mein chalao taake
+        # pill/Esc/queue freeze na ho.  Stop par purana jawab
+        # ignore ho jata hai (model process timeout par rukta hai).
+        _chat['busy'] = True
+        _chat['gen'] += 1
+        gen = _chat['gen']
+        set_status('Soch raha hoon…', seconds=0)
+        def chat_thread():
+            try:
+                result = localai.chat_reply(text)
+            except Exception as exc:
+                result = 'Model chala nahi: %s' % exc
+            GLib.idle_add(chat_done, result)
+        def chat_done(result):
+            _chat['busy'] = False
+            if gen == _chat['gen']:
+                _chat_result(text, result)
+            return False
+        threading.Thread(target=chat_thread, daemon=True).start()
+        return
+    _chat_result(text, localai.chat_reply(text))
+
+def _chat_result(text, result):
     if result.startswith('APP:'):
-        apps = {'Browser': ('sadique-browser',), 'Files': ('sadique-files',),
-                'Writer': ('sadique-office', 'writer'),
-                'Sheets': ('sadique-office', 'sheets'),
-                'Notes': ('sadique-notepad',), 'Settings': ('sadique-center',),
-                'Terminal': ('sadique-terminal',),
-                'Store': ('sadique-center', 'Apps'),
-                'Player': ('sadique-player',)}
-        cmd = apps.get(result[4:])
-        if cmd:
-            subprocess.Popen(cmd)
-        result = result[4:] + ' khol diya.'
+        name = result[4:]
+        try:
+            if name.startswith('SettingsPage:'):
+                page = name.split(':', 1)[1]
+                subprocess.Popen(('sadique-center', page))
+                result = page + ' settings khol di.'
+            else:
+                cmd = localai.APP_COMMANDS.get(name)
+                if cmd:
+                    subprocess.Popen(cmd)
+                result = name + ' khol diya.'
+        except OSError:
+            result = name + ' nahi khula.'
     set_status(result.replace('\n', ' · ')[:220])
     localai.learn('chat')
     if not result.startswith(('Samajh nahi', 'Model')):
         localai.remember_task(text, 'chat/app', '', text)
+
+
+# --- Task queue: jaldi jaldi Enter = line, ek ke baad ek ---
+# 1 active + 20 pending.  Form ki correction/missing info aur Stop
+# queue mein nahi jate, woh chal rahe kaam ko foran milte hain.
+# Masla aaye to pill prompt kar ke agla pending kaam chal padta hai;
+# masla wala kaam ruka rehta hai.  User masla hal kar ke 'hal ho
+# gaya' likhe to woh kaam bhi dobara chal jata hai.
+task_queue = localai.CommandQueue()
+_queue_timer = [None]
+_FAILURE_WORDS = ('samajh nahi', 'nahi huwa', 'nahi mila', 'nahi mile',
+                  'nahi bhara', 'khula nahi', 'band hai', 'on karo',
+                  'model download', 'save nahi')
+
+def _queue_busy():
+    return bool(work.get('active') or run_state.get('running') or
+                work.get('queue_hold') or _chat.get('busy'))
+
+def _ensure_queue_poll():
+    if _queue_timer[0] is None:
+        _queue_timer[0] = GLib.timeout_add(500, _queue_poll)
+
+def _queue_problem():
+    text = _last_status[0]
+    low = text.lower()
+    if any(w in low for w in _FAILURE_WORDS):
+        return text
+    return ''
+
+def _queue_prompt():
+    # Queue khaali honay par masla prompt khud gayab nahi hota;
+    # user ke 'hal ho gaya' ya Esc tak rehta hai.
+    set_status(task_queue.prompt(), seconds=0)
+    win.show(); win.present(); entry.grab_focus()
+
+def _queue_after_problem():
+    # Prompt dikha kar baqi pending kaam pooray karo; masla wala
+    # ruka rahega.  Prompt aglay kaam ke status ke saath jud kar
+    # aata hai taake foran mit na jaye, aur queue khaali honay
+    # par phir poora prompt aa jata hai.
+    prompt = task_queue.prompt()
+    if task_queue.pending:
+        _queue_next(prefix=prompt + ' Agla kaam: ')
+    else:
+        _queue_prompt()
+
+def _queue_poll():
+    _queue_timer[0] = None
+    if task_queue.active is None:
+        if _queue_busy():
+            # Form/chat chal raha hai aur queue ka kaam line mein
+            # hai: khatam honay par khud chalega, atka nahi rahega.
+            _ensure_queue_poll()
+            return False
+        _queue_next()
+        return False
+    if work.get('pending'):
+        # Form info ka intezaar hai — prompt pehle se pill par hai,
+        # queue yahin ruki rahegi, info milte hi aage chalegi.
+        _queue_timer[0] = GLib.timeout_add(700, _queue_poll)
+        return False
+    if _queue_busy():
+        _queue_timer[0] = GLib.timeout_add(500, _queue_poll)
+        return False
+    problem = _queue_problem()
+    task_queue.finish(ok=not problem, problem=problem)
+    if problem:
+        _queue_after_problem()
+        return False
+    _queue_next()
+    return False
+
+def _queue_next(prefix=''):
+    text = task_queue.start_next()
+    if text is None:
+        if task_queue.issues:
+            _queue_prompt()
+        elif task_queue.total:
+            set_status('Saaray %d kaam ho gaye.' % task_queue.done)
+            task_queue.done = task_queue.total = 0
+        return
+    if prefix or task_queue.total > 1:
+        set_status(prefix + 'Task %d/%d kar raha hoon: %s' % (
+            task_queue.done + len(task_queue.issues) + 1,
+            task_queue.total, text[:70]),
+            seconds=0 if prefix else 6)
+    _last_status[0] = ''
+    try:
+        _execute_command(text)
+    except Exception as exc:
+        task_queue.finish(ok=False, problem='Error: %s' % exc)
+        _queue_after_problem(); return
+    if _queue_busy() or work.get('pending'):
+        _queue_timer[0] = GLib.timeout_add(500, _queue_poll)
+    else:
+        problem = _queue_problem()
+        task_queue.finish(ok=not problem, problem=problem)
+        if problem:
+            _queue_after_problem()
+        else:
+            GLib.idle_add(_queue_next)
+
+def _is_correction(text):
+    low = text.lower()
+    if any(w in low for w in ('ruk jao', 'stop karo', 'thehro')):
+        return True
+    for fields in ((work.get('pending') or {}).get('fields'),
+                   work.get('fields') if work.get('active') else None):
+        if fields and localai.parse_fill_info(
+                text, [f['label'] for f in fields]):
+            return True
+    return False
+
+def send(*_):
+    text = entry.get_text().strip()
+    if task_queue.issues and task_queue.is_retry_signal(text):
+        # Masla hal ho gaya: rukay kaam dobara line ke agay.
+        # Chal raha kaam rukega nahi, us ke baad yeh chalenge.
+        entry.set_text('')
+        if not task_queue.retry_issue(text):
+            set_status('Queue full hai — ruka kaam abhi line mein '
+                       'nahi lag sakta, thora ruk kar dobara bolo.',
+                       seconds=0)
+            return
+        if task_queue.active is not None or _queue_busy():
+            set_status('Masla hal samajh liya — ruka kaam line '
+                       'mein agay lag gaya, chal rahay ke baad hoga.')
+            _ensure_queue_poll()
+        else:
+            _queue_next()
+        return
+    if not text:
+        # Queue khaali ho aur masla ruka ho to khaali Enter bhi
+        # 'hal ho gaya' ka ishara hai.
+        if (task_queue.issues and task_queue.active is None
+                and not task_queue.pending and not _queue_busy()):
+            if task_queue.retry_issue():
+                _queue_next()
+        return
+    entry.set_text('')
+    if _is_correction(text):
+        _execute_command(text)
+        return
+    ok, why, waiting = task_queue.enqueue(text)
+    if not ok:
+        if why == 'full':
+            set_status('Queue full hai: 1 chal raha + 20 line mein. '
+                       'Yeh wala nahi liya — thora ruk kar dobara bolo.',
+                       seconds=0)
+        elif why == 'power':
+            set_status('Line mein computer band/restart wala kaam hai, '
+                       'us ke baad wala kaam nahi chalega — pehle Esc '
+                       'se line cancel karo ya woh kaam honay do.',
+                       seconds=0)
+        return
+    if task_queue.active is not None or _queue_busy():
+        set_status('Task line mein lag gaya (%d pending) — pehle '
+                   'walay ke baad chalega.' % waiting)
+        _ensure_queue_poll()
+    else:
+        _queue_next()
 
 entry.connect('activate', send)
 def _entry_focus(*_):
@@ -1052,19 +1428,29 @@ def _entry_focus(*_):
     return False
 entry.connect('focus-in-event', _entry_focus)
 win.connect('destroy', Gtk.main_quit)
-def _esc(_w, e):
+win.connect('delete-event', lambda *_: close_pill())
+def _keys(_w, e):
+    # Enter entry ka apna activate hai: command foran chalta hai,
+    # doosra confirm Enter nahi. Esc kaam roke ya pill band kare.
     if e.keyval != Gdk.KEY_Escape:
         return False
-    if work['active'] or run_state['running']:
-        stop_work()
+    if (globals().get('task_queue') is not None and task_queue.issues
+            and task_queue.active is None and not task_queue.pending
+            and not work['active'] and not run_state['running']):
+        # Sirf ruka masla hai: Esc usay cancel kare, pill khuli rahe.
+        task_queue.clear()
+        set_status('Ruka masla wala kaam cancel kar diya.')
+    elif work['active'] or run_state['running'] or task_queue.pending:
+        stop_work()  # kaam/queue chal raha: pehla Esc roke, doosra band kare
     else:
-        show_panel(None)
+        close_pill()  # khaali pill: Esc asal mein band kare
     return True
-win.connect('key-press-event', _esc)
+win.connect('key-press-event', _keys)
 
 def main():
     win.show_all()
     entry.grab_focus()
+    _sync_pill_visibility()
     Gtk.main()
 
 if __name__ == '__main__':

@@ -349,10 +349,13 @@ def paste_here():
                 target=current/source.name
                 if target.exists():target=unique_destination(current,source.name)
             if source==target:continue
+            if source.is_dir() and not source.is_symlink() and \
+                    (current==source or source in current.parents):
+                errors.append(source.name+': folder apne andar paste nahi ho sakta');continue
             if cut:shutil.move(str(source),str(target))
             elif source.is_dir():shutil.copytree(source,target)
             else:shutil.copy2(source,target)
-        except OSError as exc:errors.append(str(exc))
+        except (OSError,shutil.Error) as exc:errors.append(str(exc))
     if cut:clipboard_state['mode']=None;clipboard_state['paths']=[]
     if errors:show_error('\n'.join(errors))
     visit(current)

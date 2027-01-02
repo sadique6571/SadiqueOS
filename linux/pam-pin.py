@@ -12,15 +12,20 @@ PAM_USER.  Only an exact 4-digit token is treated as a PIN attempt;
 anything else (the real password, which is at least 10 characters)
 fails here immediately so pam_unix verifies it as before.  A wrong
 PIN also falls through to pam_unix, which rejects it like a wrong
-password.  Brute-force lockout is the greeter's job (5 wrong PINs,
-doubling from 5 minutes); this helper only answers yes/no against
-the salted scrypt record at /var/lib/sadique/pin/<username>.json
+password.  Brute-force lockout lives HERE, not only in the greeter
+UI: 5 wrong PINs lock PIN sign-in, doubling from 5 minutes (cap
+60), persisted in a root-owned state file beside the record, so
+restarting LightDM or using another greeter cannot reset the
+counter for a 4-digit secret.  The password path is never locked
+by this helper.  A password-verified PIN reset replaces the
+record, and a changed record clears the lock.  The record itself
+is the salted scrypt file at /var/lib/sadique/pin/<username>.json
 (root:lightdm 0660, directory 0770).
 
 Exit 0 = PIN correct, exit 1 = anything else.  Nothing is printed,
 so no PIN, hash or username detail can leak into logs.
 """
-import base64, binascii, hashlib, hmac, json, os, pwd, re, stat, sys
+import base64, binascii, fcntl, hashlib, hmac, json, os, pwd, re, stat, sys, time
 
 PIN_DIR = '/var/lib/sadique/pin'
 RECORD_MAX_BYTES = 4096
@@ -83,7 +88,92 @@ def _load_record(path, username):
     digest = base64.b64decode(record['hash'].encode('ascii'), validate=True)
     if not 16 <= len(salt) <= 32 or len(digest) != 32:
         return None
-    return salt, digest, n, r, p
+    return salt, digest, n, r, p, info.st_mtime_ns
+
+
+MAX_FAILS = 5
+LOCK_BASE_SECONDS = 300
+LOCK_CAP_SECONDS = 3600
+
+
+class _LockState:
+    """Persisted wrong-PIN counter beside the record.
+
+    Held under an exclusive flock for the whole check so parallel
+    PAM attempts cannot race the counter (and are serialised
+    through the scrypt work).  If the state file cannot be opened
+    (read-only filesystem), verification proceeds without lockout
+    rather than locking the user out of PIN sign-in entirely.
+    """
+
+    def __init__(self, pin_dir, username, record_mtime_ns):
+        self.fd = None
+        self.state = {'fails': 0, 'locks': 0, 'locked_until': 0,
+                      'record_mtime_ns': record_mtime_ns}
+        path = os.path.join(pin_dir, '.pin-lock-' + username + '.json')
+        try:
+            self.fd = os.open(path, os.O_RDWR | os.O_CREAT
+                              | os.O_NOFOLLOW, 0o600)
+            fcntl.flock(self.fd, fcntl.LOCK_EX)
+            raw = os.read(self.fd, 4096)
+            saved = json.loads(raw.decode('utf-8')) if raw else None
+            if isinstance(saved, dict) \
+                    and saved.get('record_mtime_ns') == record_mtime_ns:
+                for key in ('fails', 'locks'):
+                    value = saved.get(key)
+                    if isinstance(value, int) and not isinstance(value, bool) \
+                            and 0 <= value <= 1000:
+                        self.state[key] = value
+                until = saved.get('locked_until')
+                if isinstance(until, (int, float)) \
+                        and not isinstance(until, bool):
+                    self.state['locked_until'] = float(until)
+            # A replaced record (password-verified PIN reset) starts
+            # with a clean counter: the state above stays default.
+        except (OSError, ValueError, UnicodeDecodeError):
+            if self.fd is not None:
+                try:
+                    os.close(self.fd)
+                except OSError:
+                    pass
+                self.fd = None
+
+    def locked(self):
+        return time.time() < self.state['locked_until']
+
+    def record_result(self, ok):
+        if ok:
+            self.state.update(fails=0, locks=0, locked_until=0)
+        else:
+            self.state['fails'] += 1
+            if self.state['fails'] >= MAX_FAILS:
+                wait = min(LOCK_CAP_SECONDS,
+                           LOCK_BASE_SECONDS * (2 ** self.state['locks']))
+                self.state['locked_until'] = time.time() + wait
+                self.state['locks'] += 1
+                self.state['fails'] = 0
+        self._save()
+
+    def _save(self):
+        if self.fd is None:
+            return
+        try:
+            os.lseek(self.fd, 0, os.SEEK_SET)
+            os.ftruncate(self.fd, 0)
+            data = json.dumps(self.state).encode()
+            while data:
+                data = data[os.write(self.fd, data):]
+            os.fsync(self.fd)
+        except OSError:
+            pass
+
+    def close(self):
+        if self.fd is not None:
+            try:
+                os.close(self.fd)   # closing releases the flock
+            except OSError:
+                pass
+            self.fd = None
 
 
 def verify(username, token, pin_dir=PIN_DIR):
@@ -109,12 +199,21 @@ def verify(username, token, pin_dir=PIN_DIR):
     if loaded is None:
         _dummy(token)
         return False
-    salt, digest, n, r, p = loaded
+    salt, digest, n, r, p, record_mtime_ns = loaded
+    lock = _LockState(pin_dir, username, record_mtime_ns)
     try:
-        candidate = _scrypt(token, salt, n, r, p)
-    except (ValueError, MemoryError):
-        return False
-    return hmac.compare_digest(candidate, digest)
+        if lock.locked():
+            _dummy(token)
+            return False
+        try:
+            candidate = _scrypt(token, salt, n, r, p)
+        except (ValueError, MemoryError):
+            return False
+        ok = hmac.compare_digest(candidate, digest)
+        lock.record_result(ok)
+        return ok
+    finally:
+        lock.close()
 
 
 def main():

@@ -23,6 +23,14 @@ class Classification(unittest.TestCase):
         a = L.parse_action('system check karo')
         self.assertEqual(a['kind'], 'read')
 
+    def test_power_statement_not_command(self):
+        for text in ('computer band hai', 'restart nahi karna',
+                     'neend aa rahi hai', 'information batao'):
+            action = L.parse_action(text)
+            self.assertFalse(action and action.get('op') == 'power', text)
+        self.assertEqual(L.parse_action('computer band karo')['value'],
+                         'poweroff')
+
     def test_plan_delete_danger(self):
         steps = L.plan_command('browser kholo aur purani files delete karo')
         self.assertTrue(any(s['danger'] for s in steps))

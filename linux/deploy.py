@@ -41,7 +41,7 @@ def deploy():
         plan,password,swap,fmt,mb=req[:5]
         extras=req[5] if len(req)==6 else {}
         if not isinstance(extras,dict):raise SystemExit('Invalid options')
-        if plan not in available() or len(password)<10 or any(c in password for c in '\r\n:\0'):
+        if not isinstance(password,str) or plan not in available() or len(password)<10 or any(c in password for c in '\r\n:\0'):
             raise SystemExit('Invalid credentials or disk changed')
         if swap not in ['0','2','4','8',*swaps(plan)] or fmt not in ['format','reuse']:
             raise SystemExit('Invalid options')
@@ -53,6 +53,9 @@ def deploy():
         blank=not plan['root']
         encrypt=bool(extras.get('encrypt'))
         encrypt_pass=extras.get('encrypt_passphrase') or ''
+        if not isinstance(encrypt_pass,str):raise SystemExit('Invalid options')
+        recovery_pass=extras.get('recovery_passphrase') or ''
+        if not isinstance(recovery_pass,str):raise SystemExit('Invalid options')
         recovery_mode=extras.get('recovery_mode','install')
         keep_files=extras.get('keep_files',True)
         err=tools.recovery_error(recovery_mode,keep_files,blank)
@@ -74,7 +77,7 @@ def deploy():
             old_luks=selected.get('fstype')=='crypto_LUKS'
             if recovery_mode=='recover' and old_luks:
                 # An encrypted system stays encrypted after recovery.
-                encrypt_pass=extras.get('recovery_passphrase') or ''
+                encrypt_pass=recovery_pass
                 if len(encrypt_pass)<12 or any(c in encrypt_pass for c in '\r\n\0'):
                     raise SystemExit('Tick the encrypted-disk box and enter your encryption passphrase.')
                 if not any(c.get('partlabel')=='SadiqueBoot' for c in children):
@@ -121,7 +124,7 @@ def deploy():
                                       stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,errors='replace',env=env) as proc:
                     proc.stdin.write(password+'\n')
                     if encrypt:proc.stdin.write(encrypt_pass+'\n')
-                    if old_luks and recovery_mode=='recover' and keep_files:proc.stdin.write((extras.get('recovery_passphrase') or '')+'\n')
+                    if old_luks and recovery_mode=='recover' and keep_files:proc.stdin.write(recovery_pass+'\n')
                     proc.stdin.close()
                     for line in proc.stdout:
                         log.write(line)

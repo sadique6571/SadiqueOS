@@ -14,7 +14,11 @@ cy = Window.GetHeight()/2;
 sw = 960; sh = 540;
 scale = cx*2/sw;
 if (cy*2/sh > scale) scale = cy*2/sh;
-bgimg = Image("splash-wall.png").Scale(Math.Int(sw*scale),Math.Int(sh*scale));
+// +2px oversize: Math.Int truncation par kinare par 1-2px ki
+// khaali patti reh sakti thi jo kaali band jaisi lagti thi.
+// Background poori window se bara hai, centre se crop hota hai —
+// pehla frame hi full-screen hai, koi band nahi.
+bgimg = Image("splash-wall.png").Scale(Math.Int(sw*scale)+2,Math.Int(sh*scale)+2);
 bg = Sprite(bgimg);
 bg.SetPosition(cx-bgimg.GetWidth()/2,cy-bgimg.GetHeight()/2,-1);
 size = Math.Int(cy*0.72);

@@ -22,20 +22,38 @@ test -s "$iso/casper/installed-initrd" || { echo "iso: missing installed-initrd"
 cp "$root/boot/vmlinuz-$kernel" "$iso/casper/vmlinuz"
 cp "$root/boot/initrd.img-$kernel" "$iso/casper/initrd"
 cp -r "$root/usr/local/share/sadique/grub/." "$iso/boot/grub/"
+# Memory Test binary sirf tab ISO mein jaye jab package asal mein
+# rootfs mein ho (abhi memtest86+ packages.txt mein nahi hai);
+# grub.cfg ki entry bhi file honay par hi dikhti hai, warna menu
+# mein aisi entry aati thi jo boot par "file not found" deti thi.
+if [[ -s $root/boot/memtest86+.bin ]]; then
+  cp "$root/boot/memtest86+.bin" "$iso/boot/memtest86+.bin"
+fi
 cat > "$iso/boot/grub/grub.cfg" <<'EOF'
 set default=0
 set timeout=5
 set timeout_style=menu
-insmod all_video
-insmod gfxterm
-insmod gfxmenu
-insmod jpeg
-insmod png
+# Sirf woh module insmod karo jis ki .mod file asal mein maujood
+# hai. EFI par signed gcdx64.efi ke andar modules pehle se embedded
+# hain aur /boot/grub/x86_64-efi/ mein koi .mod nahi hota — wahan
+# seedha "insmod all_video" boot par "all_video.mod not found"
+# error dikhata tha. BIOS par i386-pc/*.mod ISO mein hain, wahan
+# file milti hai aur module load ho jata hai.
+function sadique_insmod {
+  if [ -f "$prefix/$grub_cpu-$grub_platform/$1.mod" ]; then
+    insmod "$1"
+  fi
+}
+sadique_insmod all_video
+sadique_insmod gfxterm
+sadique_insmod gfxmenu
+sadique_insmod jpeg
+sadique_insmod png
 # gfxmode list pehli available mode jeet-ti hai, is liye bari se
 # chhoti tartib: 2560x1440 screen ko native mode milega (pehle
 # 1920x1080 pehla tha, 1440p/4K par bhi wahi chhoti mode lagti thi
 # aur monitor upscale karta tha). 3840 jaan boojh kar nahi: 4K par
-# 2560x1440 full-screen upscale hota hai aur 24px font parha jata
+# 2560x1440 full-screen upscale hota hai aur 30px font parha jata
 # hai. Aakhir mein auto: koi listed mode na mile to firmware ki
 # native mode, 640x480 text window kabhi nahi.
 set gfxmode=2560x1440,1920x1080,1680x1050,1280x1024,1440x900,1366x768,1280x720,1024x768,800x600,auto
@@ -56,8 +74,8 @@ if loadfont unicode; then
 fi
 function sadique_loading {
   if [ -n "$theme" ]; then
-    insmod gfxterm_background
-    insmod jpeg
+    sadique_insmod gfxterm_background
+    sadique_insmod jpeg
     if background_image -m crop /boot/grub/loading.jpg; then
       clear
     else
@@ -84,9 +102,13 @@ menuentry "SadiqueOS  ·  Basic / Safe Graphics" --hotkey=b {
  linux /casper/vmlinuz boot=casper noswap systemd.gpt_auto=no systemd.swap=no username=sadique hostname=sadiqueos noprompt ignore_uuid nomodeset ---
  initrd /casper/initrd
 }
+if [ "$grub_platform" = pc ]; then
+if [ -f /boot/memtest86+.bin ]; then
 menuentry "SadiqueOS  ·  Memory Test" --hotkey=m {
   linux16 /boot/memtest86+.bin
 }
+fi
+fi
 menuentry "SadiqueOS  ·  Recovery Environment" --hotkey=r {
   sadique_loading
   linux /casper/vmlinuz boot=casper noswap systemd.gpt_auto=no systemd.swap=no username=sadique hostname=sadiqueos noprompt ignore_uuid sadique.recovery=1 quiet splash loglevel=3 systemd.show_status=false

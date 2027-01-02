@@ -424,11 +424,12 @@ def restore_queue_history():
         payload=json.loads(queue_history_file.read_text(encoding='utf-8'))
         paths=[str(Path(p)) for p in payload.get('paths',[]) if Path(p).exists()]
         if paths:
-            enqueue(paths)
-            if payload.get('current',0) < len(tracks):play(int(payload['current']))
+            enqueue(paths,autoplay=False)
+            current=payload.get('current',0)
+            play(current if isinstance(current,int) and 0<=current<len(tracks) else 0)
     except (OSError,json.JSONDecodeError,TypeError,ValueError):pass
 
-def enqueue(paths):
+def enqueue(paths,autoplay=True):
     queue_empty.hide();queue_empty.set_no_show_all(True)
     first=len(tracks)
     for path in paths:
@@ -460,7 +461,7 @@ def enqueue(paths):
     queue.show_all()
     queue_paths[:]=[str(p) for p in tracks]
     save_queue_history()
-    play(first)
+    if autoplay:play(first)
 
 def choose():
     dlg=Gtk.FileChooserDialog(title='Open audio or video',transient_for=win,action=Gtk.FileChooserAction.OPEN)

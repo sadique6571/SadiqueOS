@@ -295,6 +295,28 @@ class PamPinTest(unittest.TestCase):
         os.chown(path, lightdm_uid, -1)
         self.assertTrue(pam_pin.verify('ali_raza', '1357', self.tmp.name))
 
+    def test_lockout_after_five_wrong_pins(self):
+        # Server-side lockout: greeter UI band/reset honay se counter
+        # reset nahi hona chahiye.  5 ghalat PIN ke baad sahi PIN bhi
+        # lock khatam honay tak reject ho.
+        for _ in range(5):
+            self.assertFalse(pam_pin.verify('ali_raza', '9999',
+                                            self.tmp.name))
+        self.assertFalse(pam_pin.verify('ali_raza', '1357',
+                                        self.tmp.name))
+        # Password-verified PIN reset record badal deta hai; naya
+        # record lock saaf kar de taake naya PIN foran chale.
+        path = Path(self.tmp.name) / 'ali_raza.json'
+        record = account.validate_pin_record(pin_record('2468'),
+                                             'ali_raza')
+        path.write_text(json.dumps(record))
+        os.chmod(path, 0o660)
+        info = path.stat()
+        os.utime(path, ns=(info.st_atime_ns,
+                           info.st_mtime_ns + 1_000_000_000))
+        self.assertTrue(pam_pin.verify('ali_raza', '2468',
+                                       self.tmp.name))
+
     def test_tampered_record_rejected(self):
         path = Path(self.tmp.name) / 'ali_raza.json'
         record = json.loads(path.read_text())

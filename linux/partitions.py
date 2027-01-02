@@ -865,6 +865,72 @@ def _remake_swap(part, log):
     _run(args + [part['path']], log)
 
 
+_MKFS_TOOLS = {'ext4': 'mkfs.ext4', 'btrfs': 'mkfs.btrfs',
+               'xfs': 'mkfs.xfs', 'fat32': 'mkfs.vfat',
+               'ntfs': 'mkfs.ntfs', 'swap': 'mkswap'}
+_LABEL_TOOLS = {'ext4': 'e2label', 'btrfs': 'btrfs', 'xfs': 'xfs_admin',
+                'fat32': 'fatlabel', 'ntfs': 'ntfslabel',
+                'swap': 'swaplabel'}
+
+
+def _required_tools(ops, parts, pttype):
+    """Har queued op ke tools, pehle op se pehle check karne ke liye.
+
+    Queue aadhi apply honay ke baad missing tool (masalan fatresize)
+    par rukna sab se bura natija hai: pehle ops lag chuke hotay
+    hain, baqi nahi.  Is liye execute() shuru mein hi saaray tools
+    ki maujoodgi verify karta hai aur kuch bhi likhne se pehle
+    saaf error deta hai.
+    """
+    by_id = {part['id']: part for part in parts}
+    tools = set()
+    for op in ops:
+        kind = op.get('op')
+        part = by_id.get(op.get('id'))
+        if kind == 'new_table':
+            tools.update(('sgdisk', 'parted', 'partprobe', 'udevadm'))
+        elif kind == 'create':
+            tools.update(('parted', 'sfdisk', 'sgdisk',
+                          'partprobe', 'udevadm'))
+            if op.get('fs') in _MKFS_TOOLS:
+                tools.add(_MKFS_TOOLS[op['fs']])
+        elif kind == 'delete':
+            tools.update(('parted', 'partprobe', 'udevadm'))
+        elif kind == 'format':
+            tools.add('wipefs')
+            if pttype == 'gpt':
+                tools.update(('sgdisk', 'parted',
+                              'partprobe', 'udevadm'))
+            if op.get('fs') in _MKFS_TOOLS:
+                tools.add(_MKFS_TOOLS[op['fs']])
+        elif kind == 'resize' and part is not None:
+            tools.update(('parted', 'partprobe', 'udevadm'))
+            fs = part['fs']
+            if fs == 'swap':
+                tools.add('mkswap')
+            elif fs == 'ext4':
+                tools.update(('e2fsck', 'resize2fs'))
+            elif fs == 'ntfs':
+                tools.add('ntfsresize')
+            elif fs == 'btrfs':
+                tools.update(('btrfs', 'mount', 'umount'))
+            elif fs == 'fat32':
+                tools.add('fatresize')
+            elif fs == 'xfs':
+                tools.update(('xfs_growfs', 'mount', 'umount'))
+        elif kind == 'move':
+            tools.update(('dd', 'sgdisk', 'sfdisk', 'blkid',
+                          'partprobe', 'udevadm'))
+        elif kind == 'label' and part is not None:
+            if part['fs'] in _LABEL_TOOLS:
+                tools.add(_LABEL_TOOLS[part['fs']])
+            if pttype == 'gpt':
+                tools.add('sgdisk')
+        elif kind == 'flags':
+            tools.update(('parted', 'partprobe', 'udevadm'))
+    return tools
+
+
 def execute(disk, ops, log=print):
     """Apply a validated queue to the real disk (root, live ISO).
 
@@ -885,6 +951,12 @@ def execute(disk, ops, log=print):
     sector = _sector_size(disk)
     parts = _initial_parts(disk)
     pttype = (disk.get('pttype') or '').lower() or None
+    missing = sorted(tool for tool in _required_tools(ops, parts, pttype)
+                     if shutil.which(tool) is None)
+    if missing:
+        raise ValueError('missing tools for this queue: '
+                         + ', '.join(missing)
+                         + '; nothing was applied')
 
     # Never rewrite a partition that is mounted (or active swap) right now.
     touched = {op.get('id') for op in ops if isinstance(op, dict)}

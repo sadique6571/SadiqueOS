@@ -173,7 +173,8 @@ def call(*argv):
         return ''
 
 def launch(*args):
-    subprocess.Popen(args)
+    try:subprocess.Popen(args)
+    except OSError:pass  # dm-tool/openbox na ho to crash nahi
 
 def confirm(message):
     d=Gtk.MessageDialog(transient_for=win,modal=True,text=message,buttons=Gtk.ButtonsType.OK_CANCEL);d.set_default_response(Gtk.ResponseType.CANCEL)
@@ -224,10 +225,6 @@ def toggle(title,key,subtitle=''):
     if subtitle:card2(title,subtitle,s)
     else:card(title,s)
 
-def toggle_old(title,key):
-    s=Gtk.Switch(active=ui.options[key],valign=Gtk.Align.CENTER)
-    s.connect('notify::active',lambda w,_:ui.change(key,w.get_active()))
-    card(title,s)
 
 def slider(title,key,low,high):
     s=Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL,low,high,1);s.set_draw_value(False)
@@ -574,7 +571,7 @@ def banner_pc():
     brand.add(ui.icon('logo',px(33)))
     brand.add(label('SadiqueOS PC','heading'))
     desc.add(brand)
-    spec=label('SadiqueOS 1.0 (Midnight Indigo)\n64-bit   |   '+cpu[:28]+f'   |   {mem:.0f} GB RAM','tag');spec.set_line_wrap(True);spec.set_ellipsize(0);desc.add(spec)
+    spec=label('SadiqueOS 1.0 (Midnight Indigo)\n64-bit   |   '+cpu+f'   |   {mem:.0f} GB RAM','tag');spec.set_line_wrap(True);spec.set_ellipsize(0);desc.add(spec)
     about=button('ⓘ   About',lambda:show('System'))
     about.set_halign(Gtk.Align.START)
     desc.add(about)
@@ -868,7 +865,10 @@ def display_settings():
         for cmd in commands:
             if not shutil.which('xrandr'):
                 failed='xrandr is not installed.';break
-            result=subprocess.run(cmd,capture_output=True,text=True,timeout=6)
+            try:
+                result=subprocess.run(cmd,capture_output=True,text=True,timeout=6)
+            except (OSError,subprocess.TimeoutExpired) as exc:
+                failed=str(exc);break
             if result.returncode!=0:
                 failed=(result.stderr or result.stdout or 'xrandr rejected the configuration').strip();break
         if failed:

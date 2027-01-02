@@ -1,10 +1,28 @@
 # GRUB theme — ISO aur installed dono yahi file istemal karte hain.
-# Title menu.jpg mein baked hai aur menu box se poori tarah oopar hai
-# (boot-art.sh geometry: mark 26..154, title 162..234 image px;
-# menu top 25% = 270 @1080p, 360 @1440p). Theme title-text jaan
-# boojh kar khaali hai taake doosra title kabhi na bane — aik title,
-# aik paint. Font 24 (pf2 strike bhi 24, boot-art.sh) taake chhoti
-# fallback modes par bhi entry/label cut na ho.
+# Title menu.jpg mein baked hai aur menu se poori tarah oopar hai
+# (boot-art.sh geometry: mark 22..142, title 150..216 image px).
+# Theme title-text jaan boojh kar khaali hai taake doosra title
+# kabhi na bane — aik title, aik paint.
+#
+# Demo (grub.png) jaisa layout: bara outer box NAHI, har entry
+# apni alag gol pill hai (item_*.png), selected pill cyan
+# (active_*.png), panel_*.png bilkul transparent hai taake
+# entries ke gird khaali dabba kabhi nazar na aye.
+#
+# Hybrid geometry (p%+-px, GRUB theme format ka hissa hai):
+# menu ki chauraai/oonchaai entries ke asal size ke barabar
+# bandhi hai (760x394) aur left/top percentage se centre mein
+# hai, is liye 800x600, 1920x1080 aur 2560x1440 — teeno par
+# entries centre mein rehti hain, oopar wale chothai hisse mein
+# chipki nahi, aur box mein khaali jagah bhi nahi banti:
+#   7 entries: 7*46 + 6*8 spacing + 2*12 panel slice = 394
+#   top = 54%-197  (menu ka centre screen ke 54% par, title
+#                   oopar aur countdown/footer neeche ke liye)
+#   left = 50%-380 (760 chauraai centre mein; 800 par bhi
+#                   dono taraf 20px margin bachta hai)
+# Font 30 (pf2 strike bhi 30, boot-art.sh): sab se lambi entry
+# (SadiqueOS · Recovery Environment, ~552px) aur footer line
+# (~700px) 800 chauraai mein bhi poori aati hai, katti nahi.
 desktop-image: "menu.jpg"
 desktop-color: "#04061B"
 desktop-image-scale-method: "crop"
@@ -17,42 +35,40 @@ terminal-top: "0%"
 terminal-width: "100%"
 terminal-height: "100%"
 + boot_menu {
-  left = 12%
-  top = 25%
-  width = 76%
-  height = 54%
+  left = 50%-380
+  top = 54%-197
+  width = 760
+  height = 394
   menu_pixmap_style = "panel_*.png"
   item_pixmap_style = "item_*.png"
   selected_item_pixmap_style = "active_*.png"
   item_color = "#EDF4FF"
   selected_item_color = "#FFFFFF"
-  item_font = "Sadique Regular 24"
-  # 7 entries (ISO, UEFI समेत): 7*32 + 6*6 spacing + panel slices
-  # 28+28 = 316px, 800x600 fallback panel (54% = 324px) mein bhi
-  # saari entries aik saath nazar aati hain, scroll nahi.
-  item_height = 32
-  item_spacing = 6
-  item_padding = 16
+  item_font = "Sadique Regular 30"
+  item_height = 46
+  # 8px fasla: selected pill agli entry ko chooti nahi.
+  item_spacing = 8
+  item_padding = 24
   item_icon_space = 0
   item_icon_size = 0
 }
 + label {
   id = "__timeout__"
   left = 0%
-  top = 82%
+  top = 87%
   width = 100%
-  height = 5%
-  font = "Sadique Regular 24"
+  height = 38
+  font = "Sadique Regular 30"
   align = "center"
   color = "#DFEEFF"
   text = "Starting in %d seconds  ·  Esc pauses"
 }
 + label {
   left = 0%
-  top = 89%
+  top = 93.5%
   width = 100%
-  height = 5%
-  font = "Sadique Regular 24"
+  height = 38
+  font = "Sadique Regular 30"
   align = "center"
   color = "#EDF4FF"
   text = "↑ ↓ Select  ·  Enter Boot  ·  E Edit  ·  C Console"

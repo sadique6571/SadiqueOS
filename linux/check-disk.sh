@@ -60,6 +60,12 @@ for entry in "menuentry 'SadiqueOS Rescue" "menuentry 'SadiqueOS Recovery'"; do
     if [[ $count -ne 1 ]]; then echo "FAIL check-disk grub-entry-count: $count x $entry in boot.txt" >&2; cat boot.txt >&2; exit 1; fi
 done
 need 'gfxmode=2560x1440,1920x1080' boot.txt grub-gfxmode-order
+# Install ke baad GRUB mein live "Install" entry nahi honi chahiye.
+if grep -Eq "menuentry '[^']*(Install|Try Live)|sadique\.install=1" boot.txt; then
+    echo 'FAIL check-disk installed-grub-live-entry: live Install entry in installed grub.cfg' >&2
+    grep -E "menuentry|sadique\.install" boot.txt >&2
+    exit 1
+fi
 theme_count=$(grep -c 'set theme=.*boot/grub/themes/midnight/theme.txt' boot.txt || true)
 if [[ $theme_count -ne 1 ]]; then echo "FAIL check-disk grub-theme-count: $theme_count theme lines in boot.txt" >&2; cat boot.txt >&2; exit 1; fi
 debugfs -R 'cat /boot/grub/themes/midnight/theme.txt' system.ext4 > theme.txt

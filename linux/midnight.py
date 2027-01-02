@@ -32,7 +32,7 @@ TOKENS = {
     'surface_dark': '#060d2b',
     'surface_tint': '#10275e',
     'text_primary': '#ffffff',
-    'text_muted': '#c3d6f9',
+    'text_muted': '#e6f0ff',
     # Frosted glass (user correction 2026-12-26: peeche se kuch nazar
     # nahi ata tha, solid navy slab khatam): one OUTER level that the
     # Appearance slider moves, with fixed-ratio inner/entry/sidebar/
@@ -255,10 +255,13 @@ def glass_css():
     dialog_s=glass_gradient(light,dialog)
     dlg_btn_s=glass_gradient(light,dlg_btn)
     text='#142651' if light else 'white'
+    muted='#334a73' if light else '#e6f0ff'
+    placeholder='#425b84' if light else '#dbeafe'
+    label_shadow='none' if light else '0 1px 5px rgba(0,4,28,.72)'
     css=f'''
     /* OUTER: windows and free-standing panels. */
     window, #panel, #launcher, #dockGlass, #commandbar, #switcher,
-    #shotPreview, #browserWindow, #filesWindow, #suite,
+    #shotPreview, #shotAnnotate, #browserWindow, #filesWindow, #suite,
     #terminalWindow, #installerWindow, #sadiqueDialog {{
       background-image:{outer};
       border-color:rgba(69,200,242,{border});
@@ -269,6 +272,7 @@ def glass_css():
     /* The dock is ONE glass with ONE border; its cells add neither.
        Glass lives on #dockGlass; the dock window itself is transparent
        above it (magnification headroom for 2.0x icons). */
+    #launcher {{background-image:{glass_gradient(light,max(alpha,.68))};}}
     #dock {{background:transparent;background-image:none;border:0;box-shadow:none;}}
     #dockGlass {{border:0;border-top:1px solid rgba(69,200,242,{border});border-radius:0;}}
     #dock #dockCell, #dock #trayCell, #launcher box {{
@@ -318,6 +322,8 @@ def glass_css():
     dialog, messagedialog, filechooser, popover, menu, tooltip,
     combobox window {{
       background-image:{dialog_s};
+      background-color:transparent;
+      border-radius:{TOKENS['radius_panel']}px;
       border-color:rgba(69,200,242,{border});
       box-shadow:inset 0 1px 0 rgba(190,240,255,{highlight}),
         0 14px 36px rgba(0,8,36,.40),0 0 12px rgba(0,174,255,{glow});
@@ -367,9 +373,31 @@ def glass_css():
     #dialogBtnDanger, button.destructive-action {{
       background-image:linear-gradient(130deg,rgba(165,31,77,{accent}),rgba(232,62,107,{accent}));
     }}
-    /* Frosted glass par text saaf: halka gehra shadow, rang safed. */
-    #panel label, #launcher label, #dockGlass label, #weather label {{
-      text-shadow:0 1px 6px rgba(0,4,28,.65);
+    /* Bari window ka text pheeka na ho: plain labels hamesha poori
+       opacity par safed/gehrre ink mein, muted bhi near-white.
+       Pehle sirf panel/launcher ko shadow milta tha aur app-local
+       muted rang glass par dhul jata tha (build 236 proof). */
+    window label, window button label, headerbar label,
+    #side label, #card label, #panel label, #launcher label,
+    #dockGlass label, #weather label, dialog label,
+    messagedialog label, popover label, menu label,
+    #filesWindow label, #browserWindow label, #suite label,
+    #playerWin label, #terminalWindow label, #installerWindow label {{
+      color:{text};opacity:1;text-shadow:{label_shadow};
+    }}
+    window #muted, window .dim-label, window label:disabled,
+    window #hint, window #subtle, window #tag, window #rail,
+    window #fieldHint, window #strengthLabel, #suite #muted,
+    #suite .dim-label, #suite label:disabled,
+    #playerWin #muted, #playerWin .dim-label,
+    #playerWin label:disabled {{
+      color:{muted};opacity:1;text-shadow:{label_shadow};
+    }}
+    window entry placeholder, window searchentry placeholder {{
+      color:{placeholder};opacity:1;font-weight:600;
+    }}
+    window button:disabled, window button:disabled label {{
+      color:{muted};opacity:1;
     }}
     /* Focus rectangle nahi (volume/launcher/dock): sirf halka glow. */
     #dock button:focus, #launcher #app:focus, #panel scale:focus,
@@ -389,7 +417,7 @@ def glass_css():
         #launcher, #launcher label, #launcher #hint, #launcher #subtle,
         #commandbar, #commandbar label, #commandbar #cmdSub,
         #switcher, #switcher label, #switcher #cardSub, #shotPreview,
-        #shotPreview label, #dockPreview, #dockPreview label,
+        #shotPreview label, #shotAnnotate, #shotAnnotate label, #dockPreview, #dockPreview label,
         #dockPreview #previewTitle, #dockPreview #previewText,
         #panel #heading, #panel #hero, #launcher #heading,
         #panel #weather, #panel #weather label,
@@ -423,7 +451,7 @@ def daylight_css():
     window, window#playerWin, #filesWindow, #browserWindow, #suite,
     #playerWin, #terminalWindow, #installerWindow, #pmWindow,
     #panel, #panel.light, #launcher, #launcher.light, #dockGlass,
-    #commandbar, #switcher, #shotPreview
+    #commandbar, #switcher, #shotPreview, #shotAnnotate
     {
       background-image: __OUTER__;
       background-color: transparent;
@@ -727,6 +755,7 @@ def daylight_css():
       background: #c9ecf7; color: #0b2a4a; border-bottom: 2px solid #0bbcd8;
     }
     #suite treeview header button#colsel label { color: #0b2a4a; }
+    #launcher { background-image: __LAUNCHER__; }
     window.maximized, window.fullscreen,
     window#playerWin.maximized, window#playerWin.fullscreen,
     #filesWindow.maximized, #filesWindow.fullscreen,
@@ -742,6 +771,7 @@ def daylight_css():
     """
     for token, value in (
         ('__OUTER__', outer_surface(True)),
+        ('__LAUNCHER__', glass_gradient(True, max(glass_alpha(), .68))),
         ('__INNER_RAW__', inner_surface(True)),
         ('__ENTRY__', entry_surface(True)),
         ('__HEAD__', header_surface(True, 145)),
@@ -771,7 +801,7 @@ def contrast_css():
     window#playerWin.maximized, window#playerWin.fullscreen,
     #sadiqueDialog, #login, #loginbox, #dockGlass, #panelWindow,
     #panel_window, #panel, #panel.light, #launcher, #commandbar,
-    #switcher, #shotPreview, #dockPreview, #dialogHeader, #powerWin,
+    #switcher, #shotPreview, #shotAnnotate, #dockPreview, #dialogHeader, #powerWin,
     #side, #side.tasks, #queue, #bodyWrap, #searchbar, #header,
     #tools, #statusbar, #toolbar, #tabs, #foot, #ribbon, #formula,
     #card, #homeCard, #tasktable, #market, #segmented, #pointerPreview,
@@ -1486,7 +1516,7 @@ def read():
             data['glass_blur']=17
         for k, default in defaults.items():
             v = data.get(k)
-            if type(v) is type(default) and (isinstance(v,bool) or not isinstance(v,(int,float)) or 0 <= v <= 100):
+            if type(v) is type(default) and (isinstance(v,bool) or not isinstance(v,(int,float)) or (k=='theme_color' and v==-1) or 0 <= v <= 100):
                 options[k] = v
         stamp = current
     except (OSError, ValueError, AttributeError):
@@ -1494,10 +1524,20 @@ def read():
     return True
 
 def write():
-    """Appearance options save karo (DND / Reduce Motion waghera)."""
+    """Appearance options save karo (DND / Reduce Motion waghera).
+
+    Atomic tmp+replace: do apps aik saath likhein ya process beech
+    mein mar jaye to prefs aadhi file ban kar hamesha ke liye
+    kharab nahi hoti.  Stamp bhi update, taake apni hi file dobara
+    na parhi jaye."""
+    global stamp
     try:
         prefs.parent.mkdir(parents=True,exist_ok=True)
-        prefs.write_text(json.dumps(options,indent=2))
+        tmp=prefs.with_name(prefs.name+'.tmp')
+        tmp.write_text(json.dumps(options,indent=2))
+        tmp.replace(prefs)
+        try:stamp=prefs.stat().st_mtime_ns
+        except OSError:pass
         return True
     except OSError:
         return False
@@ -1779,7 +1819,7 @@ def theme_css():
     css="""
     window, #panel, #launcher, #dockGlass, #commandbar, #switcher,
     #browserWindow, #filesWindow, #suite, #terminalWindow,
-    #installerWindow, #sadiqueDialog, #shotPreview {
+    #installerWindow, #sadiqueDialog, #shotPreview, #shotAnnotate {
       background-image:__OUTER__;color:__INK__;border-color:__BORDER__;
       box-shadow:inset 0 1px 0 __B35__,0 10px 28px rgba(0,0,0,.30),0 0 12px __SEED28__;}
     headerbar, #suite headerbar, #dialogHeader {
@@ -2026,7 +2066,7 @@ def apply():
     scale highlight, progressbar progress {background:linear-gradient(105deg,#008bff,#00d8f2);min-height:__REF_13__px;border-radius:999px;}
     #diskbar trough, #diskbar progress {min-height:14px;border-radius:9px;}
     scale slider {background:white;min-width:__REF_26__px;min-height:__REF_26__px;border-radius:50%;border:2px solid #bdefff;box-shadow:0 0 10px rgba(0,216,242,.75);margin:-7px;} switch {background:#2b4476;border:1px solid #5277ad;border-radius:999px;min-width:52px;min-height:28px;} switch slider {background:white;border-radius:50%;min-width:24px;min-height:24px;margin:1px;box-shadow:0 1px 5px rgba(0,0,0,.35);} switch:checked {background:linear-gradient(120deg,#008bff,#00c8ec);}
-    #muted {color:#c3d6f9;}
+    #muted {color:#e6f0ff;opacity:1;}
     #danger {color:#ff8997;}
     treeview.view, textview text {background:white;color:#101e42;border-color:#d3def1;}
     dialog, messagedialog, filechooser, popover, menu, tooltip, combobox window {
@@ -2480,6 +2520,303 @@ def place(win,width=.73,height=.76,mid=.435,header=False):
         win.move(rect.x+max(0,(rect.width-w)//2),rect.y+max(0,round(rect.height*mid-h/2)))
         return False
     win.connect('map',lambda *_:GLib.idle_add(center,priority=GLib.PRIORITY_HIGH_IDLE))
+
+# --- Theme-matched windows for any (new) app --------------------------------
+# Nayi app ko Midnight Indigo look dene ka aik hi rasta: themed_window().
+# Yeh undecorated rounded glass, apna headerbar (title + close, drag se
+# move), neeche status bar, Esc/close par destroy, aur work area ke andar
+# centred + clamped size khud sambhalta hai.  App sirf body box mein apna
+# content dalay aur set_status() se neeche wali patti update karay:
+#
+#     ui.install()
+#     win=Gtk.Window(name='myApp')
+#     parts=ui.themed_window(win,'My App',subtitle='…',status='Ready',
+#                             default_size=(720,520))
+#     parts['body'].add(my_content)
+#     parts['set_status']('Saved')
+#     win.show_all();win.present()
+#
+# theme_window.py isi ka re-export hai (future apps wahan se bhi le sakti
+# hain); asal code yahan hai taake ISO ki explicit install list
+# (ci.sh: midnight.py) se helper lazmi ship ho.
+
+def clamp_window_size(width,height,work_width,work_height,margin=16):
+    """Requested size ko work area ke andar rakho (margin dono taraf)."""
+    # 120px floor sirf tab jab work area us se bara ho; 100px wali
+    # jagah mein 120 ki window clamp ka matlab hi khatam kar deti thi.
+    max_w=min(max(120,int(work_width)-2*max(0,int(margin))),
+              max(1,int(work_width)))
+    max_h=min(max(120,int(work_height)-2*max(0,int(margin))),
+              max(1,int(work_height)))
+    return (max(1,min(int(width),max_w)) if max_w<120
+            else max(120,min(int(width),max_w)),
+            max(1,min(int(height),max_h)) if max_h<120
+            else max(120,min(int(height),max_h)))
+
+def centered_position(width,height,work_x,work_y,work_width,work_height):
+    """Work area ke centre par position, kinaron se bahir kabhi nahi."""
+    x=int(work_x)+max(0,(int(work_width)-int(width))//2)
+    y=int(work_y)+max(0,(int(work_height)-int(height))//2)
+    x=min(x,int(work_x)+max(0,int(work_width)-int(width)))
+    y=min(y,int(work_y)+max(0,int(work_height)-int(height)))
+    return (x,y)
+
+def normalize_rect(x1,y1,x2,y2):
+    """Drag ke do konay -> (x,y,w,h) positive size ke saath."""
+    return (min(x1,x2),min(y1,y2),abs(x2-x1),abs(y2-y1))
+
+def arrow_head_points(x1,y1,x2,y2,size):
+    """Arrow tip (x2,y2) ke do head points; zero-length par khaali."""
+    dx,dy=x2-x1,y2-y1
+    length=math.hypot(dx,dy)
+    if length<1 or size<=0:
+        return []
+    ux,uy=dx/length,dy/length
+    spread=0.42
+    points=[]
+    for sign in (1,-1):
+        cos_a=math.cos(spread*sign);sin_a=math.sin(spread*sign)
+        bx=-(ux*cos_a-uy*sin_a);by=-(ux*sin_a+uy*cos_a)
+        points.append((x2+bx*size,y2+by*size))
+    return points
+
+def image_stats(pixels,width,height,channels=3,rowstride=None,
+                sample_step=None):
+    """Offline image analysis ke asal numbers (koi model/network nahi).
+
+    pixels: bytes/memoryview RGB(A), rowstride bytes per row.
+    Dominant rang 32-step buckets se, brightness/saturation shares ke
+    saath.  Yeh 'AI describe' ka imaandar local hissa hai: rang, roshni
+    aur size asal hain, scene ki pehchan ka dawa nahi.
+    """
+    width=max(0,int(width));height=max(0,int(height))
+    channels=max(1,int(channels))
+    if rowstride is None:
+        rowstride=width*channels
+    if not width or not height or pixels is None or channels<3:
+        return {'width':width,'height':height,'brightness':0.0,
+                'dominant':[],'dark_share':0.0,'bright_share':0.0,
+                'saturated_share':0.0,'samples':0}
+    if sample_step is None:
+        sample_step=max(1,int(math.sqrt(width*height/4096)) or 1)
+    buckets={};total=0;lum_sum=0.0;dark=bright=saturated=0
+    for y in range(0,height,sample_step):
+        row=y*rowstride
+        for x in range(0,width,sample_step):
+            i=row+x*channels
+            if i+2>=len(pixels):
+                continue
+            r,g,b=pixels[i],pixels[i+1],pixels[i+2]
+            lum=(0.2126*r+0.7152*g+0.0722*b)/255.0
+            lum_sum+=lum;total+=1
+            if lum<0.25:dark+=1
+            if lum>0.75:bright+=1
+            if max(r,g,b)-min(r,g,b)>90:saturated+=1
+            key=(r//32*32+16,g//32*32+16,b//32*32+16)
+            buckets[key]=buckets.get(key,0)+1
+    if not total:
+        return {'width':width,'height':height,'brightness':0.0,
+                'dominant':[],'dark_share':0.0,'bright_share':0.0,
+                'saturated_share':0.0,'samples':0}
+    dominant=[(r,g,b,count/total) for (r,g,b),count in
+              sorted(buckets.items(),key=lambda kv:-kv[1])[:4]]
+    return {'width':width,'height':height,
+            'brightness':lum_sum/total,'dominant':dominant,
+            'dark_share':dark/total,'bright_share':bright/total,
+            'saturated_share':saturated/total,'samples':total}
+
+def _color_name(r,g,b):
+    if max(r,g,b)-min(r,g,b)<28:
+        return 'white/grey' if r>170 else ('black/dark grey' if r<70
+                                            else 'grey')
+    hue=math.degrees(math.atan2(math.sqrt(3)*(g-b),2*r-g-b))%360
+    names=[(15,'red'),(45,'orange'),(75,'yellow'),(160,'green'),
+           (200,'cyan'),(260,'blue'),(320,'purple'),(361,'pink/red')]
+    return next(name for limit,name in names if hue<limit)
+
+def describe_image(stats,ocr_text=None,ocr_available=False):
+    """image_stats (+ optional OCR text) ko imaandar lines mein badlo."""
+    w,h=stats.get('width',0),stats.get('height',0)
+    bright=stats.get('brightness',0.0)
+    mood=('bright' if bright>0.62 else
+          'dark' if bright<0.32 else 'mid-tone')
+    lines=[f'Offline image analysis (local only, no download, '
+           f'not a vision model): {w}×{h} px, {mood} image '
+           f'(average brightness {bright:.0%}).']
+    dominant=stats.get('dominant') or []
+    if dominant:
+        parts=[f'{_color_name(r,g,b)} #{r:02x}{g:02x}{b:02x} '
+               f'({share:.0%})' for r,g,b,share in dominant]
+        lines.append('Dominant colours: '+', '.join(parts)+'.')
+    lines.append(f'Dark areas {stats.get("dark_share",0):.0%}, '
+                 f'bright areas {stats.get("bright_share",0):.0%}, '
+                 f'vivid colour {stats.get("saturated_share",0):.0%}.')
+    text=(ocr_text or '').strip()
+    if text:
+        lines.append('Text found by OCR: '+text[:400])
+    elif ocr_available:
+        lines.append('OCR found no readable text in this image.')
+    else:
+        lines.append('OCR (tesseract) is not available, so text in '
+                     'the image was not read.')
+    return lines
+
+_themed_css_installed=False
+def _install_themed_css():
+    global _themed_css_installed
+    if _themed_css_installed:
+        return
+    _themed_css_installed=True
+    radius=token_px('radius_window')
+    css=f'''
+    #themeHeader {{background-image:{header_surface()};
+      border:0;border-bottom:1px solid rgba(69,200,242,.18);
+      border-radius:{radius}px {radius}px 0 0;
+      padding:{ref_px(10)}px {ref_px(16)}px;}}
+    #themeStatus {{background-image:{inner_surface()};
+      border:0;border-top:1px solid rgba(69,200,242,.18);
+      border-radius:0 0 {radius}px {radius}px;
+      padding:{ref_px(7)}px {ref_px(16)}px;}}
+    #themeBody {{background:transparent;background-image:none;
+      border:0;box-shadow:none;}}
+    #themeHeader label, #themeStatus label {{color:white;
+      text-shadow:0 1px 6px rgba(0,4,28,.65);}}
+    button.sadique-tool {{border-radius:{ref_px(12)}px;
+      padding:{ref_px(6)}px {ref_px(12)}px;}}
+    button.sadique-tool:checked {{
+      background-image:linear-gradient(130deg,rgba(0,119,200,.92),
+        rgba(0,169,221,.92),rgba(18,198,238,.92));
+      border:1px solid rgba(127,244,255,.85);color:white;}}
+    button.sadique-swatch {{border-radius:{ref_px(12)}px;
+      padding:{ref_px(4)}px {ref_px(8)}px;
+      border:2px solid rgba(190,225,255,.35);}}
+    button.sadique-swatch.sadique-selected {{
+      border:2px solid #ffffff;
+      box-shadow:0 0 0 2px rgba(25,246,255,.75),
+        0 0 14px rgba(0,205,255,.55);}}
+    '''
+    provider=Gtk.CssProvider()
+    try:
+        provider.load_from_data(css.encode())
+        Gtk.StyleContext.add_provider_for_screen(
+            Gdk.Screen.get_default(),provider,735)
+    except Exception:
+        pass
+
+def themed_window(win,title,subtitle='',status='',work_area=None,
+                  default_size=None,radius=None,close_on_escape=True):
+    """Kisi bhi Gtk.Window ko Midnight Indigo theme-matched banao.
+
+    Undecorated rounded glass (round_edges), apna headerbar (title,
+    subtitle, close button, drag-to-move), neeche status bar, Esc par
+    destroy, aur size work area mein clamp + centred.  Mojooda child
+    body mein wrap ho jata hai; warna khaali body milta hai.
+    Returns dict: header/body/status_label/title_label/close_button/
+    set_status(text).  Dobara call par wahi parts wapas (idempotent).
+    """
+    existing=getattr(win,'_sadique_themed',None)
+    if existing is not None:
+        return existing
+    _install_themed_css()
+    if radius is None:
+        radius=token_px('radius_window')
+    win.set_title(title)
+    win.set_decorated(False)
+    win.set_resizable(False)
+    round_edges(win,radius)
+    child=win.get_child()
+    if child is not None:
+        win.remove(child)
+    shell=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,name='windowShell')
+    header=Gtk.Box(spacing=ref_px(10),name='themeHeader')
+    titles=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=0)
+    title_label=Gtk.Label(label=title,name='heading',xalign=0)
+    titles.pack_start(title_label,False,False,0)
+    if subtitle:
+        titles.pack_start(Gtk.Label(label=subtitle,name='muted',
+                                    xalign=0,ellipsize=3),False,False,0)
+    header.pack_start(titles,True,True,0)
+    close_button=Gtk.Button(name='titlebutton',tooltip_text='Close',
+                            valign=Gtk.Align.CENTER)
+    close_button.get_style_context().add_class('titlebutton')
+    close_button.get_style_context().add_class('close')
+    close_button.set_size_request(ref_px(48),ref_px(40))
+    try:
+        glyph=icon('close',ref_px(20))
+    except Exception:
+        glyph=Gtk.Label(label='✕')
+    glyph.set_halign(Gtk.Align.CENTER);glyph.set_valign(Gtk.Align.CENTER)
+    close_button.add(glyph)
+    close_button.connect('clicked',lambda *_:win.destroy())
+    header.pack_end(close_button,False,False,0)
+    def _drag(_widget,event):
+        if event.button==1 and not isinstance(
+                event.get_event_widget(),Gtk.Button):
+            win.begin_move_drag(event.button,int(event.x_root),
+                                int(event.y_root),event.time)
+            return True
+        return False
+    header.add_events(Gdk.EventMask.BUTTON_PRESS_MASK)
+    header.connect('button-press-event',_drag)
+    shell.pack_start(header,False,False,0)
+    body=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,name='themeBody')
+    if child is not None:
+        body.pack_start(child,True,True,0)
+    shell.pack_start(body,True,True,0)
+    status_bar=Gtk.Box(name='themeStatus')
+    status_label=Gtk.Label(label=status,name='muted',xalign=0,
+                           ellipsize=3)
+    status_bar.pack_start(status_label,True,True,0)
+    shell.pack_start(status_bar,False,False,0)
+    win.add(shell)
+    if close_on_escape:
+        win.connect('key-press-event',
+                    lambda _w,e:win.destroy()
+                    if e.keyval==Gdk.KEY_Escape else False)
+    # Work area: caller dock reserve de sakta hai (x,y,w,h); warna
+    # poora monitor.  Size clamp + centred, phir har allocation par
+    # position screen ke andar (drag ke baad bhi poori window dikhe
+    # jab tak size fit ho).
+    if work_area is None:
+        geo=Gdk.Display.get_default().get_monitor(0).get_geometry()
+        work_area=(geo.x,geo.y,geo.width,geo.height)
+    wx,wy,ww,wh=(int(v) for v in work_area)
+    if default_size is not None:
+        size=clamp_window_size(default_size[0],default_size[1],ww,wh,
+                               margin=ref_px(14))
+        win.set_default_size(*size)
+        win.move(*centered_position(size[0],size[1],wx,wy,ww,wh))
+    def _keep_on_screen(_win,alloc):
+        if alloc.width>ww or alloc.height>wh:
+            return
+        x,y=win.get_position()
+        nx=min(max(x,wx),wx+ww-alloc.width)
+        ny=min(max(y,wy),wy+wh-alloc.height)
+        if (nx,ny)!=(x,y):
+            win.move(nx,ny)
+    win.connect('size-allocate',_keep_on_screen)
+    _centered=[False]
+    def _center_on_map(*_):
+        # Sirf pehli dafa: user window hata kar minimize/restore
+        # karay to woh wapas centre par na kuday.
+        if _centered[0]:
+            return False
+        _centered[0]=True
+        w,h=win.get_size()
+        if w>1 and h>1:
+            win.move(*centered_position(w,h,wx,wy,ww,wh))
+        return False
+    # Allocation toolbar waghera se badal sakti hai: map ke 500ms
+    # baad asal size par dobara centre, warna window oopar chipak
+    # jati thi (Annotate proof y=0).
+    win.connect('map',lambda *_:GLib.timeout_add(500,_center_on_map))
+    parts={'header':header,'body':body,'status_bar':status_bar,
+           'status_label':status_label,'title_label':title_label,
+           'close_button':close_button,
+           'set_status':lambda text:status_label.set_text(str(text))}
+    win._sadique_themed=parts
+    return parts
+
 
 # --- Window transitions ---------------------------------------------------
 # Openbox has no genie/zoom animation, so every SadiqueOS app animates
@@ -3993,6 +4330,16 @@ def themed_dialog(parent,title_text,body,actions,default=None,warning=False):
         row.add(button)
         buttons[response]=button
     def keys(_widget,event):
+        # Enter = default jawab (khatarnak dialog mein default Cancel
+        # hai, is liye Enter wahan install/delete nahi karega).
+        if event.keyval in (Gdk.KEY_Return,Gdk.KEY_KP_Enter):
+            # Tab se koi aur button focus ho to Enter usi ko dabaye
+            # (GTK ka asal rawaiya); warna default jawab.
+            focus=dialog.get_focus()
+            if isinstance(focus,Gtk.Button) and \
+                    focus is not buttons.get(default):
+                return False
+            answer(default);return True
         if event.keyval==Gdk.KEY_Escape:
             answer(default);return True
         # Explicit Alt+mnemonic: GTK mnemonic focus par nirbhar hai,

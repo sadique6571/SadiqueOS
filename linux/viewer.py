@@ -24,6 +24,11 @@ canvas=Gtk.DrawingArea()
 scroll.add(canvas)
 bar=Gtk.Box(name='viewerBar',spacing=px(9))
 frame.add(bar)
+# Status bar: har app ki tarah neeche halat dikhaye (size/tool/AI natija).
+status=Gtk.Label(name='viewerStatus',xalign=0)
+status.set_ellipsize(3)
+frame.add(status)
+def set_status(text):status.set_text(text)
 position=Gtk.Label(xalign=.5)
 files=[]
 photo=book=page=None
@@ -123,7 +128,7 @@ def turn():
     layout()
 def safe(fn):
     try:fn()
-    except (GLib.Error,OSError,ValueError) as e:report(e)
+    except (GLib.Error,OSError,ValueError,ImportError) as e:report(e)
 def action(title,fn,art=None):
     btn=Gtk.Button(tooltip_text=title,name='viewerBtn')
     btn.set_size_request(ref_px(46),ref_px(46))
@@ -155,6 +160,81 @@ def print_current():
             sc=min(pw/photo.get_width(),ph/photo.get_height());cr.scale(sc,sc);Gdk.cairo_set_source_pixbuf(cr,photo,0,0);cr.paint()
     op.connect('draw-page',draw);op.run(Gtk.PrintOperationAction.PRINT_DIALOG,win)
 bar.add(action('Print',print_current,'document-print'))
+# --- Image tools + AI (offline, asal file kabhi overwrite nahi hoti) ---
+def _pil():
+    from PIL import Image
+    import io
+    ok,buf=photo.save_to_bufferv('png',[],[])
+    if not ok:raise ValueError('Picture parhi nahi ja saki')
+    return Image.open(io.BytesIO(buf)).convert('RGB')
+def _from_pil(img,label):
+    global photo,w,h,rotation
+    import io
+    buf=io.BytesIO();img.save(buf,'PNG')
+    loader=GdkPixbuf.PixbufLoader.new_with_type('png')
+    loader.write(buf.getvalue());loader.close()
+    photo=loader.get_pixbuf();w,h=photo.get_width(),photo.get_height();rotation=0
+    layout();set_status(label+f'  •  {w}×{h}  •  Save copy se nayi file banegi')
+def need_photo():
+    if book or not photo:
+        set_status('Pehle ek picture kholo — yeh tool PDF par nahi chalta');return False
+    return True
+def flip():
+    if need_photo():
+        from PIL import ImageOps;_from_pil(ImageOps.mirror(_pil()),'Flip ho gaya')
+def grayscale():
+    if need_photo():
+        from PIL import ImageOps;_from_pil(ImageOps.grayscale(_pil()).convert('RGB'),'Black & white ho gaya')
+def enhance():
+    if need_photo():
+        from PIL import ImageEnhance
+        img=_pil();img=ImageEnhance.Color(img).enhance(1.25);img=ImageEnhance.Sharpness(img).enhance(1.6);img=ImageEnhance.Contrast(img).enhance(1.08)
+        _from_pil(img,'AI enhance: rang, sharpness aur contrast behtar')
+def crop_square():
+    if need_photo():
+        img=_pil();s=min(img.size);x=(img.width-s)//2;y=(img.height-s)//2
+        _from_pil(img.crop((x,y,x+s,y+s)),'Centre square crop ho gaya')
+def save_copy():
+    if not need_photo():return
+    src=files[index];out=src.with_name(src.stem+'-edited.png');n=1
+    while out.exists():out=src.with_name(f'{src.stem}-edited-{n}.png');n+=1
+    photo.savev(str(out),'png',[],[]);set_status('Save ho gayi: '+out.name)
+def ai_analyze():
+    """Offline AI analysis: dominant rang, roshni, OCR text. Koi download/network nahi."""
+    if not need_photo():return
+    img=_pil();small=img.resize((64,64))
+    colors=small.quantize(colors=5).convert('RGB').getcolors(64*64) or []
+    colors=sorted(colors,reverse=True)[:5]
+    names=[f'#{r:02x}{g:02x}{b:02x} ({round(c/40.96)}%)' for c,(r,g,b) in colors]
+    gray=small.convert('L');px=list(gray.getdata());bright=sum(px)/len(px)
+    mood='roshan' if bright>150 else 'gehri/dark' if bright<80 else 'darmiyani roshni'
+    ok,png=photo.save_to_bufferv('png',[],[])
+    set_status('✦ AI analysis chal raha hai (offline)…')
+    def work():
+        # OCR asal (edited) photo par, thread mein: pehle yeh asal
+        # file par UI thread mein 20s tak window freeze karta tha.
+        text=''
+        try:
+            import shutil,subprocess
+            if ok and shutil.which('tesseract'):
+                text=subprocess.run(['tesseract','stdin','stdout','--psm','11'],
+                    input=bytes(png),capture_output=True,timeout=20).stdout.decode(errors='replace').strip()
+        except Exception:text=''
+        lines=[f'✦ AI analysis (offline) — {w}×{h}, {mood} tasveer',
+               'Main rang: '+', '.join(names)]
+        lines.append('Tasveer mein text: '+(text[:300].replace(chr(10),' ') if text else 'koi text nahi mila'))
+        def show():
+            set_status('  •  '.join(lines))
+            d=Gtk.MessageDialog(transient_for=win,modal=True,text='✦ AI image analysis',buttons=Gtk.ButtonsType.CLOSE)
+            d.format_secondary_text(chr(10).join(lines));d.run();d.destroy()
+            return False
+        GLib.idle_add(show)
+    import threading
+    threading.Thread(target=work,daemon=True).start()
+for title,fn,art in [('Flip',flip,'object-flip-horizontal'),('Black & white',grayscale,'image-x-generic'),
+                     ('AI enhance',enhance,'✦'),('Square crop',crop_square,'edit-cut'),
+                     ('Save copy',save_copy,'document-save'),('✦ AI analysis',ai_analyze,'✦')]:
+    bar.add(action(title,fn,art if art!='✦' else 'image-x-generic'))
 def shortcut(_,e):
     keys={Gdk.KEY_Left:lambda:show(index-1),Gdk.KEY_Right:lambda:show(index+1),Gdk.KEY_Escape:win.unfullscreen,Gdk.KEY_plus:lambda:zoom(1.25),Gdk.KEY_minus:lambda:zoom(.8),Gdk.KEY_r:turn}
     if e.keyval in keys:

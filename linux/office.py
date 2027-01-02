@@ -142,7 +142,7 @@ Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(),css,675)
 _glass(f'''
 #suite {{background-image:{ui.outer_surface()};}}
 #suite headerbar {{background-image:{ui.header_surface()};border:0;border-bottom:1px solid rgba(69,200,242,.14);box-shadow:inset 0 1px 0 rgba(190,240,255,{ui.TOKENS['glass_highlight_alpha']});}}
-#suite label {{text-shadow:0 1px 3px rgba(0,4,24,.55);}}
+#suite label {{color:white;opacity:1;text-shadow:0 1px 5px rgba(0,4,28,.72);}}
 #suite #ribbon {{background-image:{ui.inner_surface()};border:1px solid rgba(140,205,255,.20);box-shadow:inset 0 1px 0 rgba(190,240,255,{ui.TOKENS['glass_highlight_alpha']});}}
 #suite #ribbon button,#suite #tabs button,#suite #foot button,#suite headerbar button {{background:transparent;background-image:none;border:1px solid transparent;box-shadow:none;}}
 #suite #ribbon button:hover,#suite #tabs button:hover,#suite #foot button:hover,#suite headerbar button:hover {{background-image:{ui.entry_surface()};border-color:rgba(127,244,255,{ui.TOKENS['glass_border_alpha']});}}
@@ -385,11 +385,12 @@ def save(*_):
     if not path:return
     if not path.lower().endswith(ext):path+=ext
     if Path(path).exists() and dialog('Replace '+path+'?',Gtk.ButtonsType.YES_NO)!=Gtk.ResponseType.YES:return
+    name=None
     try:
         with tempfile.NamedTemporaryFile(dir=Path(path).parent,delete=False) as tmp:
             name=tmp.name
         export(name)
-        os.replace(name,path)
+        os.replace(name,path);name=None
         Gtk.RecentManager.get_default().add_item(Path(path).resolve().as_uri())
         dirty=False
         filename.set_text(Path(path).name)
@@ -398,6 +399,10 @@ def save(*_):
             save_version('sheets',path)
         status.set_text('Saved   ·   '+path)
     except Exception as exc:dialog(str(exc))
+    finally:
+        if name:
+            try:os.unlink(name)
+            except OSError:pass
 def load(path):
     global dirty
     if not path:return
@@ -984,8 +989,13 @@ if not sheet:
     # New / Open / Save / Save as with a remembered path.
     def write_doc(path, make_version=True):
         with tempfile.NamedTemporaryFile(dir=Path(path).parent,delete=False) as tmp:name=tmp.name
-        export(name)
-        os.replace(name,path)
+        try:
+            export(name)
+            os.replace(name,path);name=None
+        finally:
+            if name:
+                try:os.unlink(name)
+                except OSError:pass
         if make_version:save_version('writer',path)
         Gtk.RecentManager.get_default().add_item(Path(path).resolve().as_uri())
     def save_as(*_):

@@ -94,6 +94,49 @@ def popup_close_200(win):
     if 'duration_ms' in params:kwargs['duration_ms']=POPUP_MS
     elif 'duration' in params:kwargs['duration']=POPUP_MS
     return ui.popup_close(win,**kwargs)
+def request_popup_close(win):
+    # Har close rasta (toggle, Esc, focus-out, item click) yahin se:
+    # _sadique_closing lazmi set ho, warna Esc/dismiss se band hoti
+    # window par agli click toggle samajh kar phir close bhejti thi
+    # aur panel khulta hi nahi tha (Control Center khaali desktop).
+    # Safety: ghost/busy queue atak jaye to 800ms baad destroy, taake
+    # global state (controls/launcher/popup) lazmi saaf ho.
+    if win is None:return
+    if getattr(win,'_sadique_closing',False):
+        return
+    win._sadique_closing=True
+    popup_close_200(win)
+    def _force_destroy():
+        try:
+            if win.get_visible():win.destroy()
+        except Exception:pass
+        return False
+    GLib.timeout_add(800,_force_destroy)
+def _popup_toggle_state(win):
+    # 'open' = visible panel, click band karay.  'gone' = koi panel
+    # nahi ya band/hidden atak gaya: purana destroy karke naya kholo,
+    # pehli click kabhi zaya na ho.
+    if win is None:return 'gone'
+    if getattr(win,'_sadique_closing',False) or not win.get_visible():
+        try:win.destroy()
+        except Exception:pass
+        return 'gone'
+    return 'open'
+def _repair_desktop_damage():
+    # Panel band honay par expose huwa desktop hissa adhoora reh jata
+    # tha (picom use-damage): desktop+dock+branding/icons aik dafa
+    # poora repaint, sirf transition par, har frame nahi.
+    def repair():
+        for name in ('desk','dock','brand','clock','today'):
+            widget=globals().get(name)
+            if widget is not None:
+                try:widget.queue_draw()
+                except Exception:pass
+        for widget in globals().get('desktop_icon_buttons') or []:
+            try:widget.queue_draw()
+            except Exception:pass
+        return False
+    GLib.idle_add(repair)
 def make_transparent(win):
     # Desktop window transparent: time/weather/dock ke peechay black
     # backing na ho.  Sirf composited RGBA par, warna backing store
@@ -220,7 +263,7 @@ def tick():
 tick()
 style=Gtk.CssProvider()
 style.load_from_data(f"""
-#desktopMenu {{box-shadow:none;}}
+#desktopMenu {{background:transparent;background-color:transparent;border-radius:{ref_px(18)}px;box-shadow:none;padding:{ref_px(6)}px;}} #desktopMenu menuitem {{border-radius:{ref_px(12)}px;}}
 #desktop, #desktopFixed {{background:transparent;background-image:none;border:0;box-shadow:none;}}
 #brand, #time, #date {{background:transparent;background-image:none;border:0;box-shadow:none;text-shadow:0 2px 14px rgba(0,5,35,.55);}}
 #brand {{font-size:{ref_px(30)}px;font-weight:600;}}
@@ -287,7 +330,7 @@ button:focus, entry:focus {{outline:none;border-color:#19f6ff;box-shadow:0 0 0 1
 #clipboardHistory label, #notificationCenter label {{color:white;}}
 #clipboardCard, #notificationCard {{background-image:{ui.inner_surface()};border:1px solid rgba(140,205,255,.26);border-radius:{px(14)}px;padding:{px(4)}px;}}
 #clipboardCard:hover, #notificationCard:hover {{background-image:{ui.entry_surface()};border-color:#19f6ff;}}
-#shotPreview label {{color:white;}}
+#shotPreview label, #shotAnnotate label {{color:white;}} #shotAnnotate {{border:1px solid #3e82bb;border-radius:{px(24)}px;color:white;}}
 #launcher, #panel {{background:linear-gradient(125deg,rgba(52,96,190,{glass_a:.3f}),rgba(30,58,140,{glass_a:.3f}),rgba(52,66,160,{glass_a:.3f}));}}
 /* Demo top border glow: bright cyan line along the TOP edge and
    following both rounded top corners (border-radius matches the
@@ -751,24 +794,69 @@ def night_schedule_check():
             apply_night_light(want)
     return True
 def dismiss_when_unfocused(w):
-    # Some X servers send a transient FocusOut while mapping the search field.
+    # Pehli click par panel lazmi khula rahe: jo window kabhi active
+    # hui hi nahi (WM ne focus nahi diya, set_focus(None) waghera)
+    # usay focus poll band nahi karay ga -- pehle 360+280ms mein
+    # Control Center khud band ho jata tha aur tour ko khaali
+    # desktop milta tha.  Auto-close sirf tab jab window aik dafa
+    # active ho chuki ho, ya 6s guzar jayein, pointer panel se
+    # bahir ho aur user ne panel ko chhua bhi na ho.
+    import time as _time
+    state={'seen_active':False,'interacted':False,
+           'shown_at':_time.monotonic()}
+    def _mark_active(*_):
+        state['seen_active']=True
+        return False
+    w.connect('focus-in-event',_mark_active)
+    def _mark_interacted(*_):
+        state['interacted']=True
+        state['seen_active']=True
+        return False
+    w.add_events(Gdk.EventMask.BUTTON_PRESS_MASK)
+    w.connect('button-press-event',_mark_interacted)
+    def _pointer_inside():
+        try:
+            display=Gdk.Display.get_default()
+            seat=display.get_default_seat()
+            _screen,px_,py_=seat.get_pointer().get_position()
+            x,y=w.get_position();width,height=w.get_size()
+            return x<=px_<x+width and y<=py_<y+height
+        except Exception:
+            return False
     def armed():
-        if w.get_visible():
-            def leave(*_):
-                def after_focus_change():
-                    if w.get_visible() and not w.is_active():popup_close_200(w)
-                    return False
-                GLib.timeout_add(90,after_focus_change)
+        if not w.get_visible():
+            return False
+        if w.is_active():
+            state['seen_active']=True
+        def leave(*_):
+            def after_focus_change():
+                if (w.get_visible() and state['seen_active']
+                        and not w.is_active()):
+                    request_popup_close(w)
                 return False
-            w.connect('focus-out-event',leave)
-            def other_window():
-                if not w.get_visible():return False
-                active=Gdk.Screen.get_default().get_active_window()
-                if active and active!=w.get_window() and not w.is_active():
-                    popup_close_200(w)
-                    return False
+            GLib.timeout_add(90,after_focus_change)
+            return False
+        w.connect('focus-out-event',leave)
+        def other_window():
+            if not w.get_visible():
+                return False
+            if w.is_active():
+                state['seen_active']=True
                 return True
-            GLib.timeout_add(280,other_window)
+            active=Gdk.Screen.get_default().get_active_window()
+            if not active or active==w.get_window():
+                return True
+            if state['seen_active']:
+                request_popup_close(w)
+                return False
+            # Kabhi active nahi hui: pehli click ka panel bachao.
+            if (not state['interacted']
+                    and _time.monotonic()-state['shown_at']>6
+                    and not _pointer_inside()):
+                request_popup_close(w)
+                return False
+            return True
+        GLib.timeout_add(280,other_window)
         return False
     GLib.timeout_add(360,armed)
 forecast=None
@@ -1153,6 +1241,7 @@ def _fuzzy_score(query,text):
 def _calc_result(query):
     """Safe calculator for launcher/command bar: numbers + - * / % ( )."""
     q=query.strip().replace('x','*').replace('×','*').replace('÷','/')
+    if len(q)>100:return None  # bara hisaab launcher ko atka na de
     if not re.fullmatch(r'[0-9+\-*/().% ]+',q) or not any(c in q for c in '+-*/%'):
         return None
     try:
@@ -1189,12 +1278,10 @@ def _file_results(query,limit=4):
 
 def menu(origin=None):
     global launcher
-    if launcher and getattr(launcher,'_sadique_closing',False):
-        launcher.destroy();launcher=None
-    elif launcher:
-        launcher._sadique_closing=True
-        popup_close_200(launcher)
+    if _popup_toggle_state(launcher)=='open':
+        request_popup_close(launcher)
         return
+    launcher=None
     suppress_dock_tooltips()
     w=Gtk.Window(name='launcher',decorated=False,resizable=False)
     launcher=w
@@ -1203,11 +1290,12 @@ def menu(origin=None):
         global launcher
         if launcher is w:launcher=None
         restore_dock_tooltips(exclude=w)
+        _repair_desktop_damage()
     w.connect('destroy',clear)
     w.set_keep_above(True)
     w.set_skip_taskbar_hint(True)
     dismiss_when_unfocused(w)
-    w.connect('key-press-event',lambda _,e:popup_close_200(w) if e.keyval==Gdk.KEY_Escape else False)
+    w.connect('key-press-event',lambda _,e:request_popup_close(w) if e.keyval==Gdk.KEY_Escape else False)
     popup_transition_200(w,origin=origin,max_bottom=panel_bottom())
     body=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=ref_px(10),border_width=ref_px(22),name='launcherBody')
     w.add(body)
@@ -1257,7 +1345,7 @@ def menu(origin=None):
     body.add(scroll)
     def run(fn,button=None):
         if button is not None:_launch_origin[0]=widget_rect(button)
-        w._sadique_closing=True;popup_close_200(w)
+        request_popup_close(w)
         fn()
     def fill(*_):
         for item in grid.get_children():grid.remove(item)
@@ -2121,7 +2209,7 @@ def dock_press(index,button):
         360,lambda:(button.get_style_context().remove_class('dockRing'),
                     False)[1]))
 def _dock_context_menu(button,title,action,event):
-    menu=Gtk.Menu(name='desktopMenu');ui.round_edges(menu,ref_px(24))
+    menu=Gtk.Menu(name='desktopMenu');ui.round_edges(menu,ref_px(18))
     def add(label,fn):
         item=Gtk.MenuItem(label=label)
         item.connect('activate',lambda _i,f=fn:f());menu.append(item)
@@ -2600,8 +2688,9 @@ def command_items():
     return items
 def open_commandbar():
     global commandbar_win
-    if commandbar_win is not None:
-        popup_close_200(commandbar_win);return True
+    if _popup_toggle_state(commandbar_win)=='open':
+        request_popup_close(commandbar_win);return True
+    commandbar_win=None
     w=Gtk.Window(name='commandbar',decorated=False,resizable=False)
     commandbar_win=w
     ui.round_edges(w,px(22))
@@ -3128,6 +3217,37 @@ def _save_screenshot_pix(pix,path=None):
     except (OSError,GLib.Error):
         return None,None
 
+def _draw_shape(cr,shape):
+    """Aik shape (pen/line/rect/arrow) cairo par; image coordinates."""
+    points=shape.get('points') or []
+    if not points:
+        return
+    cr.set_source_rgba(*shape.get('color',(1,.25,.25,1)))
+    cr.set_line_width(max(1.5,shape.get('width',4)))
+    cr.set_line_cap(1);cr.set_line_join(1)  # round cap/join
+    kind=shape.get('kind','pen')
+    if kind=='rect' and len(points)>=2:
+        x,y,w,h=ui.normalize_rect(points[0][0],points[0][1],
+                                  points[-1][0],points[-1][1])
+        cr.rectangle(x,y,w,h);cr.stroke()
+        return
+    if kind in ('line','arrow') and len(points)>=2:
+        (x1,y1),(x2,y2)=points[0],points[-1]
+        cr.move_to(x1,y1);cr.line_to(x2,y2);cr.stroke()
+        if kind=='arrow':
+            head=max(10,shape.get('width',4)*3.2)
+            for hx,hy in ui.arrow_head_points(x1,y1,x2,y2,head):
+                cr.move_to(x2,y2);cr.line_to(hx,hy);cr.stroke()
+        return
+    if len(points)==1:
+        cr.arc(points[0][0],points[0][1],
+               max(1.5,shape.get('width',4)/2),0,6.2832);cr.fill()
+        return
+    cr.move_to(*points[0])
+    for point in points[1:]:
+        cr.line_to(*point)
+    cr.stroke()
+
 def _annotate_pixbuf(pix,strokes,color=(1,.25,.25,1)):
     import cairo
     sw,sh=pix.get_width(),pix.get_height()
@@ -3135,87 +3255,401 @@ def _annotate_pixbuf(pix,strokes,color=(1,.25,.25,1)):
     cr=cairo.Context(surface)
     Gdk.cairo_set_source_pixbuf(cr,pix,0,0);cr.paint()
     for stroke in strokes:
-        if len(stroke)<2:continue
-        cr.set_source_rgba(*stroke.get('color',color))
-        cr.set_line_width(max(2,stroke.get('width',max(3,sw//320))))
-        cr.set_line_cap(cairo.LINE_CAP_ROUND);cr.set_line_join(cairo.LINE_JOIN_ROUND)
-        cr.move_to(*stroke['points'][0])
-        for point in stroke['points'][1:]:cr.line_to(*point)
-        cr.stroke()
+        shape=dict(stroke)
+        shape.setdefault('color',color)
+        shape.setdefault('width',max(3,sw//320))
+        _draw_shape(cr,shape)
     surface.flush()
     return Gdk.pixbuf_get_from_surface(surface,0,0,sw,sh)
 
+annotate_win=None
 def open_screenshot_annotator(path,pix):
-    sw,sh=pix.get_width(),pix.get_height()
-    max_w=min(rect.width-px(120),px(980));max_h=min(rect.height-px(180),px(650))
-    scale=min(max_w/max(1,sw),max_h/max(1,sh),1.0)
-    dw=max(1,round(sw*scale));dh=max(1,round(sh*scale))
+    """Theme-matched Annotate: rounded glass, header/status bar,
+    centred+clamped, tools pen/line/rect/arrow/eraser/crop, swatches,
+    undo/clear, rotate/resize, offline image analysis, Save copy.
+    Close/Esc/Alt+F4 sab destroy karte hain (tour close bhi)."""
+    global annotate_win
+    if annotate_win is not None:
+        try:annotate_win.destroy()
+        except Exception:pass
+        annotate_win=None
+    state={'pix':pix,'shapes':[],'undo':[],'tool':'pen',
+           'color_name':'Red','color':(1,.22,.28,1),'width':None,
+           'active':None,'crop_start':None,'crop_now':None}
+    work=(rect.x,rect.y,rect.width,max(240,panel_bottom()-rect.y))
+    # Header+2 toolbar rows+status ke liye jagah chhor kar canvas.
+    chrome_h=px(330);chrome_w=px(36)
+    max_w=min(work[2]-px(48),px(1040));max_h=min(work[3]-chrome_h,px(620))
+    def fit():
+        sw,sh=state['pix'].get_width(),state['pix'].get_height()
+        scale=min(max_w/max(1,sw),max_h/max(1,sh),1.0)
+        return scale,max(1,round(sw*scale)),max(1,round(sh*scale))
+    scale,dw,dh=fit()
+    state['scale']=scale
     w=Gtk.Window(title='Annotate screenshot',name='shotAnnotate')
-    w.set_default_size(dw+px(40),dh+px(110))
-    box=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=px(8),border_width=px(12))
-    w.add(box)
-    toolbar=Gtk.Box(spacing=px(8))
-    colors=[('Red',(1,.22,.28,1)),('Yellow',(1,.86,.20,1)),('Cyan',(0.1,.85,1,1))]
-    current={'color':colors[0][1]};strokes=[];active={'stroke':None}
-    for name,color in colors:
-        b=Gtk.Button(label=name)
-        b.connect('clicked',lambda _b,c=color:current.__setitem__('color',c))
-        toolbar.add(b)
-    clearb=Gtk.Button(label='Clear')
-    def clear_strokes(*_):
-        strokes.clear();area.queue_draw()
-    clearb.connect('clicked',clear_strokes);toolbar.add(clearb)
-    def finish_annotation(*_):
+    annotate_win=w
+    w.set_wmclass('sadique-shell','sadique-shell')
+    w.set_keep_above(True);w.set_skip_pager_hint(True)
+    parts=ui.themed_window(
+        w,'Annotate screenshot',
+        subtitle=(path.name if path else 'Screenshot'),
+        status='Drag on the image to draw',
+        work_area=work,default_size=(dw+chrome_w,dh+chrome_h))
+    body=parts['body'];body.set_spacing(px(8))
+    body.set_border_width(px(12))
+    def _gone(*_):
+        global annotate_win
+        if annotate_win is w:annotate_win=None
+        _repair_desktop_damage()
+    w.connect('destroy',_gone)
+    # --- Toolbar row 1: tools -------------------------------------
+    tools_row=Gtk.Box(spacing=px(6))
+    body.pack_start(tools_row,False,False,0)
+    tool_buttons={}
+    def set_status(extra=''):
+        sw,sh=state['pix'].get_width(),state['pix'].get_height()
+        text=(f"Drag on the image to draw  ·  Tool: {state['tool'].title()}"
+              f"  ·  Colour: {state['color_name']}  ·  {sw}×{sh}px"
+              f"  ·  {round(state['scale']*100)}%")
+        if extra:text+='  ·  '+extra
+        parts['set_status'](text)
+    selecting=[False]
+    def select_tool(name):
+        if selecting[0]:
+            return
+        selecting[0]=True
         try:
-            annotated=_annotate_pixbuf(pix,strokes)
-            stamp=datetime.datetime.now(zone).strftime('%Y%m%d-%H%M%S')
-            pictures=Path.home()/'Pictures';pictures.mkdir(parents=True,exist_ok=True)
-            out=pictures/f'Screenshot-{stamp}-annotated.png';n=1
-            while out.exists():out=pictures/f'Screenshot-{stamp}-annotated-{n}.png';n+=1
-            annotated.savev(str(out),'png',[],[])
-            status.set_text('Saved   ·   '+out.name)
-            show_screenshot_preview(out,annotated)
-        except Exception as exc:status.set_text('Could not save annotation: '+str(exc))
-    saveb=Gtk.Button(label='Save copy');saveb.connect('clicked',finish_annotation);toolbar.add(saveb)
-    closeb=Gtk.Button(label='Close');closeb.connect('clicked',lambda *_:w.destroy());toolbar.add(closeb)
-    box.add(toolbar)
+            state['tool']=name
+            for key,button in tool_buttons.items():
+                button.set_active(key==name)
+        finally:
+            selecting[0]=False
+        hints={'pen':'drag to draw','line':'drag for a straight line',
+               'rect':'drag a rectangle','arrow':'drag an arrow',
+               'eraser':'drag over marks to erase them',
+               'crop':'drag the part to keep, release to crop'}
+        set_status(hints.get(name,''))
+    for name,label in [('pen','Pen'),('line','Line'),('rect','Rectangle'),
+                       ('arrow','Arrow'),('eraser','Eraser'),
+                       ('crop','Crop')]:
+        button=Gtk.ToggleButton(label=label)
+        button.get_style_context().add_class('sadique-tool')
+        button.set_tooltip_text(label+' tool')
+        button.connect('clicked',lambda _b,n=name:select_tool(n))
+        tool_buttons[name]=button;tools_row.add(button)
+    width_button=Gtk.Button(label='Width: M')
+    width_button.get_style_context().add_class('sadique-tool')
+    widths=[('S',0.6),('M',1.0),('L',1.8)];width_index=[1]
+    def cycle_width(*_):
+        width_index[0]=(width_index[0]+1)%len(widths)
+        width_button.set_label('Width: '+widths[width_index[0]][0])
+        set_status()
+    width_button.connect('clicked',cycle_width);tools_row.add(width_button)
+    # --- Toolbar row 2: swatches; row 3: actions ------------------
+    # Aik hi row choti screen par window ko screen se bara kar deti
+    # thi (proof 1421px); alag rows har size par fit hain.
+    row2=Gtk.Box(spacing=px(6))
+    body.pack_start(row2,False,False,0)
+    row3=Gtk.Box(spacing=px(6))
+    body.pack_start(row3,False,False,0)
+    colors=[('Red',(1,.22,.28,1),'#ff3847'),('Yellow',(1,.86,.20,1),'#ffdb33'),
+            ('Cyan',(0.1,.85,1,1),'#1ad9ff'),('Green',(.25,.95,.45,1),'#40f273'),
+            ('White',(1,1,1,1),'#ffffff'),('Black',(0,0,0,1),'#111111')]
+    swatches={}
+    for name,color,hexcode in colors:
+        button=Gtk.Button(tooltip_text=name)
+        button.get_style_context().add_class('sadique-swatch')
+        if name==state['color_name']:
+            button.get_style_context().add_class('sadique-selected')
+        content=Gtk.Box(spacing=px(5))
+        chip=Gtk.Label(label='  ')
+        chip_provider=Gtk.CssProvider()
+        chip_provider.load_from_data(
+            f'label{{background:{hexcode};border-radius:6px;'
+            f'border:1px solid rgba(255,255,255,.7);}}'.encode())
+        chip.get_style_context().add_provider(chip_provider,800)
+        chip.set_size_request(px(18),px(18))
+        content.add(chip);content.add(Gtk.Label(label=name))
+        button.add(content)
+        def pick(_b,n=name,c=color):
+            state['color_name']=n;state['color']=c
+            for key,btn in swatches.items():
+                ctx=btn.get_style_context()
+                if key==n:ctx.add_class('sadique-selected')
+                else:ctx.remove_class('sadique-selected')
+            set_status()
+        button.connect('clicked',pick)
+        swatches[name]=button;row2.add(button)
+    # --- Canvas ----------------------------------------------------
     area=Gtk.DrawingArea();area.set_size_request(dw,dh)
-    box.add(area)
-    status=Gtk.Label(label='Drag on the image to draw',name='muted',xalign=0)
-    box.add(status)
-    def draw(widget,cr):
+    area.set_halign(Gtk.Align.CENTER)
+    # FILL hota to area canvas se lamba ho kar neeche kaali patti
+    # banata tha (proof); CENTRE par allocation asal dh jitni hai.
+    area.set_valign(Gtk.Align.CENTER)
+    body.pack_start(area,True,True,0)
+    scaled_cache={'pix':None,'key':None}
+    def scaled_pix():
+        sw,sh=state['pix'].get_width(),state['pix'].get_height()
+        key=(id(state['pix']),sw,sh,dw,dh)
+        if scaled_cache['key']!=key:
+            scaled_cache['key']=key
+            scaled_cache['pix']=state['pix'].scale_simple(
+                dw,dh,GdkPixbuf.InterpType.BILINEAR)
+        return scaled_cache['pix']
+    def draw(_widget,cr):
         cr.set_source_rgb(.02,.04,.12);cr.paint()
-        scaled=pix.scale_simple(dw,dh,GdkPixbuf.InterpType.BILINEAR)
-        Gdk.cairo_set_source_pixbuf(cr,scaled,0,0);cr.paint()
-        cr.save();cr.scale(scale,scale)
-        for stroke in strokes:
-            if len(stroke['points'])<2:continue
-            cr.set_source_rgba(*stroke['color']);cr.set_line_width(stroke['width'])
-            cr.set_line_cap(1);cr.set_line_join(1)
-            cr.move_to(*stroke['points'][0])
-            for p in stroke['points'][1:]:cr.line_to(*p)
-            cr.stroke()
+        Gdk.cairo_set_source_pixbuf(cr,scaled_pix(),0,0);cr.paint()
+        cr.save();cr.scale(state['scale'],state['scale'])
+        for shape in state['shapes']:
+            _draw_shape(cr,shape)
+        if state['crop_start'] and state['crop_now']:
+            x,y,cw,ch=ui.normalize_rect(
+                state['crop_start'][0],state['crop_start'][1],
+                state['crop_now'][0],state['crop_now'][1])
+            cr.set_source_rgba(0.1,0.9,1,.18);cr.rectangle(x,y,cw,ch)
+            cr.fill();cr.set_source_rgba(1,1,1,.95)
+            cr.set_line_width(2/max(state['scale'],.01))
+            cr.rectangle(x,y,cw,ch);cr.stroke()
         cr.restore()
         return False
     area.connect('draw',draw)
-    def to_image(x,y):return (x/scale,y/scale)
+    # --- AI / offline analysis line (hidden until asked) ----------
+    analysis=Gtk.Label(name='muted',xalign=0,wrap=True,selectable=True)
+    analysis.set_max_width_chars(100)
+    analysis.set_size_request(max(320,dw-px(44)),-1)
+    analysis_scroll=Gtk.ScrolledWindow()
+    analysis_scroll.set_policy(Gtk.PolicyType.NEVER,
+                               Gtk.PolicyType.AUTOMATIC)
+    analysis_scroll.set_max_content_height(px(84))
+    analysis_scroll.set_propagate_natural_height(True)
+    analysis_scroll.add(analysis)
+    analysis_scroll.set_no_show_all(True)
+    body.pack_start(analysis_scroll,False,False,0)
+    # --- Undo / image ops -----------------------------------------
+    def snapshot():
+        state['undo'].append((state['pix'],
+                              [dict(s,points=list(s['points']))
+                               for s in state['shapes']]))
+        del state['undo'][:-30]
+    def refit():
+        nonlocal scale,dw,dh
+        scale,dw,dh=fit();state['scale']=scale
+        area.set_size_request(dw,dh)
+        w.resize(min(work[2]-px(24),dw+chrome_w),
+                 min(work[3]-px(24),dh+chrome_h))
+        area.queue_draw();set_status()
+    def undo(*_):
+        if not state['undo']:
+            set_status('nothing to undo');return
+        state['pix'],state['shapes']=state['undo'].pop()
+        refit()
+    def clear_all(*_):
+        if state['shapes']:
+            snapshot();state['shapes']=[]
+            area.queue_draw();set_status('cleared (Undo brings it back)')
+    def rotate(*_):
+        snapshot()
+        try:
+            state['pix']=state['pix'].rotate_simple(
+                GdkPixbuf.PixbufRotation.CLOCKWISE)
+        except Exception:
+            state['undo'].pop();set_status('rotate unavailable');return
+        state['shapes']=[];refit()
+    def resize_half(*_):
+        sw,sh=state['pix'].get_width(),state['pix'].get_height()
+        if min(sw,sh)<40:
+            set_status('already small');return
+        snapshot()
+        state['pix']=state['pix'].scale_simple(
+            max(1,sw//2),max(1,sh//2),GdkPixbuf.InterpType.BILINEAR)
+        state['shapes']=[];refit()
+    def analyze(*_):
+        # Choti screen par patti spare jagah se zyada na barhay:
+        # window screen se bahir kabhi nahi (800x600 proof).
+        spare=work[3]-w.get_size()[1]
+        analysis_scroll.set_min_content_height(
+            max(24,min(px(64),spare)))
+        analysis_scroll.set_max_content_height(
+            max(24,min(px(84),spare+px(16))))
+        analysis_scroll.set_visible(True)
+        analysis.show()
+        analysis.set_text('Analysing offline…')
+        base=state['pix']
+        def work_thread():
+            stats=ui.image_stats(base.get_pixels(),base.get_width(),
+                                 base.get_height(),
+                                 base.get_n_channels(),
+                                 base.get_rowstride())
+            ocr_text='';ocr_available=bool(shutil.which('tesseract'))
+            if ocr_available:
+                tmp_path=None
+                try:
+                    import tempfile
+                    with tempfile.NamedTemporaryFile(
+                            suffix='.png',delete=False) as tmp:
+                        tmp_path=tmp.name
+                    base.savev(tmp_path,'png',[],[])
+                    out=subprocess.run(
+                        ['tesseract',tmp_path,'stdout','--psm','6'],
+                        capture_output=True,text=True,timeout=15)
+                    ocr_text=(out.stdout or '').strip()
+                except Exception:
+                    ocr_text=''
+                finally:
+                    if tmp_path:
+                        Path(tmp_path).unlink(missing_ok=True)
+            lines=ui.describe_image(stats,ocr_text,ocr_available)
+            if ocr_text:
+                try:
+                    import localai
+                    summary=localai.summarize(ocr_text)
+                    keys=', '.join(localai.keywords(ocr_text))
+                    if summary:
+                        lines.append('Local AI summary of the text: '
+                                     +summary)
+                    if keys:
+                        lines.append('Keywords: '+keys)
+                except Exception:
+                    pass
+            def _show_lines():
+                if annotate_win is w:  # band window par na likho
+                    analysis.set_text('\n'.join(lines))
+                    set_status('offline analysis ready')
+                return False
+            GLib.idle_add(_show_lines)
+        threading.Thread(target=work_thread,daemon=True).start()
+    def save_copy(*_):
+        try:
+            annotated=_annotate_pixbuf(state['pix'],state['shapes'])
+            stamp=datetime.datetime.now(zone).strftime('%Y%m%d-%H%M%S')
+            pictures=Path.home()/'Pictures'
+            pictures.mkdir(parents=True,exist_ok=True)
+            out=pictures/f'Screenshot-{stamp}-annotated.png';n=1
+            while out.exists():
+                out=pictures/f'Screenshot-{stamp}-annotated-{n}.png';n+=1
+            annotated.savev(str(out),'png',[],[])
+            set_status('Saved · '+out.name)
+            show_screenshot_preview(out,annotated)
+        except Exception as exc:
+            set_status('Could not save annotation: '+str(exc))
+    for label,fn,tip in [('Undo',undo,'Undo last change (Ctrl+Z)'),
+                         ('Clear',clear_all,'Remove all marks'),
+                         ('Rotate',rotate,'Rotate image 90° clockwise'),
+                         ('Resize 50%',resize_half,'Halve image size'),
+                         ('AI analysis',analyze,
+                          'Offline local analysis: colours, '
+                          'brightness, OCR text if available'),
+                         ('Save copy',save_copy,'Save annotated copy'),
+                         ('Close',lambda *_:w.destroy(),'Close')]:
+        button=Gtk.Button(label=label,tooltip_text=tip)
+        button.get_style_context().add_class('sadique-tool')
+        button.connect('clicked',fn);row3.add(button)
+    # --- Pointer ----------------------------------------------------
+    def to_image(x,y):
+        sw,sh=state['pix'].get_width(),state['pix'].get_height()
+        return (max(0,min(sw,x/state['scale'])),
+                max(0,min(sh,y/state['scale'])))
+    def base_width():
+        sw=state['pix'].get_width()
+        return max(3,sw//240)*widths[width_index[0]][1]
+    def erase_at(point):
+        radius=max(12,base_width()*4)
+        def seg_dist(a,b):
+            ax,ay=a;bx,by=b;px_,py_=point
+            dx,dy=bx-ax,by-ay
+            t=0 if dx*dx+dy*dy==0 else max(0,min(1,
+                ((px_-ax)*dx+(py_-ay)*dy)/(dx*dx+dy*dy)))
+            return ((px_-(ax+t*dx))**2+(py_-(ay+t*dy))**2)**.5
+        def hit(shape):
+            pts=shape['points']
+            if shape.get('kind')=='rect' and len(pts)>=2:
+                x,y,rw,rh=ui.normalize_rect(pts[0][0],pts[0][1],
+                                            pts[-1][0],pts[-1][1])
+                pts=[(x,y),(x+rw,y),(x+rw,y+rh),(x,y+rh),(x,y)]
+            if len(pts)==1:
+                return seg_dist(pts[0],pts[0])<=radius
+            return any(seg_dist(pts[i],pts[i+1])<=radius
+                       for i in range(len(pts)-1))
+        kept=[s for s in state['shapes'] if not hit(s)]
+        if len(kept)!=len(state['shapes']):
+            state['shapes']=kept;area.queue_draw()
     def press(_w,event):
-        if event.button!=1:return False
-        p=to_image(event.x,event.y)
-        stroke={'points':[p],'color':current['color'],'width':max(4,sw//240)}
-        strokes.append(stroke);active['stroke']=stroke
+        if event.button!=1:
+            return False
+        point=to_image(event.x,event.y)
+        if state['tool']=='crop':
+            state['crop_start']=point;state['crop_now']=point
+            return True
+        snapshot()
+        if state['tool']=='eraser':
+            state['active']='eraser';erase_at(point);return True
+        shape={'kind':state['tool'],'points':[point],
+               'color':state['color'],'width':base_width()}
+        state['shapes'].append(shape);state['active']=shape
+        area.queue_draw()
         return True
     def motion(_w,event):
-        stroke=active['stroke']
-        if stroke is None or not (event.state & Gdk.ModifierType.BUTTON1_MASK):return False
-        stroke['points'].append(to_image(event.x,event.y));area.queue_draw();return True
+        if not (event.state & Gdk.ModifierType.BUTTON1_MASK):
+            return False
+        point=to_image(event.x,event.y)
+        if state['tool']=='crop' and state['crop_start']:
+            state['crop_now']=point;area.queue_draw();return True
+        if state['active']=='eraser':
+            erase_at(point);return True
+        shape=state['active']
+        if shape is None:
+            return False
+        if shape['kind']=='pen':
+            last=shape['points'][-1]
+            shape['points'].append(point)
+            # Sirf naye segment ke aas-paas repaint (CPU/damage).
+            pad=shape['width']*state['scale']+4
+            x=min(last[0],point[0])*state['scale']-pad
+            y=min(last[1],point[1])*state['scale']-pad
+            area.queue_draw_area(int(x),int(y),
+                                 int(abs(point[0]-last[0])
+                                     *state['scale']+2*pad),
+                                 int(abs(point[1]-last[1])
+                                     *state['scale']+2*pad))
+        else:
+            shape['points']=[shape['points'][0],point]
+            area.queue_draw()
+        return True
     def release(_w,event):
-        active['stroke']=None;return True
-    area.add_events(Gdk.EventMask.BUTTON_PRESS_MASK|Gdk.EventMask.BUTTON1_MOTION_MASK|Gdk.EventMask.BUTTON_RELEASE_MASK)
+        if state['tool']=='crop' and state['crop_start']:
+            x,y,cw,ch=ui.normalize_rect(
+                state['crop_start'][0],state['crop_start'][1],
+                state['crop_now'][0],state['crop_now'][1])
+            state['crop_start']=state['crop_now']=None
+            sw,sh=state['pix'].get_width(),state['pix'].get_height()
+            x,y=int(max(0,x)),int(max(0,y))
+            cw,ch=int(min(cw,sw-x)),int(min(ch,sh-y))
+            if cw>=8 and ch>=8:
+                snapshot()
+                state['pix']=state['pix'].new_subpixbuf(
+                    x,y,cw,ch).copy()
+                state['shapes']=[];refit()
+                set_status(f'cropped to {cw}×{ch}px')
+            else:
+                area.queue_draw();set_status('crop too small')
+            return True
+        state['active']=None
+        return True
+    area.add_events(Gdk.EventMask.BUTTON_PRESS_MASK
+                    |Gdk.EventMask.BUTTON1_MOTION_MASK
+                    |Gdk.EventMask.BUTTON_RELEASE_MASK)
     area.connect('button-press-event',press)
     area.connect('motion-notify-event',motion)
     area.connect('button-release-event',release)
+    def keys(_w,event):
+        if (event.state & Gdk.ModifierType.CONTROL_MASK
+                and event.keyval in (Gdk.KEY_z,Gdk.KEY_Z)):
+            undo();return True
+        return False
+    w.connect('key-press-event',keys)
+    select_tool('pen')
     w.show_all();w.present()
+    return w
 
 def _region_selection(callback):
     """Native fullscreen region selector. callback((x,y,w,h)) on success,
@@ -3449,18 +3883,16 @@ controls=None
 active_modes=[False,False]
 def control(button=None):
     global controls
-    if controls and getattr(controls,'_sadique_closing',False):
-        controls.destroy();controls=None
-    elif controls and controls.get_visible():
-        controls._sadique_closing=True
-        popup_close_200(controls)
+    if _popup_toggle_state(controls)=='open':
+        request_popup_close(controls)
         return
+    controls=None
     suppress_dock_tooltips()
     w=Gtk.Window(title='Control Center',decorated=False,resizable=False)
     ui.round_edges(w,px(22))
     w.set_keep_above(True)
     w.set_skip_taskbar_hint(True)
-    w.connect('key-press-event',lambda _,e:popup_close_200(w) if e.keyval==Gdk.KEY_Escape else False)
+    w.connect('key-press-event',lambda _,e:request_popup_close(w) if e.keyval==Gdk.KEY_Escape else False)
     # Slide aur settled dono mein bottom panel_bottom() par.
     popup_transition_200(w,origin=widget_rect(button) if button is not None else None,
                          max_bottom=panel_bottom())
@@ -3498,6 +3930,7 @@ def control(button=None):
     def _controls_gone(*_):
         if globals().get('controls') is w:globals().update(controls=None)
         restore_dock_tooltips(exclude=w)
+        _repair_desktop_damage()
     w.connect('destroy',_controls_gone)
     w.set_name('panel')
     if ui.daylight():w.get_style_context().add_class('light')
@@ -3667,7 +4100,11 @@ def control(button=None):
     GLib.timeout_add(300,fit_control)
     w.show_all()
     w.present()
-    w.set_focus(None)
+    # set_focus(None) panel ko kabhi active nahi honay deta tha aur
+    # dismiss poll usay khultay hi band kar deta tha.  Focus do taake
+    # Esc/focus-out asal kaam karein; ring sirf halka glow hai.
+    w.set_accept_focus(True)
+    GLib.idle_add(lambda:(w.grab_focus(),False)[1])
     return w
 sep=Gtk.Separator(orientation=Gtk.Orientation.VERTICAL,valign=Gtk.Align.CENTER)
 sep.set_size_request(1,ref_px(36))
@@ -3676,13 +4113,12 @@ popup=None
 def close_popup():
     global popup
     if popup:
-        popup._sadique_closing=True
-        popup_close_200(popup)
+        request_popup_close(popup)
 def make_popup(button,title,width=340,anchor=None,placement='dock'):
     global popup
-    if popup and getattr(popup,'_sadique_closing',False):
-        popup.destroy();popup=None  # band hotay popup par naya kholo
-    elif popup:close_popup();return None
+    if _popup_toggle_state(popup)=='open':
+        close_popup();return None
+    popup=None  # band/hidden popup par naya kholo, click zaya nahi
     suppress_dock_tooltips()  # popup khulay to dock tooltip band, ghost na ho
     w=Gtk.Window(title=title,decorated=False,resizable=False,name='panel')
     ui.round_edges(w,px(18));w.set_keep_above(True);w.set_skip_taskbar_hint(True)
@@ -3720,6 +4156,7 @@ def make_popup(button,title,width=340,anchor=None,placement='dock'):
     def _popup_gone(*_):
         if globals().get('popup') is w:globals().update(popup=None)
         restore_dock_tooltips(exclude=w)
+        _repair_desktop_damage()
     w.connect('destroy',_popup_gone)
     return w,box
 def power_popup(button=None,anchor=None):
@@ -3953,15 +4390,28 @@ def update_taskbar_clock():
     if taskbar_date.get_text()!=date:
         taskbar_date.set_text(date)
     return True
-update_taskbar_clock();GLib.timeout_add_seconds(1,update_taskbar_clock)
+update_taskbar_clock()
+def _schedule_taskbar_clock():
+    # Minute-precision text: har second jagna bekaar hai.  Agli
+    # minute boundary (+1s) par aik dafa, phir har 60s.
+    now=datetime.datetime.now(_display_zone())
+    GLib.timeout_add_seconds(61-now.second,
+                             lambda:(update_taskbar_clock(),
+                                     GLib.timeout_add_seconds(
+                                         60,update_taskbar_clock),
+                                     False)[2])
+_schedule_taskbar_clock()
 # Refresh tray tooltips/status without recreating widgets.
 def refresh_tray_status():
     for asset in ('wifi','volume','switches'):
         button=tray_buttons.get(asset)
         if button is not None:
-            button.set_tooltip_text(control_tooltip(asset))
+            text=control_tooltip(asset)
+            if button.get_tooltip_text()!=text:
+                button.set_tooltip_text(text)
     return True
-GLib.timeout_add_seconds(30,refresh_tray_status)
+# control_tooltip nmcli/amixer chalata hai: 30s ki jagah 60s kaafi.
+GLib.timeout_add_seconds(60,refresh_tray_status)
 
 _weather_failures=[0]
 def _weather_log(message):
@@ -4266,7 +4716,9 @@ def refresh_theme(force=False):
             )
         glass.load_from_data((
           '#dock {background:transparent;background-image:none;border:0;box-shadow:none;} '
-          '#panel, #launcher, #commandbar {background-image:'+outer_bg+
+          '#panel, #commandbar {background-image:'+outer_bg+
+          ';border:1px solid '+border+';color:'+text+';} '
+          '#launcher {background-image:'+preview_bg+
           ';border:1px solid '+border+';color:'+text+';} '
           '#dockGlass {background-image:'+outer_bg+';border:0;border-top:1px solid '+border+';border-radius:0;color:'+text+';} '
           +light_rules+
@@ -4416,6 +4868,7 @@ def sync_desktop():
     # shell-windows mein shamil hai, warna us ke khulne par branding/
     # clock/date/weather hide ho jate thay.
     own=(desk,dock,launcher,controls,preview,popup,switcher_win,shot_win,
+         globals().get('annotate_win'),
          globals().get('commandbar_win'),globals().get('show_desktop_hotspot'))
     shell_open=_shell_popup_open() or any(
         win is not None and win.get_visible()
@@ -4491,7 +4944,14 @@ def sync_desktop():
     # -- har frame full repaint (50% idle CPU) ki zaroorat nahi.
     if _desktop_covered[0]!=(covered,shell_open):
         _desktop_covered[0]=(covered,shell_open)
+        # Sirf transition par full damage repair: desktop, dock aur
+        # branding/clock/icons sab (panel band honay ke baad kata
+        # huwa hissa adhoora na rahe).  Har poll par nahi (CPU).
         desk.queue_draw();dock.queue_draw()
+        for widget in (brand,clock,today):
+            widget.queue_draw()
+        for widget in desktop_icon_buttons:
+            widget.queue_draw()
     return True
 GLib.timeout_add(750,sync_desktop)
 # Safety net sirf hai (taskbar hamesha show): 250ms ki jagah 1s.
@@ -5101,12 +5561,13 @@ except Exception:
 # Login se pehle copy huwa text aik dafa utha lo (purana poll yahi
 # karta tha); us ke baad sirf signal.
 _clipboard_owner_changed()
-GLib.timeout_add(2000,clipboard_watch)
+GLib.timeout_add(4000,clipboard_watch)  # sirf mtime stat
 
 def open_clipboard():
     global _clipboard_history_w
-    if _clipboard_history_w is not None:
-        popup_close_200(_clipboard_history_w);return True
+    if _popup_toggle_state(_clipboard_history_w)=='open':
+        request_popup_close(_clipboard_history_w);return True
+    _clipboard_history_w=None
     if ui.options.get('clipboard_history',True):
         text=clipboard_text()
         if text and not _clipboard_watch_paused:clipboard_add(text)
@@ -5222,8 +5683,9 @@ notification_center_win=None
 
 def open_notification_center():
     global notification_center_win
-    if notification_center_win is not None:
-        popup_close_200(notification_center_win);return True
+    if _popup_toggle_state(notification_center_win)=='open':
+        request_popup_close(notification_center_win);return True
+    notification_center_win=None
     if not ui.options.get('notifications_history',True):
         if _notification_history:_notification_history[:]=[]
         try:notifications_file.unlink(missing_ok=True)
@@ -5416,7 +5878,7 @@ else:
     load_notifications()
 notifications_watch.file_mtime=notifications_mtime()
 # Sirf file mtime stat hai; 700ms ki jagah 2s kaafi hai.
-GLib.timeout_add(2000,notifications_watch)
+GLib.timeout_add(4000,notifications_watch)  # sirf mtime stat
 
 # --- Desktop context menu --------------------------------------------------
 def _refresh_desktop(*_):
@@ -5468,7 +5930,7 @@ def _toggle_desktop_icons(item):
     sync_desktop()
     return False
 def _desktop_context_menu(event):
-    menu=Gtk.Menu(name='desktopMenu');ui.round_edges(menu,ref_px(24))
+    menu=Gtk.Menu(name='desktopMenu');ui.round_edges(menu,ref_px(18))
     refresh_item=Gtk.MenuItem(label='Refresh')
     refresh_item.connect('activate',_refresh_desktop)
     menu.append(refresh_item)

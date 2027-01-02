@@ -139,17 +139,29 @@ def parse_constants():
               'installer place')
     c['inst_place_w'], c['inst_place_h'], c['inst_mid'] = (
         float(m.group(1)), float(m.group(2)), float(m.group(3)))
-    # GRUB theme + baked art
-    def theme_pct(name):
-        return float(_need(name + r'\s*=\s*([\d.]+)%', theme,
-                           'theme ' + name).group(1))
+    # GRUB theme + baked art. Geometry hybrid ho sakti hai
+    # (p%, px, ya p%+-px) — teeno shakal parse hoti hain aur
+    # har resolution par asal px mein badli jati hain.
+    def theme_dim(block, key):
+        raw = _need(key + r'\s*=\s*([0-9.%+\-]+)', block,
+                    'theme ' + key).group(1)
+        m = re.fullmatch(r'(?:([\d.]+)%)?([+-]\d+|\d+)?', raw)
+        if not m or (m.group(1) is None and m.group(2) is None):
+            raise AssertionError('theme dim %s=%r' % (key, raw))
+        pct = float(m.group(1)) if m.group(1) else 0.0
+        pxv = int(m.group(2)) if m.group(2) else 0
+        return (pct, pxv)
     # boot_menu block pehla hai; usi ke left/top/width/height.
     menu_block = _need(r'\+ boot_menu \{(.*?)\n\}', theme,
                        'boot_menu block', re.S).group(1)
     for key in ('left', 'top', 'width', 'height'):
-        c['grub_menu_' + key] = float(_need(
-            key + r'\s*=\s*([\d.]+)%', menu_block,
-            'grub menu ' + key).group(1))
+        c['grub_menu_' + key] = theme_dim(menu_block, key)
+    c['grub_font_px'] = int(_need(
+        r'item_font\s*=\s*"Sadique Regular (\d+)"', menu_block,
+        'grub item font').group(1))
+    # Panel slice = entries ke gird inset (boot-art tile panel).
+    c['grub_panel_pad'] = int(_need(
+        r'^tile panel .* (\d+)$', boot_art, 'panel pad', re.M).group(1))
     for key in ('item_height', 'item_spacing', 'item_padding'):
         c['grub_' + key] = int(_need(key + r'\s*=\s*(\d+)', menu_block,
                                      'grub ' + key).group(1))
@@ -159,10 +171,8 @@ def parse_constants():
     c['grub_labels'] = []
     for block in labels:
         c['grub_labels'].append({
-            'top': float(_need(r'top\s*=\s*([\d.]+)%', block,
-                               'label top').group(1)),
-            'height': float(_need(r'height\s*=\s*([\d.]+)%', block,
-                                  'label height').group(1)),
+            'top': theme_dim(block, 'top'),
+            'height': theme_dim(block, 'height'),
             'text': _need(r'text\s*=\s*"(.*?)"', block,
                           'label text').group(1),
         })
@@ -185,15 +195,15 @@ ref_px = SCALE['ref_px']
 px = SCALE['px']
 
 
-def text_width(text):
-    """24px DejaVu par asal chauraai; PIL/font na ho to sakht andaza."""
+def text_width(text, size=30):
+    """Theme font size par asal chauraai; PIL na ho to sakht andaza."""
     try:
         from PIL import ImageFont
         font = ImageFont.truetype(
-            '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf', 24)
+            '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf', size)
         return font.getlength(text)
     except Exception:
-        return len(text) * 15.0
+        return len(text) * size * 0.62
 
 
 def layout_violations(w, h, c):
@@ -289,36 +299,49 @@ def layout_violations(w, h, c):
 
     # GRUB: menu box, entries bina scroll, labels/countdown poora,
     # baked title menu se oopar aur crop-cover mein poora.
-    mx = w * c['grub_menu_left'] / 100
-    my = h * c['grub_menu_top'] / 100
-    mw = w * c['grub_menu_width'] / 100
-    mh = h * c['grub_menu_height'] / 100
+    def dim(spec, total):
+        return total * spec[0] / 100 + spec[1]
+    mx = dim(c['grub_menu_left'], w)
+    my = dim(c['grub_menu_top'], h)
+    mw = dim(c['grub_menu_width'], w)
+    mh = dim(c['grub_menu_height'], h)
     rect('grub-menu', mx, my, mw, mh)
+    # Menu horizontally centre mein ho (demo): dono margin barabar.
+    if abs(mx - (w - mx - mw)) > 2:
+        bad.append('grub menu centre mein nahi @%sx%s' % (w, h))
     entries = 7  # ISO entries UEFI समेत; installed is se zyada nahi
     rows = (entries * c['grub_item_height']
-            + (entries - 1) * c['grub_item_spacing'] + 2 * 28)
+            + (entries - 1) * c['grub_item_spacing']
+            + 2 * c['grub_panel_pad'])
     if rows > mh:
         bad.append('grub entries %spx menu %spx mein scroll @%sx%s'
                    % (rows, round(mh), w, h))
-    inner_w = mw - 2 * c['grub_item_padding'] - 2 * 28
+    # Khaali dabba nahi: menu entries se aik row se zyada bara na ho.
+    if mh - rows >= c['grub_item_height']:
+        bad.append('grub menu mein khaali jagah %spx @%sx%s'
+                   % (round(mh - rows), w, h))
+    # Selected pill agli entry ko na chooay.
+    if c['grub_item_spacing'] < 6:
+        bad.append('grub item spacing %s bohat kam' % c['grub_item_spacing'])
+    inner_w = mw - 2 * c['grub_item_padding'] - 2 * c['grub_panel_pad']
     for title in ('SadiqueOS  ·  Try Live Desktop',
                   'SadiqueOS  ·  Recovery Environment',
                   'UEFI  ·  Firmware Settings'):
-        if text_width(title) > inner_w:
+        if text_width(title, c['grub_font_px']) > inner_w:
             bad.append('grub entry %r width %s > %s @%sx%s'
-                       % (title, round(text_width(title)),
+                       % (title, round(text_width(title, c['grub_font_px'])),
                           round(inner_w), w, h))
     for label in c['grub_labels']:
-        ly = h * label['top'] / 100
-        lh = h * label['height'] / 100
+        ly = dim(label['top'], h)
+        lh = dim(label['height'], h)
         rect('grub-label', 0, ly, w, lh)
         if ly < my + mh:
             bad.append('grub label menu box se takrata @%sx%s' % (w, h))
-        if lh < 28:
+        if lh < c['grub_font_px'] + 6:
             bad.append('grub label height %s font se chhoti @%sx%s'
                        % (round(lh), w, h))
         text = label['text'].replace('%d', '10')
-        if text_width(text) > w:
+        if text_width(text, c['grub_font_px']) > w:
             bad.append('grub label %r cut @%sx%s' % (text, w, h))
     # menu.jpg 1920x1080 crop-cover transform.
     scale = max(w / 1920, h / 1080)
@@ -441,6 +464,18 @@ class Geometry(unittest.TestCase):
                         pos(r'^\s*set theme='))
         self.assertNotRegex(head, r'(?m)^\s*clear\s*$')
         self.assertIn('set timeout_style=menu', head)
+        # all_video.mod not found: seedha insmod kabhi nahi, sirf
+        # file-maujood guard se (EFI embedded modules par .mod
+        # file hoti hi nahi).
+        self.assertNotRegex(iso, r'(?m)^insmod ')
+        self.assertIn('sadique_insmod all_video', iso)
+        self.assertIn('[ -f "$prefix/$grub_cpu-$grub_platform/$1.mod" ]',
+                      iso)
+        # pf2 strike theme font ke barabar ho.
+        art = _read('boot-art.sh')
+        strike = int(_need(r'grub-mkfont .*?--size=(\d+)', art,
+                           'mkfont size').group(1))
+        self.assertEqual(strike, self.c['grub_font_px'])
         titles = re.findall(r'^menuentry "(.*?)"', iso, re.M)
         self.assertEqual(len(titles), len(set(titles)), titles)
         # Installed: GRUB_FONT set nahi (unicode font ghayb hota tha),

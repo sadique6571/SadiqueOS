@@ -5,19 +5,22 @@ share=$1
 dir="$share/grub"
 mkdir -p "$dir"
 cp linux/theme.txt "$dir"
-# Font strike 24: theme.txt ki item/label font "Sadique Regular 24"
-# ke saath match — 30px strike par chhoti (fallback) modes mein entry
-# text panel se clip aur labels edge se kat jate thay (run 223).
+# Font strike 30: theme.txt ki item/label font "Sadique Regular 30"
+# ke saath match. Pehle 24 tha aur 1080p/1440p par text bohat chhota
+# lagta tha; 30 par sab se lambi entry (~552px) 760px menu mein aur
+# footer line (~700px) 800x600 fallback mein bhi poori aati hai
+# (test_geometry.py har resolution par naapta hai).
 # Range mein 0x00b7 (·) lazmi hai: har entry aur dono labels mein
 # "·" hai, pehle woh glyph font mein tha hi nahi. grub-mkfont har
 # comma hisse ko FROM-TO range maangta hai; akela 0x00b7 likhne par
 # "invalid range" de kar build gira deta hai (build 227), is liye
 # aik glyph bhi 0x00b7-0x00b7 likha hai.
-grub-mkfont --name=Sadique --size=24 --range=0x20-0x7e,0x00b7-0x00b7,0x2190-0x2193 /usr/share/fonts/truetype/dejavu/DejaVuSans.ttf -o "$dir/sadique.pf2"
+grub-mkfont --name=Sadique --size=30 --range=0x20-0x7e,0x00b7-0x00b7,0x2190-0x2193 /usr/share/fonts/truetype/dejavu/DejaVuSans.ttf -o "$dir/sadique.pf2"
 convert -background none -fill white -font DejaVu-Sans -pointsize 90 label:SadiqueOS -depth 8 "PNG32:$share/title.png"
-# Menu art geometry (1920x1080 canvas, theme menu top = 25%):
-# mark 128px @ y26..154, title 72px @ y162..234 — dono menu box
-# (y270 @1080p) se poori tarah oopar. Pehle mark 144..309 aur title
+# Menu art geometry (1920x1080 canvas, theme menu top = 54%-197):
+# mark 120px @ y22..142, title 66px @ y150..216 — dono menu se
+# poori tarah oopar (@1080p menu y386, @800x600 crop-cover par
+# title y120 par khatam aur menu y127 se shuru). Pehle mark 144..309 aur title
 # ~327..397 thay, yani translucent panel ke peeche/andar: wahi
 # faint doosra title/entries jaisa doubling lagta tha. Title ab
 # annotate ki bajaye title.png composite hai taake us ki jagah
@@ -26,12 +29,17 @@ convert -background none -fill white -font DejaVu-Sans -pointsize 90 label:Sadiq
 # side crop (title centre mein mehfooz), ultrawide par oopar/neeche
 # crop — title phir bhi poora rehta hai (test_geometry.py check).
 convert "$share/wall.jpg" -resize 1920x1080! -fill '#01041a' -colorize 36% \
-    \( "$share/mark.png" -resize 128x128 \) -gravity north -geometry +0+26 -composite \
-    \( "$share/title.png" -resize x72 \) -gravity north -geometry +0+162 -composite \
+    \( "$share/mark.png" -resize 120x120 \) -gravity north -geometry +0+22 -composite \
+    \( "$share/title.png" -resize x66 \) -gravity north -geometry +0+150 -composite \
     -strip -interlace none -sampling-factor 4:4:4 -quality 94 "$dir/menu.jpg"
 # The centre stretches independently of the corner radius.
-# Slice size is GRUB's frame padding: panel 28px insets the first row
-# and the pill; active corner slices are 18px inside the 32px row.
+# Slice size is GRUB's frame padding: panel 12px insets the first
+# row; item/active slices BARABAR (12px) lazmi hain — GRUB row ka
+# text pixmap ke top slice se shift karta hai, ghair-barabar slices
+# par selected row agli entry ke oopar print hoti thi (build 233
+# doubling). Panel transparent hai: demo ki tarah har entry apni
+# pill hai, gird koi khaali dabba nahi. Item pill halki glass,
+# active pill cyan — dono ka radius 12 (46px row ke andar).
 tile() {
     local name=$1 color=$2 line=$3 size=$4 radius=$5 pad=$6
     local mid=$((size-2*pad)) far=$((size-pad)) edge=$((size-1))
@@ -43,9 +51,9 @@ tile() {
     done
     rm "$dir/tile.png"
 }
-tile panel '#0a1638d9' '#3d6ea8' 64 26 28
-tile active '#00b9dd' '#35e6ff' 24 8 8
-tile item none none 24 8 8
+tile panel none none 48 12 12
+tile active '#00a8cc' '#35e6ff' 48 12 12
+tile item '#0a1638b3' '#3d6ea8' 48 12 12
 # Soft high-resolution dots: the old 8x8 hard circles looked pixelated/beaded.
 # Bhara huwa disc: pehle safed circle ke oopar chota cyan circle
 # ring bana deta tha (run 207 splash dot ring jaisa).

@@ -120,10 +120,18 @@ def capture_boot(frame):
     if w<1024 or h<720:return
     # Detect the native GRUB selection band or the Plymouth wordmark.
     if 'menu' not in boot_frames:
-        # First row of theme.txt's menu sits near 31% height; the bar
-        # spans the panel, so require cyan on both sides of the text.
-        if all(r<65 and g>96 and b>145 for r,g,b in
-               (frame.getpixel((int(w*x),int(h*.312))) for x in (.58,.80))):
+        # theme.txt menu centre screen ke 54% par hai, selected pill
+        # 760px chauri centre mein (1920 par x .30-.70) aur pehli row
+        # ka centre takreeban 39% height par.  Purana fixed point
+        # (.312 height, x .80) naye layout mein pill se bahir tha,
+        # is liye menu frame kabhi capture hi nahi hota tha.  Ab
+        # pill ke andar ke do x par cyan row scan karo.
+        def _cyan(pixel):
+            r,g,b=pixel
+            return r<65 and g>96 and b>145
+        if any(_cyan(frame.getpixel((int(w*.35),y)))
+               and _cyan(frame.getpixel((int(w*.65),y)))
+               for y in range(int(h*.33),int(h*.50),4)):
             frame.save(mode+'-menu.png')
             boot_frames.add('menu')
     if frame.getpixel((w//5,h//2))[2]<43:

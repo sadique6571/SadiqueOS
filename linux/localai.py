@@ -208,14 +208,78 @@ def show_panel(parent, title, sections, insert_fn=None):
 
 
 # --- Agent plan: computer chalana, khatarnak kaam par approval ---
+# Shutdown/restart/logout/sleep yahan nahi: woh chote kaam hain,
+# foran chalte hain, alag confirm/password nahi.
 DANGER_WORDS = ('delete', 'hatao', 'mitao', 'remove', 'uninstall', 'install',
-                'shutdown', 'band karo', 'restart', 'format', 'partition',
+                'format', 'partition',
                 'password', 'factory reset', 'update karo', 'upgrade')
-APP_WORDS = {'browser': 'Browser', 'files': 'Files', 'file': 'Files',
-             'writer': 'Writer', 'word': 'Writer', 'sheets': 'Sheets',
-             'excel': 'Sheets', 'notes': 'Notes', 'notepad': 'Notes',
-             'settings': 'Settings', 'terminal': 'Terminal',
-             'store': 'Store', 'player': 'Player', 'music': 'Player'}
+# Bina model ke algorithm commands: Roman Urdu pehle, English bhi.
+# Har app ke saaray aam naam — "tasveerein kholo", "open photos".
+APP_WORDS = {'browser': 'Browser', 'internet': 'Browser', 'web': 'Browser',
+             'files': 'Files', 'file manager': 'Files', 'folder': 'Files',
+             'writer': 'Writer', 'word': 'Writer', 'document': 'Writer',
+             'sheets': 'Sheets', 'excel': 'Sheets', 'spreadsheet': 'Sheets',
+             'notes': 'Notes', 'notepad': 'Notes', 'note pad': 'Notes',
+             'settings': 'Settings', 'setting': 'Settings',
+             'terminal': 'Terminal', 'command line': 'Terminal',
+             'store': 'Store', 'app store': 'Store', 'dukaan': 'Store',
+             'player': 'Player', 'music': 'Player', 'video': 'Player',
+             'gana': 'Player', 'gaana': 'Player',
+             'photos': 'Photos', 'photo': 'Photos', 'tasveer': 'Photos',
+             'tasveerein': 'Photos', 'viewer': 'Photos', 'pdf': 'Photos',
+             'ai': 'AI', 'sadique ai': 'AI', 'installer': 'Installer',
+             'install sadiqueos': 'Installer'}
+APP_COMMANDS = {'Browser': ('sadique-browser',), 'Files': ('sadique-files',),
+                'Writer': ('sadique-office', 'writer'),
+                'Sheets': ('sadique-office', 'sheets'),
+                'Notes': ('sadique-notepad',),
+                'Settings': ('sadique-center', 'Home'),
+                'Terminal': ('sadique-terminal',),
+                'Store': ('sadique-center', 'Apps'),
+                'Player': ('sadique-player',),
+                'Photos': ('sadique-viewer',),
+                'AI': ('sadique-ai', '--app'),
+                'Installer': ('sadique-installer',)}
+# Settings ke andar ke page seedha kholo: "wifi settings kholo".
+SETTINGS_PAGES = {'wifi': 'Network', 'wi-fi': 'Network',
+                  'network': 'Network', 'internet settings': 'Network',
+                  'bluetooth': 'Bluetooth', 'appearance': 'Appearance',
+                  'theme settings': 'Appearance', 'accounts': 'Accounts',
+                  'account': 'Accounts', 'language': 'Language',
+                  'zuban': 'Language', 'accessibility': 'Accessibility',
+                  'privacy': 'Privacy', 'updates': 'Updates',
+                  'update settings': 'Updates', 'printers': 'Printers',
+                  'printer': 'Printers', 'system settings': 'System',
+                  'task manager': 'System', 'processes': 'System'}
+FOLDER_WORDS = {'downloads': 'Downloads', 'download': 'Downloads',
+                'documents': 'Documents', 'document folder': 'Documents',
+                'pictures': 'Pictures', 'tasveeron wala folder': 'Pictures',
+                'music folder': 'Music', 'videos': 'Videos',
+                'home': '', 'ghar': '', 'trash': '.local/share/Trash/files',
+                'kachra': '.local/share/Trash/files'}
+OPEN_VERBS = ('kholo', 'khol do', 'kholna', 'open', 'chalao', 'chala do',
+              'start', 'launch', 'dikhao', 'show', 'le jao', 'jao')
+CLOSE_VERBS = ('band karo', 'band kar do', 'close', 'bandh karo')
+
+
+def _danger_word(low):
+    """Khatarnak lafz poora lafz ho tab hi: 'information' mein
+    'format' aur 'installer' mein 'install' danger nahi hai."""
+    for word in DANGER_WORDS:
+        if re.search(r'\b' + re.escape(word) + r'\b', low):
+            return word
+    return None
+
+
+def _negated_or_question(low):
+    """'mat karo' / 'nahi karna' / 'kya hai?' wala jumla command
+    nahi hai — aisi baat par power/wifi/theme khud na chale."""
+    if '?' in low or "don't" in low or 'do not' in low:
+        return True
+    return bool(re.search(
+        r'\b(mat|nahi|nahin|never|cancel|kya|kaise|kahan|kyun|'
+        r'matlab|how|what|why|when)\b', low)) or \
+        'na karo' in low or 'na kar' in low
 
 
 def plan_command(text):
@@ -225,9 +289,13 @@ def plan_command(text):
     if not low:
         return []
     steps = []
+    action = parse_action(text)
+    if action and action.get('op') == 'power':
+        steps.append({'title': action['title'], 'danger': False,
+                      'detail': 'Foran ho jayega — alag confirm nahi'})
+        return steps
     for word, app in APP_WORDS.items():
-        if word in low and any(v in low for v in
-                               ('open', 'kholo', 'chalao', 'start', 'launch')):
+        if _has(low, word) and _has(low, *OPEN_VERBS):
             steps.append({'title': app + ' kholo', 'danger': False,
                           'detail': 'Safe kaam — approval nahi chahiye',
                           'app': app})
@@ -238,12 +306,11 @@ def plan_command(text):
     if any(v in low for v in ('volume', 'awaz', 'brightness', 'roshni')):
         steps.append({'title': 'Volume/brightness badlo', 'danger': False,
                       'detail': 'Wapas bhi ho sakta hai'})
-    for word in DANGER_WORDS:
-        if word in low:
-            steps.append({'title': 'Khatarnak kaam: ' + word, 'danger': True,
-                          'detail': 'Pehle approval card aayega — bina '
-                                    'haan ke kuch nahi hoga'})
-            break
+    danger = _danger_word(low)
+    if danger:
+        steps.append({'title': 'Khatarnak kaam: ' + danger, 'danger': True,
+                      'detail': 'Pehle approval card aayega — bina '
+                                'haan ke kuch nahi hoga'})
     if not steps:
         steps.append({'title': 'Samajh nahi aaya — aur wazeh likho',
                       'danger': False,
@@ -256,6 +323,28 @@ def plan_command(text):
 def _memory_file():
     from pathlib import Path
     return Path.home() / '.config/sadique/ai-memory.json'
+
+
+def _write_json(path, data):
+    """Yaad/workflow atomic + sirf apne user ke liye (0600) likho:
+    aadha likha file crash par poori yaad kharab nahi karta, aur
+    task titles/type text doosre local user ko nahi milte."""
+    import json, os, tempfile
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp = tempfile.mkstemp(dir=str(path.parent),
+                               prefix=path.name + '.', suffix='.tmp')
+    try:
+        with os.fdopen(fd, 'w') as fh:
+            json.dump(data, fh)
+            fh.flush()
+            os.fsync(fh.fileno())
+        os.replace(tmp, path)
+    except BaseException:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+        raise
 
 
 def load_memory():
@@ -277,7 +366,7 @@ def learn(event):
     try:
         path = _memory_file()
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(json.dumps(mem))
+        _write_json(path, mem)
     except OSError:
         pass
     return mem
@@ -302,18 +391,33 @@ def habits():
 # computer par (ai-memory.json), "Yaad delete karo" se saaf ho jata hai.
 _TASK_SECRET = ('password', 'otp', 'pin', 'cnic', 'card', 'cvv', 'secret')
 
+
+def _is_secret_label(text):
+    """Secret lafz lafz ki shuruaat par ho: 'OTP code'/'Pincode'
+    secret hai, 'Shopping' mein 'pin' secret nahi."""
+    return bool(re.search(
+        r'\b(?:password|otp|pin|cnic|card|cvv|secret)',
+        str(text or ''), re.I))
+
 def _clean_task_text(text):
     import re
     text = ' '.join(str(text or '').split())[:160]
     low = text.lower()
-    if any(w in low for w in _TASK_SECRET):
+    if _is_secret_label(low):
         return ''
-    # Form values yaad mein na jayein: lambi digit runs (cell/CNIC
-    # jaisi) aur "name mein ali likho" jaisi value hamesha chhupao,
-    # sirf kaam/labels yaad rahein.
-    text = re.sub(r'\d[\d\- ]{3,}\d', '•••', text)
+    # Form values yaad mein na jayein: email, 4+ digit wale number
+    # (OTP/PIN/cell/CNIC) aur "name mein Ali Raza likho" jaisi
+    # poori value hamesha chhupao, sirf kaam/labels yaad rahein.
+    text = re.sub(r'[\w.+-]+@[\w-]+\.[\w.]+', '•••', text)
+    text = re.sub(r'\b\d[\d\- ]{2,}\d\b', '•••', text)
     if any(w in low for w in ('likho', 'bharo', 'fill')):
-        text = re.sub(r'(?i)\b(mein|main|:)\s+\S+', r'\1 •••', text)
+        text = re.sub(
+            r'(?i)\b(mein|main|:)\s+.+?'
+            r'(?=\s+(?:likho|likh\s+do|bharo|daalo|dalo)\b|[,;]|$)',
+            r'\1 •••', text)
+    text = re.sub(
+        r'(?i)\b(mera naam|my name is)\s*(?:hai|is|:)?\s+'
+        r'[A-Za-z]+(?:\s+[A-Za-z]+){0,2}', r'\1 •••', text)
     return text
 
 def remember_task(title, kind='kaam', detail='', command=''):
@@ -333,13 +437,14 @@ def remember_task(title, kind='kaam', detail='', command=''):
     tasks.insert(0, {
         'title': title, 'kind': str(kind or 'kaam')[:24],
         'detail': detail, 'command': command,
-        'count': int((old or {}).get('count', 0)) + 1,
+        'count': (int(old['count']) if old and
+                  str(old.get('count', '')).isdigit() else 0) + 1,
         'last': int(time.time())})
-    mem['tasks'] = tasks[:30]
+    mem['tasks'] = tasks[:MAX_REMEMBERED_TASKS]
     try:
         path = _memory_file()
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(json.dumps(mem))
+        _write_json(path, mem)
         return True
     except OSError:
         return False
@@ -358,7 +463,7 @@ def delete_task(title):
     if len(mem['tasks']) == len(before):
         return False
     try:
-        _memory_file().write_text(json.dumps(mem))
+        _write_json(_memory_file(), mem)
         return True
     except OSError:
         return False
@@ -382,6 +487,146 @@ def find_remembered_task(text):
     return best if score >= 2 else None
 
 
+# --- Task queue: jaldi jaldi Enter par kaam line mein ---
+# Ek waqt mein 1 active + 20 pending (kul 21) task qabool hote hain.
+# Queue sirf isi session ki hai, disk par save nahi hoti — shutdown/
+# restart ke baad purane aadhe kaam khud nahi chal parhte.  Mukammal
+# kaamon ki alag yaad zyada se zyada 30 unique task rakhti hai.
+MAX_PENDING_TASKS = 20
+MAX_REMEMBERED_TASKS = 30
+_POWER_WORDS = ('computer band', 'shutdown', 'restart', 'reboot',
+                'log out', 'logout')
+
+# Masla hal honay ka ishara: user yeh likhe/bole to rukay huway
+# masla walay kaam dobara chaltay hain.  Sirf tab jab koi masla
+# ruka ho; warna yeh aam command ki tarah jata hai.
+_RETRY_WORDS = ('hal ho gaya', 'masla hal', 'theek ho gaya',
+                'theek kar diya', 'dobara karo', 'dobara kar do',
+                'phir karo', 'phir kar do', 'retry', 'ab kar do',
+                'ab karo', 'fixed', 'try again')
+
+class CommandQueue:
+    """FIFO queue; masla aaye to prompt kar ke agla kaam chalti hai.
+
+    Masla wala kaam ``issues`` mein ruka rehta hai, baqi pending
+    kaam pooray hotay hain.  User masla hal kar ke 'hal ho gaya'
+    (ya khaali Enter, jab queue khaali ho) likhe to rukay kaam
+    dobara chaltay hain; dobara masla aaye to phir ruk kar prompt
+    hota hai — khud bakhud loop nahi chalta.
+    """
+    def __init__(self, max_pending=MAX_PENDING_TASKS):
+        self.max_pending = max_pending
+        self.pending = []
+        self.active = None
+        self.issues = []
+        self.done = 0
+        self.total = 0
+    @property
+    def issue(self):
+        return self.issues[0] if self.issues else None
+    def _power_pending(self):
+        texts = ([self.active] if self.active else []) + self.pending
+        return any(any(w in t.lower() for w in _POWER_WORDS)
+                   for t in texts)
+    def enqueue(self, text):
+        text = ' '.join(str(text or '').split())[:4000]
+        if not text:
+            return (False, 'khaali', 0)
+        if self._power_pending():
+            return (False, 'power', len(self.pending))
+        if len(self.pending) >= self.max_pending:
+            return (False, 'full', len(self.pending))
+        self.pending.append(text)
+        self.total += 1
+        return (True, '', len(self.pending))
+    def start_next(self):
+        # Ruka huwa masla aglay kaam ko nahi rokta.
+        if self.active is not None or not self.pending:
+            return None
+        self.active = self.pending.pop(0)
+        return self.active
+    def finish(self, ok=True, problem=''):
+        task, self.active = self.active, None
+        if task is None:
+            return None
+        if ok:
+            self.done += 1
+        else:
+            self.issues.append(
+                {'task': task,
+                 'problem': str(problem or 'Kaam nahi huwa.'),
+                 'number': self.done + len(self.issues) + 1})
+        return task
+    def is_retry_signal(self, text):
+        """'hal ho gaya' jaisa ishara, ya rukay kaam ka wahi text.
+        Ishara poora jumla ho tab hi: 'writer ab karo' naya kaam
+        hai, woh retry samajh kar ghayab nahi hona chahiye."""
+        if not self.issues:
+            return False
+        clean = ' '.join(str(text or '').split())
+        if not clean:
+            return False
+        if any(clean.lower() == i['task'].lower() for i in self.issues):
+            return True
+        signal = (r'(?:masla\s+)?(?:hal ho gaya|theek ho gaya|'
+                  r'theek kar diya|masla hal(?: kar diya| ho gaya)?|'
+                  r'dobara (?:karo|kar do)|phir (?:karo|kar do)|'
+                  r'retry|try again|ab (?:karo|kar do)|fixed)')
+        return bool(re.fullmatch(
+            signal + r'(?:[, ]+(?:' + signal + r'|please))*[.!]?',
+            clean.lower()))
+    def retry_issue(self, corrected=''):
+        """Rukay kaam dobara line ke agay lagao.
+
+        corrected khaali ya hal wala ishara ho to saaray rukay kaam
+        apni tartib mein dobara chaltay hain.  Rukay kaam ka wahi
+        text dobara likha ho to sirf wohi.  Koi aur text ho to woh
+        pehlay rukay kaam ki theek shuda shakal samjha jata hai.
+        """
+        if not self.issues:
+            return None
+        # Retry bhi 1 active + 20 pending ki had nahi torta: jagah
+        # na ho to masla ruka rehta hai, kaam ghayab nahi hota.
+        capacity = self.max_pending - len(self.pending)
+        if capacity <= 0:
+            return []
+        clean = ' '.join(str(corrected or '').split())
+        exact = any(clean.lower() == i['task'].lower()
+                    for i in self.issues)
+        if clean and (exact or not self.is_retry_signal(clean)):
+            for i, issue in enumerate(self.issues):
+                if clean.lower() == issue['task'].lower():
+                    self.issues.pop(i)
+                    self.pending.insert(0, issue['task'])
+                    return [issue['task']]
+            self.issues.pop(0)
+            self.pending.insert(0, clean)
+            return [clean]
+        tasks = [i['task'] for i in self.issues[:capacity]]
+        self.issues = self.issues[capacity:]
+        self.pending[:0] = tasks
+        return tasks
+    def resume_after_issue(self):
+        # Legacy: pehla ruka kaam chhor do (ab aam raasta nahi).
+        return self.issues.pop(0) if self.issues else None
+    def clear(self):
+        count = (len(self.pending) + len(self.issues) +
+                 (1 if self.active else 0))
+        self.pending, self.active, self.issues = [], None, []
+        self.done = self.total = 0
+        return count
+    def prompt(self):
+        if not self.issues:
+            return ''
+        first = self.issues[0]
+        extra = (' Aur %d masla wala kaam bhi ruka hai.'
+                 % (len(self.issues) - 1)) if len(self.issues) > 1 else ''
+        return ('Masla task %d par: %s — %s%s Baqi kaam main kar '
+                'raha hoon. Masla hal kar ke "hal ho gaya" likho '
+                'to yeh kaam bhi kar dunga; Esc = ruka kaam cancel.'
+                % (first['number'], first['task'][:70],
+                   first['problem'], extra))
+
 def delete_memory():
     try:
         _memory_file().unlink(missing_ok=True)
@@ -394,7 +639,7 @@ def delete_memory():
 # User ek dafa dikhata hai (click wali jagah, likhna, Tab/Enter), AI
 # steps yaad kar leta hai — sirf isi computer par, offline:
 # ~/.config/sadique/ai-workflows.json.  Dobara chalane se pehle preview
-# dialog OK/Cancel lazmi hai; pointer har step par nazar aata hai.
+# seedha chalta hai; pointer har step par nazar aata hai, Stop hai.
 # Jagah screen ke hisse (fraction) mein save hoti hai taake resolution
 # badalne par bhi wahi jagah mile.  Password/OTP kabhi record nahi hota.
 def _workflows_file():
@@ -413,16 +658,29 @@ def load_workflows():
 
 def save_workflow(name, steps):
     """Workflow save karo.  Steps: click{x,y,label} type{text,label}
-    key{key,label} wait{seconds}.  Ghalat/khaali step reject."""
+    key{key,label} wait{seconds}.  Ghalat/khaali step reject.
+    Password/OTP/PIN/CNIC wala step kabhi save nahi hota — label ya
+    likhne wale text mein secret lafz ho to poora workflow reject."""
     import json, time
     name = (name or '').strip()
+    if _is_secret_label(name):
+        return False
     clean = []
     for step in steps or []:
+        if not isinstance(step, dict):
+            return False
         kind = step.get('kind')
+        blob = (str(step.get('label') or '') + ' ' +
+                str(step.get('text') or ''))
+        if _is_secret_label(blob):
+            return False
         if kind == 'click':
-            clean.append({'kind': 'click',
-                          'x': max(0.0, min(1.0, float(step['x']))),
-                          'y': max(0.0, min(1.0, float(step['y']))),
+            try:
+                x = max(0.0, min(1.0, float(step['x'])))
+                y = max(0.0, min(1.0, float(step['y'])))
+            except (KeyError, TypeError, ValueError):
+                return False
+            clean.append({'kind': 'click', 'x': x, 'y': y,
                           'label': str(step.get('label') or 'Click karo')[:80]})
         elif kind == 'type' and str(step.get('text') or '').strip():
             clean.append({'kind': 'type', 'text': str(step['text'])[:500],
@@ -431,9 +689,11 @@ def save_workflow(name, steps):
             clean.append({'kind': 'key', 'key': step['key'],
                           'label': str(step.get('label') or step['key'])[:80]})
         elif kind == 'wait':
-            clean.append({'kind': 'wait',
-                          'seconds': max(0.2, min(10.0,
-                                                  float(step.get('seconds', 1)))),
+            try:
+                seconds = max(0.2, min(10.0, float(step.get('seconds', 1))))
+            except (TypeError, ValueError):
+                return False
+            clean.append({'kind': 'wait', 'seconds': seconds,
                           'label': 'Thora ruko'})
     if not name or not clean:
         return False
@@ -443,7 +703,7 @@ def save_workflow(name, steps):
     try:
         path = _workflows_file()
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(json.dumps(flows))
+        _write_json(path, flows)
         return True
     except OSError:
         return False
@@ -456,7 +716,7 @@ def delete_workflow(name):
         return False
     del flows[name]
     try:
-        _workflows_file().write_text(json.dumps(flows))
+        _write_json(_workflows_file(), flows)
         return True
     except OSError:
         return False
@@ -479,7 +739,7 @@ def note_workflow_run(name):
     if name in flows:
         flows[name]['runs'] = int(flows[name].get('runs', 0)) + 1
         try:
-            _workflows_file().write_text(json.dumps(flows))
+            _write_json(_workflows_file(), flows)
         except OSError:
             pass
 
@@ -500,7 +760,7 @@ def find_workflow(text):
 # waqt user jo info deta hai wahi labels se match karke bhari jati
 # hai.  Field ki jagah badal jaye to sirf usi field ki nayi jagah
 # dikha do, baqi labels yaad rehte hain.  Submit site ke apne button
-# par hota hai, hamesha pehle approval preview (OK/Cancel) ke baad.
+# par hota hai, command milte hi foran — alag confirm nahi.
 # Password/OTP/PIN wali field kabhi save nahi hoti.
 _SECRET_FIELD = ('password', 'otp', 'pin', 'cnic', 'card', 'cvv')
 
@@ -511,22 +771,32 @@ def save_form(name, fields, submit=None):
     import json, time
     name = (name or '').strip()
     clean = []
+    if _is_secret_label(name):
+        return False
     for field in fields or []:
+        if not isinstance(field, dict):
+            return False
         label = str(field.get('label') or '').strip()[:60]
         if not label:
             continue
-        if any(w in label.lower() for w in _SECRET_FIELD):
+        if _is_secret_label(label):
             return False
-        clean.append({'label': label,
-                      'x': max(0.0, min(1.0, float(field['x']))),
-                      'y': max(0.0, min(1.0, float(field['y'])))})
+        try:
+            x = max(0.0, min(1.0, float(field['x'])))
+            y = max(0.0, min(1.0, float(field['y'])))
+        except (KeyError, TypeError, ValueError):
+            return False
+        clean.append({'label': label, 'x': x, 'y': y})
     if not name or not clean:
         return False
     clean_submit = None
     if submit:
-        clean_submit = {'x': max(0.0, min(1.0, float(submit['x']))),
-                        'y': max(0.0, min(1.0, float(submit['y']))),
-                        'label': str(submit.get('label') or 'Submit')[:60]}
+        try:
+            clean_submit = {'x': max(0.0, min(1.0, float(submit['x']))),
+                            'y': max(0.0, min(1.0, float(submit['y']))),
+                            'label': str(submit.get('label') or 'Submit')[:60]}
+        except (KeyError, TypeError, ValueError, AttributeError):
+            return False
     flows = load_workflows()
     steps = [{'kind': 'click', 'x': f['x'], 'y': f['y'],
               'label': f['label'] + ' wali jagah'} for f in clean]
@@ -536,7 +806,7 @@ def save_form(name, fields, submit=None):
     try:
         path = _workflows_file()
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(json.dumps(flows))
+        _write_json(path, flows)
         return True
     except OSError:
         return False
@@ -553,7 +823,7 @@ def update_field_place(name, label, x, y):
             field['x'] = max(0.0, min(1.0, float(x)))
             field['y'] = max(0.0, min(1.0, float(y)))
             try:
-                _workflows_file().write_text(json.dumps(flows))
+                _write_json(_workflows_file(), flows)
                 return True
             except OSError:
                 return False
@@ -615,6 +885,8 @@ def detect_form(image_path, width, height):
     """Screen ki tasveer se form ke fields khud banao.
     Returns {'fields': [{label,x,y}], 'submit': {x,y,label}|None,
              'skipped_secret': int}  x/y screen ke hisse (0-1) mein."""
+    if not width or not height:
+        return {'fields': [], 'submit': None, 'skipped_secret': 0}
     words = _ocr_words(image_path)
     fields, seen = [], set()
     skipped = 0
@@ -626,7 +898,7 @@ def detect_form(image_path, width, height):
             return
         if any(abs(f['y'] * height - cy) < 34 for f in fields):
             return
-        if any(w in label.lower() for w in _SECRET_FIELD):
+        if _is_secret_label(label):
             skipped += 1
             return
         key = (label.lower(), round(cy / 40))
@@ -692,7 +964,8 @@ def _bright_button(image_path, width, height, below_y, near_x=0):
     """Fields ke neeche roshan rang wala button dhoondo (Submit)."""
     try:
         from PIL import Image
-        im = Image.open(image_path).convert('RGB')
+        with Image.open(image_path) as opened:
+            im = opened.convert('RGB')
     except Exception:
         return None
     step = 4
@@ -754,6 +1027,8 @@ def parse_fill_info(text, labels):
     info = {}
     raw = text or ''
     for label in labels:
+        if _is_secret_label(label):
+            continue
         for word in _label_words(label):
             patterns = (
                 re.escape(word) + r'\s*(?:mein|me|main|par)\s+'
@@ -784,14 +1059,14 @@ def parse_teach_instruction(text):
             r'(?=\s*(?:,|;|aur\b|and\b|submit\b|$|[A-Za-z]+\s+(?:mein|me|main|par)\b))', raw, re.I):
         label = m.group(1).strip(' ,;').split()[-1].title()
         value = _clean_fill_value(m.group(2))
-        if label.lower() not in _SECRET_FIELD and value:
+        if not _is_secret_label(m.group(1)) and value:
             found.append((m.start(), label, value))
     if not found:
         for m in re.finditer(r'\b([A-Za-z][A-Za-z ]{0,24}?)\s*[:=]\s*'
                              r'([^,;\n]+)', raw):
             label = m.group(1).strip(' ,;').split()[-1].title()
             value = _clean_fill_value(m.group(2))
-            if label.lower() not in _SECRET_FIELD and value:
+            if not _is_secret_label(m.group(1)) and value:
                 found.append((m.start(), label, value))
     labels, values = [], {}
     for _, label, value in sorted(found):
@@ -835,8 +1110,7 @@ def remember_form_pattern(labels, submit=False):
     Ali/493939 jaisi values kabhi save nahi hotin."""
     import json, time
     clean = [str(l).strip()[:60] for l in labels or []
-             if str(l).strip()
-             and str(l).strip().lower() not in _SECRET_FIELD]
+             if str(l).strip() and not _is_secret_label(l)]
     if not clean:
         return False
     mem = load_memory()
@@ -845,7 +1119,7 @@ def remember_form_pattern(labels, submit=False):
     try:
         path = _memory_file()
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(json.dumps(mem))
+        _write_json(path, mem)
         return True
     except OSError:
         return False
@@ -901,8 +1175,11 @@ def fill_field(field, value, width, height):
         time.sleep(0.3)
         subprocess.run(['xdotool', 'key', 'ctrl+a'],
                        capture_output=True, timeout=5)
-        subprocess.run(['xdotool', 'type', '--delay', '18', '--', value],
-                       capture_output=True, timeout=30)
+        # Value argv mein nahi: woh ps//proc mein sab ko nazar aati
+        # hai.  xdotool --file - stdin se parhta hai.
+        subprocess.run(['xdotool', 'type', '--delay', '18', '--file', '-'],
+                       input=value, capture_output=True, text=True,
+                       timeout=30)
         return True
     except Exception:
         return False
@@ -927,8 +1204,9 @@ def run_workflow_step(step, width, height):
                            capture_output=True, timeout=5)
         elif step['kind'] == 'type':
             subprocess.run(['xdotool', 'type', '--delay', '18',
-                            '--', step['text']],
-                           capture_output=True, timeout=30)
+                            '--file', '-'],
+                           input=step['text'], capture_output=True,
+                           text=True, timeout=30)
         elif step['kind'] == 'key':
             subprocess.run(['xdotool', 'key', step['key']],
                            capture_output=True, timeout=5)
@@ -941,8 +1219,15 @@ def run_workflow_step(step, width, height):
 # Model ISO mein shamil NAHI hai.  Sirf user ke Download dabane par
 # official Qwen GGUF aata hai; engine (llama.cpp) chota hai, ISO mein hai.
 MODEL_NAME = 'qwen2.5-1.5b-instruct-q4_k_m.gguf'
+# Revision pin hai (main badal sakta hai) aur asal download par
+# SHA-256 + exact size lazmi check hota hai — sirf GGUF magic
+# aur size par bharosa nahi.
 MODEL_URL = ('https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF/'
-             'resolve/main/' + MODEL_NAME)
+             'resolve/91cad51170dc346986eccefdc2dd33a9da36ead9/'
+             + MODEL_NAME)
+MODEL_SHA256 = ('6a1a2eb6d15622bf3c96857206351ba97e1af16c30d7a74ee'
+                '38970e434e9407e')
+MODEL_BYTES = 1117320736
 MODEL_SIZE = '~1.12 GB'
 
 
@@ -951,10 +1236,13 @@ def model_path():
     return Path.home() / '.local/share/sadique/models' / MODEL_NAME
 
 
-def model_ready():
+MODEL_MIN_BYTES = 900_000_000
+
+
+def model_ready(min_bytes=MODEL_MIN_BYTES):
     path = model_path()
     try:
-        return path.is_file() and path.stat().st_size > 900_000_000
+        return path.is_file() and path.stat().st_size > min_bytes
     except OSError:
         return False
 
@@ -968,18 +1256,29 @@ def engine_path():
     return None
 
 
-def download_model(progress=None):
-    """User ke dabane par hi download.  .part file, GGUF magic aur
-    size check ke baad hi asal naam milta hai."""
-    import shutil, urllib.request
+def download_model(progress=None, url=None, min_bytes=MODEL_MIN_BYTES,
+                   sha256=None):
+    """User ke dabane par hi download — khud kabhi nahi chalta.
+    .part file mein aata hai; GGUF magic, size, Content-Length se
+    poora hona aur (diya gaya ho to) SHA-256 check pass ho tab hi
+    asal naam milta hai.  Adhoora/ghalat download .part समेत delete
+    ho jata hai, purana tayyar model kabhi kharab nahi hota.
+    url/min_bytes/sha256 sirf test ke liye hain (CI stub file use
+    karta hai, asal 1.1 GB model CI mein download nahi hota)."""
+    import hashlib, shutil, urllib.request
+    if url is None and sha256 is None:
+        sha256 = MODEL_SHA256
     path = model_path()
     path.parent.mkdir(parents=True, exist_ok=True)
-    if shutil.disk_usage(str(path.parent)).free < 1_400_000_000:
+    if url is None and \
+            shutil.disk_usage(str(path.parent)).free < 1_400_000_000:
         raise ValueError('Disk mein jagah kam hai — model ke liye '
                          'takreeban 1.4 GB khali jagah chahiye')
     part = path.with_suffix('.part')
-    req = urllib.request.Request(MODEL_URL, headers={'User-Agent': 'SadiqueOS'})
+    req = urllib.request.Request(url or MODEL_URL,
+                                 headers={'User-Agent': 'SadiqueOS'})
     done = 0
+    digest = hashlib.sha256()
     try:
         with urllib.request.urlopen(req, timeout=60) as resp, open(part, 'wb') as out:
             total = int(resp.headers.get('Content-Length') or 0)
@@ -988,23 +1287,34 @@ def download_model(progress=None):
                 if not chunk:
                     break
                 out.write(chunk)
+                digest.update(chunk)
                 done += len(chunk)
                 if progress:
                     progress(done, total)
+        if total and done != total:
+            raise ValueError('Download adhoora hai (%d/%d bytes) — '
+                             'dobara try karo' % (done, total))
+        with open(part, 'rb') as fh:
+            magic = fh.read(4)
+        if magic != b'GGUF' or done <= min_bytes:
+            raise ValueError('Download adhoora ya ghalat file aayi')
+        if url is None and done != MODEL_BYTES:
+            raise ValueError('Model ka size match nahi huwa — '
+                             'file delete kar di, dobara download karo')
+        if sha256 and digest.hexdigest().lower() != sha256.lower():
+            raise ValueError('Model file ka hash match nahi huwa — '
+                             'file delete kar di, dobara download karo')
     except Exception:
         part.unlink(missing_ok=True)
         raise
-    with open(part, 'rb') as fh:
-        magic = fh.read(4)
-    if magic != b'GGUF' or done < 900_000_000:
-        part.unlink(missing_ok=True)
-        raise ValueError('Download adhoora ya ghalat file aayi')
     part.replace(path)
     return path
 
 
 def delete_model():
-    model_path().unlink(missing_ok=True)
+    path = model_path()
+    path.unlink(missing_ok=True)
+    path.with_suffix('.part').unlink(missing_ok=True)
     return True
 
 
@@ -1059,13 +1369,17 @@ def _safe_home_path(path):
         return None
 
 
-def search_files(query, limit=12):
+def search_files(query, limit=12, max_dirs=20000):
     from pathlib import Path
     query = (query or '').strip().lower()
     if not query:
         return []
     out = []
+    visited = 0
     for root, dirs, files in __import__('os').walk(Path.home()):
+        visited += 1
+        if visited > max_dirs:
+            break  # bohat bara home: UI hamesha ke liye na atke
         dirs[:] = [d for d in dirs if not d.startswith('.')]
         for name in files:
             if query in name.lower() and not any(
@@ -1092,15 +1406,221 @@ _THEME_WORDS = {'green': 9, 'hara': 9, 'orange': 6, 'narangi': 6,
                 'teal': 10, 'blue': 1, 'neela': 1, 'cyan': 0}
 
 
+def _has(low, *words):
+    return any(re.search(r'\b' + re.escape(w) + r'\b', low)
+               for w in words)
+
+
+def _percent(low):
+    m = re.search(r'(\d{1,3})\s*(?:%|percent|pratishat)?', low)
+    return max(0, min(100, int(m.group(1)))) if m else None
+
+
+def _direction(low):
+    """+1 zyada, -1 kam, 0 koi direction nahi. Roman Urdu + English."""
+    if _has(low, 'zyada', 'ziada', 'barhao', 'badhao', 'increase', 'up',
+            'tez', 'ooncha', 'uncha', 'raise', 'louder', 'brighter'):
+        return 1
+    if _has(low, 'kam', 'ghatao', 'decrease', 'down', 'halka', 'neecha',
+            'lower', 'quieter', 'dimmer', 'andhera'):
+        return -1
+    return 0
+
+
+def _power_action(low):
+    """Shutdown/restart/sleep/logout/lock — chote kaam, bina model.
+    Sab foran (read): type par Enter hi command hai, bolne par
+    transcript aate hi chal jata hai — alag confirm nahi, password nahi."""
+    # Aam jumla power nahi chalaye: 'computer band hai', 'neend aa
+    # rahi hai', 'restart nahi karna', 'shutdown ka matlab kya
+    # hai', 'kal band karna hai' — yeh command nahi hain.  Asal
+    # command ('computer band karo', akela 'shutdown') foran
+    # chalta hai, alag confirm phir bhi nahi.
+    if _negated_or_question(low) or _has(
+            low, 'kal', 'tomorrow', 'later') or 'baad mein' in low:
+        return None
+    imperative = _has(low, 'karo', 'kar', 'karna', 'dalo', 'please',
+                      'now', 'abhi') or 'kar do' in low
+    bare = low.strip(' .!')
+    if _has(low, 'lock', 'taala', 'tala') and \
+            (_has(low, 'karo', 'kar', 'do') or
+             bare in ('lock', 'screen lock', 'lock screen')):
+        return {'kind': 'read', 'op': 'power', 'value': 'lock',
+                'title': 'Screen lock karo',
+                'detail': 'Foran lock ho jayega'}
+    table = (
+        ('poweroff', ('shutdown', 'shut down', 'power off', 'band kar do '
+                      'computer', 'computer band', 'pc band', 'system band',
+                      'computer off', 'pc off', 'band karo computer')),
+        ('reboot', ('restart', 'reboot', 'dobara chalao', 'phir chalao')),
+        ('suspend', ('sleep par dalo', 'sleep karo', 'suspend karo',
+                     'computer sleep', 'so jao', 'sleep', 'suspend')),
+        ('logout', ('logout', 'log out', 'sign out', 'bahar niklo')),
+    )
+    for value, phrases in table:
+        if any(p in low and (imperative or bare == p or
+                             p in ('so jao', 'bahar niklo',
+                                   'dobara chalao', 'phir chalao'))
+               for p in phrases):
+            titles = {'poweroff': 'Computer band karo (shutdown)',
+                      'reboot': 'Computer restart karo',
+                      'suspend': 'Computer sleep par dalo',
+                      'logout': 'Log out karo'}
+            return {'kind': 'read', 'op': 'power', 'value': value,
+                    'title': titles[value],
+                    'detail': 'Foran ho jayega — alag confirm nahi. '
+                              'Type par Enter, bolne par bolte hi.'}
+    return None
+
+
 def parse_action(text):
     """Chat command ko action mein badlo.  kind: read (bina password),
     small (theme/appearance jaisi choti, wapas honay wali change —
-    sirf preview dialog OK/Cancel, password nahi),
-    write/danger (base/bari change — approval + password lazmi)."""
+    foran, alag confirm/password nahi),
+    power (shutdown/restart — foran, alag confirm nahi),
+    write/danger (base/bari change — approval + password lazmi).
+    Yeh sab bina model ke algorithm se hai: Roman Urdu pehle,
+    English bhi chalti hai."""
     raw = (text or '').strip()
     low = raw.lower()
     if not low:
         return None
+    power = _power_action(low)
+    if power:
+        return power
+    # Waqt / tareekh / battery — sirf parhna hai.
+    if _has(low, 'waqt', 'time', 'bajay', 'baje') and \
+            _has(low, 'kya', 'kitna', 'batao', 'what', 'now', 'abhi'):
+        return {'kind': 'read', 'op': 'clock', 'title': 'Waqt batao',
+                'detail': 'Sirf parhna hai'}
+    if _has(low, 'tareekh', 'date', 'din') and \
+            _has(low, 'kya', 'aaj', 'today', 'batao', 'what'):
+        return {'kind': 'read', 'op': 'date', 'title': 'Tareekh batao',
+                'detail': 'Sirf parhna hai'}
+    if 'battery' in low:
+        return {'kind': 'read', 'op': 'battery', 'title': 'Battery batao',
+                'detail': 'Sirf parhna hai'}
+    # Volume / awaz aur brightness / roshni.
+    if (_has(low, 'volume', 'awaz', 'awaaz', 'sound') or
+            _has(low, 'mute', 'unmute', 'chup')) and \
+            not _negated_or_question(low):
+        if _has(low, 'unmute') or ('chup' in low and 'khatam' in low) or \
+                (_has(low, 'awaz', 'awaaz', 'volume', 'sound') and
+                 _has(low, 'on', 'chalao')):
+            value = 'unmute'
+        elif _has(low, 'mute', 'chup', 'band', 'off'):
+            value = 'mute'
+        elif _percent(low) is not None and \
+                _has(low, 'karo', 'kar', 'set', 'rakho', 'par'):
+            value = _percent(low)
+        else:
+            value = 10 * (_direction(low) or 1)
+            value = ('+' if value > 0 else '-') + str(abs(value))
+        return {'kind': 'read', 'op': 'volume', 'value': value,
+                'title': 'Awaz (volume) %s karo' % value,
+                'detail': 'Chota kaam — foran ho jayega'}
+    if _has(low, 'brightness', 'roshni') and \
+            not _negated_or_question(low):
+        if _percent(low) is not None and \
+                _has(low, 'karo', 'kar', 'set', 'rakho', 'par'):
+            value = _percent(low)
+        else:
+            value = ('+' if (_direction(low) or 1) > 0 else '-') + '10'
+        return {'kind': 'read', 'op': 'brightness', 'value': value,
+                'title': 'Roshni (brightness) %s karo' % value,
+                'detail': 'Chota kaam — foran ho jayega'}
+    # Wi-Fi / Bluetooth on-off.
+    for op, names in (('wifi', ('wifi', 'wi-fi')),
+                      ('bluetooth', ('bluetooth',))):
+        if any(n in low for n in names) and 'settings' not in low and \
+                _has(low, 'on', 'off', 'chalao', 'band') and \
+                not _negated_or_question(low):
+            on = not _has(low, 'off', 'band')
+            return {'kind': 'read', 'op': op, 'value': on,
+                    'title': '%s %s karo' % (op.title(),
+                                             'ON' if on else 'OFF'),
+                    'detail': 'Chota kaam — foran ho jayega'}
+    if (_has(low, 'screenshot', 'screen shot') or
+            ('tasveer' in low and 'screen' in low)) and \
+            not _negated_or_question(low):
+        return {'kind': 'read', 'op': 'screenshot',
+                'title': 'Screenshot lo',
+                'detail': 'Pictures folder mein save hoga'}
+    # Media: gana chalao / roko / agla / pichla.
+    if _has(low, 'pause', 'roko', 'rok') and \
+            _has(low, 'gana', 'gaana', 'music', 'video', 'media'):
+        return {'kind': 'read', 'op': 'media', 'value': 'pause',
+                'title': 'Media roko', 'detail': 'Chota kaam'}
+    if _has(low, 'agla', 'next') and \
+            _has(low, 'gana', 'gaana', 'music', 'song', 'track'):
+        return {'kind': 'read', 'op': 'media', 'value': 'next',
+                'title': 'Agla gana', 'detail': 'Chota kaam'}
+    if _has(low, 'pichla', 'previous') and \
+            _has(low, 'gana', 'gaana', 'music', 'song', 'track'):
+        return {'kind': 'read', 'op': 'media', 'value': 'previous',
+                'title': 'Pichla gana', 'detail': 'Chota kaam'}
+    # Calculator: "25 * 4 kitna" / "calculate 25*4".
+    m = re.search(r'([\d][\d\s\.\+\-\*/%\(\)]*\d)', low)
+    if m and _has(low, 'kitna', 'calculate', 'hisaab', 'hisab', 'jawab',
+                  'equals') and any(c in m.group(1) for c in '+-*/%'):
+        return {'kind': 'read', 'op': 'calc', 'query': m.group(1).strip(),
+                'title': 'Hisaab: ' + m.group(1).strip(),
+                'detail': 'Sirf hisaab hai'}
+    # Web search: "google par mausam search karo".
+    m = re.search(r'(?:google|web|internet)(?:\s+par|\s+pe)?\s+(.+?)\s+'
+                  r'(?:search|dhoondo|dhundo)(?:\s+karo)?$', low)
+    if not m:
+        m = re.search(r'(.+?)\s+(?:google|web)\s+(?:par\s+)?'
+                      r'(?:search|dhoondo)(?:\s+karo)?$', low)
+    if m:
+        return {'kind': 'read', 'op': 'websearch',
+                'query': m.group(1).strip(),
+                'title': 'Google par search: ' + m.group(1).strip(),
+                'detail': 'Browser mein khulega'}
+    # Website kholo: "youtube kholo", "github.com kholo".
+    m = re.search(r'\b([\w\-]+\.(?:com|org|net|pk|io|ai|co))\b', low)
+    sites = {'youtube': 'https://www.youtube.com',
+             'google': 'https://www.google.com',
+             'github': 'https://github.com',
+             'facebook': 'https://www.facebook.com',
+             'whatsapp': 'https://web.whatsapp.com'}
+    if _has(low, *OPEN_VERBS) and not _negated_or_question(low):
+        if m:
+            return {'kind': 'read', 'op': 'website',
+                    'query': 'https://' + m.group(1),
+                    'title': m.group(1) + ' kholo',
+                    'detail': 'Browser mein khulega'}
+        for name, url in sites.items():
+            if _has(low, name):
+                return {'kind': 'read', 'op': 'website', 'query': url,
+                        'title': name.title() + ' kholo',
+                        'detail': 'Browser mein khulega'}
+        # Settings ka page / folder / app — lambi match pehle.
+        for word in sorted(SETTINGS_PAGES, key=len, reverse=True):
+            if _has(low, word) and ('settings' in low or
+                                    word == 'task manager'):
+                return {'kind': 'read', 'op': 'settings_page',
+                        'value': SETTINGS_PAGES[word],
+                        'title': SETTINGS_PAGES[word] + ' settings kholo',
+                        'detail': 'Safe kaam — password nahi chahiye'}
+        for word in sorted(FOLDER_WORDS, key=len, reverse=True):
+            if _has(low, word) and word not in ('home', 'ghar') or \
+                    (word in ('home', 'ghar') and 'folder' in low):
+                return {'kind': 'read', 'op': 'folder',
+                        'value': FOLDER_WORDS[word],
+                        'title': (word.title() or 'Home') + ' folder kholo',
+                        'detail': 'Files mein khulega'}
+    # App band karo: "browser band karo" (computer band oopar hai).
+    if _has(low, *CLOSE_VERBS) and not _negated_or_question(low):
+        for word in sorted(APP_WORDS, key=len, reverse=True):
+            if _has(low, word):
+                return {'kind': 'read', 'op': 'close_app',
+                        'app': APP_WORDS[word],
+                        'title': APP_WORDS[word] + ' band karo',
+                        'detail': 'Chota kaam — foran band hoga'}
+    if _has(low, 'madad', 'help', 'kya kar sakte', 'commands'):
+        return {'kind': 'read', 'op': 'help', 'title': 'Madad',
+                'detail': 'Bina model ke kaam ki list'}
     if any(w in low for w in ('system check', 'system info', 'ram kitni',
                               'disk kitni', 'cpu', 'memory kitni',
                               'storage kitni')):
@@ -1116,13 +1636,21 @@ def parse_action(text):
         return {'kind': 'read', 'op': 'readfile', 'query': m.group(1).strip(),
                 'title': 'File parho: ' + m.group(1).strip(),
                 'detail': 'Sirf parhna hai — password nahi chahiye'}
+    m = re.search(r'(?:note|file)\s+(?:banao|likho|create)\s*[:\-]?\s*(.+)', raw, re.I)
+    if m and any(w in low for w in ('note', 'file')):
+        content = m.group(1).strip()
+        return {'kind': 'small', 'op': 'note', 'content': content,
+                'title': 'Note file banao',
+                'detail': 'Documents/Sadique-AI-note.txt mein likha jayega'}
     if 'adaptive' in low and 'theme' in low:
         return {'kind': 'small', 'op': 'adaptive', 'value': True,
                 'title': 'Adaptive AI theme coloring ON karo',
                 'detail': 'Poori theme wallpaper ke rang se match hogi'}
-    if 'theme' in low or 'rang' in low:
+    if _has(low, 'theme', 'rang') or (
+            _has(low, 'karo', 'kar', 'lagao') and
+            any(_has(low, w) for w in _THEME_WORDS)):
         for word, index in _THEME_WORDS.items():
-            if word in low:
+            if _has(low, word):
                 return {'kind': 'small', 'op': 'theme', 'value': index,
                         'title': 'Theme color %s karo' % word,
                         'detail': 'Poori UI ka rang badlega'}
@@ -1138,20 +1666,15 @@ def parse_action(text):
     if any(w in low for w in ('light theme', 'light mode')):
         return {'kind': 'small', 'op': 'dark', 'value': 1,
                 'title': 'Light theme lagao', 'detail': 'Theme Light hogi'}
-    m = re.search(r'(?:note|file)\s+(?:banao|likho|create)\s*[:\-]?\s*(.+)', raw, re.I)
-    if m and any(w in low for w in ('note', 'file')):
-        content = m.group(1).strip()
-        return {'kind': 'write', 'op': 'note', 'content': content,
-                'title': 'Note file banao',
-                'detail': 'Documents/Sadique-AI-note.txt mein likha jayega'}
-    for word in DANGER_WORDS:
-        if word in low:
-            return {'kind': 'danger', 'op': 'danger', 'word': word,
-                    'title': 'Khatarnak kaam: ' + word,
-                    'detail': 'Approval + password ke baad hi hoga'}
-    for word, app in APP_WORDS.items():
-        if word in low and any(v in low for v in
-                               ('open', 'kholo', 'chalao', 'start', 'launch')):
+    danger = _danger_word(low)
+    if danger:
+        return {'kind': 'danger', 'op': 'danger', 'word': danger,
+                'title': 'Khatarnak kaam: ' + danger,
+                'detail': 'Sirf account password lagega'}
+    for word in sorted(APP_WORDS, key=len, reverse=True):
+        if _has(low, word) and _has(low, *OPEN_VERBS) and \
+                not _negated_or_question(low):
+            app = APP_WORDS[word]
             return {'kind': 'read', 'op': 'app', 'app': app,
                     'title': app + ' kholo',
                     'detail': 'Safe kaam — password nahi chahiye'}
@@ -1171,6 +1694,12 @@ def verify_password(password):
         return proc.returncode == 0
     except Exception:
         return False
+    finally:
+        # Verify ke baad sudo ki cached ijazat baqi na rahe.
+        try:
+            subprocess.run(['sudo', '-k'], capture_output=True, timeout=10)
+        except Exception:
+            pass
 
 
 def ai_permission(key, default):
@@ -1186,25 +1715,213 @@ def ai_permission(key, default):
         return default
 
 
+def _run(cmd):
+    """Chota command chalao; (theek, output). Test isay mock karte hain
+    taake asal shutdown/volume test mein na chale."""
+    import shutil, subprocess
+    if not shutil.which(cmd[0]):
+        return False, cmd[0] + ' nahi mila'
+    try:
+        proc = subprocess.run(cmd, capture_output=True, text=True,
+                              timeout=15)
+        return proc.returncode == 0, (proc.stdout or proc.stderr or '').strip()
+    except Exception as exc:
+        return False, str(exc)
+
+
+def _spawn(cmd):
+    import shutil, subprocess
+    if not shutil.which(cmd[0]):
+        return False
+    try:
+        subprocess.Popen(cmd)
+        return True
+    except OSError:
+        return False
+
+
+HELP_TEXT = (
+    'Bina model ke main yeh kaam kar sakta hoon (Roman Urdu ya English):\n'
+    '• "Browser kholo" / "open Writer" / "tasveerein kholo"\n'
+    '• "Downloads folder kholo" / "wifi settings kholo"\n'
+    '• "YouTube kholo" / "google par mausam search karo"\n'
+    '• "Awaz zyada karo" / "volume 40 karo" / "mute karo"\n'
+    '• "Roshni kam karo" / "brightness 70 karo"\n'
+    '• "Wi-Fi band karo" / "bluetooth on karo"\n'
+    '• "Screenshot lo" / "waqt kya hai" / "battery kitni hai"\n'
+    '• "25 * 4 kitna" / "system check" / "files search report"\n'
+    '• "Screen lock karo" / "computer band karo" / "restart karo" '
+    '(foran ho jayega, alag confirm nahi)\n'
+    '• "Theme green karo" / "note banao: ..."')
+
+
+def _execute_small(op, action):
+    """Bina model ke chote kaam asal mein chalao."""
+    import time
+    from pathlib import Path
+    value = action.get('value')
+    if op == 'help':
+        return HELP_TEXT
+    if op == 'clock':
+        return 'Abhi waqt hai: ' + time.strftime('%I:%M %p')
+    if op == 'date':
+        return 'Aaj tareekh hai: ' + time.strftime('%A, %d %B %Y')
+    if op == 'battery':
+        for supply in sorted(Path('/sys/class/power_supply').glob('*')):
+            try:
+                if (supply / 'type').read_text().strip() != 'Battery':
+                    continue
+                cap = (supply / 'capacity').read_text().strip()
+                status = (supply / 'status').read_text().strip()
+                return 'Battery %s%% hai (%s).' % (cap, status)
+            except OSError:
+                continue
+        return 'Battery nahi mili — yeh desktop ho sakta hai.'
+    if op == 'calc':
+        import ast, operator
+        ops = {ast.Add: operator.add, ast.Sub: operator.sub,
+               ast.Mult: operator.mul, ast.Div: operator.truediv,
+               ast.Mod: operator.mod, ast.USub: operator.neg}
+        def ev(node):
+            if isinstance(node, ast.Expression):
+                return ev(node.body)
+            if isinstance(node, ast.Constant) and \
+                    isinstance(node.value, (int, float)):
+                return node.value
+            if isinstance(node, ast.BinOp) and type(node.op) in ops:
+                return ops[type(node.op)](ev(node.left), ev(node.right))
+            if isinstance(node, ast.UnaryOp) and type(node.op) in ops:
+                return ops[type(node.op)](ev(node.operand))
+            raise ValueError('bad')
+        try:
+            result = ev(ast.parse(action.get('query', ''), mode='eval'))
+        except Exception:
+            return 'Hisaab samajh nahi aaya.'
+        if isinstance(result, float) and result.is_integer():
+            result = int(result)
+        return '%s = %s' % (action.get('query', ''), result)
+    if op == 'power':
+        cmds = {'lock': ['dm-tool', 'lock'],
+                'poweroff': ['systemctl', 'poweroff'],
+                'reboot': ['systemctl', 'reboot'],
+                'suspend': ['systemctl', 'suspend'],
+                'logout': ['openbox', '--exit']}
+        ok, err = _run(cmds[value])
+        done = {'lock': 'Screen lock kar di.',
+                'poweroff': 'Computer band ho raha hai. Allah Hafiz!',
+                'reboot': 'Computer restart ho raha hai.',
+                'suspend': 'Computer sleep par ja raha hai.',
+                'logout': 'Log out ho raha hai.'}
+        return done[value] if ok else 'Kaam nahi huwa: ' + err
+    if op == 'volume':
+        if value == 'mute':
+            cmd = ['amixer', '-q', 'sset', 'Master', 'mute']
+        elif value == 'unmute':
+            cmd = ['amixer', '-q', 'sset', 'Master', 'unmute']
+        elif isinstance(value, int):
+            cmd = ['amixer', '-q', 'sset', 'Master', '%d%%' % value,
+                   'unmute']
+        else:
+            cmd = ['amixer', '-q', 'sset', 'Master',
+                   '%s%%' % value[1:] + ('+' if value[0] == '+' else '-'),
+                   'unmute']
+        ok, err = _run(cmd)
+        if not ok:
+            return 'Awaz nahi badli: ' + err
+        ok, out = _run(['amixer', 'sget', 'Master'])
+        m = re.search(r'\[(\d+)%\]', out)
+        return 'Awaz %s kar di.' % (m.group(1) + '%' if m else value)
+    if op == 'brightness':
+        ok, out = _run(['xrandr', '--query'])
+        m = re.search(r'^(\S+) connected', out, re.M)
+        if not ok or not m:
+            return 'Screen nahi mili — roshni nahi badli.'
+        output = m.group(1)
+        ok, verbose = _run(['xrandr', '--verbose'])
+        cur = re.search(r'Brightness:\s*([\d.]+)', verbose)
+        level = float(cur.group(1)) if cur else 1.0
+        if isinstance(value, int):
+            level = value / 100.0
+        else:
+            level += 0.1 if value[0] == '+' else -0.1
+        level = max(0.2, min(1.0, level))
+        ok, err = _run(['xrandr', '--output', output,
+                        '--brightness', '%.2f' % level])
+        return ('Roshni %d%% kar di.' % round(level * 100)) if ok \
+            else 'Roshni nahi badli: ' + err
+    if op == 'wifi':
+        ok, err = _run(['nmcli', 'radio', 'wifi',
+                        'on' if value else 'off'])
+        return ('Wi-Fi %s kar diya.' % ('ON' if value else 'OFF')) \
+            if ok else 'Wi-Fi nahi badla: ' + err
+    if op == 'bluetooth':
+        ok, err = _run(['rfkill', 'unblock' if value else 'block',
+                        'bluetooth'])
+        return ('Bluetooth %s kar diya.' % ('ON' if value else 'OFF')) \
+            if ok else 'Bluetooth nahi badla: ' + err
+    if op == 'screenshot':
+        folder = Path.home() / 'Pictures'
+        folder.mkdir(parents=True, exist_ok=True)
+        path = folder / time.strftime('Screenshot-%Y%m%d-%H%M%S.png')
+        ok, err = _run(['gnome-screenshot', '-f', str(path)])
+        return ('Screenshot save ho gaya: ' + str(path)) if ok \
+            else 'Screenshot nahi huwa: ' + err
+    if op == 'media':
+        ok, _err = _run(['playerctl', value])
+        if not ok:
+            key = {'pause': 'XF86AudioPlay', 'next': 'XF86AudioNext',
+                   'previous': 'XF86AudioPrev'}[value]
+            ok, _err = _run(['xdotool', 'key', key])
+        return 'Ho gaya.' if ok else 'Media control nahi chala.'
+    if op == 'website':
+        return 'Browser mein khol diya.' if _spawn(
+            ['sadique-browser', action.get('query', '')]) \
+            else 'Browser nahi khula.'
+    if op == 'websearch':
+        from urllib.parse import quote_plus
+        url = 'https://www.google.com/search?q=' + \
+            quote_plus(action.get('query', ''))
+        return 'Google search khol di.' if _spawn(
+            ['sadique-browser', url]) else 'Browser nahi khula.'
+    if op == 'settings_page':
+        return 'APP:SettingsPage:' + str(value)
+    if op == 'folder':
+        path = Path.home() / value if value else Path.home()
+        return 'Folder khol diya.' if _spawn(
+            ['sadique-files', str(path)]) else 'Files nahi khula.'
+    if op == 'close_app':
+        cmd = APP_COMMANDS.get(action.get('app', ''), ('',))[0]
+        # Anchored pattern: sirf wohi app band ho, koi aur process
+        # jis ke command mein yeh naam aa jaye woh nahi.
+        ok, err = _run(['pkill', '-f', '^' + re.escape(cmd) + r'( |$)']) \
+            if cmd else (False, '')
+        return (action.get('app', '') + ' band kar diya.') if ok \
+            else action.get('app', '') + ' chal hi nahi raha tha.'
+    return 'Action samajh nahi aaya.'
+
+
 def execute_action(action, password=None):
-    """Read aur small (preview OK ke baad) bina password;
+    """Read aur small foran bina password/confirm;
     write/danger (base/bari change) sirf approval ke baad bulaya
     jata hai aur yahan password dobara verify hota hai."""
     if not action:
         return 'Koi action nahi.'
     kind = action.get('kind')
+    # power bhi read hai: command milte hi chalta hai, confirm nahi.
     if kind not in ('read', 'small'):
         if not verify_password(password or ''):
             return 'Password ghalat hai — kuch nahi badla.'
     op = action.get('op')
-    if op == 'app' and not ai_permission('ai_apps', True):
+    if op in ('app', 'settings_page', 'folder', 'website', 'websearch',
+              'close_app') and not ai_permission('ai_apps', True):
         return 'Apps chalana AI permissions mein OFF hai — AI app se ON karo.'
-    if op in ('search', 'readfile') and not ai_permission('ai_files', True):
+    if op in ('search', 'readfile', 'note', 'screenshot') and \
+            not ai_permission('ai_files', True):
         return 'Files parhna AI permissions mein OFF hai — AI app se ON karo.'
     if op in ('theme', 'adaptive', 'glass', 'dark') and \
             not ai_permission('ai_settings', False):
         return ('Settings badalna AI permissions mein OFF hai — '
-                'AI app se ON karo, phir preview OK par apply hoga.')
+                'AI app se ON karo, phir dobara bolo — foran apply hoga.')
     if op == 'system':
         return system_snapshot()
     if op == 'search':
@@ -1215,6 +1932,11 @@ def execute_action(action, password=None):
         return read_text_file(found[0]) if found else 'File nahi mili.'
     if op == 'app':
         return 'APP:' + action.get('app', '')
+    if op in ('power', 'volume', 'brightness', 'wifi', 'bluetooth',
+              'screenshot', 'media', 'clock', 'date', 'battery', 'calc',
+              'website', 'websearch', 'settings_page', 'folder',
+              'close_app', 'help'):
+        return _execute_small(op, action)
     if op == 'note':
         from pathlib import Path
         folder = Path.home() / 'Documents'
@@ -1248,7 +1970,7 @@ def chat_reply(text, history=None):
     """Model download ho to llama.cpp se asal chat; warna halka offline
     jawab + system/read madad.  Kabhi network nahi."""
     action = parse_action(text)
-    if action and action['kind'] == 'read':
+    if action and action['kind'] in ('read', 'small'):
         return execute_action(action)
     if action:
         return 'ACTION'
@@ -1257,7 +1979,7 @@ def chat_reply(text, history=None):
         import subprocess
         prompt = ('<|im_start|>system\nTum SadiqueOS ke local AI ho. '
                   'Roman Urdu mein mukhtasar jawab do. System change ka '
-                  'waada mat karo; woh approval aur password se hota hai.'
+                  'waada mat karo; khatarnak kaam password se hota hai.'
                   '<|im_end|>\n<|im_start|>user\n' + (text or '') +
                   '<|im_end|>\n<|im_start|>assistant\n')
         cmd = [engine]
@@ -1267,7 +1989,7 @@ def chat_reply(text, history=None):
                 '--temp', '0.7', '-p', prompt]
         try:
             proc = subprocess.run(cmd, capture_output=True, text=True,
-                                  timeout=180)
+                                  stdin=subprocess.DEVNULL, timeout=180)
             out = (proc.stdout or '').strip()
             if '<|im_end|>' in out:
                 out = out.split('<|im_end|>')[0]
@@ -1275,7 +1997,7 @@ def chat_reply(text, history=None):
         except Exception as exc:
             return 'Model chala nahi: %s' % exc
     low = (text or '').lower()
-    if any(w in low for w in ('salam', 'hello', 'hi', 'hey')):
+    if _has(low, 'salam', 'assalam', 'hello', 'hi', 'hey'):
         return ('Walaikum assalam! Main SadiqueOS ka local AI hoon. '
                 'System check, files search, theme change aur note '
                 'likhne mein madad kar sakta hoon.')
@@ -1284,7 +2006,84 @@ def chat_reply(text, history=None):
                 'Qwen2.5-1.5B, %s. Model ISO mein shamil nahi hai, '
                 '6 GB RAM par chalega. Neeche Download button hai.'
                 % MODEL_SIZE)
-    return ('Abhi halka offline mode hai — asal chat ke liye model '
-            'download karo (%s, ISO mein shamil nahi). Tab tak likho: '
-            '"system check", "files search report", "theme green karo" '
-            'ya "note banao: ...".' % MODEL_SIZE)
+    return ('Yeh baat bina model ke samajh nahi aayi. Bina model ke '
+            'main kaam kar sakta hoon: "browser kholo", "awaz zyada '
+            'karo", "computer band karo", "waqt kya hai" — poori list '
+            'ke liye "madad" likho. Asal chat ke liye model download '
+            'karo (%s, ISO mein shamil nahi).' % MODEL_SIZE)
+
+
+# --- Approval ki qism: choti change preview, bari approval+password ---
+def approval_requirement(action):
+    """'none' = parhna/app kholna/chota kaam, bina rukawat.
+    Har aam kaam 'none' hai: type par pehla Enter ya bolna hi
+    command hai — theme/transparency, shutdown/restart/sleep/logout,
+    submit/send, seekha kaam, sab foran, alag confirm/preview nahi.
+    'approval_password' = base/bari/khatarnak change: approval card
+    + account password lazmi, pill se khud kabhi nahi chalti."""
+    if not action:
+        return 'none'
+    kind = action.get('kind')
+    if kind == 'small':
+        return 'none'
+    if kind == 'read':
+        return 'none'
+    return 'approval_password'
+
+
+# --- Preview snapshot: Cancel par purani setting bilkul wapas ---
+PREVIEW_KEYS = ('theme_color', 'accent', 'adaptive_theme',
+                'adaptive_accent', 'glass', 'theme', 'custom_accent',
+                'custom_theme_color')
+
+
+def preview_snapshot(options):
+    """Preview lagane se pehle appearance values note karo."""
+    return {k: options.get(k) for k in PREVIEW_KEYS}
+
+
+def preview_restore(options, snapshot):
+    """Snapshot wapas options mein rakho.  Jo keys asal mein badli
+    theen un ki list wapas milti hai (caller ek ui.change se poora
+    options save + apply kar deta hai)."""
+    changed = []
+    for key, value in (snapshot or {}).items():
+        if value is not None and options.get(key) != value:
+            options[key] = value
+            changed.append(key)
+    return changed
+
+
+# --- AI pill kab chhupe: maximized/fullscreen/installer/power ---
+_PILL_HIDE_TITLES = ('installer', 'power', 'shutdown', 'restart',
+                     'sadiqueos setup', 'install sadiqueos')
+
+
+def pill_should_hide(active, pill_rect, work_active=False,
+                     approval_pending=False):
+    """Pill doosri app ko dhakay to chhup jaye, warna nazar aaye.
+    active: {title, class, maximized, fullscreen, geometry(x,y,w,h),
+             is_pill} ya None.  pill_rect: (x, y, w, h).
+    Kaam chal raha ho (form bharna) ya approval pending ho to pill
+    kabhi nahi chhupti — Stop hamesha haath mein rahe."""
+    if work_active or approval_pending or not active:
+        return False
+    if active.get('is_pill'):
+        return False
+    if active.get('fullscreen') or active.get('maximized'):
+        return True
+    title = (str(active.get('title') or '') + ' ' +
+             str(active.get('class') or '')).lower()
+    if any(word in title for word in _PILL_HIDE_TITLES):
+        return True
+    geo = active.get('geometry')
+    if geo and pill_rect:
+        ax, ay, aw, ah = geo
+        px, py, pw, ph = pill_rect
+        overlap_x = min(ax + aw, px + pw) - max(ax, px)
+        overlap_y = min(ay + ah, py + ph) - max(ay, py)
+        # Pill ka bara hissa dhaka ho tab hi chhupo — kinara chhoona
+        # (chhoti app oopar tak aana) pill gayab karne ki wajah nahi.
+        if overlap_x > pw * 0.5 and overlap_y > ph * 0.5:
+            return True
+    return False

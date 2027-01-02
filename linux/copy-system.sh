@@ -169,7 +169,15 @@ if [[ $dual == 1 ]]; then
     test -w /sys/firmware/efi/efivars
 fi
 if [[ $blank == no && -d /sys/firmware/efi ]]; then
-    test ! -e "$target/EFI/SadiqueOS"
+    # Apni hi installed system ki recovery/reinstall par EFI/SadiqueOS
+    # pehle se maujood hota hai aur usi ko overwrite karna maqsad hai;
+    # yeh rok sirf aam install ke liye hai, jahan doosri SadiqueOS
+    # copy ka bootloader chup chaap badalna ghalat hota.  Pehle yeh
+    # check recovery par bhi tha, is liye UEFI recovery har dafa
+    # yahin ruk jati thi.
+    if [[ $recovery_mode != recover ]]; then
+        test ! -e "$target/EFI/SadiqueOS"
+    fi
     test "$(df --output=avail -k "$target" | tail -1)" -gt 16384
     efibootmgr >/dev/null
 fi
@@ -490,8 +498,32 @@ fi
 if [[ $blank == yes ]]; then
 chroot "$target" grub-install --target=x86_64-efi --uefi-secure-boot --efi-directory=/boot/efi --removable --no-nvram
     test -s "$target/boot/efi/EFI/BOOT/BOOTX64.EFI"
+    # Sirf removable fallback kaafi nahi: NVRAM entry na ho to
+    # firmware agli boot par phir live USB utha leta hai aur GRUB
+    # mein "Install" dobara dikhta hai, halanke OS install ho chuka
+    # hota hai.  UEFI par asal SadiqueOS entry bhi banao (grub-install
+    # usay BootOrder mein aage rakhta hai); efivars band/read-only
+    # hon to removable fallback phir bhi maujood hai.
+    if [[ -d /sys/firmware/efi/efivars && -w /sys/firmware/efi/efivars ]]; then
+        # NVRAM entry na ban sakay (firmware mana kar de) to install
+        # fail mat karo: disk pehle hi likhi ja chuki hai aur
+        # removable fallback (EFI/BOOT) maujood hai, jis se system
+        # boot ho sakta hai.  Sirf warning do.
+        if ! chroot "$target" grub-install --target=x86_64-efi --uefi-secure-boot --efi-directory=/boot/efi --bootloader-id=SadiqueOS; then
+            echo 'WARNING: could not create the UEFI NVRAM boot entry; the removable EFI/BOOT fallback will be used.' >&2
+        fi
+        test -s "$target/boot/efi/EFI/SadiqueOS/grubx64.efi"
+        efibootmgr | grep -q 'SadiqueOS' || \
+            echo 'WARNING: no SadiqueOS entry in UEFI boot order yet.' >&2
+    fi
 elif [[ -d /sys/firmware/efi ]]; then
-    chroot "$target" grub-install --target=x86_64-efi --uefi-secure-boot --efi-directory=/boot/efi --bootloader-id=SadiqueOS
+    # Yahan bhi wahi usool: bootloader files ESP par aa jayen to
+    # NVRAM entry ki nakami par poora install fail karna ghalat hai
+    # (disk likhi ja chuki hoti hai); firmware boot menu se
+    # EFI/SadiqueOS/grubx64.efi chuna ja sakta hai.
+    if ! chroot "$target" grub-install --target=x86_64-efi --uefi-secure-boot --efi-directory=/boot/efi --bootloader-id=SadiqueOS; then
+        echo 'WARNING: could not create the UEFI NVRAM boot entry; pick EFI/SadiqueOS from the firmware boot menu.' >&2
+    fi
     test -s "$target/boot/efi/EFI/SadiqueOS/grubx64.efi"
 fi
 if [[ $blank == yes || -d /sys/firmware/efi ]]; then
@@ -604,6 +636,14 @@ grep -q "$uuid" "$target/boot/grub/grub.cfg" || grep -q 'sadique-root' "$target/
 # doubling ban kar na aye.
 test "$(grep -c "menuentry 'SadiqueOS Rescue" "$target/boot/grub/grub.cfg")" -eq 1
 test "$(grep -c "menuentry 'SadiqueOS Recovery'" "$target/boot/grub/grub.cfg")" -eq 1
+# Installed GRUB mein live ISO wali entries kabhi na hon: install ke
+# baad "Install"/"Try Live" dikhay to woh ya to purana live USB boot
+# huwa hai ya installed config ghalat bani hai — yahin pakro.
+if grep -Eq "menuentry '[^']*(Install|Try Live)|sadique\.install=1" "$target/boot/grub/grub.cfg"; then
+    echo 'Installed GRUB still contains a live Install entry' >&2
+    grep -E "menuentry|sadique\.install" "$target/boot/grub/grub.cfg" >&2
+    exit 1
+fi
 grep -q 'gfxmode=2560x1440,' "$target/boot/grub/grub.cfg"
 grep -q 'set theme=.*boot/grub/themes/midnight/theme.txt' "$target/boot/grub/grub.cfg"
 grep -q "SadiqueOS Rescue" "$target/boot/grub/grub.cfg"

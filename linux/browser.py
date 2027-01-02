@@ -145,7 +145,7 @@ downloads_file=Path.home()/'.config/sadique/browser-downloads.json'
 def load_list(path):
     try:
         data=json.loads(path.read_text())
-        return data if isinstance(data,list) else []
+        return [d for d in data if isinstance(d,dict)] if isinstance(data,list) else []
     except (OSError,ValueError,TypeError):
         return []
 def save_list(path,data):
@@ -158,7 +158,7 @@ downloads=load_list(downloads_file)
 
 def _download_started(_context,download):
     try:
-        suggested=download.get_suggested_filename() or 'download'
+        suggested=Path(download.get_suggested_filename() or 'download').name or 'download'  # ../ traversal rok
         target=Path.home()/'Downloads';target.mkdir(parents=True,exist_ok=True)
         dest=target/suggested
         n=1
@@ -176,7 +176,7 @@ def _download_started(_context,download):
         try:url=download.get_request().get_uri() or ''
         except Exception:pass
         entry={'filename':suggested,'destination':str(dest),'url':url,'status':'Downloading'}
-        downloads.append(entry)
+        downloads.append(entry);del downloads[:-300]
         save_list(downloads_file,downloads)
         def mark(status):
             entry['status']=status
@@ -290,7 +290,7 @@ def _find_js(text,forward=True):
     view=tab.get('view') if tab else None
     if view is None or WebKit2 is None or not text:return
     js=('window.getSelection().removeAllRanges();'
-        'window.find('+_json.dumps(text)+',false,'+('true' if forward else 'false')+',true);')
+        'window.find('+_json.dumps(text)+',false,'+('false' if forward else 'true')+',true);')  # 3rd arg backwards hai
     try:
         if hasattr(view,'evaluate_javascript'):
             view.evaluate_javascript(js,-1,None,None,None,_find_done,None)

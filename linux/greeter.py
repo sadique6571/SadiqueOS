@@ -53,8 +53,13 @@ def _state_path():
     if os.access(PIN_DIR,os.W_OK):return PIN_DIR/('pin-state-'+username+'.json')
     return Path.home()/'.cache'/('sadique-pin-state-'+username+'.json')
 def _load_state():
-    try:return json.loads(_state_path().read_text())
+    try:
+        data=json.loads(_state_path().read_text())
+        return data if isinstance(data,dict) else {}
     except Exception:return {}
+def _state_int(state,key):
+    try:return int(state.get(key,0))
+    except (TypeError,ValueError):return 0
 def _save_state(state):
     try:
         path=_state_path();path.parent.mkdir(parents=True,exist_ok=True)
@@ -63,13 +68,13 @@ def _save_state(state):
         finally:os.close(fd)
     except OSError:pass
 def pin_lock_remaining():
-    return max(0,int(_load_state().get('locked_until',0)-_time.time()))
+    return max(0,_state_int(_load_state(),'locked_until')-int(_time.time()))
 def record_pin_failure():
     """5 wrong PINs lock PIN entry; each lock doubles from 5 minutes."""
     state=_load_state()
-    state['fails']=int(state.get('fails',0))+1
+    state['fails']=_state_int(state,'fails')+1
     if state['fails']>=5:
-        locks=int(state.get('locks',0))
+        locks=_state_int(state,'locks')
         state['locked_until']=_time.time()+min(3600,300*(2**locks))
         state['locks']=locks+1;state['fails']=0
     _save_state(state)

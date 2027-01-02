@@ -64,7 +64,9 @@ make_config() {
 stop_picom() {
     if [ -f "$pidfile" ]; then
         pid=$(cat "$pidfile" 2>/dev/null || true)
-        if [ -n "$pid" ]; then
+        # Stale pidfile ka pid kisi aur process ka ho sakta hai:
+        # sirf tab maro jab woh asal mein picom ho.
+        if [ -n "$pid" ] && [ "$(cat "/proc/$pid/comm" 2>/dev/null)" = picom ]; then
             kill "$pid" 2>/dev/null || true
         fi
         rm -f "$pidfile"

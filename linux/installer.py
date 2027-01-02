@@ -91,7 +91,7 @@ separator {background:rgba(120,170,230,.38);min-width:1px;min-height:1px;}
 #drive #heading, #driveSelected #heading {font-weight:500;}
 #save:disabled, #navBack:disabled {background:linear-gradient(145deg,rgba(52,66,104,.55),rgba(30,40,72,.60));border-color:rgba(92,110,155,.45);color:#8d9cb8;box-shadow:inset 0 1px 0 rgba(190,220,255,.16),inset 0 -8px 14px rgba(0,10,40,.35);}
 /* Ubuntu-style partition table: glass rows, cyan selection, no typing. */
-#detailsCard {padding:14px 18px;border-radius:15px;background:linear-gradient(115deg,rgba(34,59,113,.77),rgba(12,23,57,.78));border:1px solid #40588a;}
+#detailsCard {padding:10px 16px;border-radius:15px;background:linear-gradient(115deg,rgba(34,59,113,.77),rgba(12,23,57,.78));border:1px solid #40588a;}
 #partTable {background:rgba(10,20,52,.55);color:#eef5ff;border-radius:15px;}
 /* Selection square nahi: asal rounded pill draw hota hai
    (ui.rounded_tree_selection), CSS wala square band band hai. */
@@ -128,7 +128,7 @@ expander title {color:#c7d6f2;}
 #fieldError {color:#ff8fa8;}
 #strengthLabel {color:#c7d6f2;font-weight:600;}
 entry.error {border:1px solid #ff5a7a;box-shadow:0 0 10px rgba(255,60,100,.45);}
-''').replace(b'__WARN_W__',str(ref_px(742)).encode()))
+''').replace(b'__WARN_W__',str(ref_px(640)).encode()))
 Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(),style,677)
 # Sharp, bara text: live image mein Xft hinting default off ho to
 # Lato halka/blurry parha jata tha. Hinting+antialias yahin on karo
@@ -153,7 +153,7 @@ def _apply_installer_font(factor=1.15):
     _font_provider.load_from_data((
         'window {font-size:%dpx;}'
         'label, button, entry, checkbutton, treeview {font-weight:500;}'
-        '#dialogBody {font-size:1.08em;font-weight:500;}'
+        '#dialogBody {font-size:1.0em;font-weight:500;}'
         %_installer_font_px(factor)).encode())
 _apply_installer_font()
 Gtk.StyleContext.add_provider_for_screen(
@@ -179,7 +179,7 @@ label {{text-shadow:0 1px 2px rgba(0,4,24,.35);}}
 entry {{background-image:{ui.entry_surface()};border:1px solid rgba(92,140,205,{ui.TOKENS['glass_border_alpha']});color:white;}}
 #warning,#warningCompact {{background-image:linear-gradient(100deg,rgba(92,58,14,.58),rgba(40,30,20,.58) 60%,rgba(24,22,40,.58));}}
 #pmWindow {{background-image:{ui.outer_surface()};}}
-#sadiqueDialog {{background-image:{ui.glass_gradient(False,ui.dialog_alpha())};border:1px solid rgba(140,225,255,.55);border-radius:{ref_px(24)}px;box-shadow:inset 0 1px 0 rgba(220,250,255,.35),0 18px 48px rgba(0,0,0,.55);}}
+#sadiqueDialog {{background-image:{ui.glass_gradient(False,0.80)};border:1px solid rgba(140,225,255,.55);border-radius:{ref_px(24)}px;box-shadow:inset 0 1px 0 rgba(220,250,255,.35),0 18px 48px rgba(0,0,0,.55);}}
 #avatarBtn,#avatarBtn:hover,#presetBtn,#presetBtn:hover {{background:transparent;background-image:none;border:0;box-shadow:none;padding:0;}}
 #acctEntry {{min-height:{ref_px(36)}px;padding-top:{ref_px(3)}px;padding-bottom:{ref_px(3)}px;}}
 ''')
@@ -333,6 +333,11 @@ for n in range(4):
     sc.set_kinetic_scrolling(True)
     sc.set_propagate_natural_height(False)
     sc.set_min_content_height(0)
+    # Natural width bhi propagate na ho: homogeneous stack sab se
+    # baray page ki natural chauraai window ki minimum bana deta
+    # tha aur window har page par lock se barhti jati thi.
+    sc.set_propagate_natural_width(False)
+    sc.set_min_content_width(0)
     sc.add(page);page_scrollers.append(sc)
     stack.add_named(sc,str(n))
 disk,account,review,copy=pages
@@ -349,6 +354,8 @@ for index,rows in [(-2,['SadiqueOS   ·   64-bit','Connect the computer to power
     sc.set_kinetic_scrolling(True)
     sc.set_propagate_natural_height(False)
     sc.set_min_content_height(0)
+    sc.set_propagate_natural_width(False)
+    sc.set_min_content_width(0)
     sc.add(intro)
     stack.add_named(sc,str(index))
 # A single selection model drives both keyboard and pointer navigation.
@@ -739,12 +746,14 @@ for field in (pin,pin_repeat):
                             else Gtk.InputPurpose.DIGITS)
     field.set_invisible_char('•')
     pin_row.pack_start(field,True,True,0)
-pin_hint=Gtk.Label(name='fieldHint',xalign=0,yalign=.5,wrap=True,
+pin_hint=Gtk.Label(name='fieldHint',xalign=0,yalign=0,wrap=True,
                    label='Optional PIN sign-in. Reset it later with your password.')
-# Hint ko poori line-height ki jagah pakki do: account page scroll
-# viewport ke kinare par text kata hua nazar aata tha.
-pin_hint.set_size_request(-1,ref_px(26))
+# Hint ko do line ki poori jagah pakki do: tang chauraai par text
+# do line mein wrap hota hai aur purani 26px request par doosri
+# line aadhi kati nazar aati thi (scroller ke kinare par bhi).
+pin_hint.set_size_request(-1,ref_px(46))
 pin_hint.set_margin_top(ref_px(2))
+pin_hint.set_margin_bottom(ref_px(8))
 account.add(pin_hint)
 for _field in (full_name,username,password,repeat,pin,pin_repeat):_field.set_name('acctEntry')
 def _digits_only(field):
@@ -801,12 +810,19 @@ def write_account_payload():
     fd=os.open(path,os.O_WRONLY|os.O_CREAT|os.O_TRUNC|os.O_NOFOLLOW,0o600)
     try:
         os.fchmod(fd,0o600)
-        os.write(fd,json.dumps(payload).encode())
+        data=json.dumps(payload).encode()
+        while data:
+            data=data[os.write(fd,data):]
     finally:
         os.close(fd)
     account_payload_path=path
     return path
-details=Gtk.Label(name='detailsCard',xalign=0,wrap=True,max_width_chars=56)
+# Body ki asal chauraai ke hisaab se chars cap: fixed 56/64/76
+# chars ki natural width lock se barh kar window ko chaura karti thi.
+_body_chars=max(36,int((_lock_w-ref_px(334)-px(64))/
+                       max(7,_installer_font_px()*0.50)))
+details=Gtk.Label(name='detailsCard',xalign=0,yalign=0,wrap=True,
+                  max_width_chars=_body_chars)
 details.set_line_wrap_mode(2)  # WORD_CHAR: lambi line card se bahir na katay
 review.add(details)
 review.add(Gtk.Label(label='Back up important files. Check the drive above is the one you mean.',xalign=0,name='warning',wrap=True))
@@ -815,7 +831,8 @@ def confirm_row(text):
     # and stretches the whole installer window sideways.
     box=Gtk.CheckButton()
     box.set_active(False)
-    label=Gtk.Label(label=text,xalign=0,wrap=True,max_width_chars=64)
+    label=Gtk.Label(label=text,xalign=0,yalign=0,wrap=True,
+                    max_width_chars=max(32,_body_chars-4))
     label.set_use_underline(True)
     label.set_mnemonic_widget(box)
     row=Gtk.Box(spacing=ref_px(8))
@@ -841,7 +858,7 @@ progress=Gtk.ProgressBar(show_text=True)
 copy.add(progress)
 elapsed=Gtk.Label(name='muted')
 copy.add(elapsed)
-status=Gtk.Label(xalign=0,wrap=True,max_width_chars=76)
+status=Gtk.Label(xalign=0,yalign=0,wrap=True,max_width_chars=_body_chars)
 body.add(status)
 nav=Gtk.Box(spacing=px(12))
 nav.pack_start(tools,False,False,0)
@@ -854,6 +871,14 @@ for b in (start,forward,back):
     b.set_size_request(ref_px(194),ref_px(65))
     b.set_no_show_all(True)
     nav.pack_end(b,False,False,0)
+# Install complete par Restart ke saath Shut Down bhi: pehle sirf
+# Restart tha (aur woh bhi stage 3 par hidden reh jata tha).
+shutdown=Gtk.Button(name='navBack',label='Shut Down')
+shutdown.set_size_request(ref_px(194),ref_px(65))
+shutdown.set_no_show_all(True)
+shutdown.connect('clicked',
+                 lambda *_:subprocess.Popen(['systemctl','poweroff']))
+nav.pack_end(shutdown,False,False,0)
 body.add(nav)
 busy=False
 page_index=0
@@ -884,6 +909,7 @@ def stage(n):
     stack.set_visible_child_name(str(n))
     tools.set_visible(n==0)
     back.set_visible(-2<n<3)
+    shutdown.hide()
     start.set_visible(n==2)
     forward.set_visible(n<2)
     if n<3:
@@ -905,16 +931,17 @@ def stage(n):
             confirm_label.set_label('_Confirm: install on '+model+' ('+target(p)+'). '
                             'Target will be '+('formatted and erased.' if fmt.get_active() else 'changed.'))
             backup_check.grab_focus()
-            # Review details lambay hon (dual) to dono checkbox
-            # scroll ke neeche kat jatay thay. Page ko checkbox
-            # tak scroll karo taake dono tick nazar ayen.
-            def _show_checks():
+            # Page hamesha oopar se khulay: pehle auto-scroll
+            # neeche (checkbox tak) le jata tha aur summary ki
+            # pehli line kati nazar aati thi. Content ab fit
+            # hota hai; lamba ho to scrollbar indicator hai.
+            def _show_top():
                 adj=page_scrollers[2].get_vadjustment()
-                adj.set_value(max(adj.get_lower(),
-                                  adj.get_upper()-adj.get_page_size()))
+                adj.set_value(adj.get_lower())
+                details.queue_draw()
                 return False
-            GLib.idle_add(_show_checks)
-            GLib.timeout_add(350,_show_checks)
+            GLib.idle_add(_show_top)
+            GLib.timeout_add(350,_show_top)
 def advance(*_):
     if busy or not forward.get_sensitive():return
     if page_index<0:stage(page_index+1)
@@ -1496,7 +1523,13 @@ def pm_new(*_):
     label=Gtk.Entry(placeholder_text='Label (optional)',max_length=32)
     flag_box,checks=pm_flag_checks([])
     def build():
-        number=1+sum(1 for op in pm['ops'] if op['op']=='create')
+        # Queue se aik create hataya gaya ho to ginti wala number
+        # maujooda create id se takra jata tha; hamesha sab se baray
+        # maujooda number se aage ka lo.
+        used=[int(op['id'][3:]) for op in pm['ops']
+              if op['op']=='create' and op.get('id','').startswith('new')
+              and op['id'][3:].isdigit()]
+        number=1+(max(used) if used else 0)
         return {'op':'create','id':f'new{number}','start':int(seg['start']),
                 'size':int(size.get_value())*mib,'fs':fs.get_active_text(),
                 'label':label.get_text().strip(),'mount':mount.get_active_text(),
@@ -1851,6 +1884,13 @@ def finish(ok,reason=''):
     status.set_text('Installation complete. Shut down and remove the live USB before booting.' if ok else
                     'Installation failed. '+reason+' Do not boot the target. Inspect /var/log/sadique-install.log.')
     start.set_label('Restart now' if ok else 'Try again');start.set_sensitive(True)
+    # Stage 3 par start/shutdown hidden thay — complete par dono
+    # dikhao (Shut Down sirf kamyabi par, USB nikaal kar band karna
+    # hi mehfooz raasta hai), Back/Next band rakho.
+    back.hide();forward.hide()
+    start.show()
+    shutdown.set_visible(ok)
+    if ok:start.grab_focus()
     for widget in (select,size,swap,fmt,check,backup_check,edit,password,repeat,
                    username,pin,pin_repeat,avatar_btn,choose_pic,*preset_buttons,
                    part_view,use_all,size_scale,win_check,encrypt_check,keep_files,factory_reset,
@@ -1860,7 +1900,21 @@ def install(_):
     if start.get_label()=='Restart now':
         subprocess.Popen(['systemctl','reboot']);return
     if start.get_label()=='Try again':
-        start.set_label('Install now');stage(0);return
+        # finish() ne saaray controls band kar diye thay aur label
+        # 'Restart now'/'Try again' ho gaya tha: dobara koshish par
+        # controls wapas kholo, asal label/mnemonic (Alt+R) wapas
+        # rakho, phir choose() option sensitivities durust karega.
+        # Warna installer band controls ke saath murda ho jata tha.
+        start.set_label('_Review installation')
+        for widget in (select,size,swap,fmt,check,backup_check,edit,
+                       password,repeat,username,pin,pin_repeat,
+                       avatar_btn,choose_pic,*preset_buttons,part_view,
+                       use_all,size_scale,win_check,encrypt_check,
+                       keep_files,factory_reset,encrypt_pass,
+                       encrypt_repeat):
+            widget.set_sensitive(True)
+        choose()
+        stage(0);return
     if busy or page_index!=2 or not live or not start.get_sensitive() or not backup_check.get_active():return
     plan=active()
     drive=plan['disk']
@@ -1870,11 +1924,11 @@ def install(_):
              'Target: '+target(plan)+'  ('+f"{part['size']/2**30:.1f} GiB"+')\n'
              'If this is not the drive you meant, cancel now. '
              'Installing on the wrong drive will destroy the data on it.\n'
-             'Backup: you confirmed important files are backed up.\n\n')
+             'Backup: you confirmed important files are backed up.\n')
     if not plan['root']:summary+='Create GPT and new boot partitions. Root MB: '+(size.get_text() or 'remaining space')
     else:summary+='Reuse EFI '+plan['efi']+(' and add Windows Boot Manager' if plan['dual'] else '')
     summary+='\n'+('FORMAT AS EXT4. All files on the target will be lost.' if fmt.get_active() else 'Use empty ext4 without formatting.')
-    summary+='\nRecovery: 4 GB partition will be made from the selected OS partition only. Windows/neighbouring partitions will not be shrunk.'
+    summary+='\nRecovery: 4 GB from the selected OS partition only; Windows/neighbours not shrunk.'
     if recovery_boot:summary+='\nRecovery choice: '+('keep my files (backed up first; stops if they do not fit)' if keep_files.get_active() else 'FACTORY RESET — everything on the OS partition will be erased')
     summary+='\nSwap: '+swap.get_active_text()
     summary+='\nEncryption: '+('LUKS2, passphrase at every boot. Forgotten passphrase = data cannot be recovered.'
@@ -1892,7 +1946,7 @@ def install(_):
         ok=ui.themed_dialog(
             win,'Wrong-drive check — read this before continuing.',summary,
             [('_Cancel',Gtk.ResponseType.CANCEL,''),
-             ('_Install on '+drive['path'],Gtk.ResponseType.YES,'primary')],
+             ('_Install on '+target(plan),Gtk.ResponseType.YES,'primary')],
             default=Gtk.ResponseType.CANCEL,warning=True)==Gtk.ResponseType.YES
     finally:
         nav.show();status.show()

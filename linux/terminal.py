@@ -618,6 +618,16 @@ class Session:
         self.schedule_render()
 
     def respawn(self):
+        # Purana pty/child band karo, warna har respawn par fd leak.
+        if self.watch:
+            GLib.source_remove(self.watch);self.watch=None
+        if self.master is not None:
+            try:os.close(self.master)
+            except OSError:pass
+            self.master=None
+        if self.child is not None:
+            self.child.poll()  # zombie reap
+            self.child=None
         self.command = None
         self.shell_name = Path(self.app.shell).name
         self.grid.clear_all()

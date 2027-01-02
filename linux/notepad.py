@@ -102,7 +102,8 @@ class Editor(Gtk.Window):
         self._recovery_dir.mkdir(parents=True, exist_ok=True)
         self._recovery_file = self._recovery_dir/'open-buffer.json'
         self._last_recovery_write = 0
-        self.buf.connect('changed', lambda *_: GLib.timeout_add(700, self._schedule_recovery))
+        self._recovery_source = None
+        self.buf.connect('changed', self._queue_recovery)
         GLib.timeout_add(500, self._poll_recovery)
 
     def _transition_closing(self):
@@ -112,10 +113,14 @@ class Editor(Gtk.Window):
         except Exception:
             return False
 
+    def _queue_recovery(self, *_):
+        # Har keystroke par naya timer nahi: aik hi debounce source.
+        if self._recovery_source is not None:
+            GLib.source_remove(self._recovery_source)
+        self._recovery_source = GLib.timeout_add(700, self._schedule_recovery)
+
     def _schedule_recovery(self):
-        now=time.monotonic()
-        if now-self._last_recovery_write < 1.0:
-            return False
+        self._recovery_source = None
         self._write_recovery()
         return False
 
@@ -135,8 +140,10 @@ class Editor(Gtk.Window):
             pass
 
     def _poll_recovery(self):
+        # Sirf launch par aik dafa: baar baar poll user ke khaali
+        # kiye huwe buffer mein purana text wapas bhar deta tha.
         if self.path is not None:
-            return True
+            return False
         if self._recovery_file.exists() and not self.buf.get_char_count():
             try:
                 payload=json.loads(self._recovery_file.read_text(encoding='utf-8'))
@@ -146,9 +153,9 @@ class Editor(Gtk.Window):
                     self.buf.set_modified(True)
                     self.refresh()
                     self.header.set_subtitle('●  Recovered unsaved text')
-            except (OSError,json.JSONDecodeError,TypeError):
+            except (OSError,json.JSONDecodeError,TypeError,AttributeError):
                 pass
-        return True
+        return False
 
     def local_ai(self):
         import localai
