@@ -1,17 +1,21 @@
 name: SadiqueOS Versioned Release
 
-# Versioned release GitHub ke runner par hi banao: ISO artifact CI run se
-# download hota hai, checksum verify hota hai aur wahi run release attach
-# kar deta hai. Local machine par ISO download karne ki zaroorat nahi.
+# Versioned (beta) release GitHub ke runner par hi banao: ISO
+# artifact CI run se download hota hai, checksum verify hota hai
+# aur wahi run release attach kar deta hai. Local machine par ISO
+# download karne ki zaroorat nahi.
+# Hifazat: sirf desktop.yml ka main branch wala kamyaab run hi
+# release ban sakta hai, tag linux/version.txt se milna lazmi
+# hai, aur release hamesha prerelease hoti hai, latest kabhi nahi.
 on:
   workflow_dispatch:
     inputs:
       version:
-        description: 'Release version tag (e.g. v0.1.0-alpha)'
+        description: 'Release version tag (e.g. v0.0.1-beta)'
         required: true
         type: string
       iso_run_id:
-        description: 'Successful SadiqueOS Desktop run ID whose ISO artifact to publish'
+        description: 'Successful SadiqueOS Desktop (desktop.yml, main) run ID whose ISO artifact to publish'
         required: true
         type: string
 
@@ -39,6 +43,48 @@ jobs:
             exit 1
           fi
 
+      - name: Validate ISO run (desktop.yml, main, success)
+        id: run
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ISO_RUN_ID: ${{ inputs.iso_run_id }}
+        run: |
+          set -euo pipefail
+          RUN_JSON=$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${ISO_RUN_ID}")
+          read -r RUN_STATUS RUN_CONCLUSION RUN_PATH RUN_BRANCH BUILD_SHA < <(
+            python3 -c 'import json,sys; r=json.load(sys.stdin); print(r["status"], r["conclusion"] or "none", r["path"], r["head_branch"], r["head_sha"])' <<<"$RUN_JSON"
+          )
+          if [ "$RUN_PATH" != ".github/workflows/desktop.yml" ]; then
+            echo "Selected run desktop.yml ka nahi hai (path=$RUN_PATH)." >&2
+            exit 1
+          fi
+          if [ "$RUN_BRANCH" != "main" ]; then
+            echo "Selected run main branch ka nahi hai (branch=$RUN_BRANCH)." >&2
+            exit 1
+          fi
+          if [ "$RUN_STATUS" != "completed" ] || [ "$RUN_CONCLUSION" != "success" ]; then
+            echo "Selected run is not a completed success (status=$RUN_STATUS, conclusion=$RUN_CONCLUSION)." >&2
+            exit 1
+          fi
+          echo "build_sha=$BUILD_SHA" >> "$GITHUB_OUTPUT"
+
+      - name: Checkout build SHA (version source + release notes)
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ steps.run.outputs.build_sha }}
+          persist-credentials: false
+
+      - name: Tag must match linux/version.txt
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          SOURCE_VERSION=$(tr -d '[:space:]' < linux/version.txt)
+          if [ "$VERSION" != "v$SOURCE_VERSION" ]; then
+            echo "Tag $VERSION version.txt (v$SOURCE_VERSION) se nahi milta." >&2
+            exit 1
+          fi
+
       - name: Download ISO artifact from desktop build
         uses: actions/download-artifact@v4
         with:
@@ -50,47 +96,25 @@ jobs:
       - name: Verify ISO checksum
         run: cd work && sha256sum -c SHA256SUMS
 
-      - name: Publish versioned release
+      - name: Publish beta prerelease
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           VERSION: ${{ inputs.version }}
           ISO_RUN_ID: ${{ inputs.iso_run_id }}
+          BUILD_SHA: ${{ steps.run.outputs.build_sha }}
         run: |
           set -euo pipefail
-          RUN_JSON=$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${ISO_RUN_ID}")
-          read -r RUN_STATUS RUN_CONCLUSION BUILD_SHA < <(
-            python3 -c 'import json,sys; r=json.load(sys.stdin); print(r["status"], r["conclusion"] or "none", r["head_sha"])' <<<"$RUN_JSON"
-          )
-          if [ "$RUN_STATUS" != "completed" ] || [ "$RUN_CONCLUSION" != "success" ]; then
-            echo "Selected run is not a completed success (status=$RUN_STATUS, conclusion=$RUN_CONCLUSION)." >&2
-            exit 1
-          fi
-          cat > work/RELEASE_NOTES.md <<EOF
-          ## SadiqueOS ${VERSION}
-
-          Experimental 64-bit desktop aur disk installer, Ubuntu Base 26.04.1 par bana hua. VM me
-          try karo; important PC par install mat karo.
-
-          ### Highlights
-          - Apna GTK 3 desktop shell (Midnight Indigo) aur dock ke built-in apps
-          - Disk installer: guided aur manual partitioning, UEFI/BIOS, experimental Windows dual-boot
-          - Live ISO: GRUB + Casper, installer Ctrl+Alt+I se
-
-          ### Download
-          \`SadiqueOS.iso\` aur \`SHA256SUMS\` dono ek folder me rakho, phir:
-
-              sha256sum -c SHA256SUMS
-
-          ### Verification
-          - CI run: https://github.com/${GITHUB_REPOSITORY}/actions/runs/${ISO_RUN_ID}
-          - Build SHA: ${BUILD_SHA}
-
-          ### Known limits
-          - Real Windows, BitLocker, Secure Boot aur physical PC compatibility unverified
-          - Live session passwordless hai; installer disk badal sakta hai, backup pehle
-          - Disk aur dual-boot notes: MIDNIGHT.md; security: SECURITY.md
-          EOF
+          {
+            cat RELEASE-NOTES.md
+            echo
+            echo "## Verification"
+            echo
+            echo "- CI run: https://github.com/${GITHUB_REPOSITORY}/actions/runs/${ISO_RUN_ID}"
+            echo "- Build SHA: ${BUILD_SHA}"
+            echo "- Checksum: \`sha256sum -c SHA256SUMS\` (ISO aur SHA256SUMS ek folder mein rakho)"
+          } > work/RELEASE_NOTES.md
           gh release create "${VERSION}" work/SadiqueOS.iso work/SHA256SUMS \
             --repo "${GITHUB_REPOSITORY}" --title "SadiqueOS ${VERSION}" \
-            --target "${BUILD_SHA}" --notes-file work/RELEASE_NOTES.md --latest
+            --target "${BUILD_SHA}" --notes-file work/RELEASE_NOTES.md \
+            --prerelease
           echo "Done: https://github.com/${GITHUB_REPOSITORY}/releases/tag/${VERSION}"

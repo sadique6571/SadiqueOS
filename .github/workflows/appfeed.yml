@@ -1,0 +1,138 @@
+name: SadiqueOS App Feed (signed)
+
+# Alag software (Sheets/Writer, AI waghera) ki signed update feed.
+# Private key sirf GitHub Actions secret SADIQEOS_FEED_PRIVATE_KEY
+# mein hai: repo/file/log mein kabhi nahi aati, CI environment se
+# parh kar sign karta hai.  OS mein sirf public key hai
+# (linux/appfeed-pubkey.txt).  Secret na ho, public key na lagi ho,
+# key jodi match na kare, ya signature verify fail ho to yeh
+# workflow publish se pehle ruk jata hai; unsigned feed kabhi
+# publish nahi hoti.
+#
+# Chalana: Actions > "SadiqueOS App Feed (signed)" > Run workflow.
+# packages mein jo software dalo ge, feed mein wohi hongay, misal:
+#   office=1.0.1,ai=1.0.1
+on:
+  workflow_dispatch:
+    inputs:
+      packages:
+        description: 'Software=version, comma se alag (misal office=1.0.1,ai=1.0.1)'
+        required: true
+        type: string
+      notes:
+        description: 'Notes (ikhtiyari, misal office=Sheets fix;ai=AI behtar)'
+        required: false
+        type: string
+        default: ''
+
+permissions:
+  contents: write
+
+concurrency:
+  group: appfeed-publish
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    # Secret sirf is job ke environment mein aata hai, aur sirf
+    # sign wale step ko milta hai.  Koi step usay print nahi karta.
+    steps:
+      - name: Sirf main branch se publish
+        run: |
+          set -euo pipefail
+          if [ "$GITHUB_REF" != "refs/heads/main" ]; then
+            echo "Rok diya: app feed sirf main branch se publish hoti hai (abhi $GITHUB_REF)." >&2
+            exit 1
+          fi
+
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Secret maujood hai ya nahi (value print kiye baghair)
+        env:
+          SADIQEOS_FEED_PRIVATE_KEY: ${{ secrets.SADIQEOS_FEED_PRIVATE_KEY }}
+        run: |
+          set -euo pipefail
+          if [ -z "${SADIQEOS_FEED_PRIVATE_KEY:-}" ]; then
+            echo "Rok diya: GitHub secret SADIQEOS_FEED_PRIVATE_KEY maujood nahi." >&2
+            echo "Repo Settings > Secrets and variables > Actions > New repository secret mein dalo." >&2
+            echo "Unsigned feed publish nahi hogi." >&2
+            exit 1
+          fi
+          echo "Secret maujood hai (value nahi dikhai gayi)."
+
+      - name: Packages banao
+        env:
+          PACKAGES: ${{ inputs.packages }}
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          IFS=',' read -ra ITEMS <<< "$PACKAGES"
+          for item in "${ITEMS[@]}"; do
+            item="$(echo "$item" | tr -d '[:space:]')"
+            if [[ ! "$item" =~ ^[a-z]+=[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+              echo "Rok diya: packages ka format ghalat hai: '$item' (misal office=1.0.1)" >&2
+              exit 1
+            fi
+            cid="${item%%=*}"; version="${item##*=}"
+            python3 linux/appfeed-sign.py pack "$cid" "$version" \
+              --src linux --out dist/
+          done
+          ls -l dist/
+
+      - name: Maujooda feed lao (subset publish puranay updates na uraye)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p existing
+          if gh release view appfeed --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release download appfeed --repo "$GITHUB_REPOSITORY" --dir existing --clobber
+            ls -l existing/
+          else
+            echo "Pehli publish hai, maujooda feed nahi hai."
+          fi
+
+      - name: Feed sign karo (secret se, public key ki jodi lazmi)
+        env:
+          SADIQEOS_FEED_PRIVATE_KEY: ${{ secrets.SADIQEOS_FEED_PRIVATE_KEY }}
+          NOTES: ${{ inputs.notes }}
+        run: |
+          set -euo pipefail
+          NOTE_ARGS=()
+          if [ -n "$NOTES" ]; then
+            IFS=';' read -ra PARTS <<< "$NOTES"
+            for part in "${PARTS[@]}"; do
+              [ -n "$part" ] && NOTE_ARGS+=(--notes "$part")
+            done
+          fi
+          EXISTING_ARGS=()
+          if [ -f existing/feed.json ]; then
+            EXISTING_ARGS=(--existing existing/feed.json --existing-sig existing/feed.json.sig)
+          fi
+          python3 linux/appfeed-sign.py feed dist/ \
+            --key-env SADIQEOS_FEED_PRIVATE_KEY \
+            --pubkey linux/appfeed-pubkey.txt \
+            "${EXISTING_ARGS[@]}" "${NOTE_ARGS[@]}"
+
+      - name: Publish se pehle verify (signature + hash + manifest)
+        run: |
+          set -euo pipefail
+          python3 linux/appfeed-sign.py verify dist/ \
+            --pubkey linux/appfeed-pubkey.txt --extra-dir existing
+
+      - name: GitHub release 'appfeed' par publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if ! gh release view appfeed --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release create appfeed --repo "$GITHUB_REPOSITORY" \
+              --title "SadiqueOS app updates (signed feed)" \
+              --notes "Alag software ki signed update feed. OS pehle signature verify karti hai, phir update lagta hai. Haath se kuch download karne ki zaroorat nahi." \
+              --prerelease
+          fi
+          gh release upload appfeed dist/feed.json dist/feed.json.sig dist/*.zip \
+            --repo "$GITHUB_REPOSITORY" --clobber
+          echo "Publish ho gaya: https://github.com/$GITHUB_REPOSITORY/releases/tag/appfeed"

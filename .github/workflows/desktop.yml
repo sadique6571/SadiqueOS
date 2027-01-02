@@ -32,23 +32,23 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: work/ubuntu-base-26.04.1-base-amd64.tar.gz
-          key: sadiqueos-ubuntu-base-26.04.1-amd64-${{ hashFiles('linux/stage.sh') }}
+          key: sadiqueos-v2-ubuntu-base-26.04.1-amd64-${{ hashFiles('linux/stage.sh', 'linux/version.txt') }}
       - name: Restore host apt package cache
         id: apt-cache
         uses: actions/cache/restore@v4
         with:
           path: .cache/apt-archives
-          key: sadiqueos-apt-host-ubuntu-24.04-${{ hashFiles('.github/workflows/desktop.yml') }}
+          key: sadiqueos-v2-apt-host-ubuntu-24.04-${{ hashFiles('.github/workflows/desktop.yml', 'linux/version.txt') }}
           restore-keys: |
-            sadiqueos-apt-host-ubuntu-24.04-
+            sadiqueos-v2-apt-host-ubuntu-24.04-
       - name: Restore chroot apt cache
         id: chroot-apt-cache
         uses: actions/cache/restore@v4
         with:
           path: .cache/chroot-apt
-          key: sadiqueos-apt-chroot-ubuntu-26.04-${{ hashFiles('linux/packages.txt') }}
+          key: sadiqueos-v2-apt-chroot-ubuntu-26.04-${{ hashFiles('linux/packages.txt', 'linux/version.txt') }}
           restore-keys: |
-            sadiqueos-apt-chroot-ubuntu-26.04-
+            sadiqueos-v2-apt-chroot-ubuntu-26.04-
       # Rootfs cache: tayyar packages-unpack shuda rootfs (tar.zst).
       # Key = packages.txt + ci.sh + stage.sh + haftah. App files key mein
       # nahi, is liye aam app fix par hit; package/config badle to invalid;
@@ -61,7 +61,7 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: .cache/rootfs
-          key: sadiqueos-rootfs-${{ steps.epoch.outputs.week }}-${{ hashFiles('linux/packages.txt', 'linux/ci.sh', 'linux/stage.sh') }}
+          key: sadiqueos-v2-rootfs-${{ steps.epoch.outputs.week }}-${{ hashFiles('linux/packages.txt', 'linux/ci.sh', 'linux/stage.sh', 'linux/version.txt') }}
       - name: Get image tools
         timeout-minutes: 8
         run: |
@@ -79,7 +79,7 @@ jobs:
         uses: actions/cache/save@v4
         with:
           path: .cache/apt-archives
-          key: sadiqueos-apt-host-ubuntu-24.04-${{ hashFiles('.github/workflows/desktop.yml') }}
+          key: sadiqueos-v2-apt-host-ubuntu-24.04-${{ hashFiles('.github/workflows/desktop.yml', 'linux/version.txt') }}
       - name: Check installer safety
         run: |
           python3 linux/check.py
@@ -94,7 +94,7 @@ jobs:
         uses: actions/cache/save@v4
         with:
           path: work/ubuntu-base-26.04.1-base-amd64.tar.gz
-          key: sadiqueos-ubuntu-base-26.04.1-amd64-${{ hashFiles('linux/stage.sh') }}
+          key: sadiqueos-v2-ubuntu-base-26.04.1-amd64-${{ hashFiles('linux/stage.sh', 'linux/version.txt') }}
       - name: Install lightweight session and test Notepad inside target
         run: sudo bash linux/ci.sh
       # Khaali cache kabhi save na ho: fail build agar khaali
@@ -106,13 +106,13 @@ jobs:
         uses: actions/cache/save@v4
         with:
           path: .cache/rootfs
-          key: sadiqueos-rootfs-${{ steps.epoch.outputs.week }}-${{ hashFiles('linux/packages.txt', 'linux/ci.sh', 'linux/stage.sh') }}
+          key: sadiqueos-v2-rootfs-${{ steps.epoch.outputs.week }}-${{ hashFiles('linux/packages.txt', 'linux/ci.sh', 'linux/stage.sh', 'linux/version.txt') }}
       - name: Save chroot apt cache
         if: always() && steps.chroot-apt-cache.outputs.cache-hit != 'true' && hashFiles('.cache/chroot-apt/*.deb') != ''
         uses: actions/cache/save@v4
         with:
           path: .cache/chroot-apt
-          key: sadiqueos-apt-chroot-ubuntu-26.04-${{ hashFiles('linux/packages.txt') }}
+          key: sadiqueos-v2-apt-chroot-ubuntu-26.04-${{ hashFiles('linux/packages.txt', 'linux/version.txt') }}
       - name: Capture interface tests before booting
         uses: actions/upload-artifact@v4
         with:
@@ -144,9 +144,9 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: .cache/apt-archives
-          key: sadiqueos-apt-host-ubuntu-24.04-${{ hashFiles('.github/workflows/desktop.yml') }}
+          key: sadiqueos-v2-apt-host-ubuntu-24.04-${{ hashFiles('.github/workflows/desktop.yml', 'linux/version.txt') }}
           restore-keys: |
-            sadiqueos-apt-host-ubuntu-24.04-
+            sadiqueos-v2-apt-host-ubuntu-24.04-
       - name: Get VM test tools
         timeout-minutes: 8
         run: |
