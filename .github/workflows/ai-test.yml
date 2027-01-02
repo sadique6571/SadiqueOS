@@ -1,0 +1,70 @@
+name: SadiqueOS AI Tests
+# Sirf AI ki testing, alag aur tez: poora ISO build / VM tour dobara
+# nahi chalta.  Model yahan download NAHI hota — chat/download logic
+# stub (nakli) model se test hoti hai; asal ~1.1 GB model sirf user
+# ke app mein Download dabane par aata hai.
+# Haath se chalana ho to Actions tab se "Run workflow" dabao.
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'linux/ai.py'
+      - 'linux/aibar.py'
+      - 'linux/localai.py'
+      - 'linux/test_localai.py'
+      - 'linux/test_ai_work.py'
+      - 'linux/midnight.py'
+      - '.github/workflows/ai-test.yml'
+  pull_request:
+    paths:
+      - 'linux/ai.py'
+      - 'linux/aibar.py'
+      - 'linux/localai.py'
+      - 'linux/test_localai.py'
+      - 'linux/test_ai_work.py'
+      - 'linux/midnight.py'
+      - '.github/workflows/ai-test.yml'
+concurrency:
+  group: sadique-ai-test-${{ github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  ai-tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Compile AI files
+        run: python3 -m py_compile linux/ai.py linux/aibar.py linux/localai.py linux/test_localai.py linux/test_ai_work.py
+      - name: AI unit tests (headless, stub model, no download)
+        run: |
+          python3 linux/test_localai.py -v
+          python3 linux/test_ai_work.py -v
+      - name: Get GTK for pill import smoke test
+        timeout-minutes: 5
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends python3-gi gir1.2-gtk-3.0 python3-cairo xvfb
+      - name: AI pill imports and builds under Xvfb
+        timeout-minutes: 3
+        run: |
+          # Pill ke icons/wallpaper ISO mein /usr/local/share/sadique
+          # mein hote hain; CI mein wahi jagah repo assets se bhar do.
+          sudo mkdir -p /usr/local/share/sadique
+          sudo cp design/linux/assets/*.svg /usr/local/share/sadique/
+          sudo cp -f linux/*.svg /usr/local/share/sadique/
+          sudo cp design/linux/assets/wall.jpg linux/midnight.jpg linux/hunza.jpg linux/crystal.jpg linux/creative.jpg /usr/local/share/sadique/
+          cd linux
+          HOME="$(mktemp -d)" GDK_BACKEND=x11 GDK_GL=disable xvfb-run -a -s '-screen 0 1672x941x24' python3 - <<'PY'
+          import aibar
+          # Pill banti hai, auto-hide/close/preview wiring maujood hai.
+          assert aibar.win is not None
+          assert callable(aibar.close_pill)
+          assert callable(aibar._sync_pill_visibility)
+          assert callable(aibar.small_preview)
+          aibar.win.show_all()
+          print('ai pill smoke ok')
+          PY

@@ -97,14 +97,18 @@ jobs:
           key: sadiqueos-ubuntu-base-26.04.1-amd64-${{ hashFiles('linux/stage.sh') }}
       - name: Install lightweight session and test Notepad inside target
         run: sudo bash linux/ci.sh
+      # Khaali cache kabhi save na ho: fail build agar khaali
+      # .cache/rootfs usi key par rakh de to har agli build cache-hit
+      # ke bawajood rootfs dobara banati hai aur naya tar kabhi save
+      # nahi hota (key immutable hai) -- build 228 wali haalat.
       - name: Save rootfs cache
-        if: always() && steps.rootfs-cache.outputs.cache-hit != 'true'
+        if: always() && steps.rootfs-cache.outputs.cache-hit != 'true' && hashFiles('.cache/rootfs/rootfs.tar.zst') != ''
         uses: actions/cache/save@v4
         with:
           path: .cache/rootfs
           key: sadiqueos-rootfs-${{ steps.epoch.outputs.week }}-${{ hashFiles('linux/packages.txt', 'linux/ci.sh', 'linux/stage.sh') }}
       - name: Save chroot apt cache
-        if: always() && steps.chroot-apt-cache.outputs.cache-hit != 'true'
+        if: always() && steps.chroot-apt-cache.outputs.cache-hit != 'true' && hashFiles('.cache/chroot-apt/*.deb') != ''
         uses: actions/cache/save@v4
         with:
           path: .cache/chroot-apt
@@ -331,12 +335,16 @@ jobs:
           def main():
               runs = paged(f"/repos/{REPO}/actions/workflows/desktop.yml/runs", "workflow_runs")
               keep = keep_run_ids(runs)
+              desktop_run_ids = {run["id"] for run in runs}
               artifacts = paged(f"/repos/{REPO}/actions/artifacts", "artifacts")
               deleted = kept = failed = 0
               freed = 0
               for art in artifacts:
                   run = art.get("workflow_run") or {}
-                  if art.get("expired") or run.get("id") in keep or run.get("id") is None:
+                  # Sirf desktop workflow ke puranay runs saaf karo:
+                  # doosray workflows (ai-test, version-release) ke
+                  # artifacts is cleanup ka hissa nahi hain.
+                  if art.get("expired") or run.get("id") in keep or run.get("id") not in desktop_run_ids:
                       kept += 1
                       continue
                   try:

@@ -70,12 +70,16 @@ jobs:
           def main():
               runs = paged(f"/repos/{REPO}/actions/workflows/desktop.yml/runs", "workflow_runs")
               keep = keep_run_ids(runs)
+              desktop_run_ids = {run["id"] for run in runs}
               artifacts = paged(f"/repos/{REPO}/actions/artifacts", "artifacts")
               deleted = kept = failed = 0
               freed = 0
               for art in artifacts:
                   run = art.get("workflow_run") or {}
-                  if art.get("expired") or run.get("id") in keep or run.get("id") is None:
+                  # Sirf desktop workflow ke puranay runs saaf karo:
+                  # doosray workflows (ai-test, version-release) ke
+                  # artifacts is cleanup ka hissa nahi hain.
+                  if art.get("expired") or run.get("id") in keep or run.get("id") not in desktop_run_ids:
                       kept += 1
                       continue
                   try:
